@@ -1,0 +1,472 @@
+"""Export the installed Stellaris game and this mod for the offline planner."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from dataclasses import replace
+from functools import cache
+import json
+from pathlib import Path
+import re
+import sys
+
+from PIL import Image
+
+
+PLANNER = Path(__file__).resolve().parent
+ROOT = PLANNER.parent
+sys.path.insert(0, str(ROOT / "tools/wiki_generator"))
+
+from eac_wiki.clausewitz import Block, Entry, Scalar, as_number, parse_text
+from eac_wiki.generator import WikiGenerator, _game_version
+from eac_wiki.localization import LocalizationCatalog, humanize_identifier, load_catalog
+from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
+from eac_wiki.relationships import infer_relationships
+from eac_wiki.render import EntityLinker, _relation_effect_summaries, render_condition
+
+
+FOLDERS = {
+    "civic": "governments/civics",
+    "authority": "governments/authorities",
+    "ethic": "ethics",
+    "job": "pop_jobs",
+    "building": "buildings",
+    "technology": "technology",
+    "tradition": "traditions",
+    "policy": "policies",
+    "decision": "decisions",
+    "edict": "edicts",
+}
+DEFINES = {
+    "ETHOS_MAX_POINTS": "ethics",
+    "GOVERNMENT_CIVIC_POINTS_BASE": "civics",
+    "POP_BULK_UNIT_SIZE": "popUnit",
+    "MIN_ECONOMIC_MODIFIER_MULT": "minEconomicMult",
+}
+PARAMETER = re.compile(r"\$(\w+)(?:\|([^$]*))?\$")
+EXPRESSION = re.compile(r"@\\?\[[^\]\n]*\]")
+
+
+def triples(block: Block) -> list:
+    return [
+        (e.key or "", e.operator or "", triples(e.value) if isinstance(e.value, Block) else e.value.value)
+        for e in block.entries
+    ]
+
+
+def source(entry: Entry) -> SourceRef:
+    path = entry.value.source
+    return SourceRef(path, entry.line, entry.end_line, "vanilla" if path.startswith("vanilla:") else "mod")
+
+
+def variables(doc: Block) -> dict[str, str]:
+    return {e.key: e.value.value for e in doc.assignments() if e.key.startswith("@") and isinstance(e.value, Scalar)}
+
+
+class Scripts:
+    def __init__(self, game: Path):
+        self.game = game
+        self.warnings = []
+        self.missing_hooks = set()
+        self.globals = {}
+        for doc in self.documents("scripted_variables"):
+            self.globals.update(variables(doc))
+
+    def documents(self, folder: str):
+        # A mod file masks the entire vanilla file of the same name, even when empty.
+        mod = ROOT / "common" / folder
+        for root, prefix in ((self.game, "vanilla:"), (ROOT, "")):
+            for path in sorted((root / "common" / folder).glob("*.txt")):
+                if prefix and (mod / path.name).is_file():
+                    continue
+                display = prefix + path.relative_to(root).as_posix()
+                try:
+                    text = path.read_text(encoding="utf-8-sig", errors="replace")
+                    if "\ufffd" in text:
+                        self.warnings.append(f"{display}: Some characters are not valid UTF-8.")
+                    # Keep runtime arithmetic as one value, including whitespace.
+                    if "@[" in text or "@\\[" in text:
+                        text = EXPRESSION.sub(r'"\g<0>"', text)
+                    yield parse_text(text, display)
+                except (OSError, ValueError) as exc:
+                    self.warnings.append(f"Could not read {display}: {exc}")
+
+    @cache
+    def template(self, name: str) -> tuple[str, str] | None:
+        if not re.fullmatch(r"[\w /.-]+", name) or name.startswith("/") or ".." in name.split("/"):
+            raise ValueError(f"Invalid inline script path: {name!r}")
+        relative = f"common/inline_scripts/{name}.txt"
+        for root, prefix in ((ROOT, ""), (self.game, "vanilla:")):
+            path = root / relative
+            if path.is_file():
+                return path.read_text(encoding="utf-8-sig"), prefix + relative
+        return None
+
+    def inline(self, call: Entry, local: dict, stack: tuple) -> Block | None:
+        if isinstance(call.value, Block):
+            name = call.value.first_scalar("script", "")
+            params = {e.key: e.value.value for e in call.value.assignments() if isinstance(e.value, Scalar)}
+        else:
+            name = call.value.value
+            params = {}
+        if name in stack:
+            raise ValueError(f"Circular inline script: {name}")
+        template = self.template(name)
+        if not template:
+            if name.startswith("overwrites/"):
+                self.missing_hooks.add(name)
+                return None
+            raise ValueError(f"Missing inline script: {name}")
+        text, path = template
+
+        def substitute(match):
+            key, default = match.groups()
+            value = params.get(key, default)
+            if value is None:
+                raise ValueError(f"Missing {key} in inline script {name}")
+            return value
+
+        doc = parse_text(PARAMETER.sub(substitute, text), path)
+        self.expand(doc, local, (*stack, name))
+        return doc
+
+    def expand(self, block: Block, local: dict, stack: tuple = ()) -> None:
+        # Splice from the end so each include keeps its position among repeated keys.
+        for i in range(len(block.entries) - 1, -1, -1):
+            e = block.entries[i]
+            if e.key == "inline_script":
+                try:
+                    included = self.inline(e, local, stack)
+                    if included is not None:
+                        block.entries[i:i + 1] = included.entries
+                except (OSError, ValueError) as exc:
+                    self.warnings.append(f"{block.source}:{e.line}: {exc}")
+            elif isinstance(e.value, Block):
+                self.expand(e.value, local, stack)
+            elif e.value.value.startswith(("@", "-@")):
+                raw = e.value.value
+                key = raw.removeprefix("-")
+                value = local.get(key, self.globals.get(key))
+                if as_number(value) is None:
+                    self.warnings.append(f"{block.source}:{e.line}: Cannot resolve {raw}")
+                else:
+                    e.value.value = str(-float(value)) if raw.startswith("-") else value
+            elif e.value.value.startswith("[["):
+                self.warnings.append(f"{block.source}:{e.line}: Conditional script parameters require game state.")
+
+    def definitions(self, folder: str, kind: str) -> dict[str, Definition]:
+        result = {}
+        for doc in self.documents(folder):
+            self.expand(doc, variables(doc))
+            for e in doc.assignments():
+                if not isinstance(e.value, Block) or e.key == "inline_script":
+                    continue
+                actual_kind = kind
+                if kind == "civic" and (e.key.startswith("origin_") or e.value.first_scalar("is_origin") == "yes"):
+                    actual_kind = "origin"
+                result[e.key] = Definition(e.key, actual_kind, e.value, source(e))
+        return result
+
+    def limits(self) -> dict:
+        limits = {}
+        for doc in self.documents("defines"):
+            for _, entry in doc.walk():
+                if entry.key in DEFINES and isinstance(entry.value, Scalar):
+                    value = float(entry.value.value)
+                    limits[DEFINES[entry.key]] = int(value) if value.is_integer() else value
+        missing = set(DEFINES.values()) - limits.keys()
+        if missing:
+            raise ValueError(f"Game defines are missing: {', '.join(sorted(missing))}")
+        return limits
+
+
+def variants(jobs: dict[str, Definition]):
+    # An icon-only or description-only swap inherits its name from the job.
+    for job in jobs.values():
+        counts = Counter()
+        for data in job.block.all("swappable_data"):
+            if not isinstance(data.value, Block):
+                continue
+            for swap in data.value.all("swap_type"):
+                if not isinstance(swap.value, Block):
+                    continue
+                name = swap.value.first_scalar("name") or job.id
+                key = name.removeprefix("job_")
+                counts[key] += 1
+                yield JobVariant(key, job.id, name, swap.value, source(swap), counts[key])
+
+
+ICON_FOLDERS = {
+    "civic": "governments/civics", "authority": "governments/authorities",
+    "origin": "origins", "ethic": "ethics", "job": "jobs", "variant": "jobs",
+    "building": "buildings", "technology": "technologies", "tradition": "traditions",
+    "decision": "decisions", "policy": "", "edict": "",
+}
+
+
+class Icons:
+    def __init__(self, game: Path, warnings: list[str]):
+        self.game = game
+        self.warnings = warnings
+        self.missing = []
+        (PLANNER / "icons").mkdir(exist_ok=True)
+        with Image.open(ROOT / "gfx/event_pictures/new_babylon.dds") as image:
+            image.convert("RGB").save(PLANNER / "icons/capital.webp", quality=92)
+
+    @cache
+    def convert(self, relative: str) -> str:
+        if not relative.startswith("gfx/interface/icons/") or ".." in relative.split("/"):
+            return ""
+        path = ROOT / relative
+        if not path.is_file():
+            path = self.game / relative
+            if not path.is_file():
+                return ""
+        output = Path(relative.removeprefix("gfx/interface/")).with_suffix(".png")
+        destination = PLANNER / output
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            try:
+                image = Image.open(path)
+            except NotImplementedError:
+                image = WikiGenerator._decode_uncompressed_dx10_dds(path, Image)
+            with image:
+                image.save(destination)
+        except (OSError, ValueError, NotImplementedError) as exc:
+            self.warnings.append(f"Cannot convert {relative}: {exc}")
+            return ""
+        return output.as_posix()
+
+    def get(self, kind: str, key: str, block: Block, inherited: str = "") -> str:
+        explicit = (block.first_scalar("icon") or "").replace("\\", "/").lstrip("/")
+        folder = ICON_FOLDERS[kind]
+        candidates = []
+        if explicit.endswith(".dds"):
+            candidates.append(explicit)
+        elif explicit and not explicit.startswith("GFX_"):
+            candidates.append(f"{folder}/{explicit}.dds")
+        if kind in ("job", "variant"):
+            if not explicit and inherited:
+                return inherited
+            if explicit and not explicit.endswith(".dds"):
+                candidates.insert(0, f"jobs/job_{explicit}.dds")
+            candidates.extend((f"jobs/job_{key}.dds", f"jobs/{key}.dds"))
+        elif kind == "tradition":
+            name = key.removeprefix("tr_")
+            candidates.extend((f"traditions/{key}.dds", f"traditions/tradition_{name}.dds"))
+            if name.endswith(("_adopt", "_finish")):
+                candidates.append(f"traditions/tree_icons/tradition_icon_{name.rsplit('_', 1)[0]}.dds")
+        elif kind == "edict" or explicit.startswith("GFX_edict_type_"):
+            candidates.append("resources/time.dds" if explicit == "GFX_edict_type_time" else "menu_icon_edicts.dds")
+        elif kind == "policy":
+            candidates.append("menu_icon_policies.dds")
+        else:
+            candidates.append(f"{folder}/{key}.dds")
+        for candidate in candidates:
+            relative = candidate if candidate.startswith("gfx/") else "gfx/interface/icons/" + candidate
+            icon = self.convert(relative)
+            if icon:
+                return icon
+        if not inherited:
+            self.missing.append(key)
+        return inherited
+
+
+def plain(text: str) -> str:
+    text = re.sub(r"\[\[[^|\]]+\|([^\]]+)\]\]", r"\1", text)
+    text = re.sub(r"\['[^']+',\s*([^\]]+)\]", r"\1", text)
+    return text.replace("**", "").replace("`", "").replace('\\"', '"').strip()
+
+
+class Entries:
+    def __init__(self, catalog: LocalizationCatalog, icons: Icons):
+        self.catalog = catalog
+        self.icons = icons
+        self.missing = []
+        self.entries = {}
+
+    def text(self, *keys: str) -> str:
+        for key in keys:
+            if key and self.catalog.get(key):
+                return plain(self.catalog.resolve_plain(key))
+        return ""
+
+    def add(self, item: Definition | JobVariant):
+        kind = "variant" if isinstance(item, JobVariant) else item.kind
+        key, block = item.id, item.block
+        display = block
+        identifier = key
+        inherited = ""
+        extra = {}
+        if kind == "job":
+            swaps = block.first_block("swappable_data")
+            if swaps:
+                display = swaps.first_block("default") or block
+            extra["variants"] = []
+        elif kind == "variant":
+            identifier = item.uid
+            base = self.entries[item.base_job]
+            base["variants"].append(identifier)
+            extra["base"] = item.base_job
+            inherited = base["icon"]
+        elif kind == "policy":
+            # Jobs and policies share keys such as healthcare and purge.
+            identifier = f"policy_{key}"
+            extra["key"] = key
+        if identifier in self.entries:
+            raise ValueError(f"Two kinds use the planner ID {identifier}")
+
+        prefix = {"job": "job_", "variant": "job_", "policy": "policy_", "edict": "edict_"}.get(kind, "")
+        loc = prefix + key
+        name = self.text(loc, f"{loc}_name", key)
+        if not name:
+            self.missing.append(identifier)
+            name = humanize_identifier(key)
+        desc = ""
+        if kind in ("job", "variant") and (custom := display.first_scalar("desc")):
+            stem = custom.removeprefix("job_").removesuffix("_desc")
+            desc = self.text(f"job_{stem}_desc", custom if "_desc" in custom else "")
+        elif kind == "variant":
+            desc = base["desc"]
+        if kind == "tradition":
+            desc = self.text(f"{loc}_delayed")
+        desc = desc or self.text(f"{loc}_desc", f"{key}_desc")
+        effects = [self.text(e.value.value) for e in block.entries
+                   if e.key in ("description", "negative_description", "custom_tooltip_with_modifiers", "custom_tooltip")
+                   and isinstance(e.value, Scalar)]
+        effects.append(self.text(f"{loc}_effect_desc", f"{loc}_effects"))
+        if kind == "tradition":
+            effects.append(self.text(f"{loc}_desc"))
+        if kind == "policy":
+            for option in block.all("option"):
+                if isinstance(option.value, Block) and (option_key := option.value.first_scalar("name")):
+                    title = self.text(option_key) or humanize_identifier(option_key)
+                    effects.append(": ".join(filter(None, [title, self.text(f"{option_key}_desc")])))
+        self.entries[identifier] = {
+            "id": identifier, "kind": kind, "name": name, "desc": desc,
+            "effects": "\n".join(dict.fromkeys(t for t in effects if t and t not in (name, desc))),
+            "icon": self.icons.get(kind, key, display, inherited),
+            "source": f"{item.source.path}:{item.source.line}", "script": triples(block), **extra,
+        }
+
+
+def support_branches(item: Definition):
+    # Keep each conditional modifier or policy option with its own requirements.
+    # A civic in one branch must not inherit the jobs from another branch.
+    gates = {"potential", "possible", "allow", "can_build", "potential_country", "show_tech_unlock_if", "validity"}
+    direct = []
+    branches = []
+    for e in item.block.entries:
+        if isinstance(e.value, Block) and (e.key == "option" or (e.key or "").startswith("triggered_")):
+            branches.append(e.value)
+        else:
+            direct.append(e)
+    if not branches:
+        yield item
+        return
+    yield replace(item, block=replace(item.block, entries=direct))
+    requirements = [e for e in direct if e.key in gates]
+    for branch in branches:
+        entries = [replace(e, key="potential") if e.key in ("valid", "trigger") else e for e in branch.entries]
+        yield replace(item, block=replace(branch, entries=requirements + entries))
+
+
+def relationship(r: Relation, extraction: ExtractionResult, linker: EntityLinker) -> dict:
+    variant = extraction.variants.get(r.target_id) if r.target_kind == "job_variant" else None
+    job = variant.base_job if variant else r.target_id
+    condition = render_condition(r.condition, linker.catalog, linker) or ""
+    if r.relation in ("adds", "removes") and r.effects:
+        basis = r.effects[0].key.replace("_", " ")
+        detail = f"{r.value} workforce capacity" + (f" {basis}" if basis != "add" else "")
+    elif r.relation == "provides-via":
+        prefix = {"policy": "policy_", "edict": "edict_"}.get(r.via_kind, "")
+        via = linker.catalog.resolve_plain(prefix + r.via_id) if r.via_id else ""
+        detail = f"{via}: {r.value}" if r.value else via
+    else:
+        detail = "; ".join(_relation_effect_summaries(r, linker.catalog, linker))
+        if not detail:
+            detail = {
+                "converts": "Changes the job’s name, icon or description.",
+                "mentions": "The description mentions this job.",
+                "gates": "Affects eligibility for this job.",
+                "changes-weight": "Changes which pops take this job.",
+            }.get(r.relation, "; ".join(e.detail for e in r.evidence))
+    return {
+        "civic": r.civic_id, "job": job, "variant": variant.uid if variant else "",
+        "relation": r.relation, "condition": plain(condition), "detail": plain(detail),
+        "via": r.via_id or "", "confidence": r.confidence,
+    }
+
+
+def generate(wiki: WikiGenerator) -> dict:
+    scripts = Scripts(wiki.game_root)
+    limits = scripts.limits()
+    groups = {kind: scripts.definitions(folder, kind) for kind, folder in FOLDERS.items()}
+    triggers = scripts.definitions("scripted_triggers", "trigger")
+    extraction = ExtractionResult(
+        jobs=groups["job"], civics={k: v for k, v in groups["civic"].items() if v.kind == "civic"},
+        scripted_triggers=triggers, variants={v.uid: v for v in variants(groups["job"])},
+    )
+    catalog = load_catalog(ROOT, wiki.game_root, wiki.language)
+    icons = Icons(wiki.game_root, scripts.warnings)
+    entries = Entries(catalog, icons)
+    for group in groups.values():
+        for item in group.values():
+            entries.add(item)
+    for variant in extraction.variants.values():
+        entries.add(variant)
+
+    support = (branch for kind in ("building", "technology", "tradition", "policy", "decision", "edict")
+               for item in groups[kind].values() for branch in support_branches(item))
+    relations, warnings = infer_relationships(extraction, catalog, support, wiki.manual_path)
+    linker = EntityLinker(catalog, extraction.civics, extraction.jobs, extraction.variants.values())
+    links = []
+    for relation in relations:
+        if relation.civic_id not in extraction.civics or relation.target_id not in entries.entries:
+            warnings.append(f"Unknown relationship: {relation.civic_id} → {relation.target_id}")
+            continue
+        link = relationship(relation, extraction, linker)
+        if relation.via_kind == "policy":
+            link["via"] = f"policy_{relation.via_id}"
+        links.append(link)
+
+    categories = {k: triples(d.block) for k, d in scripts.definitions("economic_categories", "category").items()}
+    modifiers = {k: triples(d.block) for k, d in scripts.definitions("static_modifiers", "modifier").items()
+                 if k.endswith(("_add", "_mult"))}
+    warnings.extend(scripts.warnings)
+    warnings.extend(catalog.warnings)
+    if scripts.missing_hooks:
+        warnings.append(f"{len(scripts.missing_hooks)} optional compatibility scripts under inline_scripts/overwrites are absent.")
+    if icons.missing:
+        warnings.append("Missing icons: " + ", ".join(sorted(set(icons.missing))))
+    if entries.missing:
+        warnings.append("Missing names: " + ", ".join(sorted(entries.missing)))
+    return {
+        "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
+        "triggers": {k: triples(d.block) for k, d in triggers.items()}, "relations": links,
+        "categories": categories, "modifierGroups": modifiers, "warnings": sorted(set(warnings)),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--game-root", type=Path, help="Stellaris installation directory")
+    args = parser.parse_args()
+    wiki = WikiGenerator(ROOT, game_root=args.game_root)
+    if not wiki.game_root or not (wiki.game_root / "common/pop_jobs").is_dir():
+        parser.error("Set STELLARIS_GAME_ROOT or pass --game-root with your Stellaris installation directory.")
+    data = generate(wiki)
+    temporary = PLANNER / "data.js.tmp"
+    with temporary.open("w", encoding="utf-8", newline="\n") as output:
+        output.write("globalThis.DATA=")
+        json.dump(data, output, ensure_ascii=False, separators=(",", ":"))
+        output.write(";\n")
+    temporary.replace(PLANNER / "data.js")
+    print(f"Stellaris {data['version']}: {len(data['entries'])} entries, {len(data['relations'])} relationships.")
+    for warning in data["warnings"]:
+        print(warning, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
