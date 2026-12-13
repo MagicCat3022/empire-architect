@@ -1,0 +1,192 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const eq = (key, value) => [key, '=', value];
+const value = id => eq('value', id);
+const item = id => ['', '', id];
+const entry = (kind, name, ...script) => ({ kind, name, script });
+const ethic = (name, axis, cost) => entry('ethic', name, eq('category', axis), eq('cost', cost));
+const build = { ethics: [], authority: '', origin: '', civics: [], technologies: [], traditions: [], buildings: {}, jobs: {} };
+
+// Small extracts of the mod's requirements and the base game's trigger syntax.
+globalThis.DATA = {
+  limits: { ethics: 5, civics: 3 },
+  entries: {
+    ethic_gestalt_consciousness: ethic('Gestalt Consciousness', 'hive', '4'),
+    ethic_authoritarian: ethic('Authoritarian', 'col', '1'),
+    ethic_fanatic_authoritarian: ethic('Fanatic Authoritarian', 'col', '2'),
+    ethic_materialist: ethic('Materialist', 'spi', '1'),
+    auth_corporate: entry('authority', 'Corporate'),
+    auth_machine_intelligence: entry('authority', 'Machine Intelligence',
+      eq('possible', [eq('species_archetype', [value('MACHINE')])])),
+    origin_broken_shackles: entry('origin', 'Broken Shackles'),
+    origin_fallen_empire: entry('origin', 'Fallen Empire', eq('playable', [eq('always', 'no')])),
+    origin_primitive_player_early_space_age: entry('origin', 'Early Space Age',
+      eq('modifier', [eq('country_government_civic_points_add', '1')])),
+    civic_criminal_heritage: entry('civic', 'Criminal Heritage'),
+    civic_galactic_sovereign: entry('civic', 'Galactic Sovereign', eq('cost', '0'),
+      eq('potential', [eq('civics', [value('civic_galactic_sovereign')])])),
+    civic_dystopian_society: entry('civic', 'Dystopian Society', eq('possible', [eq('OR', [
+      eq('ethics', [value('ethic_fanatic_authoritarian')]),
+      eq('AND', [eq('text', 'civic_tooltip_criminal_megacorp'),
+        eq('authority', [value('auth_corporate')]), eq('civics', [value('civic_criminal_heritage')])]),
+    ])])),
+    civic_technocracy: entry('civic', 'Technocracy', eq('possible', [
+      eq('ethics', [value('ethic_materialist')]),
+      eq('civics', [eq('NOR', [value('civic_merchant_guilds'), value('civic_military_junta')])]),
+    ])),
+    civic_merchant_guilds: entry('civic', 'Merchant Guilds'),
+    civic_military_junta: entry('civic', 'Military Junta'),
+    civic_anglers: entry('civic', 'Anglers', eq('playable', [eq('has_aquatics', 'yes')]),
+      eq('potential', [eq('species_archetype', [eq('NOT', [value('MACHINE')])])]),
+      eq('possible', [eq('is_nomadic', 'no')])),
+    civic_void_reavers: entry('civic', 'Void Reavers', eq('possible', [eq('is_nomadic', 'yes')])),
+    tech_basic_science_lab_1: entry('technology', 'Basic Science Lab', eq('start_tech', 'yes'),
+      eq('prerequisites', [item('tech_primitive_quantum_electronics_theory')]),
+      eq('starting_potential', [eq('is_low_tech_start', 'no')])),
+    tech_administrative_ai: entry('technology', 'Administrative AI', eq('prerequisites', [item('tech_basic_science_lab_1')])),
+    tech_titans: entry('technology', 'Titans', eq('prerequisites', [eq('OR', [item('tech_battleships'), item('tech_stinger_growth_2')])])),
+    tech_battleships: entry('technology', 'Battleships'),
+    tech_stinger_growth_2: entry('technology', 'Stinger Growth'),
+    building_institute: entry('building', 'Research Institute', eq('planet_limit', '1')),
+    building_clone_vats: entry('building', 'Clone Vats', eq('planet_limit', [
+      eq('base', '1'), eq('modifier', [eq('owner', [eq('has_tradition', 'tr_cloning_finish')]),
+        eq('has_upgraded_capital', 'yes'), eq('add', '1')]),
+    ])),
+    tr_cloning_finish: entry('tradition', 'Cloning'),
+  },
+  triggers: {
+    has_aquatics: [item('optimize_memory'), eq('host_has_dlc', 'Aquatics Species Pack')],
+    is_low_tech_start: [eq('has_origin', 'origin_broken_shackles')],
+    is_technocracy: [eq('has_valid_civic', 'civic_technocracy')],
+    politician_is_science_director: [eq('exists', 'owner'), eq('OR', [
+      eq('owner?', [eq('is_technocracy', 'yes')]), eq('has_active_building', 'building_institute'),
+    ])],
+    enough_workers: [eq('colony?', [eq('num_assigned_jobs', [eq('job', '$JOB$'), ['value', '>=', '300']])])],
+    indirect: [eq('cycle', 'no')], cycle: [eq('indirect', 'yes')],
+  },
+};
+for (const [id, e] of Object.entries(DATA.entries)) e.id = id;
+require('./rules.js');
+
+test('Gestalt leaves one of the five ethic points free', () => {
+  const ethics = ['ethic_gestalt_consciousness', 'ethic_materialist'];
+  const atLimit = Rules.check({ ...build, ethics });
+  assert.equal(atLimit.points, 5);
+  assert.deepEqual(atLimit.errors, []);
+  const over = Rules.check({ ...build, ethics: [...ethics, 'ethic_authoritarian'] });
+  assert.match(over.errors.join(' '), /6.*5/);
+});
+
+test('two tiers of the same ethic conflict even within the budget', () => {
+  const result = Rules.check({ ...build, ethics: ['ethic_authoritarian', 'ethic_fanatic_authoritarian'] });
+  assert.match(result.errors.join(' '), /Fanatic Authoritarian.*Authoritarian.*axis/);
+});
+
+test('a civic that requires itself cannot unlock itself at creation', () => {
+  const result = Rules.check({ ...build, civics: ['civic_galactic_sovereign'] });
+  assert.match(result.errors.join(' '), /Galactic Sovereign.*unavailable at empire creation/);
+});
+
+test('a granted zero-cost civic does not consume a civic slot', () => {
+  const result = Rules.check({ ...build, civics: ['civic_galactic_sovereign', 'civic_merchant_guilds'] });
+  assert.equal(result.civicPoints, 1);
+});
+
+test('the Early Space Age origin grants a fourth civic point', () => {
+  const empire = { ...build, civics: ['civic_criminal_heritage', 'civic_void_reavers', 'civic_military_junta', 'civic_merchant_guilds'] };
+  assert.match(Rules.check(empire).errors.join(' '), /4.*3/);
+  const granted = Rules.check({ ...empire, origin: 'origin_primitive_player_early_space_age' });
+  assert.equal(granted.civicLimit, 4);
+  assert.deepEqual(granted.errors, []);
+});
+
+test('an alternative requiring two choices fails until both match', () => {
+  const empire = { ...build, authority: 'auth_corporate', civics: ['civic_dystopian_society'] };
+  assert.match(Rules.check(empire).errors.join(' '), /Fanatic Authoritarian or Criminal Heritage/);
+  assert.deepEqual(Rules.check({ ...empire, civics: [...empire.civics, 'civic_criminal_heritage'] }).errors, []);
+});
+
+test('a one-sided exclusion names only the selected conflicting civic', () => {
+  const result = Rules.check({ ...build, ethics: ['ethic_materialist'], civics: ['civic_technocracy', 'civic_merchant_guilds'] });
+  assert.deepEqual(result.errors, ['Technocracy conflicts with Merchant Guilds.']);
+});
+
+test('an unplayable origin cannot start a player empire', () => {
+  const result = Rules.check({ ...build, origin: 'origin_fallen_empire' });
+  assert.deepEqual(result.errors, ['Fallen Empire is unavailable to player empires.']);
+});
+
+test('a required founder archetype exposes a conflict even when DLC ownership is unknown', () => {
+  const empire = { ...build, civics: ['civic_anglers'] };
+  const open = Rules.check(empire);
+  assert.deepEqual(open.errors, []);
+  assert.match(open.unknown.join(' '), /Aquatics Species Pack/);
+  const machine = Rules.check({ ...empire, authority: 'auth_machine_intelligence' });
+  assert.match(machine.errors.join(' '), /Anglers.*Machine Intelligence/);
+});
+
+test('nomadic and settled requirements cannot both hold', () => {
+  const result = Rules.check({ ...build, civics: ['civic_anglers', 'civic_void_reavers'] });
+  assert.match(result.errors.join(' '), /Void Reavers.*nomadic.*Anglers.*settled/);
+});
+
+test('a starting technology satisfies dependencies without earlier research', () => {
+  const technologies = ['tech_administrative_ai'];
+  assert.deepEqual(Rules.check({ ...build, technologies }).errors, []);
+  const lowTech = Rules.check({ ...build, technologies, origin: 'origin_broken_shackles' });
+  assert.deepEqual(lowTech.errors, ['Administrative AI requires Basic Science Lab.']);
+  assert.deepEqual(Rules.check({ ...build, technologies: [...technologies, 'tech_basic_science_lab_1'] }).errors, []);
+});
+
+test('an alternative technology satisfies an OR prerequisite', () => {
+  const technologies = ['tech_titans'];
+  const missing = Rules.check({ ...build, technologies });
+  assert.deepEqual(missing.errors, ['Titans requires Battleships or Stinger Growth.']);
+  assert.deepEqual(Rules.check({ ...build, technologies: [...technologies, 'tech_battleships'] }).errors, []);
+});
+
+test('a planet limit allows the first copy but rejects the second', () => {
+  assert.deepEqual(Rules.check({ ...build, buildings: { building_institute: 1 } }).errors, []);
+  assert.match(Rules.check({ ...build, buildings: { building_institute: 2 } }).errors.join(' '), /Research Institute.*1/);
+});
+
+test('a conditional limit distinguishes a possible extra building from a definite excess', () => {
+  const colony = { ...build, traditions: ['tr_cloning_finish'] };
+  const possible = Rules.check({ ...colony, buildings: { building_clone_vats: 2 } });
+  assert.deepEqual(possible.errors, []);
+  assert.match(possible.unknown.join(' '), /Clone Vats/);
+  const over = Rules.check({ ...colony, buildings: { building_clone_vats: 3 } });
+  assert.match(over.errors.join(' '), /Clone Vats.*2/);
+});
+
+test('scripted job switches can come from the owner or the colony', () => {
+  const rule = [eq('politician_is_science_director', 'no')];
+  assert.equal(Rules.test(rule, build), true);
+  assert.equal(Rules.test(rule, { ...build, civics: ['civic_technocracy'] }), false);
+  assert.equal(Rules.test(rule, { ...build, buildings: { building_institute: 1 } }), false);
+});
+
+test('a parameterized colony trigger counts assigned pops at the threshold', () => {
+  const rule = [eq('enough_workers', [eq('JOB', 'enforcer')])];
+  assert.equal(Rules.test(rule, { ...build, jobs: { enforcer: 299 } }), false);
+  assert.equal(Rules.test(rule, { ...build, jobs: { enforcer: 300 } }), true);
+});
+
+test('unknown game state survives negation unless a known condition decides the group', () => {
+  const unavailable = eq('NOT', [eq('has_country_flag', 'cyber_individualist')]);
+  assert.equal(Rules.test([unavailable], build), null);
+  assert.equal(Rules.test([eq('OR', [unavailable, eq('always', 'yes')])], build), true);
+  assert.equal(Rules.test([unavailable, eq('always', 'no')], build), false);
+});
+
+test('an unknown if limit is decisive only when the branches disagree', () => {
+  const branch = eq('if', [eq('limit', [eq('has_dlc', 'Utopia')]), eq('always', 'no')]);
+  assert.equal(Rules.test([branch], build), null);
+  assert.equal(Rules.test([branch, eq('else', [eq('always', 'no')])], build), false);
+});
+
+test('a recursive trigger stays unresolved', () => {
+  assert.equal(Rules.test([eq('cycle', 'yes')], build), null);
+});
