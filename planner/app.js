@@ -161,6 +161,13 @@
     const items = relations.filter(r => [r.civic,r.job,r.variant,r.via].includes(id));
     return items.map(r => `<p>${[r.civic,r.job,r.variant,r.via].filter(x => x && x!==id && entries[x]).map(ref).join(' · ')}<br>${escape(r.detail || r.relation)} <small>${escape(r.confidence)}</small>${r.condition?`<br>${escape(r.condition)}`:''}</p>`).join('');
   }
+  function eligible(key, b) {
+    const e = entries[key];
+    if (e?.kind!=='job') return true;
+    const category = e.script.find(([k])=>k==='category')?.[2];
+    if (['simple_drone','complex_drone'].includes(category) && Rules.test([['is_gestalt','=','yes']],b)===false) return false;
+    return e.script.every(([k,,rule])=>k!=='possible' || Rules.test(rule,b)!==false);
+  }
   function preview(id) {
     if (!shared.has(id)) return '';
     const keys = [...shared.get(id)];
@@ -274,6 +281,11 @@
     check = Rules.check(page==='Empire'||page==='Wiki'?{...valid,technologies:[],buildings:{},traditions:[]}:valid);
     if (missing.length) check.errors.push(`Remove unavailable entries: ${missing.join(', ')}`);
     shared = matches(build.civics);
+    for (const [id, keys] of shared) {
+      const next = {...valid, civics:[...valid.civics,id]};
+      for (const key of keys) if (!eligible(key,next)) keys.delete(key);
+      if (!keys.size) shared.delete(id);
+    }
     if (page==='Planet'||page==='Compare') economy = Economy.calculate(valid);
     document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.page===page));
     sidebar();
@@ -311,7 +323,7 @@
         overlaps.get(t).push(id);
       }
     }
-    const pairs = [...overlaps].filter(([,ids])=>ids.length>1);
+    const pairs = [...overlaps].filter(([key,ids])=>ids.length>1 && eligible(key,valid));
     sheet(`<h2>Shared effects</h2><p>Two civics can affect the same job without stacking. Check the conditions and test the job on your planet.</p>` +
       (pairs.map(([key,ids])=>`<h3>${entries[key]?ref(key):name(key)}</h3><p>${ids.map(ref).join(', ')}</p>${entries[key]?.kind==='job'?button('simulate','Test on planet',key):''}`).join('') || '<p>The selected civics have no shared targets in the index.</p>') +
       button('partners',`Browse ${shared.size} other civics`,'','wide primary'));

@@ -1,7 +1,8 @@
 // A shared target is evidence for investigation, not proof that both effects fire.
-globalThis.Connections = function ({entries, relations, categories}) {
+globalThis.Connections = function ({entries, relations, categories, modifierGroups}) {
   const links = new Map(), targets = new Map(), sources = new Map();
   const modifiers = new Map(), scopeJobs = new Map(), directJobs = new Map();
+  const workforce = new Map();
   function add(map, key, value) {
     if (!map.has(key)) map.set(key, new Set());
     map.get(key).add(value);
@@ -25,6 +26,11 @@ globalThis.Connections = function ({entries, relations, categories}) {
     references(id, script);
     if (base) connect(id, base);
     if (kind !== 'job') continue;
+    const stratum = script.find(([key])=>key==='category')?.[2];
+    for (const prefix of [`pop_${id}`, `pop_cat_${stratum}`]) {
+      add(workforce,`${prefix}_bonus_workforce_mult`,id);
+      add(workforce,`${prefix}_workforce_mult`,id);
+    }
     for (const [key, , block] of script) {
       if (key !== 'resources' || !Array.isArray(block)) continue;
       let scope = block.find(([k]) => k === 'category')?.[2];
@@ -57,6 +63,12 @@ globalThis.Connections = function ({entries, relations, categories}) {
         if (Array.isArray(value) || stat.includes('attunement')) continue;
         target(id, stat);
         add(modifiers, id, {stat, value});
+        for (const [key] of modifierGroups[stat] || [[stat]]) {
+          for (const job of workforce.get(key) || []) {
+            target(id,job);
+            connect(id,job);
+          }
+        }
         if (!/_(produces|upkeep)_(mult|add)$/.test(stat)) continue;
         let scope = stat;
         while (scope.includes('_') && !scopeJobs.has(scope)) scope = scope.slice(0, scope.lastIndexOf('_'));
