@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Ethics and Civics Classic · Empire planner</title>
+  <link rel="stylesheet" href="planner.css">
+  <script defer src="data.js"></script>
+  <script defer src="rules.js"></script>
+  <script defer src="economy.js"></script>
+  <script defer src="connections.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 52 52" width="46" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="26" cy="26" r="17"/><ellipse cx="26" cy="26" rx="26" ry="8" transform="rotate(-35 26 26)"/><path fill="currentColor" stroke="none" d="M26 1l4 20 12 5-12 5-4 20-4-20-12-5 12-5z"/></svg>Ethics and Civics Classic</div>
+  <nav aria-label="Workspace">
+    <button data-page="Empire">Empire</button><button data-page="Planet">Planet</button><button data-page="Compare">Compare</button><button data-page="Wiki">Wiki</button>
+  </nav>
+  <button id="version" data-action="about">Data sources</button>
+</header>
+<main>
+  <aside id="build"></aside>
+  <section id="library">
+    <div class="row"><h1 id="heading"></h1><span id="count"></span></div>
+    <div class="row"><input type="search" id="query" aria-label="Search catalog" placeholder="Search names, effects or resources"><select id="category" aria-label="Category"></select></div>
+    <div id="filters"></div>
+    <div id="results"></div>
+  </section>
+  <article id="detail"></article>
+  <section id="compare" hidden></section>
+</main>
+<dialog><form method="dialog"><button class="close" aria-label="Close">×</button></form><div id="sheet"></div></dialog>
+<div id="notice" role="status"></div>
+<noscript>Enable JavaScript to use the planner.</noscript>
+</body>
+</html>
