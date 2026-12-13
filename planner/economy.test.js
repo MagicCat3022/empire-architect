@@ -1,0 +1,154 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+require('./rules.js');
+require('./economy.js');
+
+// Relevant excerpts from common/pop_jobs, inline_scripts/output/foundry_output,
+// economic_categories and static_modifiers/24_static_modifiers_jobs.txt.
+const eq = (key, value) => [key, '=', value];
+const block = (key, ...entries) => eq(key, entries);
+const list = (...values) => values.map(value => ['', '', value]);
+const owner = (...terms) => block('owner', ...terms);
+const civic = id => owner(eq('has_valid_civic', id));
+const adds = eq('generate_add_modifiers', list('produces', 'upkeep'));
+const mults = eq('generate_mult_modifiers', list('produces', 'upkeep'));
+const parent = id => eq('parent', id);
+const soldiers = [eq('key', 'planet_soldiers'), eq('modifier_types', list('add', 'mult')), block('trigger', eq('always', 'yes'))];
+const entries = {};
+function entry(kind, id, name, ...script) {
+  return entries[id] = { kind, id, name, script, variants: [] };
+}
+
+globalThis.DATA = {
+  entries,
+  limits: { popUnit: 100, minEconomicMult: -0.9 },
+  categories: {
+    planet_jobs: [mults, eq('generate_add_modifiers', list('produces'))],
+    planet_jobs_productive: [parent('planet_jobs'), mults],
+    planet_jobs_worker: [parent('planet_jobs_productive'), eq('generate_mult_modifiers', list('produces'))],
+    planet_miners: [parent('planet_jobs_worker'), adds, eq('generate_mult_modifiers', list('produces'))],
+    planet_gladiators: [parent('planet_jobs_worker'), adds, eq('triggered_produces_modifier', soldiers), eq('triggered_upkeep_modifier', soldiers)],
+    planet_soldiers: [parent('planet_jobs_specialist'), adds, mults],
+    planet_jobs_specialist: [parent('planet_jobs_productive'), eq('generate_mult_modifiers', list('produces'))],
+    planet_metallurgists: [parent('planet_jobs_specialist'), adds, mults],
+    planet_buildings: [parent('planet_structures'), mults],
+    planet_structures: [eq('generate_mult_modifiers', list('cost', 'upkeep'))],
+  },
+  modifierGroups: {
+    worker_and_simple_drone_cat_bonus_workforce_mult: [eq('pop_cat_worker_bonus_workforce_mult', '1'), eq('pop_cat_simple_drone_bonus_workforce_mult', '1')],
+  },
+  triggers: {
+    industrial_jobs_are_catalytic_trigger: [eq('exists', 'owner'), owner(eq('is_catalytic_empire', 'yes'))],
+    is_catalytic_empire: [block('OR', eq('has_valid_civic', 'civic_catalytic_processing'), eq('has_valid_civic', 'civic_hive_catalytic_processing'))],
+    miner_is_thermoforger_trigger: [eq('is_planet_class', 'pc_volcanic')],
+    soldier_is_mercenary: [civic('civic_private_militaries')],
+    soldier_is_templar: [civic('civic_defenders_faith')],
+  },
+};
+
+entry('job', 'miner', 'Miner', eq('category', 'worker'),
+  block('resources', eq('category', 'planet_miners'),
+    block('produces', eq('minerals', '4')),
+    block('produces', block('trigger', block('colony?', eq('miner_is_thermoforger_trigger', 'yes'))), eq('minerals', '1'), eq('alloys', '0.5'))));
+entry('civic', 'civic_mining_guilds', 'Mining Guilds', block('modifier', eq('planet_miners_minerals_produces_add', '1')));
+entry('ethic', 'ethic_industrial', 'Industrialist', block('country_modifier', eq('planet_jobs_minerals_produces_mult', '0.07')));
+entry('technology', 'tech_powered_exoskeletons', 'Powered Exoskeletons', block('modifier', eq('worker_and_simple_drone_cat_bonus_workforce_mult', '0.05')));
+entry('tradition', 'tr_domination_adopt', 'Domination', block('modifier', eq('planet_jobs_worker_produces_mult', '0.05')));
+entry('building', 'building_mineral_purification_plant', 'Mineral Purification Plant',
+  block('triggered_planet_modifier', block('potential', owner(eq('is_nomadic', 'no'))), eq('planet_miners_minerals_produces_add', '0.5')),
+  block('resources', eq('category', 'planet_buildings'), block('upkeep', eq('energy', '2'))));
+
+entry('civic', 'civic_state_monopoly', 'State Monopoly');
+entry('job', 'politician', 'Politician', eq('category', 'ruler'),
+  block('triggered_planet_modifier', block('potential', civic('civic_state_monopoly')), block('modifier', eq('planet_jobs_minerals_produces_mult', '0.035'))));
+
+entry('civic', 'civic_catalytic_processing', 'Catalytic Processing');
+entry('civic', 'civic_eco_warfare', 'Eco Warfare');
+const catalytic = eq('industrial_jobs_are_catalytic_trigger', 'yes');
+const regular = eq('industrial_jobs_are_catalytic_trigger', 'no');
+entry('job', 'foundry', 'Metallurgist', eq('category', 'specialist'),
+  block('resources', eq('category', 'planet_metallurgists'),
+    block('produces', eq('alloys', '3')),
+    block('produces', block('trigger', catalytic), eq('alloys', '0.75')),
+    block('upkeep', block('trigger', regular), eq('minerals', '6')),
+    block('upkeep', block('trigger', catalytic), eq('food', '9')),
+    block('upkeep', block('trigger', civic('civic_eco_warfare'), regular), eq('minerals', '-1'), eq('food', '1')),
+    block('upkeep', block('trigger', civic('civic_eco_warfare'), catalytic), eq('food', '1')),
+    block('produces', block('trigger', civic('civic_eco_warfare'), catalytic), eq('minerals', '0.6'))));
+
+entry('civic', 'civic_private_militaries', 'Private Militaries');
+entry('civic', 'civic_defenders_faith', 'Defenders of the Faith');
+const mercenary = eq('soldier_is_mercenary', 'yes');
+const templar = eq('soldier_is_templar', 'yes');
+const gladiator = entry('job', 'gladiator', 'Gladiator', eq('category', 'worker'),
+  block('resources', eq('category', 'planet_gladiators'),
+    block('produces', eq('trade', '0.25')),
+    block('produces', block('trigger', mercenary), eq('trade', '0.25')),
+    block('produces', block('trigger', templar), eq('unity', '0.25')),
+    block('upkeep', eq('alloys', '0.25'))));
+gladiator.variants.push(
+  entry('variant', 'gladiator--gladiator_mercenary', 'Mercenary', block('trigger', mercenary), eq('weight', '25')).id,
+  entry('variant', 'gladiator--holy_gladiator', 'Holy Gladiator', block('trigger', templar), eq('weight', '25')).id,
+  entry('variant', 'gladiator--independent_paladin', 'Independent Paladin', block('trigger', mercenary, templar), eq('weight', '50')).id,
+);
+entry('building', 'building_dread_encampment', 'Dread Encampment',
+  block('planet_modifier', eq('planet_soldiers_society_research_produces_add', '0.5'), eq('planet_soldiers_engineering_research_produces_add', '0.5'), eq('planet_soldiers_consumer_goods_upkeep_add', '0.5')),
+  block('resources', eq('category', 'planet_buildings'), block('cost', eq('minerals', '600')), block('upkeep', eq('energy', '2'))));
+entry('building', 'building_great_pyramid', 'Great Pyramid',
+  block('resources', eq('category', 'planet_buildings'), block('produces', eq('food', '2'), eq('society_research', '2'))));
+entry('ethic', 'ethic_green', 'Ecocentrist', block('country_modifier', eq('planet_structures_upkeep_mult', '-0.1')));
+entry('origin', 'origin_nomadic_purger', 'Nomadic Purger', block('modifier', eq('planet_jobs_upkeep_mult', '-0.9')));
+entry('tradition', 'tr_prosperity_interstellar_franchising', 'Interstellar Franchising', block('modifier', eq('planet_jobs_upkeep_mult', '-0.05')));
+
+function calculate(options) {
+  return Economy.calculate({ ethics: [], authority: '', origin: '', civics: [], technologies: [], traditions: [], buildings: {}, jobs: {}, months: 12, ...options });
+}
+
+test('flat mining bonuses precede additive output percentages and bonus workforce scales the result', () => {
+  const { jobs } = calculate({ jobs: { miner: 150 }, ethics: ['ethic_industrial'], civics: ['civic_mining_guilds'],
+    buildings: { building_mineral_purification_plant: 1 }, technologies: ['tech_powered_exoskeletons'], traditions: ['tr_domination_adopt'] });
+  assert.ok(Math.abs(jobs[0].net.minerals - 9.702) < 1e-9);
+  assert.match(jobs[0].notes.join(' '), /Mining Guilds/);
+});
+
+test('an unknown planet class skips volcanic mining output and explains the omission', () => {
+  const { jobs } = calculate({ jobs: { miner: 100 } });
+  assert.deepEqual(jobs[0].net, { minerals: 4 });
+  assert.match(jobs[0].notes.join(' '), /Skipped .*alloys.*thermoforger/i);
+});
+
+test('politicians boost other jobs in proportion to their workforce even when added last', () => {
+  const { net } = calculate({ jobs: { miner: 100, politician: 200 }, civics: ['civic_state_monopoly'] });
+  assert.equal(net.minerals, 4.28);
+});
+
+test('catalytic processing replaces mineral upkeep and reverses the Eco Warfare mineral effect', () => {
+  const regular = calculate({ jobs: { foundry: 100 }, civics: ['civic_eco_warfare'] });
+  const catalytic = calculate({ jobs: { foundry: 100 }, civics: ['civic_eco_warfare', 'civic_catalytic_processing'] });
+  assert.deepEqual(regular.net, { alloys: 3, food: -1, minerals: -5 });
+  assert.deepEqual(catalytic.net, { alloys: 3.75, food: -10, minerals: 0.6 });
+});
+
+test('the highest-weight gladiator name keeps both qualifying civic outputs', () => {
+  const { jobs } = calculate({ jobs: { gladiator: 100 }, civics: ['civic_private_militaries', 'civic_defenders_faith'] });
+  assert.equal(jobs[0].variant, 'gladiator--independent_paladin');
+  assert.deepEqual(jobs[0].net, { trade: 0.5, unity: 0.25, alloys: -0.25 });
+});
+
+test('the gladiator’s soldier alias grants research and charges its consumer goods upkeep', () => {
+  const { jobs } = calculate({ jobs: { gladiator: 50 }, buildings: { building_dread_encampment: 1 } });
+  assert.equal(jobs[0].net.society_research, 0.25);
+  assert.equal(jobs[0].net.consumer_goods, -0.25);
+});
+
+test('monthly building balance includes every copy and excludes construction costs', () => {
+  const { net } = calculate({ buildings: { building_great_pyramid: 2, building_dread_encampment: 1 }, ethics: ['ethic_green'] });
+  assert.deepEqual(net, { food: 4, society_research: 4, energy: -1.8 });
+});
+
+test('a second upkeep discount cannot exceed the 90% economic limit', () => {
+  const { net } = calculate({ jobs: { foundry: 100 }, origin: 'origin_nomadic_purger', traditions: ['tr_prosperity_interstellar_franchising'] });
+  assert.ok(Math.abs(net.minerals + 0.6) < 1e-9);
+});

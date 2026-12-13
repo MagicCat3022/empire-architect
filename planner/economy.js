@@ -1,0 +1,386 @@
+(() => {
+  'use strict';
+
+  const field = (script, key) => script.find(([k]) => k === key)?.[2];
+  const listHas = (list, value) => list.some(([, , item]) => item === value);
+  const label = key => key.replaceAll('_', ' ');
+  const number = raw => Array.isArray(raw) ? NaN : Number(raw);
+  const fmt = value => String(Number(value.toFixed(6)));
+  const pct = value => `${fmt(value * 100)}%`;
+  const sum = terms => terms.reduce((total, term) => total + term.value, 0);
+  const matches = (condition, build) => condition ? Rules.test(condition, build) : true;
+
+  function append(map, key, value) {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(value);
+  }
+
+  function describe(script, build, join = ' and ', depth = 2) {
+    const parts = [];
+    for (const [key, op, value] of script) {
+      const k = key.toLowerCase().replace(/\?$/, '');
+      if (k === 'exists' && ['planet', 'owner', 'colony', 'this'].includes(value)) continue;
+      if (Array.isArray(value)) {
+        if (k === 'or') {
+          const witness = value.find(item => Rules.test([item], build) === true);
+          if (witness) {
+            parts.push(describe([witness], build, join, depth));
+            continue;
+          }
+        }
+        const nested = describe(value, build, k === 'or' || k === 'nor' ? ' or ' : ' and ', depth);
+        if (['owner', 'planet', 'colony', 'and', 'or', 'hidden_trigger'].includes(k)) parts.push(nested);
+        else parts.push(`${label(k)} (${nested})`);
+      } else if (DATA.entries[value]) {
+        parts.push(DATA.entries[value].name);
+      } else if (value === 'yes' && depth && DATA.triggers[key] && Rules.test(DATA.triggers[key], build)) {
+        parts.push(describe(DATA.triggers[key], build, ' and ', depth - 1));
+      } else if (value === 'yes' || value === 'no') {
+        parts.push((value === 'no' ? 'not ' : '') + label(k.replace(/^is_|_trigger$/g, '')));
+      } else {
+        parts.push(`${label(k)} ${op} ${label(value)}`);
+      }
+    }
+    return parts.join(join) || 'colony';
+  }
+
+  function skip(source, what, why) {
+    if (!source.skips.has(why)) source.skips.set(why, new Set());
+    source.skips.get(why).add(what);
+  }
+
+  // A job swap only changes the display. Resource blocks have independent triggers.
+  function variantFor(job, build) {
+    const active = [], uncertain = [];
+    let best;
+    for (const id of job.entry.variants) {
+      const entry = DATA.entries[id];
+      const trigger = field(entry.script, 'trigger');
+      const applies = matches(trigger, build);
+      if (applies === false) continue;
+      const weight = number(field(entry.script, 'weight') ?? 0);
+      if (applies === null || !Number.isFinite(weight)) {
+        uncertain.push(entry.name);
+        continue;
+      }
+      active.push(`${entry.name} (${weight})`);
+      if (!best || weight > best.weight) best = { entry, weight, trigger };
+    }
+    if (uncertain.length) job.skips.set('unconfirmed variant conditions', new Set(uncertain));
+    if (!best) return '';
+    if (active.length > 1) {
+      job.notes.push(`Matching variants: ${active.join(', ')}. ${best.entry.name} wins by weight, then script order. All matching resource effects still apply.`);
+    } else if (best.trigger) {
+      job.notes.push(`${best.entry.name}: ${describe(best.trigger, build)}.`);
+    }
+    return best.entry.id;
+  }
+
+  const swapFields = {
+    civic: 'swap_type', origin: 'swap_type', authority: 'advanced_authority_swap',
+    technology: 'technology_swap', tradition: 'tradition_swap',
+  };
+  const modifierFields = new Set([
+    'modifier', 'country_modifier', 'planet_modifier', 'triggered_modifier',
+    'triggered_country_modifier', 'triggered_planet_modifier',
+  ]);
+  const localEffects = {
+    planet_amenities_add: 'amenities', planet_amenities_no_happiness_add: 'amenities (gestalt)',
+    planet_stability_add: 'stability', planet_crime_add: 'crime', planet_defense_armies_add: 'defense armies',
+    country_naval_cap_add: 'naval capacity', country_edict_fund_add: 'edict fund',
+    planet_housing_add: 'housing', planet_pop_assembly_add: 'pop assembly',
+  };
+  const economyKey = /^(.*)_(produces|upkeep)_(add|mult)$/;
+  const workforceKey = /^pop_(?:\w+_)?workforce_mult$/;
+  const scaleKey = /^value:scripted_modifier_mult\|MODIFIER\|(\w+)\|$/;
+  const directKey = /^(?:colony\.|planet\.|owner\.)?modifier:(\w+)$/;
+
+  function selectEffects(source, ctx) {
+    const { kind, script } = source.entry;
+    const swapKey = swapFields[kind];
+    let selected, highest = -Infinity, uncertain = false;
+    if (swapKey) {
+      for (const [key, , swap] of script) {
+        if (key !== swapKey) continue;
+        const applies = matches(field(swap, 'trigger'), ctx.build);
+        if (applies === false) continue;
+        if (applies === null) {
+          uncertain ||= swap.some(([key, , block]) => modifierFields.has(key) &&
+            block.some(([id]) => economyKey.test(id) || workforceKey.test(id)));
+          continue;
+        }
+        const weight = field(swap, 'weight');
+        const rank = number((Array.isArray(weight) ? field(weight, 'factor') : weight) ?? 1);
+        if (rank > highest) {
+          selected = swap;
+          highest = rank;
+        }
+        if (kind !== 'tradition') break;
+      }
+    }
+    if (uncertain) skip(source, 'alternate modifiers', 'unconfirmed swap conditions');
+    if (!selected || field(selected, 'inherit_effects') === 'yes') {
+      readModifiers(source, script, ctx);
+    } else {
+      if (swapKey === 'swap_type') readModifiers(source, script, ctx);
+      readModifiers(source, selected, ctx);
+    }
+  }
+
+  function readModifiers(source, script, ctx) {
+    for (const [fieldName, , block] of script) {
+      if (!modifierFields.has(fieldName)) continue;
+      const trigger = field(block, 'potential') ?? field(block, 'trigger');
+      const applies = matches(trigger, ctx.build);
+      if (applies === false) continue;
+      const mult = field(block, 'mult') ?? field(block, 'multiplier') ?? '1';
+      const effects = field(block, 'modifier') ?? block;
+      let cause;
+      for (const [key, , raw] of effects) {
+        if (localEffects[key] && !source.row) continue;
+        const group = DATA.modifierGroups[key];
+        if (!group && /^(?:organic|robotic|cyborg|psionic)_.*workforce_mult$/.test(key)) {
+          if (applies) skip(source, label(key), 'requires a species profile');
+          continue;
+        }
+        if (!group && !economyKey.test(key) && !workforceKey.test(key) && !localEffects[key] &&
+            key !== 'pop_job_amenities_mult' && key !== 'job_soldier_stability_add' && key !== 'job_researcher_naval_cap_add') continue;
+        if (applies === null) {
+          skip(source, localEffects[key] || label(key), describe(trigger, ctx.build));
+          continue;
+        }
+        if (!Number.isFinite(number(raw)) || !(Number.isFinite(number(mult)) || scaleKey.test(mult) || directKey.test(mult))) {
+          skip(source, localEffects[key] || label(key), `unresolved ${Number.isFinite(number(raw)) ? mult : raw}`);
+          continue;
+        }
+        cause ??= trigger ? `${source.name} (${describe(trigger, ctx.build)})` : source.name;
+        const add = (id, rate) => append(ctx.modifiers, id, { source, cause, rate, mult });
+        if (group) {
+          for (const [id, , factor] of group) {
+            if (Number.isFinite(number(factor))) add(id, number(raw) * number(factor));
+          }
+        } else add(key, number(raw));
+      }
+    }
+  }
+
+  function modifierTerms(keys, ctx) {
+    const terms = [];
+    for (const key of keys) {
+      for (const effect of ctx.modifiers.get(key) ?? []) {
+        const value = amount(effect, ctx);
+        if (value) terms.push({ name: effect.cause, value });
+      }
+    }
+    return terms;
+  }
+
+  function amount(effect, ctx) {
+    if (effect.value !== undefined) return effect.value;
+    const { source, rate, mult } = effect;
+    if (effect.evaluating) {
+      skip(source, 'recursive bonus', 'workforce feedback');
+      return 0;
+    }
+    effect.evaluating = true;
+    let factor = number(mult);
+    if (!Number.isFinite(factor)) {
+      const relative = scaleKey.exec(mult);
+      const key = (relative || directKey.exec(mult))[1];
+      factor = sum(modifierTerms([key], ctx));
+      if (relative) factor = Math.max(0, 1 + factor);
+    }
+    effect.value = rate * factor * (source.scale ?? workforce(source, ctx));
+    return effect.value;
+  }
+
+  function details(terms, format = fmt) {
+    return terms.map(({ name, value }, i) => `${value < 0 ? '−' : i ? '+ ' : ''}${format(Math.abs(value))} ${name}`).join(' ');
+  }
+
+  // Bonus workforce multiplies the workforce supplied by the assigned pops.
+  function workforce(job, ctx) {
+    if (job.scale !== undefined) return job.scale;
+    const { id, script } = job.entry;
+    const regular = modifierTerms(['pop_workforce_mult', `pop_${id}_workforce_mult`], ctx);
+    const bonus = modifierTerms(['pop_bonus_workforce_mult', `pop_${id}_bonus_workforce_mult`,
+      `pop_cat_${field(script, 'category')}_bonus_workforce_mult`], ctx);
+    const count = Math.max(0, job.row.pops * (1 + sum(regular)) * (1 + sum(bonus)));
+    if (regular.length) job.notes.push(`Workforce: ${details(regular, pct)}.`);
+    if (bonus.length) job.notes.push(`Bonus workforce: ${details(bonus, pct)}.`);
+    job.scale = count / DATA.limits.popUnit;
+    job.notes.push(`${fmt(count)} workforce ÷ ${DATA.limits.popUnit} = ${fmt(job.scale)}× output and upkeep.`);
+    return job.scale;
+  }
+
+  // Category and resource keys both contain underscores. Match the longest category,
+  // including keys that only exist as a triggered modifier on another category.
+  const known = new Set();
+  function categoryOf(stem) {
+    if (!known.size) {
+      for (const [id, script] of Object.entries(DATA.categories)) {
+        known.add(id);
+        for (const [key, , block] of script) {
+          if (key === 'triggered_produces_modifier' || key === 'triggered_upkeep_modifier') known.add(field(block, 'key'));
+        }
+      }
+    }
+    let id = stem;
+    while (id && !known.has(id)) id = id.slice(0, Math.max(0, id.lastIndexOf('_')));
+    return id;
+  }
+
+  function indexModifiers(ctx) {
+    for (const [key, effects] of ctx.modifiers) {
+      const match = economyKey.exec(key);
+      if (match) {
+        const [, stem, side, type] = match;
+        const category = categoryOf(stem);
+        if (!category) {
+          for (const { source } of effects) skip(source, label(key), 'unknown economic category');
+          continue;
+        }
+        const resource = stem.slice(category.length + 1);
+        for (const effect of effects) {
+          const value = amount(effect, ctx);
+          if (value) append(ctx.accounts, category, { side, type, resource, value, name: effect.cause });
+        }
+      } else if (localEffects[key]) {
+        for (const effect of effects) {
+          const value = amount(effect, ctx);
+          if (value && effect.source.row) effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${fmt(value)} ${localEffects[key]}.`);
+        }
+      }
+    }
+  }
+
+  function applicable(category, side, source, ctx) {
+    const terms = new Set();
+    function include(key, types, trigger) {
+      for (const term of ctx.accounts.get(key) ?? []) {
+        if (term.side !== side || !types.includes(term.type)) continue;
+        const applies = matches(trigger, ctx.build);
+        if (applies === null) skip(source, `${term.name} ${label(key)} bonus`, describe(trigger, ctx.build));
+        if (applies) terms.add(term);
+      }
+    }
+    // Only multipliers pass to children. A triggered alias can explicitly pass a flat bonus.
+    for (let id = category; id; ) {
+      const script = DATA.categories[id];
+      if (!script) break;
+      for (const [key, , block] of script) {
+        if (key === 'generate_mult_modifiers' && listHas(block, side)) include(id, ['mult']);
+        if (id === category && key === 'generate_add_modifiers' && listHas(block, side) &&
+            (id !== 'planet_jobs' || source.flat)) include(id, ['add']);
+        if (key === `triggered_${side}_modifier`) {
+          const types = field(block, 'modifier_types').map(([, , type]) => type);
+          include(field(block, 'key'), id === category ? types : types.filter(type => type === 'mult'), field(block, 'trigger'));
+        }
+      }
+      id = field(script, 'parent');
+    }
+    return terms;
+  }
+
+  function resourceTerms(script, side, source, ctx) {
+    const base = new Map();
+    for (const [key, , block] of script) {
+      if (key !== side) continue;
+      const trigger = field(block, 'trigger');
+      const applies = matches(trigger, ctx.build);
+      if (applies === false) continue;
+      const rawMult = field(block, 'mult') ?? field(block, 'multiplier') ?? '1';
+      const mult = number(rawMult);
+      const name = trigger ? describe(trigger, ctx.build) : 'base';
+      for (const [resource, , raw] of block) {
+        if (resource === 'trigger' || resource === 'mult' || resource === 'multiplier') continue;
+        const value = number(raw) * mult;
+        if (applies === null || !Number.isFinite(value)) {
+          const why = applies === null ? name : `unresolved ${Number.isFinite(mult) ? raw : rawMult}`;
+          skip(source, `${raw} ${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, why);
+        } else if (value) append(base, resource, { name, value });
+      }
+    }
+    return base;
+  }
+
+  function account(category, script, source, ctx) {
+    for (const side of ['produces', 'upkeep']) {
+      const base = resourceTerms(script, side, source, ctx);
+      const multipliers = [];
+      for (const term of applicable(category, side, source, ctx)) {
+        if (term.type === 'add') append(base, term.resource, term);
+        else multipliers.push(term);
+      }
+      for (const [resource, amounts] of base) {
+        const bonuses = multipliers.filter(term => !term.resource || term.resource === resource);
+        const total = sum(bonuses);
+        const capped = Math.max(DATA.limits.minEconomicMult, total);
+        const value = sum(amounts) * (1 + capped) * source.scale;
+        const net = side === 'produces' ? value : -value;
+        ctx.net[resource] = (ctx.net[resource] ?? 0) + net;
+        if (source.row) source.row.net[resource] = (source.row.net[resource] ?? 0) + net;
+        const percent = bonuses.length ? `; ${details(bonuses, pct)}${total < capped ? ` (limit ${pct(capped)})` : ''}` : '';
+        const title = `${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`;
+        source.notes.push(`${source.prefix}${title}: ${details(amounts)}${percent}. ${fmt(sum(amounts))} × ${fmt(1 + capped)} × ${fmt(source.scale)} = ${fmt(value)}/month.`);
+      }
+    }
+  }
+
+  function calculate(build) {
+    const notes = [
+      `One job runs at full output and upkeep with ${DATA.limits.popUnit} workforce. The plan assumes enough slots and treats selected civics, traditions and buildings as active.`,
+      'One colony, settled unless a choice requires a nomadic start. It has no zones, carrier flags or branch office. Trigger checks include starting technologies. Only selected technologies grant modifiers.',
+      'Totals exclude empire base income, pop living costs, automation, stability feedback, trade conversion and one-time costs. Unknown conditions and script values do not count. Species, leaders, events and policies can change the result.',
+    ];
+    const ctx = { build, net: {}, modifiers: new Map(), accounts: new Map() };
+    const jobs = [], sources = [];
+    function addSource(id, count) {
+      if (!id || !count) return;
+      const entry = DATA.entries[id];
+      if (!entry) {
+        notes.push(`Skipped missing entry: ${id}.`);
+        return;
+      }
+      const source = { entry, name: entry.name, scale: count, notes, prefix: `${entry.name}: `, skips: new Map() };
+      if (entry.kind === 'job') {
+        source.scale = undefined;
+        source.prefix = '';
+        source.notes = [];
+        const variant = variantFor(source, build);
+        source.row = { id, variant, pops: count, net: {}, notes: source.notes };
+        jobs.push(source.row);
+        if (matches(field(entry.script, 'possible'), build) === false) {
+          source.notes.push('This job fails its assignment conditions. Totals still use the entered pop count.');
+        }
+      } else if (entry.kind === 'building') {
+        const limit = number(field(entry.script, 'planet_limit'));
+        if (count > limit) notes.push(`${entry.name}: ${count} exceeds the colony limit of ${limit}. Totals include all ${count}.`);
+        if (count > 1) source.name += ` × ${count}`;
+      }
+      sources.push(source);
+      selectEffects(source, ctx);
+    }
+    for (const id of [...build.ethics, build.authority, build.origin, ...build.civics, ...build.traditions, ...build.technologies]) addSource(id, 1);
+    for (const [id, count] of Object.entries(build.buildings)) addSource(id, count);
+    for (const [id, count] of Object.entries(build.jobs)) addSource(id, count);
+    for (const source of sources) if (source.row) workforce(source, ctx);
+    indexModifiers(ctx);
+    for (const source of sources) {
+      for (const [key, , block] of source.entry.script) {
+        if (key === 'resources') account(field(block, 'category'), block, source, ctx);
+      }
+      for (const [why, what] of source.skips) source.notes.push(`${source.prefix}Skipped ${[...what].join(', ')}: ${why}.`);
+    }
+    for (const [id, terms] of ctx.accounts) {
+      if (!terms.some(term => term.type === 'add')) continue;
+      const colony = id === 'planet_jobs';
+      if (!colony && id !== 'country_base' && field(DATA.categories[id] ?? [], 'parent') !== 'country_container') continue;
+      const prefix = colony ? 'Colony adjustment (once, not per job): ' : 'Empire adjustment: ';
+      account(id, [], { scale: 1, flat: true, prefix, notes }, ctx);
+    }
+    return { net: ctx.net, jobs, notes };
+  }
+
+  globalThis.Economy = { calculate };
+})();
