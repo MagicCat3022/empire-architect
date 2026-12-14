@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "tools/wiki_generator"))
 
 from eac_wiki.clausewitz import Block, Entry, Scalar, as_number, parse_text
 from eac_wiki.generator import WikiGenerator, _game_version
-from eac_wiki.localization import LocalizationCatalog, humanize_identifier
+from eac_wiki.localization import LocOccurrence, LocalizationCatalog, humanize_identifier
 from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
 from eac_wiki.relationships import infer_relationships
 from eac_wiki.render import EntityLinker, _relation_effect_summaries, render_condition
@@ -54,13 +54,24 @@ OBJECT = re.compile(
     r":\w+(?::\w*)?|(?:concept|pop_cat|r)_\w+)\b"
 )
 LOC_VARIABLE = re.compile(r"\$(@\w+)(?:\|([^$]*))?\$")
+LOC_LINE = re.compile(r'^\s*([^\s:#][^:]*)\s*:\s*\d*\s*"(.*?)"\s*(?:#.*)?$')
+SCRIPTED_TEXT = re.compile(r"\[(?:\w+\.)*(Get\w+)\]")
+BARE_ICON = re.compile(
+    r"£(\w+)£(?=(?:§.|\s)*(?:\$(?:produced_|upkeep_|@)|Collection Efficiency|due to\b|[0-9+,:;.)]|$))"
+)
 
 
-def triples(block: Block) -> list:
-    return [
-        (e.key or "", e.operator or "", triples(e.value) if isinstance(e.value, Block) else e.value.value)
-        for e in block.entries
-    ]
+def triples(block: Block, stat_keys: set[str] | None = None) -> list:
+    result = []
+    for e in block.entries:
+        if isinstance(e.value, Block):
+            value = triples(e.value, stat_keys)
+        else:
+            value = e.value.value
+            if stat_keys is not None and e.key and value and value[0] in "0123456789.-+@":
+                stat_keys.add(e.key)
+        result.append((e.key or "", e.operator or "", value))
+    return result
 
 
 def source(entry: Entry) -> SourceRef:
@@ -220,10 +231,10 @@ class Icons:
         self.missing = []
         self.sprites = {}
         for root in (game, ROOT):
-            for path in sorted((root / "interface").rglob("*text*icons*.gfx")):
+            for path in sorted((root / "interface").rglob("*.gfx")):
                 text = path.read_text(encoding="utf-8-sig", errors="replace")
                 self.sprites.update(re.findall(
-                    r'\bname\s*=\s*"(GFX_text_\w+)"\s*texturefile\s*=\s*"([^"]+)"', text, re.I
+                    r'\bname\s*=\s*"(GFX_\w+)"\s*texturefile\s*=\s*"([^"]+)"', text, re.I
                 ))
         (PLANNER / "icons").mkdir(exist_ok=True)
         with Image.open(ROOT / "gfx/event_pictures/new_babylon.dds") as image:
@@ -267,17 +278,21 @@ class Icons:
                 return icon
         stem = key.removeprefix("concept_")
         folder = {"pop": "pop_categories", "trait": "traits", "leader": "traits",
+                  "auth": ICON_FOLDERS["authority"], "civic": ICON_FOLDERS["civic"],
                   "district": "districts", "sm": "modules"}.get(stem.partition("_")[0], "concepts")
         return (self.convert(f"gfx/interface/icons/{folder}/{key}.dds")
+                or self.convert(self.sprites.get(f"GFX_{stem}", ""))
                 or self.convert(self.sprites.get(f"GFX_text_{stem}", "")))
 
     def get(self, kind: str, key: str, block: Block, inherited: str = "") -> str:
         explicit = (block.first_scalar("icon") or "").replace("\\", "/").lstrip("/")
         folder = ICON_FOLDERS[kind]
         candidates = []
-        if explicit.endswith(".dds"):
+        if explicit in self.sprites:
+            candidates.append(self.sprites[explicit])
+        elif explicit.endswith(".dds"):
             candidates.append(explicit)
-        elif explicit and not explicit.startswith("GFX_"):
+        elif explicit:
             candidates.append(f"{folder}/{explicit}.dds")
         if kind in ("job", "variant"):
             if not explicit and inherited:
@@ -286,10 +301,15 @@ class Icons:
                 candidates.insert(0, f"jobs/job_{explicit}.dds")
             candidates.extend((f"jobs/job_{key}.dds", f"jobs/{key}.dds"))
         elif kind == "tradition":
+            if sprite := self.sprites.get(f"GFX_{key}"):
+                candidates.append(sprite)
             name = key.removeprefix("tr_")
             candidates.extend((f"traditions/{key}.dds", f"traditions/tradition_{name}.dds"))
             if name.endswith(("_adopt", "_finish")):
-                candidates.append(f"traditions/tree_icons/tradition_icon_{name.rsplit('_', 1)[0]}.dds")
+                tree = name.rsplit("_", 1)[0]
+                if sprite := self.sprites.get(f"GFX_tradition_category_icon_tradition_{tree}"):
+                    candidates.append(sprite)
+                candidates.append(f"traditions/tree_icons/tradition_icon_{tree}.dds")
         elif kind == "edict" or explicit.startswith("GFX_edict_type_"):
             candidates.append("resources/time.dds" if explicit == "GFX_edict_type_time" else "menu_icon_edicts.dds")
         elif kind == "policy":
@@ -301,13 +321,67 @@ class Icons:
             icon = self.convert(relative)
             if icon:
                 return icon
-        if not inherited:
+        if not inherited and kind != "job":
             self.missing.append(key)
         return inherited
 
 
 class PlannerCatalog(LocalizationCatalog):
+    def __init__(self, scripts: Scripts):
+        super().__init__()
+        # The offline planner has no live empire scope. Use the game's default branch.
+        self.defaults = {
+            e.value.first_scalar("name"): default
+            for doc in scripts.documents("scripted_loc") for e in doc.all("defined_text")
+            if isinstance(e.value, Block) and (default := e.value.first_scalar("default"))
+        }
+
+    def add_file(self, path: Path, source: str, layer: str) -> None:
+        # Both vanilla and mod files have translator comments after the closing quote.
+        try:
+            lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+        except OSError as exc:
+            self.warnings.append(f"Could not read localization {source}: {exc}")
+            return
+        for number, line in enumerate(lines, 1):
+            if match := LOC_LINE.match(line):
+                key = match[1].strip()
+                occurrence = LocOccurrence(key, match[2], source, number, layer)
+                self.occurrences.append(occurrence)
+                self.by_key.setdefault(key, []).append(occurrence)
+                self.values[key] = occurrence
+
+    def _render_key(self, key: str, *, link_for, stack: tuple[str, ...], fallback: str | None) -> str:
+        if key.startswith("job_pop_cat_"):
+            key = key.removeprefix("job_")
+        if key.endswith("_with_icon") and key not in self.values:
+            key = key.removesuffix("_with_icon")
+        return super()._render_key(key, link_for=link_for, stack=stack, fallback=fallback)
+
+    def scripted_text(self, match: re.Match[str]) -> str:
+        key = self.defaults.get(match[1])
+        if key not in self.values:
+            return match[0]
+        space = " " if match.start() and match.string[match.start() - 1].isalnum() else ""
+        return f"{space}${key}$"
+
+    def bare_icon(self, match: re.Match[str]) -> str:
+        # Some strings use the icon itself as the resource name.
+        key = match[1]
+        if key in ("physics", "society", "engineering"):
+            key += "_research"
+        resource = key.removeprefix("sr_").removesuffix("_research")
+        if key in self.values and (key.startswith("job_") or f"r_{resource}" in self.values):
+            return f"${key}$ "
+        return match[0]
+
     def _render_text(self, text: str, *, link_for, stack: tuple[str, ...]) -> str:
+        if "[" in text:
+            text = text.replace("[Ruler.GetTitle]", "$RULER$")
+            text = re.sub(r"\[owner\.ideology\.Get(?:Name|EthicNoun)\]", "$IDEOLOGY$", text, flags=re.I)
+            text = SCRIPTED_TEXT.sub(self.scripted_text, text)
+        if "£" in text:
+            text = BARE_ICON.sub(self.bare_icon, text)
         # The wiki strips whitespace from every fragment. A nested tooltip can
         # supply the line breaks between two paragraphs of its parent.
         if len(stack) > 1:
@@ -342,6 +416,7 @@ class Entries:
         self.entries = {}
         self.loc_ids = {}
         self.objects = set()
+        self.stat_keys = set()
 
     def variable(self, match: re.Match[str]) -> str:
         value = as_number(self.scripts.globals.get(match[1]))
@@ -369,13 +444,29 @@ class Entries:
         if "_" in text or ":" in text:
             text = OBJECT.sub(self.object_name, text)
         text = re.sub(r"(?<=[a-z]{2})\.(?=[A-Z][a-z]+\b)", ". ", text)
+        text = re.sub(r" +([.,;:)])|\( +", lambda m: m[1] or "(", text)
         return text.replace("**", "").replace("`", "").replace('\\"', '"').strip()
 
     def text(self, *keys: str) -> str:
         for key in keys:
-            if key and self.catalog.get(key):
-                return self.plain(self.catalog.resolve_plain(key))
+            if key and self.catalog.get(key) and (text := self.plain(self.catalog.resolve_plain(key))):
+                return text
         return ""
+
+    def modifier_names(self) -> dict[str, str]:
+        names = {}
+        for key in sorted(self.stat_keys):
+            upper = key.upper()
+            for loc in (f"mod_{key}", f"MOD_{upper}", f"MOD_COUNTRY_{upper}",
+                        key if key.endswith(("_mult", "_add")) else ""):
+                raw = self.catalog.get(loc)
+                if not raw or "$VALUE" in raw:
+                    continue
+                label = self.text(loc)
+                if label and not re.search(r"[\n£§$\[\]]", label):
+                    names[key] = label
+                    break
+        return names
 
     def add(self, item: Definition | JobVariant):
         kind = "variant" if isinstance(item, JobVariant) else item.kind
@@ -404,35 +495,60 @@ class Entries:
 
         loc = LOC_PREFIX.get(kind, "") + key
         self.loc_ids.setdefault(loc, identifier)
-        name = self.text(loc, f"{loc}_name", key)
+        name = self.text(display.first_scalar("name", "") if kind not in ("job", "variant") else "",
+                         loc, f"{loc}_name", key)
         if not name:
             self.missing.append(identifier)
             name = humanize_identifier(key)
-        desc = ""
-        if kind in ("job", "variant") and (custom := display.first_scalar("desc")):
+        custom = display.first_scalar("desc", "")
+        if custom and kind in ("job", "variant"):
             stem = custom.removeprefix("job_").removesuffix("_desc")
-            desc = self.text(f"job_{stem}_desc", custom if "_desc" in custom else "")
-        elif kind == "variant":
-            desc = base["desc"]
-        if kind == "tradition":
-            desc = self.text(f"{loc}_delayed")
-        desc = desc or self.text(f"{loc}_desc", f"{key}_desc")
+            custom = f"job_{stem}_desc"
         effects = [self.text(e.value.value) for e in block.entries
                    if e.key in ("description", "negative_description", "custom_tooltip_with_modifiers", "custom_tooltip")
                    and isinstance(e.value, Scalar)]
-        effects.append(self.text(f"{loc}_effect_desc", f"{loc}_effects"))
         if kind == "tradition":
+            tree = key.removeprefix("tr_").rsplit("_", 1)[0]
+            desc = self.text(f"{loc}_delayed", f"tradition_{tree}_desc" if key.endswith(("_adopt", "_finish")) else "")
             effects.append(self.text(f"{loc}_desc"))
+        else:
+            desc = self.text(custom, f"{loc}_desc", f"{key}_desc")
+            if not desc and kind == "variant":
+                desc = base["desc"]
+        effects.append(self.text(f"{loc}_effect_desc", f"{loc}_effects"))
+        if not any(effects):
+            effects.append(self.text(f"{loc}_effect"))
+        if kind == "ethic":
+            desc, _, extra_effects = desc.partition("\n\n")
+            effects.insert(0, extra_effects)
+        elif kind == "civic" and "\n\n- " in desc:
+            desc, _, bullets = desc.partition("\n\n- ")
+            heading, colon, _ = bullets.partition(":")
+            if not colon or not any(t.startswith(heading + ":") for t in effects):
+                effects.insert(0, "- " + bullets)
         if kind == "policy":
             for option in block.all("option"):
                 if isinstance(option.value, Block) and (option_key := option.value.first_scalar("name")):
                     title = self.text(option_key) or humanize_identifier(option_key)
                     effects.append(": ".join(filter(None, [title, self.text(f"{option_key}_desc")])))
+        icon = self.icons.get(kind, key, display, inherited)
+        if kind == "job" and not icon:
+            # Some specializations share the base job's art or name it in their tooltip.
+            if match := re.match(r"£job_(\w+)£", self.catalog.get(f"{loc}_effect_desc", "")):
+                icon = self.icons.convert(f"gfx/interface/icons/jobs/job_{match[1]}.dds")
+            prefix, _, suffix = key.rpartition("_")
+            for related in (prefix, suffix):
+                if not icon and (job := self.entries.get(related)) and job["kind"] == "job":
+                    icon = job["icon"]
+            if not icon:
+                self.icons.missing.append(key)
+        # A scripted tooltip can include a whole second tooltip by reference.
+        parts = dict.fromkeys(t for t in effects if t and t != name and t not in desc)
         self.entries[identifier] = {
             "id": identifier, "kind": kind, "name": name, "desc": desc,
-            "effects": "\n".join(dict.fromkeys(t for t in effects if t and t not in (name, desc))),
-            "icon": self.icons.get(kind, key, display, inherited),
-            "source": f"{item.source.path}:{item.source.line}", "script": triples(block), **extra,
+            "effects": "\n".join(t for t in parts if not any(t != other and t in other for other in parts)),
+            "icon": icon,
+            "source": f"{item.source.path}:{item.source.line}", "script": triples(block, self.stat_keys), **extra,
         }
 
     def glossary(self) -> dict:
@@ -572,7 +688,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         jobs=groups["job"], civics={k: v for k, v in groups["civic"].items() if v.kind == "civic"},
         scripted_triggers=triggers, variants={v.uid: v for v in variants(groups["job"])},
     )
-    catalog = PlannerCatalog()
+    catalog = PlannerCatalog(scripts)
     catalog.add_tree(wiki.game_root, wiki.language, "vanilla", "vanilla")
     catalog.add_mod_tree(ROOT, wiki.language)
     icons = Icons(wiki.game_root, scripts.warnings)
@@ -598,8 +714,9 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         links.append(link)
 
     categories = {k: triples(d.block) for k, d in scripts.definitions("economic_categories", "category").items()}
-    modifiers = {k: triples(d.block) for k, d in scripts.definitions("static_modifiers", "modifier").items()
+    modifiers = {k: triples(d.block, entries.stat_keys) for k, d in scripts.definitions("static_modifiers", "modifier").items()
                  if k.endswith(("_add", "_mult"))}
+    modifier_names = entries.modifier_names()
     glossary = entries.glossary()
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)
@@ -612,7 +729,8 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     return {
         "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
         "triggers": {k: triples(d.block) for k, d in triggers.items()}, "relations": links,
-        "categories": categories, "modifierGroups": modifiers, "warnings": sorted(set(warnings)),
+        "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
+        "warnings": sorted(set(warnings)),
     }, glossary
 
 
