@@ -49,9 +49,10 @@ button.term > img.resource-icon {
   max-height: min(34rem, calc(100dvh - 16px));
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--surface);
+  background: var(--void);
   color: var(--text);
   border: 1px solid var(--border-strong);
+  border-image: url('icons/tiles/tooltip.png') 10 fill / 10px;
   border-radius: 0;
   box-shadow: 0 8px 20px #0009;
   font: .95rem/1.4 var(--font-body);
