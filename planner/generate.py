@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "tools/wiki_generator"))
 
 from eac_wiki.clausewitz import Block, Entry, Scalar, as_number, parse_text
 from eac_wiki.generator import WikiGenerator, _game_version
-from eac_wiki.localization import LocalizationCatalog, humanize_identifier, load_catalog
+from eac_wiki.localization import LocalizationCatalog, humanize_identifier
 from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
 from eac_wiki.relationships import infer_relationships
 from eac_wiki.render import EntityLinker, _relation_effect_summaries, render_condition
@@ -46,6 +46,14 @@ DEFINES = {
 }
 PARAMETER = re.compile(r"\$(\w+)(?:\|([^$]*))?\$")
 EXPRESSION = re.compile(r"@\\?\[[^\]\n]*\]")
+LOC_PREFIX = {"job": "job_", "variant": "job_", "policy": "policy_", "edict": "edict_",
+              "starbase_building": "sm_", "starbase_module": "sm_"}
+OBJECT = re.compile(
+    r"\b(?:(?:ascension_perk|authority|building|civic|district|edict|ethic|job|leader_trait|modifier|policy|"
+    r"scripted_action|starbase_building|starbase_module|tech|technology|tradition|tradition_category|trait)"
+    r":\w+(?::\w*)?|(?:concept|pop_cat|r)_\w+)\b"
+)
+LOC_VARIABLE = re.compile(r"\$(@\w+)(?:\|([^$]*))?\$")
 
 
 def triples(block: Block) -> list:
@@ -201,7 +209,7 @@ ICON_FOLDERS = {
     "civic": "governments/civics", "authority": "governments/authorities",
     "origin": "origins", "ethic": "ethics", "job": "jobs", "variant": "jobs",
     "building": "buildings", "technology": "technologies", "tradition": "traditions",
-    "decision": "decisions", "policy": "", "edict": "",
+    "decision": "decisions", "policy": "", "edict": "", "resource": "resources",
 }
 
 
@@ -210,20 +218,30 @@ class Icons:
         self.game = game
         self.warnings = warnings
         self.missing = []
+        self.sprites = {}
+        for root in (game, ROOT):
+            for path in sorted((root / "interface").rglob("*text*icons*.gfx")):
+                text = path.read_text(encoding="utf-8-sig", errors="replace")
+                self.sprites.update(re.findall(
+                    r'\bname\s*=\s*"(GFX_text_\w+)"\s*texturefile\s*=\s*"([^"]+)"', text, re.I
+                ))
         (PLANNER / "icons").mkdir(exist_ok=True)
         with Image.open(ROOT / "gfx/event_pictures/new_babylon.dds") as image:
             image.convert("RGB").save(PLANNER / "icons/capital.webp", quality=92)
 
     @cache
     def convert(self, relative: str) -> str:
-        if not relative.startswith("gfx/interface/icons/") or ".." in relative.split("/"):
+        if not relative.startswith("gfx/interface/") or not relative.endswith(".dds"):
+            return ""
+        source = Path(relative.removeprefix("gfx/interface/"))
+        if source.anchor or ".." in source.parts:
             return ""
         path = ROOT / relative
         if not path.is_file():
             path = self.game / relative
             if not path.is_file():
                 return ""
-        output = Path(relative.removeprefix("gfx/interface/")).with_suffix(".png")
+        output = (source if source.parts[0] == "icons" else Path("icons") / source).with_suffix(".png")
         destination = PLANNER / output
         destination.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -237,6 +255,21 @@ class Icons:
             self.warnings.append(f"Cannot convert {relative}: {exc}")
             return ""
         return output.as_posix()
+
+    def concept(self, key: str, block: Block | None = None) -> str:
+        if block:
+            bank = block.first_block("databank")
+            sprite = block.first_scalar("icon") or block.first_scalar("texture") or ""
+            if not sprite and bank:
+                sprite = bank.first_scalar("icon", "")
+            icon = self.convert(self.sprites.get(sprite, sprite))
+            if icon:
+                return icon
+        stem = key.removeprefix("concept_")
+        folder = {"pop": "pop_categories", "trait": "traits", "leader": "traits",
+                  "district": "districts", "sm": "modules"}.get(stem.partition("_")[0], "concepts")
+        return (self.convert(f"gfx/interface/icons/{folder}/{key}.dds")
+                or self.convert(self.sprites.get(f"GFX_text_{stem}", "")))
 
     def get(self, kind: str, key: str, block: Block, inherited: str = "") -> str:
         explicit = (block.first_scalar("icon") or "").replace("\\", "/").lstrip("/")
@@ -273,23 +306,75 @@ class Icons:
         return inherited
 
 
-def plain(text: str) -> str:
-    text = re.sub(r"\[\[[^|\]]+\|([^\]]+)\]\]", r"\1", text)
-    text = re.sub(r"\['[^']+',\s*([^\]]+)\]", r"\1", text)
-    return text.replace("**", "").replace("`", "").replace('\\"', '"').strip()
+class PlannerCatalog(LocalizationCatalog):
+    def _render_text(self, text: str, *, link_for, stack: tuple[str, ...]) -> str:
+        # The wiki strips whitespace from every fragment. A nested tooltip can
+        # supply the line breaks between two paragraphs of its parent.
+        if len(stack) > 1:
+            return super()._render_text(f"\0{text}\0", link_for=link_for, stack=stack)[1:-1]
+        return super()._render_text(text, link_for=link_for, stack=stack)
+
+
+def database_label(token: str) -> str:
+    # A database concept can specify a particular swap, e.g. authority:base:swap.
+    kind, sep, value = token.partition(":")
+    if not sep:
+        return token
+    key, _, swap = value.partition(":")
+    prefix = LOC_PREFIX.get(kind, "")
+    return swap or (key if key.startswith(prefix) else prefix + key)
+
+
+def label_reference(raw: str) -> str:
+    if match := re.fullmatch(r"\$([\w.-]+)\$", raw):
+        return match[1].removesuffix("_with_icon").removesuffix("_plural")
+    if match := re.fullmatch(r"\[(\w+)\.GetName(?:Plural)?\]", raw):
+        return "job_" + match[1]
+    return ""
 
 
 class Entries:
-    def __init__(self, catalog: LocalizationCatalog, icons: Icons):
+    def __init__(self, catalog: LocalizationCatalog, icons: Icons, scripts: Scripts):
         self.catalog = catalog
         self.icons = icons
+        self.scripts = scripts
         self.missing = []
         self.entries = {}
+        self.loc_ids = {}
+        self.objects = set()
+
+    def variable(self, match: re.Match[str]) -> str:
+        value = as_number(self.scripts.globals.get(match[1]))
+        if value is None:
+            return match[0]
+        spec = match[2] or ""
+        decimals = next((c for c in spec if c.isdigit()), "0")
+        return format(value, ("+" if "=" in spec else "") + "." + decimals + ("%" if "%" in spec else "f"))
+
+    def object_name(self, match: re.Match[str]) -> str:
+        key = database_label(match[0])
+        if ":" in match[0]:
+            self.objects.add(key.removesuffix("_plural"))
+        return self.catalog.resolve_plain(key, fallback=humanize_identifier(key.removeprefix("r_")))
+
+    def plain(self, text: str) -> str:
+        if "[" in text:
+            text = re.sub(r"\[\[[^|\]]+\|([^\]]+)\]\]", r"\1", text)
+            text = re.sub(r"\[\s*'([^']+)'\s*(?:,\s*([^\]]+))?\]", lambda m: m[2] or m[1], text)
+        if "$" in text:
+            text = LOC_VARIABLE.sub(self.variable, text)
+            text = re.sub(r"\$(r_\w+)\s+\$\s*", lambda m: self.catalog.resolve_plain(m[1], fallback=""), text)
+            if match := re.fullmatch(r"(\w+)\$", text):
+                text = self.catalog.resolve_plain(match[1])
+        if "_" in text or ":" in text:
+            text = OBJECT.sub(self.object_name, text)
+        text = re.sub(r"(?<=[a-z]{2})\.(?=[A-Z][a-z]+\b)", ". ", text)
+        return text.replace("**", "").replace("`", "").replace('\\"', '"').strip()
 
     def text(self, *keys: str) -> str:
         for key in keys:
             if key and self.catalog.get(key):
-                return plain(self.catalog.resolve_plain(key))
+                return self.plain(self.catalog.resolve_plain(key))
         return ""
 
     def add(self, item: Definition | JobVariant):
@@ -317,8 +402,8 @@ class Entries:
         if identifier in self.entries:
             raise ValueError(f"Two kinds use the planner ID {identifier}")
 
-        prefix = {"job": "job_", "variant": "job_", "policy": "policy_", "edict": "edict_"}.get(kind, "")
-        loc = prefix + key
+        loc = LOC_PREFIX.get(kind, "") + key
+        self.loc_ids.setdefault(loc, identifier)
         name = self.text(loc, f"{loc}_name", key)
         if not name:
             self.missing.append(identifier)
@@ -350,6 +435,85 @@ class Entries:
             "source": f"{item.source.path}:{item.source.line}", "script": triples(block), **extra,
         }
 
+    def glossary(self) -> dict:
+        terms = {}
+        aliases = {}
+
+        def alias(identifier: str, label: str):
+            if not label or label.casefold() == (self.entries.get(identifier) or terms[identifier])["name"].casefold():
+                return
+            labels = aliases.setdefault(identifier, [])
+            if label not in labels:
+                labels.append(label)
+
+        def term(identifier: str, name: str, desc: str, icon: str):
+            if identifier in self.entries or identifier in terms:
+                raise ValueError(f"Two kinds use the planner ID {identifier}")
+            terms[identifier] = {"name": name, "desc": desc, "icon": icon, "kind": identifier.partition(":")[0]}
+
+        for loc, identifier in self.loc_ids.items():
+            plural = f"{loc}_plural"
+            owner = label_reference(self.catalog.get(plural, ""))
+            alias(self.loc_ids.get(owner, identifier), self.text(plural, f"{plural}_with_icon"))
+
+        for key, resource in self.scripts.definitions("strategic_resources", "resource").items():
+            identifier = f"resource:{key}"
+            self.loc_ids[f"concept_{key}"] = identifier
+            token = key.removeprefix("sr_").removesuffix("_research")
+            name = self.text(key, f"r_{token}") or humanize_identifier(key)
+            desc = self.text(f"concept_{key}_desc_regular", f"concept_{key}_desc", f"{key}_desc")
+            term(identifier, name, desc, self.icons.get("resource", key, resource.block))
+            alias(identifier, humanize_identifier(key))
+            alias(identifier, self.text(f"r_{token}"))
+            alias(identifier, self.text(f"i_{token}"))
+
+        concepts = self.scripts.definitions("game_concepts", "concept")
+        # Some mod tooltips define a concept entirely in localization.
+        for key in self.catalog.values:
+            if key.startswith(("concept_", "pop_cat_")) and key.endswith("_desc"):
+                self.objects.add(key[:-5])
+        for key, concept in concepts.items():
+            block = concept.block
+            labels = [v for a in block.all("alias") if isinstance(a.value, Block) for v in a.value.bare_values()]
+            self.objects.discard(key)
+            self.objects.difference_update(labels)
+            tooltip = block.first_scalar("tooltip_override", "")
+            override = database_label(tooltip)
+            ref = label_reference(self.catalog.get(key, ""))
+            # Game concepts often point to an existing job, building, civic or resource.
+            identifier = self.loc_ids.get(key) or self.loc_ids.get(override) or self.loc_ids.get(ref)
+            name = self.text(key, *labels, override)
+            if identifier:
+                alias(identifier, name)
+            else:
+                desc = self.text(tooltip if ":" not in tooltip else "", f"{key}_desc_regular",
+                                 f"{key}_desc_settled", f"{key}_desc", f"{override}_desc", f"{ref}_desc")
+                if not name or not desc:
+                    continue
+                identifier = f"concept:{key.removeprefix('concept_')}"
+                term(identifier, name, desc, self.icons.concept(key, block))
+            for label in labels:
+                alias(identifier, self.text(label))
+            alias(identifier, self.text(f"{key}_plural"))
+            alias(identifier, self.text("i_" + key.removeprefix("concept_")))
+
+        # Database links in descriptions can name objects outside the planner catalog.
+        self.objects.update(("defense_army", "PLANET_CRIME_NO_HAPPINESS", "POP_ASSEMBLY"))
+        for key in sorted(self.objects - self.loc_ids.keys()):
+            name = self.text(f"{key}_TITLE", key)
+            desc = self.text(f"{key}_desc", f"{key}_DESC")
+            if not name or not desc:
+                continue
+            stem = key.removeprefix("concept_").lower()
+            identifier = f"concept:{stem}"
+            if identifier in terms:
+                continue
+            term(identifier, name, desc, self.icons.concept(key))
+            alias(identifier, self.text(f"{key}_plural"))
+            if key == "POP_ASSEMBLY":
+                alias(identifier, humanize_identifier(stem))
+        return {"terms": terms, "aliases": aliases}
+
 
 def support_branches(item: Definition):
     # Keep each conditional modifier or policy option with its own requirements.
@@ -372,7 +536,7 @@ def support_branches(item: Definition):
         yield replace(item, block=replace(branch, entries=requirements + entries))
 
 
-def relationship(r: Relation, extraction: ExtractionResult, linker: EntityLinker) -> dict:
+def relationship(r: Relation, extraction: ExtractionResult, linker: EntityLinker, entries: Entries) -> dict:
     variant = extraction.variants.get(r.target_id) if r.target_kind == "job_variant" else None
     job = variant.base_job if variant else r.target_id
     condition = render_condition(r.condition, linker.catalog, linker) or ""
@@ -394,12 +558,12 @@ def relationship(r: Relation, extraction: ExtractionResult, linker: EntityLinker
             }.get(r.relation, "; ".join(e.detail for e in r.evidence))
     return {
         "civic": r.civic_id, "job": job, "variant": variant.uid if variant else "",
-        "relation": r.relation, "condition": plain(condition), "detail": plain(detail),
+        "relation": r.relation, "condition": entries.plain(condition), "detail": entries.plain(detail),
         "via": r.via_id or "", "confidence": r.confidence,
     }
 
 
-def generate(wiki: WikiGenerator) -> dict:
+def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     scripts = Scripts(wiki.game_root)
     limits = scripts.limits()
     groups = {kind: scripts.definitions(folder, kind) for kind, folder in FOLDERS.items()}
@@ -408,9 +572,11 @@ def generate(wiki: WikiGenerator) -> dict:
         jobs=groups["job"], civics={k: v for k, v in groups["civic"].items() if v.kind == "civic"},
         scripted_triggers=triggers, variants={v.uid: v for v in variants(groups["job"])},
     )
-    catalog = load_catalog(ROOT, wiki.game_root, wiki.language)
+    catalog = PlannerCatalog()
+    catalog.add_tree(wiki.game_root, wiki.language, "vanilla", "vanilla")
+    catalog.add_mod_tree(ROOT, wiki.language)
     icons = Icons(wiki.game_root, scripts.warnings)
-    entries = Entries(catalog, icons)
+    entries = Entries(catalog, icons, scripts)
     for group in groups.values():
         for item in group.values():
             entries.add(item)
@@ -426,7 +592,7 @@ def generate(wiki: WikiGenerator) -> dict:
         if relation.civic_id not in extraction.civics or relation.target_id not in entries.entries:
             warnings.append(f"Unknown relationship: {relation.civic_id} → {relation.target_id}")
             continue
-        link = relationship(relation, extraction, linker)
+        link = relationship(relation, extraction, linker, entries)
         if relation.via_kind == "policy":
             link["via"] = f"policy_{relation.via_id}"
         links.append(link)
@@ -434,6 +600,7 @@ def generate(wiki: WikiGenerator) -> dict:
     categories = {k: triples(d.block) for k, d in scripts.definitions("economic_categories", "category").items()}
     modifiers = {k: triples(d.block) for k, d in scripts.definitions("static_modifiers", "modifier").items()
                  if k.endswith(("_add", "_mult"))}
+    glossary = entries.glossary()
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)
     if scripts.missing_hooks:
@@ -446,7 +613,7 @@ def generate(wiki: WikiGenerator) -> dict:
         "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
         "triggers": {k: triples(d.block) for k, d in triggers.items()}, "relations": links,
         "categories": categories, "modifierGroups": modifiers, "warnings": sorted(set(warnings)),
-    }
+    }, glossary
 
 
 def main():
@@ -456,14 +623,17 @@ def main():
     wiki = WikiGenerator(ROOT, game_root=args.game_root)
     if not wiki.game_root or not (wiki.game_root / "common/pop_jobs").is_dir():
         parser.error("Set STELLARIS_GAME_ROOT or pass --game-root with your Stellaris installation directory.")
-    data = generate(wiki)
-    temporary = PLANNER / "data.js.tmp"
-    with temporary.open("w", encoding="utf-8", newline="\n") as output:
-        output.write("globalThis.DATA=")
-        json.dump(data, output, ensure_ascii=False, separators=(",", ":"))
-        output.write(";\n")
-    temporary.replace(PLANNER / "data.js")
-    print(f"Stellaris {data['version']}: {len(data['entries'])} entries, {len(data['relations'])} relationships.")
+    data, glossary = generate(wiki)
+    for variable, payload in (("GLOSSARY", glossary), ("DATA", data)):
+        destination = PLANNER / f"{variable.lower()}.js"
+        temporary = destination.with_suffix(".js.tmp")
+        with temporary.open("w", encoding="utf-8", newline="\n") as output:
+            output.write(f"globalThis.{variable}=")
+            json.dump(payload, output, ensure_ascii=False, separators=(",", ":"))
+            output.write(";\n")
+        temporary.replace(destination)
+    print(f"Stellaris {data['version']}: {len(data['entries'])} entries, "
+          f"{len(data['relations'])} relationships, {len(glossary['terms'])} glossary terms.")
     for warning in data["warnings"]:
         print(warning, file=sys.stderr)
 
