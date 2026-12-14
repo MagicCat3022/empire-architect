@@ -105,12 +105,53 @@
   const name = id => escape(entries[id]?.name || pretty(id));
   const iconImg = (id, eager=false) => entries[id]?.icon ? `<img ${eager?'':'loading="lazy" '}src="${escape(entries[id].icon)}" alt="">` : '<span class="symbol" aria-hidden="true">◇</span>';
   const socket = (id, cls='', eager=false) => `<span class="icon-socket ${cls}">${iconImg(id, eager)}</span>`;
-  const number = n => n.toLocaleString('en', {maximumFractionDigits:4, signDisplay:'exceptZero'});
-  const amount = n => `<strong class="${n < 0 ? 'bad' : 'good'}">${number(n)}</strong>`;
+  const number = new Intl.NumberFormat('en', {maximumFractionDigits:4, signDisplay:'exceptZero'}).format;
+  const lowerIsBetter = /\b(?:upkeep|costs?|fees?|usage|crime|deviancy|empire size|war exhaustion|cooldown|penalty|damage taken|border friction|devastation|negative (?:leader )?traits|negative effects|negative opinion|speed loss|trust required|purchases from|planet(?:ary)? (?:orbital )?bombardment damage|clear blocker time|mia time|windup|winddown|starting age|spends?|consumes?)\b/i;
+  const colored = (label, benefit) => `<b class="${benefit > 0 ? 'good' : benefit < 0 ? 'bad' : ''}">${label}</b>`;
+  function amount(n, inverse=false, suffix='') {
+    const text = number(n);
+    return colored(text + suffix, text === '0' ? 0 : inverse ? -n : n);
+  }
+  const percent = (rate, inverse) => amount(rate * 100, inverse, '%');
   const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
   const {rich,link} = KeywordGuide.index(entries, aliases, links, escape);
   const ref = id => entries[id] ? link(id) : rich(modifierLabel(id));
-  const list = (items,context) => items.length ? `<ul>${items.map(s => `<li>${rich(s,context)}</li>`).join('')}</ul>` : '';
+  const list = (items,context,render=rich) => items.length ? `<ul>${items.map(s => `<li>${render(s,context)}</li>`).join('')}</ul>` : '';
+  function proseChange(before, after) {
+    if (/^\s+(?:less|fewer)\b(?! likely)/i.test(after)) return -1;
+    if (/^\s+(?:more|additional)\b/i.test(after)) return 1;
+    if (/\b(?:reduc|decreas)\w*\b.*\bby\s*$/i.test(before)) return -1;
+    if (/\bincreas\w*\b.*\bby\s*$/i.test(before)) return 1;
+    if (/\b(?:produces?|provides?|gains?|consumes?|spends?|costs?|upkeep of)(?: an additional| additional| of| Influence| Unity)?\s*$/i.test(before)) return 1;
+    return 0;
+  }
+  // Read the surrounding words before turning terms into links. Counts in "per 100 Pops" are not changes.
+  function effectText(text, context, render=rich) {
+    const numbers = /(?<![\w.+−/-])([+−-]?)(\d+(?:\.\d+)?)(?:\/\d+)?(?:%|[kK])?(?![\w+−-]|\/\d)/g;
+    const calculation = /\b(output|upkeep|workforce): (?=[−\d])/i.exec(text);
+    let html = '', start = 0;
+    for (const {0:label, 1:sign, 2:value, index} of text.matchAll(numbers)) {
+      if (!+value) continue;
+      const end = index + label.length;
+      const prefix = text.slice(start,index);
+      let direction = sign === '-' || sign === '−' ? -1 : 1;
+      if (calculation) {
+        // Only the resource terms and the result have a sign, not the scale factors.
+        if (!sign && !/(?:[:;+=] |\(limit )$/.test(prefix)) continue;
+        if (calculation[1].toLowerCase() === 'upkeep') direction *= -1;
+      } else {
+        const before = prefix.split(/[,;.!?]/).at(-1);
+        const after = text.slice(end).split(/[,;.!?]|\band\b/i,1)[0];
+        if (!sign) direction = proseChange(before,after);
+        if (!direction) continue;
+        const sharedExpense = /\band\s*$/i.test(before) && /\b(?:spend|consume|cost)s? [^,;.!?]+$/i.test(text.slice(0,index));
+        if (sharedExpense || lowerIsBetter.test(before) || lowerIsBetter.test(after)) direction *= -1;
+      }
+      html += render(prefix,context) + colored(label,direction);
+      start = end;
+    }
+    return html + render(text.slice(start),context);
+  }
   function resource(key) {
     const id = `resource:${key}`;
     return entries[id] ? link(id) : rich(pretty(key));
@@ -124,7 +165,7 @@
         const item = line.startsWith('- ');
         if (item !== bullets) html += item ? '<ul class="effect-list">' : '</ul>';
         bullets = item;
-        html += item ? `<li>${rich(line.slice(2),context)}</li>` : `<p>${rich(line,context)}</p>`;
+        html += item ? `<li>${effectText(line.slice(2),context)}</li>` : `<p>${effectText(line,context)}</p>`;
       }
       return html + (bullets ? '</ul>' : '');
     }).join('');
@@ -460,28 +501,24 @@
     }
     if (jobRow.workforce && (jobRow.workforce.regular.length || jobRow.workforce.bonus.length)) {
       const wfChips = [
-        ...jobRow.workforce.regular.map(t => `<span class="source-chip ${t.value < 0 ? 'is-neg' : 'is-mult'}">${number(t.value*100)}% ${rich(t.name)}</span>`),
-        ...jobRow.workforce.bonus.map(t => `<span class="source-chip ${t.value < 0 ? 'is-neg' : 'is-civic'}">${number(t.value*100)}% bonus · ${rich(t.name)}</span>`)
+        ...jobRow.workforce.regular.map(t => `<span class="source-chip">${percent(t.value)} ${rich(t.name)}</span>`),
+        ...jobRow.workforce.bonus.map(t => `<span class="source-chip">${percent(t.value)} bonus · ${rich(t.name)}</span>`)
       ].join('');
       parts.push(`<div class="source-row" style="--res-color:var(--gold)">
-        <div class="source-row-head"><strong>Workforce Scaling</strong><strong class="warn">${number(jobRow.workforce.count)} workforce (${Number(jobRow.workforce.scale.toFixed(2))}×)</strong></div>
+        <div class="source-row-head"><strong>Workforce Scaling</strong><span>${amount(jobRow.workforce.count)} workforce (${Number(jobRow.workforce.scale.toFixed(2))}×)</span></div>
         <div class="source-chips">${wfChips}</div>
       </div>`);
     }
     if (jobRow.breakdown && jobRow.breakdown.length) {
       parts.push(`<div class="source-breakdown">${jobRow.breakdown.map(row => {
         const isUpkeep = row.side === 'upkeep';
-        const signVal = isUpkeep ? -row.value : row.value;
-        const flatChips = row.amounts.map(a => {
-          const isBase = a.name === 'base';
-          return `<span class="source-chip ${isBase ? '' : 'is-civic'}">${number(isUpkeep ? -a.value : a.value)} ${rich(a.name)}</span>`;
-        });
-        const multChips = row.bonuses.map(b => `<span class="source-chip ${b.value < 0 ? 'is-neg' : 'is-mult'}">${number(b.value * 100)}% ${rich(b.name)}</span>`);
-        const capNote = row.totalMult < row.cappedMult ? `<span class="source-chip is-neg">capped at ${number(row.cappedMult * 100)}%</span>` : '';
+        const flatChips = row.amounts.map(a => `<span class="source-chip">${amount(isUpkeep ? -a.value : a.value)} ${rich(a.name)}</span>`);
+        const multChips = row.bonuses.map(b => `<span class="source-chip">${percent(b.value,isUpkeep)} ${rich(b.name)}</span>`);
+        const capNote = row.totalMult < row.cappedMult ? `<span class="source-chip">capped at ${percent(row.cappedMult,isUpkeep)}</span>` : '';
         return `<div class="source-row" style="--res-color:${resColor(row.resource)}">
           <div class="source-row-head">
             <span><strong>${resource(row.resource)}</strong> <small>${isUpkeep ? 'upkeep' : 'output'}</small></span>
-            <span>${amount(signVal)}/mo <small>(${number(signVal * months)} in ${months} mo)</small></span>
+            <span>${amount(row.net)}/mo <small>(${amount(row.net * months)} in ${months} mo)</small></span>
           </div>
           <div class="source-chips">${flatChips.join('')}${multChips.join('')}${capNote}</div>
         </div>`;
@@ -490,7 +527,7 @@
     if (jobRow.local && jobRow.local.length) {
       parts.push(`<div class="source-row" style="--res-color:var(--teal)">
         <div class="source-row-head"><strong>Planetary &amp; Empire Effects</strong></div>
-        <div class="source-chips">${jobRow.local.map(l => `<span class="source-chip ${l.value < 0 ? 'is-neg' : 'is-civic'}">${number(l.value)} ${rich(l.effect)} · ${rich(l.cause,jobRow.id)}</span>`).join('')}</div>
+        <div class="source-chips">${jobRow.local.map(l => `<span class="source-chip">${amount(l.value,lowerIsBetter.test(l.effect))} ${rich(l.effect)} · ${rich(l.cause,jobRow.id)}</span>`).join('')}</div>
       </div>`);
     }
     return parts.join('');
@@ -571,7 +608,7 @@
       </div>
       ${button('simulate', 'Open in Planet Simulator', jobRow.id, 'wide primary')}
       ${drawer('All Civic Interactions for This Job', evidence(jobRow.id))}
-      ${drawer('Calculation Notes', list(jobRow.notes))}`;
+      ${drawer('Calculation Notes', list(jobRow.notes,undefined,effectText))}`;
   }
 
   function results() {
@@ -605,7 +642,7 @@
       const note = jobNote || (page==='Wiki' && !kind ? labels[e.kind] : '');
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
       return `<div class="entry ${hasDetail && e.id===focus?'current':''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
-        ${button('focus', `${socket(e.id, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(e.id)}</b>${note ? `<small>${escape(note)}</small>` : ''}</span>`, e.id, 'item')}
+        ${button('focus', `${socket(e.id, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(e.id)}</b>${note ? `<small>${effectText(note,e.id,escape)}</small>` : ''}</span>`, e.id, 'item')}
         ${fields[e.kind] ? button('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${e.name}`) : ''}
       </div>`;
     }).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide') : rows.length ? '' : '<p class="empty-state">No matches</p>');
@@ -623,17 +660,17 @@
       .replace(/^empire_size_/, 'empire_size_from_').replace(/_produces$/, '_output'));
   }
 
-  function statAmount(stat, value) {
+  function statAmount(stat, value, key) {
     if (!Number.isFinite(+value)) return escape(value);
-    const mult = stat.endsWith('_mult');
-    const n = +value * (mult ? 100 : 1);
-    return `<b class="${n < 0 ? 'bad' : 'good'}">${number(n)}${mult?'%':''}</b>`;
+    const inverse = key === 'upkeep' || key === 'cost' ||
+      (!/_(?:workforce|produces)_(?:add|mult)$/.test(stat) && lowerIsBetter.test(stat.replaceAll('_',' ')));
+    return stat.endsWith('_mult') ? percent(+value,inverse) : amount(+value,inverse);
   }
 
   function effects(e) {
     const attunement = [];
     const rows = e.script.flatMap(([key,,block]) => {
-      if (!['modifier','planet_modifier','country_modifier','produces','upkeep'].includes(key) || !Array.isArray(block)) return [];
+      if (!['modifier','planet_modifier','country_modifier','produces','upkeep','cost'].includes(key) || !Array.isArray(block)) return [];
       return block.flatMap(([stat,,v]) => {
         if (Array.isArray(v) || !Number.isFinite(+v)) return [];
         if (stat.includes('attunement')) {
@@ -641,8 +678,9 @@
           attunement.push(`<div class="stat-row"><span>${rich(pretty(entity),e.id)}</span>${statAmount(stat,v)}</div>`);
           return [];
         }
-        const label = key==='produces' || key==='upkeep' ? resource(stat) : rich(modifierLabel(stat),e.id);
-        return [`<div class="stat-row"><span>${label}${key==='upkeep' ? ' upkeep' : ''}</span>${statAmount(stat,v)}</div>`];
+        const label = key === 'produces' ? resource(stat) : key === 'upkeep' || key === 'cost'
+          ? `${resource(stat)} ${key}` : rich(modifierLabel(stat),e.id);
+        return [`<div class="stat-row"><span>${label}</span>${statAmount(stat,v,key)}</div>`];
       });
     });
     const stats = rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
@@ -651,7 +689,7 @@
 
   function evidence(id) {
     const items = relations.filter(r => [r.civic, r.job, r.variant, r.via].includes(id));
-    return items.map(r => `<p>${[r.civic, r.job, r.variant, r.via].filter(x => x && x !== id && entries[x]).map(ref).join(' · ')}<br>${rich(r.detail || r.relation,id)} <small>${escape(r.confidence)}</small>${r.condition ? `<br>${rich(r.condition,id)}` : ''}</p>`).join('');
+    return items.map(r => `<p>${[r.civic, r.job, r.variant, r.via].filter(x => x && x !== id && entries[x]).map(ref).join(' · ')}<br>${effectText(r.detail || r.relation,id)} <small>${escape(r.confidence)}</small>${r.condition ? `<br>${rich(r.condition,id)}` : ''}</p>`).join('');
   }
 
   function eligible(key, b) {
@@ -833,9 +871,9 @@
       ${drawer('Monthly change by civic', contributions())}
       ${economy.jobs.map(j => drawer(
         `${ref(j.id)}${j.variant ? ` → ${ref(j.variant)}` : ''} · ${j.pops} pops`,
-        renderSourceBreakdown(j, build.months) + drawer('Calculation notes', list(j.notes))
+        renderSourceBreakdown(j, build.months) + drawer('Calculation notes', list(j.notes,undefined,effectText))
       )).join('')}
-      ${drawer('Calculation Notes', list(economy.notes), false)}`;
+      ${drawer('Calculation Notes', list(economy.notes,undefined,effectText), false)}`;
   }
 
   function compare() {
