@@ -239,9 +239,12 @@ class Icons:
         (PLANNER / "icons").mkdir(exist_ok=True)
         with Image.open(ROOT / "gfx/event_pictures/new_babylon.dds") as image:
             image.convert("RGB").save(PLANNER / "icons/capital.webp", quality=92)
+        for tile in ("tooltip", "subwindow_tile_plain_solid", "tile_header_bg", "black_bg_green_frame_tile", "tiling_selection"):
+            self.convert(f"gfx/interface/tiles/{tile}.dds")
+        self.convert("gfx/interface/buttons/tiling_button_standard.dds", frames=("normal", "hover", "pressed"))
 
     @cache
-    def convert(self, relative: str) -> str:
+    def convert(self, relative: str, frames: tuple[str, ...] = ()) -> str:
         if not relative.startswith("gfx/interface/") or not relative.endswith(".dds"):
             return ""
         source = Path(relative.removeprefix("gfx/interface/"))
@@ -261,7 +264,14 @@ class Icons:
             except NotImplementedError:
                 image = WikiGenerator._decode_uncompressed_dx10_dds(path, Image)
             with image:
-                image.save(destination)
+                if frames:
+                    width = image.width // len(frames)
+                    for i, state in enumerate(frames):
+                        frame = image.crop((i * width, 0, (i + 1) * width, image.height))
+                        frame.save(destination.with_stem(f"{destination.stem}_{state}"))
+                    output = output.with_stem(f"{output.stem}_{frames[0]}")
+                else:
+                    image.save(destination)
         except (OSError, ValueError, NotImplementedError) as exc:
             self.warnings.append(f"Cannot convert {relative}: {exc}")
             return ""
