@@ -9,57 +9,97 @@
   stroke-linejoin: round;
 }
 button.term {
+  all: unset;
   display: inline;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--ice);
-  text-align: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: none;
-  text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent);
-  text-underline-offset: .21em;
+  max-width: 100%;
   vertical-align: baseline;
-  min-height: 0;
   white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: var(--ice);
+  text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent);
+  text-underline-offset: .2em;
 }
-button.term-job, button.term-variant {color: var(--gold-bright)}
-button.term-resource {color: var(--teal)}
-button.term:hover, button.term:focus-visible, button.term[aria-describedby] {
-  color: white;
-  background: #9fd7fa1c;
+button.term-job, button.term-variant { color: var(--gold-bright); }
+button.term-resource { color: var(--teal); }
+button.term:is(:hover, :focus-visible, [aria-describedby]) {
+  color: var(--text);
+  background: #88e4c119;
   text-decoration-style: solid;
 }
-#game-tip {
+button.term:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+button.term > img.resource-icon {
+  display: inline-block;
+  width: 1.18em;
+  height: 1.18em;
+  margin-right: .25em;
+  vertical-align: -.19em;
+  object-fit: contain;
+}
+.effect-list { padding-inline-start: 1.15rem; }
+.effect-list li::marker { color: var(--gold); }
+
+.game-tip {
   position: fixed;
   inset: auto;
   margin: 0;
-  padding: 1rem 1.15rem;
-  width: min(365px, calc(100vw - 18px));
-  max-height: min(520px, 75dvh);
+  padding: .8rem .95rem .9rem;
+  width: min(24rem, calc(100dvw - 16px));
+  max-height: min(34rem, calc(100dvh - 16px));
   overflow: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border-strong);
-  border-top: 2px solid var(--gold);
-  box-shadow: 0 12px 32px #0009;
-  font: 15px/1.45 var(--font-body);
+  border-radius: 0;
+  box-shadow: 0 8px 20px #0009;
+  font: .95rem/1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-#game-tip .tip-title {display:flex; gap:.75rem; align-items:center}
-#game-tip img {width:38px; height:38px; object-fit:contain}
-#game-tip .tip-title b {font: 1.32rem/1.18 var(--font-display); color:var(--gold-bright)}
-#game-tip small {display:block; font-size:.84rem; color:var(--muted)}
-#game-tip p {font-size:inherit; margin:.65rem 0 0; white-space:pre-line; color:var(--text-soft)}
-#game-tip .tip-stats {border-top:1px solid var(--border); margin-top:.8rem; padding-top:.65rem; color:var(--teal)}
-#game-tip .tip-hint {margin-top:.75rem; color:var(--ice)}
-#game-tip .bad {color:var(--danger)}
-#game-tip .tip-facts {display:flex; gap:.25em .9em; flex-wrap:wrap; margin-top:.5rem}
-#game-tip .stat-grid {margin-top:.65rem}
-.effect-list {padding-inline-start:1.15rem; line-height:1.55}
-.effect-list li::marker {color:var(--gold)}
-.effect-list li + li {margin-top:.5rem}
-.resource-icon {width:1.12em;height:1.12em;vertical-align:-.15em;margin-right:.32em;object-fit:contain}
+.game-tip::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--ice);
+  transform-origin: left;
+}
+.game-tip:not(.is-locked)::before { animation: tip-lock var(--lock-delay) linear both; }
+@keyframes tip-lock { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .game-tip:not(.is-locked)::before { animation: none; visibility: hidden; }
+}
+.game-tip .tip-title { display: flex; gap: .6rem; align-items: center; }
+.game-tip .tip-title > img { width: 2.25rem; height: 2.25rem; flex: none; object-fit: contain; }
+.game-tip .tip-title b { color: var(--gold-bright); font: 600 1.12rem/1.2 var(--font-body); }
+.game-tip .tip-lock {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  margin-left: auto;
+  align-self: flex-start;
+  stroke: var(--muted);
+  stroke-width: 2;
+  fill: none;
+}
+.game-tip:not(.is-locked) .bolt { display: none; }
+.game-tip.is-locked .tip-lock { stroke: var(--ice); }
+.game-tip small { display: block; font-size: .85rem; color: var(--muted); }
+.game-tip :is(p, .flavor-quote, .effect-list) {
+  margin: .55rem 0 0;
+  color: var(--text-soft);
+  font: inherit;
+}
+.game-tip :is(p, .flavor-quote) { white-space: pre-line; }
+.game-tip .tip-stats {
+  margin-top: .65rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--border);
+  color: var(--ice);
+}
+.game-tip .tip-facts { display: flex; flex-wrap: wrap; gap: .2em .85em; margin-top: .35rem; }
+.game-tip .stat-grid { margin-top: .5rem; }
+.game-tip .stat-row { gap: .45rem; padding-block: .15rem; }
+.game-tip .bad { color: var(--danger); }

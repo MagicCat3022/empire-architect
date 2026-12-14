@@ -28,7 +28,8 @@
     function link(id, label) {
       const e = entries[id];
       if (!e) return escape(label);
-      return `<button type="button" class="term term-${e.kind}" data-action="inspect" data-value="${escape(id)}" aria-haspopup="dialog">${escape(label || e.name)}</button>`;
+      const icon = e.icon ? `<img class="resource-icon" alt="" src="${escape(e.icon)}">` : '';
+      return `<button type="button" class="term term-${e.kind}" data-action="inspect" data-value="${escape(id)}" aria-haspopup="dialog">${icon}${escape(label || e.name)}</button>`;
     }
     function rich(text, context) {
       if (!text) return '';
@@ -65,91 +66,180 @@
   }
 
   function install(preview) {
-    const tip = document.createElement('aside');
-    tip.id = 'game-tip';
-    tip.popover = 'manual';
-    tip.setAttribute('role','tooltip');
     const selector = '[data-action="inspect"], [data-action="focus"], .ethic-node, .authority-tile, [data-job-focus]';
-    let anchor, timer;
-    function hide() {
+    const lockDelay = 600, crossingDelay = 320;
+    const stack = [];
+    let pending, timer;
+
+    function cancel() {
       clearTimeout(timer);
-      if (!anchor) return;
-      anchor.removeAttribute('aria-describedby');
-      anchor = null;
-      if (tip.matches(':popover-open')) tip.hidePopover();
+      pending = null;
     }
-    function show(el) {
-      if (!el.isConnected || !el.getClientRects().length) return hide();
-      const html = preview(el.dataset.value || el.dataset.jobFocus, el);
-      if (!html) return hide();
-      const host = el.closest('dialog') || document.body;
-      if (tip.parentElement !== host) host.append(tip);
+    function closeFrom(depth) {
+      cancel();
+      while (stack.length > depth) {
+        const layer = stack.pop();
+        clearTimeout(layer.lockTimer);
+        layer.anchor.removeAttribute('aria-describedby');
+        layer.tip.remove();
+      }
+    }
+    function hide() { closeFrom(0); }
+    function lock(layer) {
+      if (layer.locked) return;
+      clearTimeout(layer.lockTimer);
+      layer.locked = true;
+      layer.tip.classList.add('is-locked');
+      layer.tip.querySelector('.tip-lock title').textContent = 'Locked';
+    }
+
+    function place(layer, parent) {
+      const {anchor, tip} = layer;
+      tip.style.maxHeight = '';
+      const r = anchor.getBoundingClientRect();
+      const gap = 8;
+      // Reserve room for a job and its resources beside a catalog preview.
+      if (!parent && anchor.matches('.item')) {
+        const available = Math.max(r.left, innerWidth - r.right);
+        tip.style.maxWidth = `${Math.max(300, (available - 4*gap) / 3)}px`;
+      }
+      const {width, height} = tip.getBoundingClientRect();
+      const maxX = innerWidth - width - gap;
+      function beside(box) {
+        const left = box.left - width - gap, right = box.right + gap;
+        const preferRight = parent?.right ?? (box.left + box.right < innerWidth);
+        if (right <= maxX && (preferRight || left < gap)) return right;
+        if (left >= gap) return left;
+      }
+      // Keep the parent readable, then protect just the link on narrow screens.
+      let x = parent && beside(parent.tip.getBoundingClientRect());
+      x ??= beside(r);
+      let y = r.top - gap, h = height;
+      layer.right = x == null ? undefined : x >= r.right;
+      if (x == null) {
+        x = (r.left + r.right - width) / 2;
+        const above = r.top - 2*gap, below = innerHeight - r.bottom - 2*gap;
+        const down = below >= height || below >= above;
+        h = Math.min(height, Math.max(100, down ? below : above));
+        if (h < height) tip.style.maxHeight = `${h}px`;
+        y = down ? r.bottom + gap : r.top - h - gap;
+      }
+      tip.style.left = `${Math.max(gap, Math.min(x, maxX))}px`;
+      tip.style.top = `${Math.max(gap, Math.min(y, innerHeight - h - gap))}px`;
+    }
+    function show(depth, anchor, locked) {
+      closeFrom(depth);
+      if (!anchor?.isConnected || !anchor.getClientRects().length) return;
+      const html = preview(anchor.dataset.value || anchor.dataset.jobFocus, anchor);
+      if (!html) return;
+      const tip = document.createElement('aside');
+      tip.id = depth ? `game-tip-${depth}` : 'game-tip';
+      tip.className = 'game-tip';
+      if (depth) tip.style.maxWidth = stack[depth-1].tip.style.maxWidth;
+      tip.popover = 'manual';
+      tip.tabIndex = -1;
+      tip.style.setProperty('--lock-delay', `${lockDelay}ms`);
       tip.innerHTML = html;
+      const title = tip.querySelector('.tip-title');
+      title.id = `${tip.id}-title`;
+      title.insertAdjacentHTML('beforeend', `<svg class="tip-lock" viewBox="0 0 24 24" aria-hidden="true">
+        <title>Press Shift to lock</title>
+        <rect x="4" y="11" width="16" height="11" rx="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0"/><path class="bolt" d="M17 7v4"/>
+      </svg>`);
+      tip.setAttribute('role', tip.querySelector(selector) ? 'dialog' : 'tooltip');
+      tip.setAttribute('aria-labelledby', title.id);
+      (anchor.closest('dialog') || document.body).append(tip);
+      const layer = {anchor, tip};
+      stack.push(layer);
+      tip.addEventListener('toggle', event => {
+        if (event.target.matches('details') && tip.isConnected) place(layer, stack[depth-1]);
+      }, true);
+      anchor.setAttribute('aria-describedby', tip.id);
       tip.showPopover();
-      el.setAttribute('aria-describedby',tip.id);
-      place(el);
+      place(layer, stack[depth-1]);
+      if (locked) lock(layer);
+      else layer.lockTimer = setTimeout(() => lock(layer), lockDelay);
     }
-    function place(el) {
-      const r = el.getBoundingClientRect();
-      const {width,height} = tip.getBoundingClientRect();
-      const gap = 9, maxX = innerWidth - width - gap, maxY = innerHeight - height - gap;
-      let x = r.right + gap, y = r.top - 12;
-      if (x > maxX || (r.left > innerWidth/2 && r.left > width + 2*gap)) {
-        if (r.left > width + 2*gap) x = r.left - width - gap;
-        else {
-          x = (r.left+r.right-width)/2;
-          y = r.bottom+gap <= maxY ? r.bottom+gap : r.top-height-gap;
-        }
-      }
-      tip.style.left = `${Math.max(gap, Math.min(x,maxX))}px`;
-      tip.style.top = `${Math.max(gap, Math.min(y,maxY))}px`;
-    }
+
+    function settle() { show(pending.depth, pending.anchor, pending.locked); }
     function enter(event) {
-      if (event.pointerType === 'touch' || tip.contains(event.target)) return;
-      const el = event.target.closest(selector);
-      if (!el || (el.hasAttribute('data-job-focus') && event.target.closest('button'))) return;
-      if (el === anchor) {
-        if (tip.matches(':popover-open')) clearTimeout(timer);
-        return;
+      if (event.pointerType === 'touch') return;
+      const target = event.target, keyboard = event.type === 'focusin';
+      if (keyboard && !target.matches(':focus-visible')) return;
+      const owner = target.closest('.game-tip');
+      let depth = owner ? stack.findIndex(layer => layer.tip === owner) + 1 : 0;
+      if (depth) lock(stack[depth-1]);
+      let anchor = target.closest(selector);
+      if (anchor?.hasAttribute('data-job-focus') && target.closest('button')) anchor = null;
+      if (anchor && stack[depth]?.anchor === anchor) {
+        if (keyboard || event.shiftKey) lock(stack[depth]);
+        depth++;
+        anchor = null;
       }
-      hide();
-      anchor = el;
-      timer = setTimeout(()=>show(el),event.type==='focusin' ? 0 : 200);
-    }
-    function leave(event) {
-      if (!anchor || !anchor.contains(event.target) || anchor.contains(event.relatedTarget)) return;
-      if (event.type==='pointerout' && anchor.matches(':focus-visible')) return;
-      if (tip.matches(':popover-open') && event.type==='pointerout') timer = setTimeout(hide,200);
-      else hide();
+      if (!keyboard && pending?.depth === depth && pending.anchor === anchor) return;
+      cancel();
+      if (!anchor && depth === stack.length) return;
+      const crossing = stack[depth]?.locked;
+      if (keyboard || (event.shiftKey && anchor && !crossing)) return show(depth, anchor, true);
+      pending = {depth, anchor, locked:event.shiftKey};
+      if (crossing) pending.destination = stack.at(-1).tip.getBoundingClientRect();
+      timer = setTimeout(settle, crossing ? crossingDelay : anchor ? 160 : 100);
     }
     document.addEventListener('pointerover', enter);
-    document.addEventListener('pointerout', leave);
-    tip.addEventListener('pointerenter',()=>clearTimeout(timer));
-    tip.addEventListener('pointerleave',hide);
-    document.addEventListener('focusin', event => { if (event.target.matches(':focus-visible')) enter(event); });
-    document.addEventListener('focusout',leave);
-    document.addEventListener('keydown',event=>{
-      if (event.key==='Escape' && tip.matches(':popover-open')) {
+    document.addEventListener('pointermove', event => {
+      const box = pending?.destination;
+      if (!box || event.pointerType === 'touch') return;
+      // Give the pointer time to cross other links on the way to a locked child.
+      const {clientX:x, clientY:y} = event;
+      const distance = Math.max(0, box.left-x, x-box.right) + Math.max(0, box.top-y, y-box.bottom);
+      if (distance < pending.distance) {
+        clearTimeout(timer);
+        timer = setTimeout(settle, crossingDelay);
+      }
+      pending.distance = distance;
+    });
+    document.documentElement.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'touch') hide();
+    });
+    document.addEventListener('focusin', enter);
+    document.addEventListener('keydown', event => {
+      const top = stack.at(-1);
+      if (event.key === 'Shift') {
+        if (pending?.anchor) show(pending.depth, pending.anchor, true);
+        else if (top) lock(top);
+      } else if (event.key === 'ArrowRight' && top && event.target === top.anchor) {
         event.preventDefault();
-        hide();
+        lock(top);
+        (top.tip.querySelector(selector) || top.tip).focus();
+      } else if (event.key === 'Escape' && (top || pending)) {
+        event.preventDefault();
+        if (top?.tip.contains(document.activeElement)) top.anchor.focus({preventScroll:true});
+        closeFrom(Math.max(0, stack.length - 1));
       }
     });
-    document.addEventListener('click',hide,true);
-    document.addEventListener('scroll',event=>{
-      if (!anchor || event.target===tip) return;
-      // Tab can scroll a newly focused term into view after focusin fires.
-      if (anchor.matches(':focus-visible')) {
-        const box = anchor.getBoundingClientRect();
-        const view = anchor.closest('.panel,.modal-body')?.getBoundingClientRect();
+    // The document's click handler opens the full entry from the original button.
+    window.addEventListener('click', event => {
+      if (!event.target.closest('.game-tip') || event.target.closest(selector)) hide();
+    });
+    document.addEventListener('scroll', event => {
+      const depth = stack.findIndex(layer => layer.tip === event.target) + 1;
+      if (pending && pending.depth >= depth) cancel();
+      const layer = stack[depth];
+      if (!layer) return;
+      // Tab can scroll the focused link into view after focusin.
+      if (layer.anchor.matches(':focus-visible')) {
+        const box = layer.anchor.getBoundingClientRect();
+        const view = event.target === document ? null : event.target.getBoundingClientRect();
         if (box.bottom > (view?.top ?? 0) && box.top < (view?.bottom ?? innerHeight)) {
-          if (tip.matches(':popover-open')) place(anchor);
+          place(layer, stack[depth-1]);
           return;
         }
       }
-      hide();
-    },true);
-    window.addEventListener('resize',hide);
-    window.addEventListener('blur',hide);
+      closeFrom(depth);
+    }, true);
+    window.addEventListener('resize', hide);
+    window.addEventListener('blur', hide);
   }
   globalThis.KeywordGuide = {index, install};
 })();
