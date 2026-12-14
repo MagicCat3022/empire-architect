@@ -44,16 +44,38 @@
     return parts.join(join) || 'colony';
   }
 
+  // A swap_type can name a job that exists only as a stub (Angler, Pearl Diver). The stub has
+  // no resources; the game runs the swapped base job, so the stub resolves to base job + variant.
+  const aliasCache = new WeakMap();
+  function aliases(entries = DATA.entries) {
+    let found = aliasCache.get(entries);
+    if (found) return found;
+    found = new Map();
+    for (const entry of Object.values(entries)) {
+      if (entry.kind !== 'variant' || !entry.base) continue;
+      const stub = entries[field(entry.script, 'name')];
+      if (!stub || stub.kind !== 'job' || stub.id === entry.base || found.has(stub.id) ||
+          stub.script.some(([key]) => key === 'resources')) continue;
+      found.set(stub.id, { job: entry.base, variant: entry.id });
+    }
+    aliasCache.set(entries, found);
+    return found;
+  }
+
+  function rowFor(result, id) {
+    return result.jobs.find(row => row.id === id || row.aliases[id] !== undefined);
+  }
+
   function skip(source, what, why) {
     if (!source.skips.has(why)) source.skips.set(why, new Set());
     source.skips.get(why).add(what);
   }
 
   // A job swap only changes the display. Resource blocks have independent triggers.
-  function variantFor(job, build) {
+  function activeVariant(base, build, job) {
     const active = [], uncertain = [];
     let best;
-    for (const id of job.entry.variants) {
+    for (const id of base.variants) {
       const entry = DATA.entries[id];
       const trigger = field(entry.script, 'trigger');
       const applies = matches(trigger, build);
@@ -66,6 +88,7 @@
       active.push(`${entry.name} (${weight})`);
       if (!best || weight > best.weight) best = { entry, weight, trigger };
     }
+    if (!job) return best?.entry.id || '';
     if (uncertain.length) job.skips.set('unconfirmed variant conditions', new Set(uncertain));
     if (!best) return '';
     if (active.length > 1) {
@@ -305,7 +328,7 @@
         if (applies === null || !Number.isFinite(value)) {
           const why = applies === null ? name : `unresolved ${Number.isFinite(mult) ? raw : rawMult}`;
           skip(source, `${raw} ${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, why);
-        } else if (value) append(base, resource, { name, value });
+        } else if (value) append(base, resource, { name, value, trigger });
       }
     }
     return base;
@@ -330,7 +353,7 @@
           source.row.net[resource] = (source.row.net[resource] ?? 0) + net;
           source.row.breakdown.push({
             resource, side, value, net,
-            amounts: amounts.map(a => ({ name: a.name, value: a.value })),
+            amounts: amounts.map(a => ({ name: a.name, value: a.value, trigger: a.trigger })),
             bonuses: bonuses.map(b => ({ name: b.name, value: b.value })),
             totalMult: total, cappedMult: capped, scale: source.scale,
           });
@@ -350,7 +373,7 @@
     ];
     const ctx = { build, net: {}, modifiers: new Map(), accounts: new Map() };
     const jobs = [], sources = [];
-    function addSource(id, count) {
+    function addSource(id, count, aliased = {}) {
       if (!id || !count) return;
       const entry = DATA.entries[id];
       if (!entry) {
@@ -362,9 +385,18 @@
         source.scale = undefined;
         source.prefix = '';
         source.notes = [];
-        const variant = variantFor(source, build);
-        source.row = { id, variant, variantReason: source.variantReason || '', pops: count, net: {}, notes: source.notes, breakdown: [], local: [], workforce: null };
+        const variant = activeVariant(entry, build, source);
+        source.row = { id, variant, variantReason: source.variantReason || '', pops: count, aliases: aliased, net: {}, notes: source.notes, breakdown: [], local: [], workforce: null };
         jobs.push(source.row);
+        for (const [stubId, stubCount] of Object.entries(aliased)) {
+          const { variant: wanted } = aliases().get(stubId);
+          const stub = DATA.entries[stubId].name;
+          if (variant === wanted) continue;
+          const wantedEntry = DATA.entries[wanted];
+          const trigger = field(wantedEntry.script, 'trigger');
+          const applies = matches(trigger, build);
+          source.notes.push(`${stubCount} ${stub} pops work as ${entry.name} (${wantedEntry.name} is a swap of ${entry.name}) ${applies === null ? 'but its conditions are unconfirmed' : 'but its conditions are not met'}: ${describe(trigger, build)}. They produce the ${variant ? DATA.entries[variant].name : entry.name} output.`);
+        }
         if (matches(field(entry.script, 'possible'), build) === false) {
           source.notes.push('This job fails its assignment conditions. Totals still use the entered pop count.');
         }
@@ -378,7 +410,16 @@
     }
     for (const id of [...build.ethics, build.authority, build.origin, ...build.civics, ...build.traditions, ...build.technologies]) addSource(id, 1);
     for (const [id, count] of Object.entries(build.buildings)) addSource(id, count);
-    for (const [id, count] of Object.entries(build.jobs)) addSource(id, count);
+    const grouped = new Map();
+    for (const [id, count] of Object.entries(build.jobs)) {
+      const alias = aliases().get(id);
+      const base = alias?.job ?? id;
+      if (!grouped.has(base)) grouped.set(base, { count: 0, aliased: {} });
+      const group = grouped.get(base);
+      group.count += count;
+      if (alias && count) group.aliased[id] = count;
+    }
+    for (const [id, { count, aliased }] of grouped) addSource(id, count, aliased);
     for (const source of sources) if (source.row) workforce(source, ctx);
     indexModifiers(ctx);
     for (const source of sources) {
@@ -397,5 +438,5 @@
     return { net: ctx.net, jobs, notes };
   }
 
-  globalThis.Economy = { calculate };
+  globalThis.Economy = { calculate, aliases, rowFor, activeVariant };
 })();

@@ -80,6 +80,11 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
       }
     }
   }
+  // A stub job such as Angler is its base job under a swap: whatever targets Farmer targets it.
+  for (const [stub, {job}] of Economy.aliases(entries)) {
+    connect(stub, job);
+    if (sources.has(job)) sources.set(stub, sources.get(job));
+  }
   function matches(ids) {
     const found = new Map();
     for (const id of ids) {

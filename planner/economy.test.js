@@ -124,6 +124,10 @@ test('politicians boost other jobs in proportion to their workforce even when ad
   assert.equal(net.minerals, 4.28);
 });
 
+// A swap_type name that is also a resource-less job (vanilla Angler, Pearl Diver).
+entry('variant', 'gladiator--arena_star', 'Arena Star', block('trigger', mercenary), eq('name', 'arena_star')).base = 'gladiator';
+entry('job', 'arena_star', 'Arena Star', eq('category', 'worker'), block('possible', eq('always', 'no')));
+
 test('catalytic processing replaces mineral upkeep and reverses the Eco Warfare mineral effect', () => {
   const regular = calculate({ jobs: { foundry: 100 }, civics: ['civic_eco_warfare'] });
   const catalytic = calculate({ jobs: { foundry: 100 }, civics: ['civic_eco_warfare', 'civic_catalytic_processing'] });
@@ -151,4 +155,13 @@ test('monthly building balance includes every copy and excludes construction cos
 test('a second upkeep discount cannot exceed the 90% economic limit', () => {
   const { net } = calculate({ jobs: { foundry: 100 }, origin: 'origin_nomadic_purger', traditions: ['tr_prosperity_interstellar_franchising'] });
   assert.ok(Math.abs(net.minerals + 0.6) < 1e-9);
+});
+
+test('a stub job named by a swap shares its base job row and is not counted twice', () => {
+  const result = calculate({ jobs: { gladiator: 100, arena_star: 100 }, civics: ['civic_private_militaries'] });
+  assert.equal(result.jobs.length, 1);
+  assert.equal(result.jobs[0].id, 'gladiator');
+  assert.equal(result.jobs[0].pops, 200);
+  assert.equal(Economy.rowFor(result, 'arena_star'), result.jobs[0]);
+  assert.deepEqual(result.net, { trade: 1, alloys: -0.5 });
 });
