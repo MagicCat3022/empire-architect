@@ -297,6 +297,11 @@ def _merge_relations(relations: Iterable[Relation]) -> list[Relation]:
                 existing.evidence.append(evidence)
                 seen.add(identity)
         existing.effects = tuple(dict.fromkeys((*existing.effects, *relation.effects)))
+        # Different numeric gates can have the same shortened wiki label.
+        if existing.triggers and relation.triggers:
+            existing.triggers += relation.triggers
+        else:
+            existing.triggers = ()
         if existing.confidence != "exact" and relation.confidence == "exact":
             existing.confidence = "exact"
     return sorted(
@@ -390,6 +395,7 @@ def _variant_relations(extraction: ExtractionResult) -> list[Relation]:
                     [Evidence(variant.source, detail)],
                     value=variant.base_job,
                     condition=condition,
+                    triggers=(trigger,),
                 )
             )
     return relations
@@ -444,6 +450,7 @@ def _job_condition_relations(extraction: ExtractionResult) -> list[Relation]:
                             max_trigger_expansions=0,
                         ),
                         effects=_condition_effects(entry),
+                        triggers=(condition_block,),
                     )
                 )
     return relations
@@ -478,7 +485,7 @@ def _support_relations(
 
     for entity in support:
         candidates: list[
-            tuple[set[str], set[str], list[tuple[str, Entry, str]], str, str | None]
+            tuple[set[str], set[str], list[tuple[str, Entry, str]], str, Block]
         ] = []
 
         # A civic in a structure's top-level availability gates every job
@@ -499,19 +506,13 @@ def _support_relations(
                     root_calls,
                     job_effects(entity.block),
                     "structure availability",
-                    describe_condition(
-                        Block(
-                            [
-                                entry
-                                for entry in entity.block.entries
-                                if entry.key in gating_keys
-                            ],
-                            entity.block.line,
-                            entity.block.end_line,
-                            entity.block.source,
-                        ),
-                        extraction.scripted_triggers,
-                        max_trigger_expansions=0,
+                    Block(
+                        [child for gate in entity.block.entries
+                         if gate.key in gating_keys and isinstance(gate.value, Block)
+                         for child in gate.value.entries],
+                        entity.block.line,
+                        entity.block.end_line,
+                        entity.block.source,
                     ),
                 )
             )
@@ -532,15 +533,12 @@ def _support_relations(
                         calls,
                         job_effects(entry.value),
                         f"conditional `{'.'.join(path)}`",
-                        describe_condition(
-                            trigger,
-                            extraction.scripted_triggers,
-                            max_trigger_expansions=0,
-                        ),
+                        trigger,
                     )
                 )
 
-        for civics, calls, effects, route, condition in candidates:
+        for civics, calls, effects, route, trigger in candidates:
+            condition = describe_condition(trigger, extraction.scripted_triggers, max_trigger_expansions=0)
             for civic_id in civics:
                 for job_id, entry, value in effects:
                     detail = f"{route} in `{entity.id}`"
@@ -558,6 +556,7 @@ def _support_relations(
                             value=value,
                             condition=condition,
                             confidence="derived",
+                            triggers=(trigger,),
                         )
                     )
     return relations

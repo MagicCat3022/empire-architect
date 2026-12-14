@@ -73,6 +73,7 @@ class Relation:
     condition: str | None = None
     confidence: str = "exact"
     effects: tuple[RelationEffect, ...] = ()
+    triggers: tuple[Block, ...] = ()
 
     @property
     def key(self) -> tuple[str, ...]:

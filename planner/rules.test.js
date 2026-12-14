@@ -190,3 +190,74 @@ test('an unknown if limit is decisive only when the branches disagree', () => {
 test('a recursive trigger stays unresolved', () => {
   assert.equal(Rules.test([eq('cycle', 'yes')], build), null);
 });
+
+const leaves = node => node.items.map(child => [child.text, child.ok]);
+
+test('NOR lists its members and each member is satisfied while absent', () => {
+  const [possible] = Rules.requirements('civic_technocracy', { ...build, ethics: ['ethic_materialist'], civics: ['civic_military_junta'] });
+  const [ethic, nor] = possible.tree.items;
+  assert.deepEqual([ethic.text, ethic.ok], ['Materialist', true]);
+  assert.equal(nor.op, 'nor');
+  assert.deepEqual(leaves(nor), [['Merchant Guilds', true], ['Military Junta', false]]);
+  assert.equal(nor.holds, false);
+  assert.equal(possible.ok, false);
+});
+
+test('an OR inside an AND keeps its alternatives nested and implicit lists flatten', () => {
+  const [possible] = Rules.requirements('civic_dystopian_society', { ...build, ethics: ['ethic_fanatic_authoritarian'] });
+  assert.equal(possible.ok, true);
+  const [or] = possible.tree.items;
+  assert.equal(or.op, 'or');
+  assert.deepEqual(or.items.map(child => child.op ?? 'leaf'), ['leaf', 'and']);
+  assert.deepEqual(leaves(or.items[1]), [['Corporate', false], ['Criminal Heritage', false]]);
+});
+
+test('NOT around one condition becomes that condition negated, and unknown stays unknown', () => {
+  const [potential, possible] = Rules.requirements('civic_anglers', build).filter(section => section.key !== 'playable');
+  assert.equal(possible.key, 'possible');
+  const [archetype] = potential.tree.items;
+  assert.equal(archetype.text, 'a non-Machine species');
+  assert.equal(archetype.ok, null);
+  assert.equal(potential.ok, null);
+  const [nomadic] = possible.tree.items;
+  assert.deepEqual([nomadic.text, nomadic.ok], ['a settled empire', true]);
+});
+
+test('NOT around an OR is a NOR over the alternatives, and != flips a group', () => {
+  const script = [eq('NOT', [eq('OR', [eq('has_origin', 'origin_broken_shackles'), eq('has_ethic', 'ethic_materialist')])])];
+  const tree = Rules.conditions(script, { ...build, ethics: ['ethic_materialist'] });
+  const [nor] = tree.items;
+  assert.equal(nor.op, 'nor');
+  assert.deepEqual(leaves(nor), [['Broken Shackles', true], ['Materialist', false]]);
+  assert.equal(tree.ok, false);
+  const nand = Rules.conditions([['AND', '!=', [eq('has_ethic', 'ethic_materialist'), eq('has_ethic', 'ethic_authoritarian')]]], { ...build, ethics: ['ethic_materialist'] });
+  assert.equal(nand.items[0].op, 'nand');
+  assert.equal(nand.ok, true);
+});
+
+test('a scripted trigger set to no expands as its negated content', () => {
+  const tree = Rules.conditions([eq('is_technocracy', 'no')], { ...build, civics: ['civic_technocracy'] });
+  const [only] = tree.items;
+  assert.deepEqual([only.type, only.text, only.ok], ['leaf', 'not Technocracy', false]);
+});
+
+test('a technology started with is granted without its prerequisite', () => {
+  const [prerequisites] = Rules.requirements('tech_basic_science_lab_1', build);
+  assert.equal(prerequisites.granted, true);
+  assert.equal(prerequisites.ok, true);
+});
+
+test('resort colony modifier follows the planet and other modifiers stay unknown', () => {
+  const resort = [eq('has_modifier', 'resort_colony')];
+  assert.equal(Rules.conditions(resort, { ...build, resort: true }).ok, true);
+  assert.equal(Rules.conditions(resort, build).ok, false);
+  assert.equal(Rules.conditions([eq('has_modifier', 'other')], build).ok, null);
+});
+
+test('an OR with an unknown member is unknown unless another member holds', () => {
+  const unknownMember = eq('has_modifier', 'other');
+  const either = member => Rules.conditions([eq('OR', [unknownMember, member])], build);
+  assert.equal(either(eq('has_origin', 'origin_broken_shackles')).ok, null);
+  assert.equal(either(eq('has_ethic', 'ethic_materialist')).ok, null);
+  assert.equal(Rules.conditions([eq('OR', [unknownMember, eq('has_origin', 'origin_broken_shackles')])], { ...build, origin: 'origin_broken_shackles' }).ok, true);
+});

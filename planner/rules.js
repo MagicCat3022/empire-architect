@@ -124,8 +124,7 @@
 
   function atom(ctx, result, invert, key, value) {
     if (invert && result !== null) result = !result;
-    if (result) return yes;
-    if (!ctx.explain) return result === null ? unknown : no;
+    if (!ctx.explain) return result ? yes : result === null ? unknown : no;
     return { ok: result, key, value, invert };
   }
 
@@ -194,6 +193,8 @@
         result = p.nomadic && p.settled ? null : Boolean(p.nomadic);
         break;
       }
+      case 'has_climate': return atom(ctx, ctx.build.climate ? ctx.build.climate === value : null, invert, key, value);
+      case 'has_modifier': return atom(ctx, value === 'resort_colony' ? Boolean(ctx.build.resort) : null, invert, key, value);
       case 'has_carrier_flag': return atom(ctx, false, invert, key, value);
       case 'has_country_flag': return atom(ctx, profile(ctx).flags.has(value) || null, invert, key, value);
       case 'has_trait': return atom(ctx, field === 'founder' ? matches(ctx, 'traits', value) : null, invert, 'traits', value);
@@ -230,6 +231,11 @@
     return { ok: taken.ok, any: true, parts: [taken, skipped] };
   }
 
+  function skipped(key, value, field) {
+    return metadata.has(key) || (key === 'add' && field === 'limit_modifier') || (!key && value === 'optimize_memory') ||
+      (key === 'custom_tooltip' && !Array.isArray(value));
+  }
+
   function group(ctx, script, field = '', any = false, invert = false) {
     // De Morgan's laws keep negation on the leaves, including the reason shown
     // for a forbidden choice inside a nested list.
@@ -237,8 +243,7 @@
     let result = any ? no : yes, parts;
     for (let i = 0; i < script.length; i++) {
       const [key, op, value] = script[i];
-      if (metadata.has(key) || (key === 'add' && field === 'limit_modifier') || (!key && value === 'optimize_memory') ||
-          (key === 'custom_tooltip' && !Array.isArray(value))) continue;
+      if (skipped(key, value, field)) continue;
       let part;
       if (key === 'if') {
         const start = i;
@@ -280,6 +285,8 @@
       case 'graphical_culture': return `${not}ship set ${name(value)}`;
       case 'is_nomadic': return invert ? 'a settled empire' : 'a nomadic empire';
       case 'host_has_dlc': case 'has_dlc': return `${not}the ${value} DLC`;
+      case 'has_climate': return `${not}a ${name(value.replace(/^pc_/, ''))} climate`;
+      case 'has_modifier': return `${invert ? 'without' : 'with'} the ${name(value)} modifier`;
       case 'ethics': case 'civics': case 'authority': case 'origin':
       case 'building': case 'technology': case 'tradition': return not + name(value);
       case 'num_assigned_jobs': case 'num_buildings': case 'num_zones': {
@@ -331,7 +338,8 @@
     else if (!(count <= min)) unresolved.add(`${entry.name}: check the conditional building limit.`);
   }
 
-  function check(build) {
+  function check(build, detailed = false) {
+    const issues = detailed ? new Map() : null;
     const errors = new Set(), unresolved = new Set(), axes = new Map(), seen = new Set();
     const ctx = { build, explain: true };
     let points = 0, civicPoints = 0, bonus = 0;
@@ -368,7 +376,17 @@
         } else if (key === 'pickable_at_start' && value === 'no') {
           errors.add(`${entry.name} is unavailable at empire creation.`);
         } else if (key === 'potential' || key === 'possible' || key === 'playable' || key === 'allow') {
-          report(entry, group(ctx, value), errors, unresolved);
+          const result = group(ctx, value);
+          if (!issues || result.ok) {
+            report(entry, result, errors, unresolved);
+          } else {
+            const failed = new Set(), pending = new Set();
+            report(entry, result, failed, pending);
+            for (const text of failed) errors.add(text);
+            for (const text of pending) unresolved.add(text);
+            const tree = conditions(value, build, '', {design:ctx.design, placing:ctx.placing});
+            for (const text of [...failed,...pending]) issues.set(text, {id, tree});
+          }
         } else if (key === 'prerequisites') {
           const granted = kind === 'technology' && startsWithTech(ctx, id);
           if (granted === true) continue;
@@ -389,8 +407,146 @@
     const civicLimit = DATA.limits.civics + Math.max(0, Math.trunc(bonus));
     if (points > DATA.limits.ethics) errors.add(`Ethics cost ${points} points. The limit is ${DATA.limits.ethics}.`);
     if (civicPoints > civicLimit) errors.add(`Civics cost ${civicPoints} points. The limit is ${civicLimit}.`);
-    return { errors: [...errors], unknown: [...unresolved], points, civicPoints, civicLimit };
+    return { errors: [...errors], unknown: [...unresolved], points, civicPoints, civicLimit, issues };
   }
 
-  globalThis.Rules = { check, test: (script, build) => group({ build }, script).ok };
+  // Requirement trees. Every node has `holds`, the truth of the expression
+  // itself (true, false, null for unknown), and `ok`, whether the node is in
+  // the state its parent needs: children of NOR and NAND must be false, all
+  // others true. A leaf written as `= no` or `!=` carries its own negation in
+  // `invert` and `text`, and `holds` already includes it. NOT and NOR with one
+  // leaf collapse to that leaf negated. Unknown stays unknown through every
+  // operator. `permanent` marks a node that can never be satisfied for a
+  // player empire.
+  const flip = v => v === null ? null : !v;
+
+  function combine(op, items) {
+    const some = value => items.some(item => item.holds === value);
+    switch (op) {
+      case 'and': return some(false) ? false : some(null) ? null : true;
+      case 'or': return some(true) ? true : some(null) ? null : false;
+      case 'nand': return flip(combine('and', items));
+      default: return flip(combine('or', items));
+    }
+  }
+
+  function seal(op, items, implicit) {
+    const wantFalse = op === 'nor' || op === 'nand';
+    if (items.length === 1 && implicit) return items[0];
+    if (items.length === 1 && wantFalse && items[0].type === 'leaf') {
+      const leaf = items[0];
+      leaf.invert = !leaf.invert;
+      leaf.holds = flip(leaf.holds);
+      leaf.text = label({ key: leaf.key, value: leaf.value, invert: leaf.invert });
+      leaf.permanent = false;
+      return leaf;
+    }
+    if (op === 'nor' && items.length === 1 && items[0].type === 'group' && (items[0].op === 'or' || items[0].op === 'and')) {
+      return seal(items[0].op === 'or' ? 'nor' : 'nand', items[0].items, false);
+    }
+    if (op === 'and') items = items.flatMap(item => item.implicit && item.op === 'and' ? item.items : [item]);
+    for (const item of items) item.ok = wantFalse ? flip(item.holds) : item.holds;
+    const permanent = items.filter(item => !wantFalse && item.permanent);
+    return {
+      type: 'group', op, implicit, items, holds: combine(op, items),
+      permanent: op === 'and' ? permanent.length > 0 : op === 'or' ? items.length > 0 && permanent.length === items.length : false,
+    };
+  }
+
+  const groupOps = { and: 'and', hidden_trigger: 'and', custom_tooltip: 'and', or: 'or', nor: 'nor', not: 'nor', nand: 'nand' };
+  const negatedOp = { and: 'nand', or: 'nor', nor: 'or', nand: 'and' };
+
+  function leaf(ctx, key, op, value, field) {
+    const atom = term(ctx, key, op, value, field, false);
+    const node = { type: 'leaf', key: atom.key, value: atom.value, invert: atom.invert, holds: atom.ok, text: label(atom),
+      permanent: atom.ok === false && (atom.key === 'always' || atom.key === 'country_type') };
+    if (atom.conflict) node.conflict = name(atom.conflict);
+    return node;
+  }
+
+  function nodes(ctx, script, field) {
+    const items = [];
+    for (let i = 0; i < script.length; i++) {
+      const [key, op, value] = script[i];
+      if (skipped(key, value, field)) continue;
+      if (key !== 'if') {
+        items.push(item(ctx, key, op, value, field));
+        continue;
+      }
+      const start = i;
+      while (script[i + 1]?.[0] === 'else_if') i++;
+      if (script[i + 1]?.[0] === 'else') i++;
+      const branches = [];
+      for (let j = start; j <= i; j++) {
+        const body = script[j][2];
+        const limit = get(body, 'limit');
+        const when = limit ? seal('and', nodes(ctx, limit, ''), false) : null;
+        if (when) when.ok = when.holds;
+        const then = seal('and', nodes(ctx, body, field), true);
+        then.ok = then.holds;
+        branches.push({ when, then });
+      }
+      items.push({ type: 'group', op: 'if', branches, items: [], holds: conditional(ctx, script, start, i + 1, field, false).ok, permanent: false });
+    }
+    return items;
+  }
+
+  function item(ctx, raw, op, val, field) {
+    const id = substitute(ctx, raw);
+    const key = id.toLowerCase().replace(/\?$/, '');
+    const value = substitute(ctx, val);
+    const block = Array.isArray(value);
+    const negate = op === '!=' && key !== 'capital_tier';
+    const wrap = (kind, inner, implicit = false) => seal(negate ? negatedOp[kind] : kind, inner, implicit && !negate);
+    if (block) {
+      if (Object.hasOwn(groupOps, key)) return wrap(groupOps[key], nodes(ctx, value, field));
+      if (lists.has(key)) return wrap('and', nodes(ctx, value, key), true);
+      if (localScope.test(key)) return wrap('and', nodes(ctx, value, ''), true);
+      if (key === 'owner_species' || key === 'founder_species') return wrap('and', nodes(ctx, value, 'founder'), true);
+    } else if (value.includes('$')) return leaf(ctx, raw, op, val, field);
+    if (!Object.hasOwn(DATA.triggers, id)) return leaf(ctx, raw, op, val, field);
+    if (ctx.stack?.has(id) || (!block && value !== 'yes' && value !== 'no')) return leaf(ctx, raw, op, val, field);
+    const outer = ctx.args;
+    if (block) {
+      const params = Object.create(null);
+      for (const [k, , v] of value) params[k] = substitute(ctx, v);
+      ctx.args = params;
+    }
+    (ctx.stack ??= new Set()).add(id);
+    const inner = nodes(ctx, DATA.triggers[id], '');
+    ctx.stack.delete(id);
+    ctx.args = outer;
+    const result = seal(negate !== (value === 'no') ? 'nand' : 'and', inner, !(negate !== (value === 'no')));
+    if (result.type === 'group') result.scripted = id;
+    return result;
+  }
+
+  // Tree for a condition block. Pass `field` to read bare `value` rows as
+  // members of that list, e.g. 'technology' for prerequisites.
+  function conditions(script, build, field = '', context = {}) {
+    const ctx = { build, explain: true, ...context };
+    const root = seal('and', nodes(ctx, script, field), false);
+    root.ok = root.holds;
+    return root;
+  }
+
+  const sections = ['potential', 'playable', 'possible', 'allow', 'trigger', 'prerequisites'];
+
+  // One section per requirement block of an entry, in script order.
+  function requirements(target, build) {
+    const entry = typeof target === 'string' ? DATA.entries[target] : target;
+    if (!entry) return [];
+    const design = entry.kind === 'ethic' || entry.kind === 'civic' || entry.kind === 'authority' || entry.kind === 'origin';
+    const context = { design: design ? entry.id : '', placing: entry.kind === 'building' ? entry.id : '' };
+    const result = [];
+    for (const [key, , value] of entry.script) {
+      if (!sections.includes(key) || !Array.isArray(value)) continue;
+      const tree = conditions(value, build, key === 'prerequisites' ? 'technology' : '', context);
+      const granted = key === 'prerequisites' && entry.kind === 'technology' && startsWithTech({ build, explain: true, ...context }, entry.id) === true;
+      result.push({ key, ok: granted ? true : tree.ok, granted, tree });
+    }
+    return result;
+  }
+
+  globalThis.Rules = { check, conditions, requirements, test: (script, build) => group({ build }, script).ok };
 })();
