@@ -1,0 +1,22 @@
+filters:
+  and:
+    - 'file.inFolder("Jobs/Variants")'
+    - 'entity_type == "job-variant"'
+views:
+  - type: cards
+    name: Gallery
+    order:
+      - name
+      - base_job
+      - related_civic_count
+    image: note.cover
+    imageFit: contain
+    imageAspectRatio: 1
+    cardSize: 160
+  - type: table
+    name: Job variant details
+    order:
+      - file.name
+      - name
+      - base_job
+      - related_civic_count

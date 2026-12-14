@@ -1,0 +1,39 @@
+/* Optional styling for generated Ethics and Civics Classic pages. */
+.eac-entry,
+.eac-index,
+.eac-home {
+  --file-line-width: 880px;
+}
+
+.eac-entry h1 {
+  margin-bottom: 0.35rem;
+}
+
+.eac-entry h2 {
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding-bottom: 0.25rem;
+  margin-top: 2rem;
+}
+
+.eac-entry .callout[data-callout="summary"] {
+  --callout-color: 105, 132, 170;
+  --callout-icon: lucide-sparkles;
+}
+
+.eac-entry .callout[data-callout="info"],
+.eac-entry .callout[data-callout="example"] {
+  font-size: var(--font-smallest);
+}
+
+.eac-entry table {
+  width: 100%;
+}
+
+.eac-entry .image-embed img {
+  border-radius: 10px;
+}
+
+.eac-index .bases-embed,
+.eac-home .bases-embed {
+  margin-top: 1rem;
+}

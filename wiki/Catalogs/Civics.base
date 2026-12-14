@@ -1,0 +1,36 @@
+filters:
+  and:
+    - 'file.inFolder("Civics")'
+    - 'entity_type == "civic"'
+views:
+  - type: cards
+    name: Gallery
+    order:
+      - name
+      - source_type
+      - job_count
+    image: note.cover
+    imageFit: contain
+    imageAspectRatio: 1
+    cardSize: 160
+  - type: table
+    name: Civic details
+    order:
+      - file.name
+      - name
+      - source_type
+      - job_count
+      - job_variant_count
+      - council_position_count
+  - type: table
+    name: Mod additions
+    filters:
+      and:
+        - 'source_type == "mod-new"'
+    order:
+      - file.name
+      - name
+      - source_type
+      - job_count
+      - job_variant_count
+      - council_position_count

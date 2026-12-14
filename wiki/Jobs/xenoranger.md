@@ -1,0 +1,56 @@
+---
+entity_type: "job"
+game_id: "xenoranger"
+name: "Xeno-Ranger"
+aliases:
+  - "Xeno-Ranger"
+  - "Xenoranger"
+source_type: "mod-new"
+category: "specialist"
+related_civic_count: 0
+variant_count: 0
+cover: "[[Assets/Icons/Jobs/xenoranger.png]]"
+cssclasses:
+  - "eac-entry"
+  - "eac-job"
+tags:
+  - "stellaris"
+  - "eac-wiki"
+  - "job"
+---
+
+<!-- BEGIN GENERATED: eac-wiki -->
+
+[[Home|Home]] › [[Jobs/Index|Jobs]]
+
+# Xeno-Ranger
+
+![[Assets/Icons/Jobs/xenoranger.png|112]]
+
+> [!summary] Specialist job
+> A public servant acting to preserve, protect, and study alien life.
+
+## Job effects
+
+[[Jobs/xenoranger|Xeno-Rangers]] produce lots of Society Research.
+
+### Resources
+
+_No direct resource entries are defined here; this job works through indirect or scripted effects._
+
+## Job variants
+
+_No job swap variants._
+
+> [!info]- Technical details and source
+> **Game ID:** `xenoranger`
+>
+> **Classification:** Mod New
+>
+> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4398-4410`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+
+<!-- END GENERATED: eac-wiki -->
+
+## Maintainer notes
+
+<!-- This section is preserved when the wiki is regenerated. -->

@@ -1,0 +1,36 @@
+filters:
+  and:
+    - 'file.inFolder("Jobs")'
+    - 'entity_type == "job"'
+views:
+  - type: cards
+    name: Gallery
+    order:
+      - name
+      - category
+      - source_type
+    image: note.cover
+    imageFit: contain
+    imageAspectRatio: 1
+    cardSize: 160
+  - type: table
+    name: Job details
+    order:
+      - file.name
+      - name
+      - category
+      - source_type
+      - related_civic_count
+      - variant_count
+  - type: table
+    name: Mod additions
+    filters:
+      and:
+        - 'source_type == "mod-new"'
+    order:
+      - file.name
+      - name
+      - category
+      - source_type
+      - related_civic_count
+      - variant_count

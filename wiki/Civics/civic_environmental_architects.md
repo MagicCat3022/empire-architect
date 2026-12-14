@@ -1,0 +1,116 @@
+---
+entity_type: "civic"
+game_id: "civic_environmental_architects"
+name: "Planetscapers"
+aliases:
+  - "Environmental Architects"
+  - "Planetscapers"
+source_type: "vanilla-override"
+job_count: 0
+job_variant_count: 0
+council_position_count: 0
+cover: "[[Assets/Icons/Civics/civic_environmental_architects.png]]"
+cssclasses:
+  - "eac-entry"
+  - "eac-civic"
+tags:
+  - "stellaris"
+  - "eac-wiki"
+  - "civic"
+---
+
+<!-- BEGIN GENERATED: eac-wiki -->
+
+[[Home|Home]] › [[Civics/Index|Civics]]
+
+# Planetscapers
+
+![[Assets/Icons/Civics/civic_environmental_architects.png|112]]
+
+> [!summary] At a glance
+> After eons of carefully cultivating a perfect balance on their homeworld, this society is ready to tend to even the most inhospitable environments among the stars. At their core, these people believe nature can be shaped, controlled, and perfected. Not to tame, but in service of perfect beauty.
+
+## Civic effects
+
+- Additional Starting Technologies: Technologies to remove Natural Blockers on the Homeworld
+- Technologies to remove Natural Blockers are granted as Permanent Research Options upon Colonization
+- Mastery of Nature Ascension Perk replaced with Cultivated Worldscaping Planetary Decision
+- For each Natural Blocker on Colonized Planets:
+  - Resources from Jobs: -10%
+  - Pop Growth Speed: -10%
+  - Pop Upkeep: +15%
+
+### Scripted modifiers
+
+- **Production:** +10%
+- **Growth:** +10%
+- **Upkeep:** -15%
+- **Clear Blocker Speed:** +25%
+- **Attunement The Instrument Of Desire:** `@civic_attunement1`
+
+## Job interactions
+
+_No job interaction was inferred._
+
+## Requirements
+
+### Empire availability
+
+- **Ethics:** not Gestalt Consciousness
+- **Authority:** not Corporate
+
+### Selection requirements
+
+- not Nomadic
+- **Ethics**
+  - **One of the following must be true:**
+    - Industrialist
+    - Fanatic Industrialist
+- **Civics**
+  - **All of the following must be true:**
+    - not [[Civics/civic_void_machines|Ancient Voidforged]]
+    - not [[Civics/civic_void_dwellers|Ancient Void Dwellers]]
+    - not [[Civics/civic_shattered_ring|Ancient Shattered Ring]]
+    - not [[Civics/civic_environmental_architects_megacorp|Geo-Engineering Inc.]]
+    - **None of the following may be true:**
+      - [[Civics/civic_toxic_baths|Mutagenic Spas]]
+      - Lubrication Tanks
+      - [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]]
+      - [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]
+      - [[Civics/civic_hive_toxic_baths|Permutation Pools]]
+      - [[Civics/civic_machine_toxic_baths|Hyper Lubrication Basin]]
+      - [[Civics/civic_relentless_industrialists|Relentless Industrialists]]
+      - [[Civics/civic_corporate_relentless_industrialists|Shareholder Values]]
+      - [[Civics/civic_relentless_industrialists_machine_cult|Relentless Industrial Cult]]
+- **Origin**
+  - **None of the following may be true:**
+    - Remnants
+    - Post-Apocalyptic
+    - Radioactive Rovers
+    - Calamitous Birth
+    - Resource Consolidation
+    - Hard Reset
+    - Voidforged
+    - Void Dwellers
+    - Shattered Ring
+    - Pre-Industrial Age
+    - Industrial Age
+    - Machine Age
+    - Atomic Age
+
+## Alternate versions
+
+- [[Civics/civic_environmental_architects_megacorp|Geo-Engineering Inc.]]
+
+> [!info]- Technical details and source
+> **Game ID:** `civic_environmental_architects`
+>
+> **Classification:** Vanilla Override
+>
+> **Effective source:** [`common/governments/civics/EaC_civics.txt:10278-10377`](../../common/governments/civics/EaC_civics.txt)
+
+<!-- END GENERATED: eac-wiki -->
+
+## Maintainer notes
+
+<!-- This section is preserved when the wiki is regenerated. -->
