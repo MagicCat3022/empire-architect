@@ -459,8 +459,6 @@ input::placeholder { color: var(--muted); }
 .requirements { margin-block: .5rem; font-size: .95rem; }
 .requirements > summary, .conditions summary { color: var(--gold-bright); }
 .requirements > summary { display: flex; align-items: center; gap: .4rem; }
-.requirements > summary::after { content: ''; border: .32rem solid transparent; border-left-color: currentColor; }
-.requirements[open] > summary::after { transform: rotate(90deg); }
 .conditions {
   margin: .35rem 0;
   padding: 0;
@@ -499,7 +497,7 @@ li > .condition-mark { margin-top: .13em; }
   font-weight: 500;
 }
 summary::-webkit-details-marker { display: none; }
-.report-box summary::after, .drawer > summary::after {
+.report-box summary::after, .drawer > summary::after, .requirements > summary::after {
   content: '';
   flex: none;
   width: .48rem;

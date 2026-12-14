@@ -318,7 +318,7 @@
     const status = failed.length ? false : other.some(n=>n.ok===null) ? null : true;
     const rest = conditionRows(other,e.id);
     const more = failed.length && other.length ? `<details><summary>Other requirements</summary>${rest}</details>` : rest;
-    return `<details class="requirements" ${failed.length?'open':''}><summary>${mark(status)}Requirements</summary>${conditionRows(failed,e.id)}${more}</details>`;
+    return `<details class="requirements"${failed.length && e.kind !== 'civic' ? ' open' : ''}><summary>${mark(status)}Requirements</summary>${conditionRows(failed,e.id)}${more}</details>`;
   }
 
   function report({errors, unknown, issues}) {
@@ -567,7 +567,7 @@
     return [...jobIds].sort((a, bId) => (entries[a]?.name || a).localeCompare(entries[bId]?.name || bId));
   }
 
-  function renderSourceBreakdown(jobRow, months = build.months) {
+  function renderSourceBreakdown(jobRow) {
     const parts = [];
     if (jobRow.variant && entries[jobRow.variant]) {
       parts.push(`<div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:.45rem">
@@ -598,7 +598,7 @@
         return `<div class="source-row" style="--res-color:${resColor(row.resource)}">
           <div class="source-row-head">
             <span><strong>${resource(row.resource)}</strong> <small>${isUpkeep ? 'upkeep' : 'output'}</small></span>
-            <span>${amount(row.net)}/mo <small>(${amount(row.net * months)} in ${months} mo)</small></span>
+            <span>${amount(row.net)}/mo</span>
           </div>
           <div class="source-chips">${flatChips.join('')}${multChips.join('')}${capNote}</div>
         </div>`;
@@ -686,7 +686,7 @@
       </div>` : ''}
       <div class="dossier-section">
         <h3>Monthly output for ${jobRow.pops} pops</h3>
-        ${renderSourceBreakdown(jobRow, build.months) || '<p>No modeled resource output for this job.</p>'}
+        ${renderSourceBreakdown(jobRow) || '<p>No modeled resource output for this job.</p>'}
       </div>
       ${button('simulate', 'Open in Planet Simulator', jobRow.id, 'wide primary')}
       ${drawer('All Civic Interactions for This Job', evidence(jobRow.id))}
@@ -920,12 +920,12 @@
       ${drawer('Game Script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`)}`;
   }
 
-  function balance(net, months) {
+  function balance(net, months = 1) {
     const rows = Object.entries(net).map(([key, v]) =>
-      `<tr><td>${resource(key)}</td><td>${amount(v)}</td><td>${amount(v * months)}</td></tr>`
+      `<tr><td>${resource(key)}</td><td>${amount(v * months)}</td></tr>`
     ).join('');
     return rows
-      ? `<table><thead><tr><th>Resource</th><th>Monthly</th><th>${months} mo.</th></tr></thead><tbody>${rows}</tbody></table>`
+      ? `<table><thead><tr><th>Resource</th><th>${months === 1 ? 'Monthly' : `${months} mo.`}</th></tr></thead><tbody>${rows}</tbody></table>`
       : '<p class="empty-state">Add jobs or buildings to see monthly output.</p>';
   }
 
@@ -945,23 +945,28 @@
   }
 
   function projection() {
-    const presets = [1, 12, 60, 120];
+    const presets = [12, 60, 120];
+    const expanded = $('detail').querySelector('.projection')?.open;
     $('detail').innerHTML = `
       <h2>Colony balance</h2>
       ${report(check)}
-      <div class="horizon-bar">
-        <div class="horizon-pills">
-          ${presets.map(m => `<button data-action="months" data-value="${m}" class="${build.months === m ? 'active' : ''}">${m} mo</button>`).join('')}
+      ${balance(economy.net)}
+      <details class="drawer projection"${expanded ? ' open' : ''}>
+        <summary>Projected totals</summary>
+        <div class="horizon-bar">
+          <div class="horizon-pills">
+            ${presets.map(m => `<button data-action="months" data-value="${m}" class="${build.months === m ? 'active' : ''}">${m} mo</button>`).join('')}
+          </div>
+          <label class="horizon-input">Custom
+            <input type="number" id="months" min="1" value="${build.months}"> mo
+          </label>
         </div>
-        <label class="horizon-input">Custom
-          <input type="number" id="months" min="1" value="${build.months}"> mo
-        </label>
-      </div>
-      ${balance(economy.net, build.months)}
+        ${balance(economy.net, build.months)}
+      </details>
       ${drawer('Monthly change by civic', contributions())}
       ${economy.jobs.map(j => drawer(
         `${ref(j.id)}${j.variant ? ` → ${ref(j.variant)}` : ''} · ${j.pops} pops`,
-        renderSourceBreakdown(j, build.months) + drawer('Calculation notes', list(j.notes,undefined,effectText))
+        renderSourceBreakdown(j) + drawer('Calculation notes', list(j.notes,undefined,effectText))
       )).join('')}
       ${drawer('Calculation Notes', list(economy.notes,undefined,effectText), false)}`;
   }
