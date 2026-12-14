@@ -1,0 +1,7 @@
+{
+  "game_root": null,
+  "include_indirect_relationships": true,
+  "language": "english",
+  "manual_relationships": "tools/wiki_generator/manual_relationships.json",
+  "output_root": "wiki"
+}
