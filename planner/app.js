@@ -10,16 +10,24 @@
   const entries = {...DATA.entries};
   const {terms, aliases} = globalThis.GLOSSARY || {terms:{},aliases:{}};
   for (const [id, term] of Object.entries(terms)) entries[id] = {...term,id,script:[]};
-  const {links, targets, sources: connSources, modifiers, matches} = Connections(DATA);
-  const sources = connSources || (() => {
-    const m = new Map();
-    for (const [cid, set] of targets) for (const k of set) {
-      if (!m.has(k)) m.set(k, new Set());
-      m.get(k).add(cid);
-    }
-    return m;
-  })();
+  const {links, targets, sources, modifiers, matches} = Connections(DATA);
   const catalog = Object.values(entries).sort((a,b) => a.name.localeCompare(b.name));
+  // Event and NPC choices remain searchable in the encyclopedia.
+  const creationOptions = catalog.filter(e => {
+    if (!['authority','origin','civic'].includes(e.kind)) return false;
+    for (const [key,,block] of e.script) {
+      if ((key!=='playable' && key!=='potential') || !Array.isArray(block)) continue;
+      for (const [gate,,value] of block) {
+        if (gate==='always' && value==='no') return false;
+        if (!Array.isArray(value) || value.length!==1 || value[0][0]!=='value') continue;
+        const required = value[0][2];
+        if (gate==='country_type' && required!=='default') return false;
+        // Some event civics require the empire to already have that civic.
+        if (gate==='civics' && required===e.id) return false;
+      }
+    }
+    return true;
+  });
   // Pre-index civic relations & jobs targeted by civics for fast job-synergy search/filtering
   const civicRelations = new Map();
   for (const r of relations) {
@@ -101,22 +109,24 @@
   const amount = n => `<strong class="${n < 0 ? 'bad' : 'good'}">${number(n)}</strong>`;
   const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
   const {rich,link} = KeywordGuide.index(entries, aliases, links, escape);
-  const ref = id => entries[id] ? link(id) : rich(pretty(id));
-  const list = items => items.length ? `<ul>${items.map(s => `<li>${rich(s)}</li>`).join('')}</ul>` : '';
+  const ref = id => entries[id] ? link(id) : rich(modifierLabel(id));
+  const list = (items,context) => items.length ? `<ul>${items.map(s => `<li>${rich(s,context)}</li>`).join('')}</ul>` : '';
   function resource(key) {
     const id = `resource:${key}`;
-    const term = entries[id];
-    if (!term) return rich(pretty(key));
-    const icon = term.icon ? `<img class="resource-icon" alt="" src="${escape(term.icon)}">` : '';
-    return icon + link(id);
+    return entries[id] ? link(id) : rich(pretty(key));
   }
   function paragraphs(text,context) {
-    return text.split(/\n\s*\n/).map(block => {
+    if (!text) return '';
+    return text.trim().split(/\n\s*\n/).map(block => {
       const lines = block.split('\n');
-      if (lines.every(line=>line.startsWith('- '))) {
-        return `<ul class="effect-list">${lines.map(line=>`<li>${rich(line.slice(2),context)}</li>`).join('')}</ul>`;
+      let html = '', bullets = false;
+      for (const line of lines) {
+        const item = line.startsWith('- ');
+        if (item !== bullets) html += item ? '<ul class="effect-list">' : '</ul>';
+        bullets = item;
+        html += item ? `<li>${rich(line.slice(2),context)}</li>` : `<p>${rich(line,context)}</p>`;
       }
-      return `<p>${rich(block,context)}</p>`;
+      return html + (bullets ? '</ul>' : '');
     }).join('');
   }
   const drawer = (title, body, open=false) => body ? `<details class="drawer" ${open?'open':''}><summary>${title}</summary><div class="drawer-body">${body}</div></details>` : '';
@@ -198,34 +208,26 @@
     b.ethics.push(id);
   }
 
-  // Workspace state: in Empire mode, kind can be 'gov' (Ethics Wheel + Authorities), 'civic', 'origin', or 'effects' (Live Job Effects)
-  let page = 'Empire', kind = 'gov', focus = 'ethic_egalitarian', filter = '', jobFilter = '', limit = 50, compareIndex = 0;
+  let page = 'Empire', kind = 'civic', focus = '', filter = '', jobFilter = '', limit = 50, compareIndex = 0;
+  const government = () => page === 'Empire' && kind === 'civic';
   let check, shared, economy, valid;
   const checks = new Map(), search = new Map();
 
   function candidate(id) {
     if (!checks.has(id)) {
       const next = {...valid, technologies:[], buildings:{}, traditions:[]};
-      if (kind==='gov' && entries[id].kind==='ethic') pickWheelEthic(next,id);
+      if (government() && entries[id].kind==='ethic') pickWheelEthic(next,id);
       else toggle(next, id);
       checks.set(id, Rules.check(next));
     }
     return checks.get(id);
   }
 
-  function statusMeta(result) {
-    const {errors, unknown} = result;
-    if (errors.length) return { cls:'is-bad', text:`${errors.length} conflict${errors.length===1?'':'s'}`, span:`<span class="bad">${errors.length} conflict${errors.length===1?'':'s'}</span>` };
-    if (unknown.length) return { cls:'is-warn', text:'Check conditions', span:'<span class="warn">Check conditions</span>' };
-    return { cls:'is-good', text:'Valid Empire', span:'<span class="good">No known conflicts</span>' };
-  }
-
-  function report(result) {
-    const meta = statusMeta(result);
-    const pending = result.unknown.length ? `<div class="warn" style="margin-top:.35rem;font-weight:600">Needs in-game check</div>${list(result.unknown)}` : '';
-    const body = list(result.errors) + pending;
-    if (!body) return `<div class="report-box ${meta.cls}">${meta.span}</div>`;
-    return `<details class="report-box ${meta.cls}" ${result.errors.length?'open':''}><summary>${meta.span}</summary>${body}</details>`;
+  function report({errors, unknown}, context) {
+    if (!errors.length && !unknown.length) return page === 'Compare' ? '<span class="good">No known conflicts</span>' : '';
+    const pending = errors.length && unknown.length ? '<div class="warn">Check in game</div>' : '';
+    const summary = errors.length ? `${errors.length} conflict${errors.length===1?'':'s'}` : 'Check in game';
+    return `<details class="report-box ${errors.length?'is-bad':'is-warn'}" ${errors.length?'open':''}><summary>${summary}</summary>${list(errors,context)}${pending}${list(unknown,context)}</details>`;
   }
 
   function ethicPips(used, total) {
@@ -255,120 +257,53 @@
 
   function sidebar() {
     const isPlanet = page === 'Planet';
-    const meta = statusMeta(check);
-    $('header-status').className = `status-pill ${meta.cls}`;
-    const incomplete = !build.authority || !build.origin || check.points < limits.ethics || check.civicPoints < check.civicLimit;
-    $('header-status').textContent = meta.cls==='is-good' && incomplete ? 'Draft empire' : meta.text;
-
-    if (isPlanet) {
-      const totalPops = Object.values(build.jobs).reduce((a,b) => a+b, 0);
-      const planetSec = (k, title, badge='') => {
-        const ids = selected(build, k);
-        return `<div class="build-section">
-          <div class="build-section-head">
-            <h3>${title}${badge !== '' ? ` <span class="slot-counter">${badge}</span>` : ''}</h3>
-            ${button('category', '+ Add', k, 'link')}
-          </div>
-          ${ids.length ? ids.map(id => selectedCard(id)).join('') : `<button class="slot-card empty-slot" data-action="category" data-value="${k}">+ Add ${title.toLowerCase()}</button>`}
-        </div>`;
-      };
-      $('build').innerHTML = `
-        <div class="capital-hero">
-          <input id="name" maxlength="80" value="${escape(build.name)}" aria-label="Empire name" placeholder="Name your empire">
+    const section = (k, title, count='') => {
+      const ids = selected(build,k);
+      if (!ids.length) return button('category', `+ ${title}`, k, 'slot-card empty-slot');
+      const counter = count ? `<span class="slot-counter">${count}</span>` : '';
+      return `<div class="build-section">
+        <div class="build-section-head">
+          <h3>${title} ${counter}</h3>
+          ${government() && k!=='origin' ? '' : button('category', planet.includes(k) ? 'Add' : 'Change', k, 'link')}
         </div>
-        <div class="sidebar-body">
-          <div class="tools-bar">
-            ${button('save', 'Save Build', '', 'primary')}
-            ${button('saved', `Builds (${saved.length})`)}
-            ${button('new', 'New')}
-          </div>
-          ${planetSec('job', 'Working Pops', totalPops)}
-          ${planetSec('building', 'Buildings', Object.values(build.buildings).reduce((a,b)=>a+b,0))}
-          ${planetSec('technology', 'Technologies', build.technologies.length)}
-          ${planetSec('tradition', 'Traditions', build.traditions.length)}
-        </div>`;
-      return;
-    }
-
-    const civicSlotsEmpty = Math.max(0, check.civicLimit - check.civicPoints);
-    const overEthics = check.points > limits.ethics;
-    const overCivics = check.civicPoints > check.civicLimit;
-
+        ${ids.map(id=>selectedCard(id)).join('')}
+      </div>`;
+    };
+    const contents = isPlanet
+      ? section('job','Jobs',Object.values(build.jobs).reduce((a,b)=>a+b,0))
+        + section('building','Buildings') + section('technology','Technologies') + section('tradition','Traditions')
+      : section('origin','Origin') + section('authority','Authority') + section('ethic','Ethics') + section('civic','Civics');
     $('build').innerHTML = `
       <div class="capital-hero">
         <input id="name" maxlength="80" value="${escape(build.name)}" aria-label="Empire name" placeholder="Name your empire">
       </div>
       <div class="sidebar-body">
         <div class="tools-bar">
-          ${button('save', 'Save Build', '', 'primary')}
-          ${button('saved', `Builds (${saved.length})`)}
+          ${button('save', 'Save', '', 'primary')}
+          ${button('saved', 'Load')}
           ${button('new', 'New')}
         </div>
-
-        <div class="build-section">
-          <div class="build-section-head">
-            <h3>Origin</h3>
-            ${build.origin ? button('category', 'Change', 'origin', 'link') : ''}
-          </div>
-          ${build.origin ? selectedCard(build.origin) : `<button class="slot-card empty-slot" data-action="category" data-value="origin">+ Choose origin</button>`}
-        </div>
-
-        <div class="build-section">
-          <div class="build-section-head">
-            <h3>Authority</h3>
-            ${build.authority ? button('category', 'Change', 'gov', 'link') : ''}
-          </div>
-          ${build.authority ? selectedCard(build.authority) : `<button class="slot-card empty-slot" data-action="category" data-value="gov">+ Choose authority</button>`}
-        </div>
-
-        <div class="build-section">
-          <div class="build-section-head">
-            <h3>Ethics <span class="slot-counter ${overEthics?'is-over':''}">${check.points} / ${limits.ethics}</span></h3>
-            ${ethicPips(check.points, limits.ethics)}
-          </div>
-          ${build.ethics.length ? build.ethics.map(id => selectedCard(id)).join('') : `<button class="slot-card empty-slot" data-action="category" data-value="gov">+ Choose ethics</button>`}
-        </div>
-
-        <div class="build-section">
-          <div class="build-section-head">
-            <h3>Civics <span class="slot-counter ${overCivics?'is-over':''}">${check.civicPoints} / ${check.civicLimit}</span></h3>
-            ${button('category', 'Browse', 'civic', 'link')}
-          </div>
-          ${build.civics.map(id => selectedCard(id)).join('')}
-          ${civicSlotsEmpty ? `<button class="slot-card empty-slot" data-action="category" data-value="civic">+ Choose civic</button>` : ''}
-        </div>
-
-        ${report(check)}
-
-        <button class="synergy-cta" data-action="synergies">
-          <span>Explore shared effects</span>
-          <span class="tab-badge">${shared.size}</span>
-        </button>
+        ${contents}
+        ${page==='Empire' || page==='Wiki' ? report(check) : ''}
+        ${!isPlanet && build.civics.length ? button('synergies','Shared effects','','synergy-cta') : ''}
       </div>`;
   }
 
   function renderStageTabs() {
     let tabs = [];
     if (page === 'Empire') {
-      const affectedCount = getAffectedJobs(valid).length;
       tabs = [
-        { id:'gov', label:'Government' },
-        { id:'civic', label:'Civics', badge:`${check.civicPoints}/${check.civicLimit}` },
-        { id:'origin', label:'Origin' },
-        { id:'effects', label:'Job effects', badge: affectedCount || '' }
+        { id:'civic', label:'Government' },
+        { id:'origin', label:'Origins' },
+        { id:'effects', label:'Job effects' }
       ];
     } else if (page === 'Planet') {
-      tabs = [
-        { id:'job', label:'Jobs', badge:Object.keys(build.jobs).length || '' },
-        { id:'building', label:'Buildings', badge:Object.keys(build.buildings).length || '' },
-        { id:'technology', label:'Technologies', badge:build.technologies.length || '' },
-        { id:'tradition', label:'Traditions', badge:build.traditions.length || '' }
-      ];
+      tabs = planet.map(id=>({id,label:labels[id]}));
     } else if (page === 'Wiki') {
       tabs = [{ id:'', label:'All' }, ...Object.keys(labels).map(k => ({ id:k, label:labels[k] }))];
     }
     $('stage-tabs').innerHTML = tabs.map(t =>
-      `<button class="stage-tab" role="tab" aria-selected="${kind === t.id}" data-action="tab" data-value="${escape(t.id)}">${t.label}${t.badge !== undefined && t.badge !== '' ? ` <span class="tab-badge">${t.badge}</span>` : ''}</button>`
+      `<button class="stage-tab" role="tab" aria-selected="${kind === t.id}" data-action="tab" data-value="${escape(t.id)}">${t.label}</button>`
     ).join('');
   }
 
@@ -398,15 +333,14 @@
         if (!entries[id]) continue;
         const [x, y] = polar(s.angle, radius);
         const sel = selectedSet.has(id);
-        const foc = focus === id;
         const cost = tier === 'fanatic' ? 2 : 1;
         const dimmed = !sel && (isGestalt || (remaining < cost && !build.ethics.some(e => ETHIC_AXIS.get(e) === s.axis)));
         if (sel) {
           activeRays.push(`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(232,198,120,0.55)" stroke-width="2" stroke-linecap="round"/>`);
         }
-        nodes.push(`<button class="ethic-node ${tier==='fanatic'?'is-fanatic':''} ${sel?'is-selected':''} ${foc?'is-focused':''} ${dimmed?'is-dimmed':''}"
+        nodes.push(`<button class="ethic-node ${tier==='fanatic'?'is-fanatic':''} ${sel?'is-selected':''} ${dimmed?'is-dimmed':''}"
           style="left:${(x/348*100).toFixed(2)}%;top:${(y/348*100).toFixed(2)}%"
-          data-action="wheel-ethic" data-value="${id}" data-label="${name(id)} (${cost} pt${cost>1?'s':''})"
+          data-action="wheel-ethic" data-value="${id}"
           aria-label="${name(id)} — ${cost} ethic point${cost>1?'s':''}" aria-pressed="${sel}">
           ${iconImg(id, true)}
         </button>`);
@@ -416,18 +350,16 @@
     // Center Gestalt Consciousness node
     if (entries[GESTALT_ID]) {
       const sel = isGestalt;
-      const foc = focus === GESTALT_ID;
       const dimmed = !sel && build.ethics.length > 0 && !isGestalt;
-      nodes.push(`<button class="ethic-node is-gestalt ${sel?'is-selected':''} ${foc?'is-focused':''} ${dimmed?'is-dimmed':''}"
+      nodes.push(`<button class="ethic-node is-gestalt ${sel?'is-selected':''} ${dimmed?'is-dimmed':''}"
         style="left:50%;top:50%"
-        data-action="wheel-ethic" data-value="${GESTALT_ID}" data-label="${name(GESTALT_ID)} (4 pts)"
-        aria-label="${name(GESTALT_ID)} — 4 ethic points" aria-pressed="${sel}">
+        data-action="wheel-ethic" data-value="${GESTALT_ID}"
+        aria-label="${name(GESTALT_ID)}" aria-pressed="${sel}">
         ${iconImg(GESTALT_ID, true)}
       </button>`);
     }
 
-    // Playable Authorities (exclude unplayable fallen empire authority from visual grid)
-    const authorities = catalog.filter(e => e.kind === 'authority' && e.id !== 'auth_ancient_machine_intelligence');
+    const authorities = creationOptions.filter(e => e.kind === 'authority');
     const authTiles = authorities.map(a => {
       const sel = build.authority === a.id;
       const res = sel ? check : candidate(a.id);
@@ -435,19 +367,16 @@
       return `<button class="authority-tile ${sel?'is-selected':''} ${conflict?'is-conflict':''}"
         data-action="wheel-authority" data-value="${a.id}"
         aria-label="${name(a.id)}${conflict ? ' — ' + escape(res.errors[0]) : ''}" aria-pressed="${sel}">
-        ${conflict ? '<span class="authority-conflict-dot" aria-hidden="true"></span>' : ''}
         ${iconImg(a.id, true)}
         <span>${name(a.id)}</span>
       </button>`;
     }).join('');
 
-    const focusedLabel = entries[focus] && (entries[focus].kind === 'ethic' || entries[focus].kind === 'authority')
-      ? `${entries[focus].name}` : 'Click an ethic on the wheel to select';
 
     $('wheel-stage').innerHTML = `
       <div class="wheel-card">
         <div class="wheel-header">
-          <h3>Empire ethics</h3>
+          <h3>Ethics</h3>
           <div class="wheel-points">
             ${ethicPips(check.points, limits.ethics)}
             <span>${remaining >= 0 ? `${remaining} left` : `${Math.abs(remaining)} over`}</span>
@@ -468,13 +397,11 @@
           </svg>
           ${nodes.join('')}
         </div>
-        <div id="wheel-caption" class="wheel-caption">${escape(focusedLabel)}</div>
       </div>
 
       <div class="authority-section">
         <div class="row">
           <h3>Authority</h3>
-          <small>${build.authority ? name(build.authority) : 'None selected'}</small>
         </div>
         <div class="authority-grid">${authTiles}</div>
       </div>`;
@@ -485,7 +412,7 @@
       const text = [e.id, e.name, e.desc, e.effects, ...(aliases[e.id] || [])];
       function walk(script) {
         for (const [k,,v] of script) {
-          text.push(k);
+          text.push(k, DATA.modifierNames?.[k]);
           if (Array.isArray(v)) walk(v); else text.push(v, entries[v]?.name);
         }
       }
@@ -573,9 +500,8 @@
     const jobIds = getAffectedJobs(valid);
     if (!jobIds.length) {
       $('wheel-stage').innerHTML = `<div class="empty-state">
-        <h2>No Civic Job Effects Yet</h2>
-        <p>Select one or more Civics (or add jobs on the Planet tab) to see live job swaps, updated outputs, and exact civic-by-civic source breakdowns.</p>
-        ${button('category', 'Browse Civics', 'civic', 'primary')}
+        <p>Choose a civic or add jobs to your planet.</p>
+        ${button('category', 'Browse civics', 'civic', 'primary')}
       </div>`;
       $('detail').innerHTML = '';
       return;
@@ -598,30 +524,23 @@
     if (!rows.some(r => r.j.id === focus)) focus = rows[0]?.j.id;
 
     $('wheel-stage').innerHTML = `
-      <div class="row">
-        <div>
-          <h3>Active Civic → Job Effects</h3>
-          <small>Comparing your build against baseline (no civics) at ${limits.popUnit} pops per job.</small>
-        </div>
-        <span class="count-badge">${rows.length} job${rows.length===1?'':'s'}</span>
-      </div>
-      ${rows.map(({j, swapped, deltas}) => `
+      <h3>Monthly change from civics</h3>
+      ${rows.map(({j, deltas}) => `
         <div class="job-impact-card ${j.id===focus?'current':''}" data-job-focus="${escape(j.id)}">
           <div class="row">
             <div class="row" style="justify-content:flex-start;gap:.65rem;min-width:0">
-              ${socket(j.variant || j.id, 'is-lg', true)}
               <div style="min-width:0">
                 <div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:.4rem">
                   <strong>${ref(j.id)}</strong>
                   ${j.variant ? `<span class="swap-badge">→ ${ref(j.variant)}</span>` : ''}
                 </div>
-                ${j.variantReason ? `<small style="color:var(--gold)">Swapped via ${rich(j.variantReason)}</small>` : `<small>${j.pops} pops modeled</small>`}
+                <small>${j.pops} pops${j.variantReason ? ` · ${rich(j.variantReason)}` : ''}</small>
               </div>
             </div>
             ${button('simulate', 'Test on Planet', j.id, 'link')}
           </div>
-          ${deltas.length ? `<div class="delta-strip">${deltas.map(d => `<span class="delta-pill"><span class="res-dot" style="--res-color:${resColor(d.key)};margin-right:0"></span>${resource(d.key)} ${amount(d.delta)}/mo</span>`).join('')}</div>`
-            : `<small>${swapped ? 'Job title/variant swapped; base output unchanged at this staffing.' : 'Affected by civic conditions or non-resource effects — click to inspect.'}</small>`}
+          ${deltas.length ? `<div class="delta-strip">${deltas.map(d => `<span class="delta-pill">${resource(d.key)} ${amount(d.delta)}</span>`).join('')}</div>`
+            : '<small>No change in output</small>'}
         </div>`).join('')}`;
 
     const activeRow = rows.find(r => r.j.id === focus)?.j;
@@ -629,7 +548,7 @@
   }
 
   function jobEffectsDossier(jobRow) {
-    const e = entries[jobRow.id];
+    const e = entries[jobRow.variant || jobRow.id];
     const affectingCivics = valid.civics.filter(cid =>
       (targets.get(cid)?.has(jobRow.id)) || (civicRelations.get(cid) || []).some(r => r.job === jobRow.id)
     );
@@ -637,18 +556,17 @@
       <div class="dossier-header">
         ${socket(jobRow.variant || jobRow.id, 'is-hero', true)}
         <div>
-          <div class="dossier-eyebrow">Live Job Output &amp; Sources</div>
           <h2>${name(jobRow.variant || jobRow.id)}</h2>
           ${jobRow.variant ? `<small>Base job: ${ref(jobRow.id)}</small>` : ''}
         </div>
       </div>
-      ${e?.desc ? `<div class="flavor-quote">${rich(e.desc,e.id)}</div>` : ''}
+      ${description(e)}
       ${affectingCivics.length ? `<div class="dossier-section">
-        <h3>Your Civics Affecting This Job</h3>
+        <h3>Active civics</h3>
         <div class="source-chips">${affectingCivics.map(cid => `<span class="source-chip is-civic">${ref(cid)}</span>`).join('')}</div>
       </div>` : ''}
       <div class="dossier-section">
-        <h3>Output &amp; Upkeep Attribution (${jobRow.pops} pops)</h3>
+        <h3>Monthly output for ${jobRow.pops} pops</h3>
         ${renderSourceBreakdown(jobRow, build.months) || '<p>No modeled resource output for this job.</p>'}
       </div>
       ${button('simulate', 'Open in Planet Simulator', jobRow.id, 'wide primary')}
@@ -661,7 +579,8 @@
     $('clear-query').hidden = !rawQ;
     const q = rawQ.trim().toLowerCase().replaceAll('_',' ');
     const active = new Set(kind && fields[kind] ? selected(build, kind) : []);
-    let rows = catalog.filter(e => (!kind || e.kind === kind) && (!q || searchable(e).includes(q)));
+    const options = page==='Empire' ? creationOptions : catalog;
+    let rows = options.filter(e => (!kind || e.kind === kind) && (!q || searchable(e).includes(q)));
     if (kind === 'civic' && jobFilter) {
       const matchingCivics = sources.get(jobFilter) || new Set();
       rows = rows.filter(e => matchingCivics.has(e.id) || (civicRelations.get(e.id) || []).some(r => r.job === jobFilter));
@@ -676,46 +595,58 @@
       const rank = e => e.name.toLowerCase() === q ? 3 : e.name.toLowerCase().includes(q) ? 2 : e.id.toLowerCase().replaceAll('_',' ').includes(q) ? 1 : 0;
       rows.sort((a,b) => rank(b) - rank(a));
     }
-    if (!rows.some(e => e.id === focus)) focus = rows[0]?.id;
-    $('count').textContent = `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`;
+    const hasDetail = !government() && page !== 'Planet';
+    if (hasDetail && !rows.some(e => e.id === focus)) focus = rows[0]?.id;
     $('results').innerHTML = rows.slice(0, limit).map(e => {
       const chosen = active.has(e.id);
       const result = empire.includes(e.kind) && !chosen ? candidate(e.id) : null;
-      const target = shared.get(e.id)?.values().next().value;
-      const reason = result?.errors[0]?.replace(`${e.name} `, '');
-      const isConflict = !!reason && !chosen;
-      const jobNote = (kind === 'civic' && jobFilter) ? civicJobMatchReason(e.id, jobFilter) : '';
-      const info = jobNote || (chosen ? 'Selected in build' : reason ? pretty(reason) : target ? `Shared: ${entries[target]?.name || pretty(target)}` : e.effects || e.desc || e.id);
-      const hint = jobNote ? 'warn' : chosen ? 'good' : isConflict ? 'bad' : target ? 'warn' : '';
+      const conflict = result?.errors.length;
+      const jobNote = kind === 'civic' && jobFilter ? civicJobMatchReason(e.id, jobFilter) : '';
+      const note = jobNote || (page==='Wiki' && !kind ? labels[e.kind] : '');
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
-      return `<div class="entry ${e.id===focus?'current':''} ${chosen?'is-chosen':''} ${isConflict?'is-conflict':''}">
-        ${button('focus', `${socket(e.id, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(e.id)}</b><small class="${hint}">${escape(info)}</small></span>`, e.id, 'item')}
+      return `<div class="entry ${hasDetail && e.id===focus?'current':''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
+        ${button('focus', `${socket(e.id, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(e.id)}</b>${note ? `<small>${escape(note)}</small>` : ''}</span>`, e.id, 'item')}
         ${fields[e.kind] ? button('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${e.name}`) : ''}
       </div>`;
-    }).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide') : rows.length ? '' : '<div class="empty-state"><h3>No Matches</h3><p>Try another category or clear your search filters.</p></div>');
+    }).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide') : rows.length ? '' : '<p class="empty-state">No matches</p>');
 
-    if (page !== 'Planet') $('detail').innerHTML = focus ? dossier(focus) : '';
+    if (hasDetail) $('detail').innerHTML = focus ? dossier(focus) : '';
   }
 
   function scriptText(block, pad='') {
     return block.map(([k,op,v]) => `${pad}${k} ${op} ${Array.isArray(v) ? `{\n${scriptText(v, pad+'  ')}\n${pad}}` : v}`).join('\n');
   }
 
-  function effects(e, interactive=true) {
+  function modifierLabel(stat) {
+    return DATA.modifierNames?.[stat] || pretty(stat.replace(/_(add|mult)$/,'')
+      .replace(/^planet_jobs_/, '').replace(/^add_attunement_/, 'attunement_to_')
+      .replace(/^empire_size_/, 'empire_size_from_').replace(/_produces$/, '_output'));
+  }
+
+  function statAmount(stat, value) {
+    if (!Number.isFinite(+value)) return escape(value);
+    const mult = stat.endsWith('_mult');
+    const n = +value * (mult ? 100 : 1);
+    return `<b class="${n < 0 ? 'bad' : 'good'}">${number(n)}${mult?'%':''}</b>`;
+  }
+
+  function effects(e) {
+    const attunement = [];
     const rows = e.script.flatMap(([key,,block]) => {
       if (!['modifier','planet_modifier','country_modifier','produces','upkeep'].includes(key) || !Array.isArray(block)) return [];
       return block.flatMap(([stat,,v]) => {
         if (Array.isArray(v) || !Number.isFinite(+v)) return [];
-        const mult = stat.endsWith('_mult');
-        const val = +v * (mult ? 100 : 1);
-        const cls = val < 0 ? 'bad' : 'good';
-        const text = pretty(stat.replace(/_(add|mult)$/,'')
-          .replace(/^planet_jobs_/, '').replace(/^add_attunement_/, 'attunement_to_')
-          .replace(/^empire_size_/, 'empire_size_from_').replace(/_produces$/, '_output'));
-        return [`<div class="stat-row"><span>${interactive ? rich(text,e.id) : escape(text)}</span><b class="${cls}">${number(val)}${mult?'%':''}</b></div>`];
+        if (stat.includes('attunement')) {
+          const entity = stat.replace(/^add_attunement_/, '').replace(/_attunement_(mult|add)$/,'');
+          attunement.push(`<div class="stat-row"><span>${rich(pretty(entity),e.id)}</span>${statAmount(stat,v)}</div>`);
+          return [];
+        }
+        const label = key==='produces' || key==='upkeep' ? resource(stat) : rich(modifierLabel(stat),e.id);
+        return [`<div class="stat-row"><span>${label}${key==='upkeep' ? ' upkeep' : ''}</span>${statAmount(stat,v)}</div>`];
       });
     });
-    return rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
+    const stats = rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
+    return {stats, attunement:drawer('Attunement',attunement.join(''))};
   }
 
   function evidence(id) {
@@ -749,9 +680,9 @@
       }
     }
     return `<div class="overlap-card">
-      <h3>Overlap With Your Build</h3>
-      ${other.length ? `<p>${other.map(name).join(', ')}</p>` : ''}
-      ${rows.length ? `<small>Monthly delta if added (${DATA.limits.popUnit} pops/job sample):</small>${rows.join('')}` : ''}
+      <h3>Shared effects</h3>
+      ${other.length ? `<p>${other.map(ref).join(', ')}</p>` : ''}
+      ${rows.length ? `<small>Monthly change per ${limits.popUnit} pops</small>${rows.join('')}` : ''}
       ${drawer('Other shared jobs', jobs.slice(5).map(ref).join(', '))}
     </div>`;
   }
@@ -782,8 +713,7 @@
 
     if (!items.length) return '';
     return `<div class="overlap-card">
-      <h3>Job &amp; Worker Effects (${isChosen ? 'Active in Build' : 'If Added'})</h3>
-      <small>Per ${limits.popUnit} pops modeled on your colony:</small>
+      <h3>Monthly change per ${limits.popUnit} pops</h3>
       <div class="source-breakdown">${items.join('')}</div>
       ${drawer('More affected jobs', jobList.slice(6).map(ref).join(', '))}
     </div>`;
@@ -794,85 +724,66 @@
     return Economy.calculate({...valid,jobs}).jobs.find(row=>row.id===id);
   }
 
-  function tooltip(id, anchor) {
+  function description(e) {
+    const flavor = e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id)}</div>` : '';
+    const {stats,attunement} = effects(e);
+    return stats + paragraphs(e.effects,e.id) + flavor + attunement;
+  }
+
+  function tooltip(id) {
     const e = entries[id];
     if (!e) return '';
-    const title = `<div class="tip-title">${e.icon ? iconImg(id,true) : ''}
-      <div><small>${escape(pretty(e.kind))}</small><b>${name(id)}</b></div></div>`;
     let facts = '';
     if (e.kind==='job') {
       const row = sampleJob(id);
-      const amounts = Object.entries(row.net).map(([key,value])=>`<span>${amount(value)} ${name(key)}</span>`);
-      facts = `<div class="tip-stats">Monthly net per ${limits.popUnit} pops
-        <div class="tip-facts">${amounts.join('') || 'No modeled resources'}</div></div>`;
+      const amounts = Object.entries(row.net).map(([key,value])=>`<span>${amount(value)} ${resource(key)}</span>`);
+      if (amounts.length) facts = `<div class="tip-stats">Monthly output for ${limits.popUnit} pops
+        <div class="tip-facts">${amounts.join('')}</div></div>`;
       if (!eligible(id,valid)) facts += '<small class="bad">This job does not match your empire.</small>';
     } else if (e.kind==='variant') {
-      facts = `<p>Base job: ${name(e.base)}</p>`;
+      facts = `<p>Base job: ${ref(e.base)}</p>`;
     } else if (empire.includes(e.kind)) {
       const chosen = selected(valid,e.kind).includes(id);
-      const result = chosen ? check : candidate(id);
-      const cost = e.script.find(([k])=>k==='cost')?.[2];
-      if (e.kind==='ethic') facts = `<p>${escape(cost)} ethic point${+cost===1?'':'s'}</p>`;
-      if (result.errors.length) facts += `<p class="bad">${escape(result.errors[0])}</p>`;
+      if (e.kind==='ethic') {
+        const cost = e.script.find(([k])=>k==='cost')?.[2];
+        facts = `<small>${escape(cost)} ethic point${+cost===1?'':'s'}</small>`;
+      }
+      const error = !chosen && candidate(id).errors[0];
+      if (error) facts += `<p class="bad">${rich(error,id)}</p>`;
     }
-    const text = e.effects || e.desc;
-    const summary = text ? `<p>${escape(text.length>310 ? text.slice(0,307)+'…' : text)}</p>` : '';
-    const stats = e.kind!=='job' && !e.effects ? effects(e,false) : '';
-    const hint = anchor.dataset.action==='inspect' ? '<small class="tip-hint">Click to open entry</small>' : '';
-    return title + summary + stats + facts + hint;
+    return `<div class="tip-title">${e.icon ? iconImg(id,true) : ''}<b>${name(id)}</b></div>${facts}${description(e)}`;
   }
 
-  function glossaryPage(e) {
-    const key = e.id.slice(e.id.indexOf(':')+1);
-    const net = e.kind==='resource' ? Economy.calculate(valid).net[key] : undefined;
-    return `<div class="dossier-header">
-      ${e.icon ? socket(e.id,'is-hero',true) : ''}
-      <div><div class="dossier-eyebrow">${escape(pretty(e.kind))}</div><h2>${name(e.id)}</h2></div>
-      </div>
-      ${paragraphs(e.desc,e.id)}
-      ${net===undefined ? '' : `<div class="stat-row">Your planet per month ${amount(net)}</div>`}`;
-  }
   function dossier(id) {
     const e = entries[id];
     if (!e) return '';
-    if (terms[id]) return glossaryPage(e);
+    const title = `<div class="dossier-header">${e.icon ? socket(id,'is-hero',true) : ''}<h2>${name(id)}</h2></div>`;
+    if (terms[id]) {
+      const net = e.kind==='resource' ? (page==='Planet' || page==='Compare' ? economy : Economy.calculate(valid)).net[id.slice('resource:'.length)] : undefined;
+      return title + description(e) + (net===undefined ? '' : `<div class="stat-row">Your planet per month ${amount(net)}</div>`);
+    }
     const chosen = fields[e.kind] ? selected(build, e.kind).includes(id) : false;
-    const fit = empire.includes(e.kind) ? report(chosen ? check : candidate(id)) : '';
+    const fit = empire.includes(e.kind) ? report(chosen ? check : candidate(id),id) : '';
     const req = e.script.filter(([k]) => ['playable','potential','possible','allow','trigger','prerequisites'].includes(k));
     const related = [...(links.get(id)||[])].sort((a,b) => entries[a].kind.localeCompare(entries[b].kind));
     const common = e.kind === 'civic' ? [...matches([id])].sort((a,b) => b[1].size - a[1].size) : [];
-    const statBlock = effects(e);
-    const isRound = e.kind === 'ethic' || e.kind === 'civic';
-
     return `
-      <div class="dossier-header">
-        ${socket(id, `is-hero ${isRound ? 'is-round' : ''}`, true)}
-        <div>
-          <div class="dossier-eyebrow">${labels[e.kind] || e.kind}</div>
-          <h2>${name(id)}</h2>
-        </div>
-      </div>
-
-      ${e.desc ? `<div class="flavor-quote">${rich(e.desc,e.id)}</div>` : ''}
+      ${title}
       ${fit}
 
       <div class="row" style="gap:.5rem">
-        ${fields[e.kind] ? button('toggle', chosen ? 'Remove from build' : `Add ${name(id)}`, id, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
+        ${fields[e.kind] ? button('toggle', chosen ? 'Remove' : 'Add', id, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
         ${e.kind === 'job' ? button('simulate', 'Test on Planet', id, 'wide') : ''}
       </div>
 
+      ${description(e)}
       ${e.kind==='job' ? `<section class="dossier-section"><h3>Monthly output for ${limits.popUnit} pops</h3>
         ${!eligible(id,valid)?'<p class="warn">This job does not match your empire.</p>':''}
         ${renderSourceBreakdown(sampleJob(id)) || '<p>No modeled resource output.</p>'}</section>` : ''}
       ${e.kind==='variant' ? `<p>Base job: ${ref(e.base)}</p>` : ''}
-      ${civicJobPreview(id)}
-      ${preview(id)}
+      ${drawer('Job effects',civicJobPreview(id))}
+      ${drawer('Overlap with your civics',preview(id))}
 
-      ${(e.effects || statBlock) ? `<div class="dossier-section">
-        <h3>Effects &amp; Modifiers</h3>
-        ${e.effects ? paragraphs(e.effects,id) : ''}
-        ${statBlock}
-      </div>` : ''}
 
       ${drawer('Requirements', req.length ? `<pre>${escape(scriptText(req))}</pre>` : '')}
       ${drawer('Shared Targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join(''))}
@@ -887,18 +798,7 @@
     ).join('');
     return rows
       ? `<table><thead><tr><th>Resource</th><th>Monthly</th><th>${months} mo.</th></tr></thead><tbody>${rows}</tbody></table>`
-      : '<div class="empty-state"><h3>No Active Production</h3><p>Add working pops or buildings from the colony catalog to model monthly resource output.</p></div>';
-  }
-
-  function kpiCards(net, months) {
-    const listEntries = Object.entries(net);
-    if (!listEntries.length) return '';
-    return `<div class="kpi-grid">${listEntries.map(([key, v]) => `
-      <div class="kpi-card" style="--res-color:${resColor(key)}">
-        <span class="kpi-label">${resource(key)}</span>
-        <span class="kpi-value ${v < 0 ? 'bad' : 'good'}">${number(v)}<small>/mo</small></span>
-        <span class="kpi-sub">${number(v * months)} in ${months} mo</span>
-      </div>`).join('')}</div>`;
+      : '<p class="empty-state">Add jobs or buildings to see monthly output.</p>';
   }
 
   function changes(net, baseline) {
@@ -919,12 +819,7 @@
   function projection() {
     const presets = [1, 12, 60, 120];
     $('detail').innerHTML = `
-      <div class="row">
-        <div>
-          <div class="dossier-eyebrow">Planetary Economy</div>
-          <h2>Colony Balance</h2>
-        </div>
-      </div>
+      <h2>Colony balance</h2>
       ${report(check)}
       <div class="horizon-bar">
         <div class="horizon-pills">
@@ -934,14 +829,11 @@
           <input type="number" id="months" min="1" value="${build.months}"> mo
         </label>
       </div>
-      ${kpiCards(economy.net, build.months)}
       ${balance(economy.net, build.months)}
-      ${drawer('Monthly Difference by Civic', contributions(), true)}
-      <small>Net change at constant staffing and output. Excludes pop growth, construction costs, and events.</small>
+      ${drawer('Monthly change by civic', contributions())}
       ${economy.jobs.map(j => drawer(
         `${ref(j.id)}${j.variant ? ` → ${ref(j.variant)}` : ''} · ${j.pops} pops`,
-        renderSourceBreakdown(j, build.months) + drawer('Raw Calculation Notes', list(j.notes), false),
-        true
+        renderSourceBreakdown(j, build.months) + drawer('Calculation notes', list(j.notes))
       )).join('')}
       ${drawer('Calculation Notes', list(economy.notes), false)}`;
   }
@@ -950,9 +842,8 @@
     const other = saved[compareIndex];
     if (!other) {
       $('compare').innerHTML = `<div class="empty-state">
-        <h2>Compare Empire Builds</h2>
-        <p>Save your current empire build first, then modify your ethics, civics, or planet setup to compare them side-by-side.</p>
-        ${button('save', 'Save Current Build', '', 'primary')}
+        <p>Save an empire to compare it with your draft.</p>
+        ${button('save', 'Save empire', '', 'primary')}
       </div>`;
       return;
     }
@@ -967,22 +858,16 @@
     }
     const net = Economy.calculate(other).net;
     const resources = [...new Set([...Object.keys(net), ...Object.keys(economy.net)])];
-    const diffs = Object.fromEntries(resources.map(k => [k, (economy.net[k]||0) - (net[k]||0)]).filter(([,d]) => Math.abs(d) > 1e-8));
     function picks(b, k) {
       return selected(b, k).map(id => `${['job','building'].includes(k) ? `${b[fields[k]][id]} × ` : ''}${ref(id)}`).join(', ') || '—';
     }
     $('compare').innerHTML = `
       <div class="compare-head">
-        <div>
-          <div class="dossier-eyebrow">Side-by-Side Analysis</div>
-          <h1>Compare Builds</h1>
-        </div>
+        <h1>Compare with</h1>
         <div class="row">
-          <small>Comparing against:</small>
           <select id="against" aria-label="Compare with">${saved.map((b, i) => `<option value="${i}" ${compareIndex===i?'selected':''}>${escape(b.name)}</option>`).join('')}</select>
         </div>
       </div>
-      ${Object.keys(diffs).length ? `<div class="dossier-section"><h3>Monthly Resource Deltas (Current vs. Saved)</h3>${kpiCards(diffs, build.months)}</div>` : ''}
       <div class="dossier-section">
         <h3>Empire &amp; Colony Setup</h3>
         <table>
@@ -1013,13 +898,13 @@
       for (const id of b.civics) {
         for (const {stat, value} of modifiers.get(id) || []) {
           if (!groups.has(stat)) groups.set(stat, []);
-          groups.get(stat).push(`${ref(id)}: ${escape(value)}`);
+          groups.get(stat).push(`${ref(id)}: ${statAmount(stat,value)}`);
         }
       }
       return groups;
     });
     return [...new Set(stats.flatMap(m => [...m.keys()]))].map(k =>
-      `<tr><td>${name(k)}</td>${stats.map(m => `<td>${m.get(k)?.join('<br>') || '—'}</td>`).join('')}</tr>`
+      `<tr><td>${rich(modifierLabel(k))}</td>${stats.map(m => `<td>${m.get(k)?.join('<br>') || '—'}</td>`).join('')}</tr>`
     ).join('');
   }
 
@@ -1042,36 +927,39 @@
     sidebar();
 
     const comparing = page === 'Compare';
+    const gov = government();
+    $('workspace').classList.toggle('government', gov);
+    const host = gov ? $('detail') : $('library');
+    const stage = $('catalog-stage');
+    if (stage.parentElement !== host) {
+      if (gov) host.replaceChildren(stage);
+      else host.append(stage);
+    }
     $('compare').hidden = !comparing;
     $('library').hidden = $('detail').hidden = comparing;
     if (comparing) return compare();
 
     renderStageTabs();
 
-    const showWheel = page === 'Empire' && (kind === 'gov' || kind === 'effects');
-    $('wheel-stage').hidden = !showWheel;
-    $('catalog-stage').hidden = showWheel;
+    $('wheel-stage').hidden = !gov && kind !== 'effects';
+    stage.hidden = kind === 'effects';
+    $('heading').hidden = !gov;
 
     if (page === 'Empire' && kind === 'effects') {
       renderJobEffectsStage();
       return;
     }
 
-    if (showWheel) {
-      if (!entries[focus] || !['ethic','authority'].includes(entries[focus].kind)) {
-        focus = build.ethics[0] || build.authority || 'ethic_egalitarian';
-      }
+    if (gov) {
       renderWheelStage();
-      $('detail').innerHTML = focus ? dossier(focus) : '';
-      return;
+      $('count').textContent = `${check.civicPoints} / ${check.civicLimit}`;
     }
-
-    $('heading').textContent = page === 'Wiki' ? (labels[kind] || 'Galactic Encyclopedia') : labels[kind];
+    $('query').placeholder = `Search ${(labels[kind] || 'entries').toLowerCase()}`;
     const jobSelect = kind === 'civic'
-      ? `<select id="job-filter" class="job-filter-select" aria-label="Filter civics by affected job"><option value="">Filter by Job…</option>${jobsWithCivics.map(j => `<option value="${escape(j.id)}" ${jobFilter===j.id?'selected':''}>${escape(j.name)} (${j.count})</option>`).join('')}</select>`
+      ? `<select id="job-filter" class="job-filter-select" aria-label="Filter civics by affected job"><option value="">All jobs</option>${jobsWithCivics.map(j => `<option value="${escape(j.id)}" ${jobFilter===j.id?'selected':''}>${escape(j.name)} (${j.count})</option>`).join('')}</select>`
       : '';
     $('filters').innerHTML = empire.includes(kind)
-      ? [['','All'], ['fit','No Conflicts'], ...(kind === 'civic' ? [['shared', `Shared Effects (${shared.size})`]] : [])]
+      ? [['','All'], ['fit','Compatible'], ...(kind === 'civic' && (build.civics.length || filter==='shared') ? [['shared','Shared effects']] : [])]
           .map(([id, text]) => button('filter', text, id, filter === id ? 'active' : '')).join('') + jobSelect
       : '';
     results();
@@ -1091,17 +979,17 @@
   }
 
   function stored() {
-    sheet(`<h2>Saved Builds</h2><p>Each save keeps a separate snapshot in this browser. Opening a build replaces your current draft.</p>` +
+    sheet(`<h2>Saved empires</h2>` +
       (saved.length ? saved.map((b, i) => `<div class="saved-card">
         <div class="row"><h3>${escape(b.name)}</h3><small>${b.ethics.length} ethics · ${b.civics.length} civics</small></div>
-        <small>${[b.origin, b.authority, ...b.civics].filter(Boolean).map(name).join(' · ') || 'Blank draft'}</small>
+        <small>${[b.origin, b.authority, ...b.civics].filter(Boolean).map(ref).join(' · ') || 'Blank draft'}</small>
         <div class="saved-actions">
           ${button('load', 'Open', i, 'primary')}
           ${button('against', 'Compare', i)}
           ${button('copy', 'Duplicate', i)}
           ${button('delete', 'Delete', i, 'btn-danger')}
         </div>
-      </div>`).join('') : '<p>No saved builds yet. Click <strong>Save Build</strong> in the sidebar to snapshot your empire.</p>'));
+      </div>`).join('') : '<p>No saved empires in this browser.</p>'));
   }
 
   function explore() {
@@ -1114,22 +1002,14 @@
       }
     }
     const pairs = [...overlaps].filter(([key, ids]) => ids.length > 1 && eligible(key, valid));
-    sheet(`<h2>Shared Effects &amp; Synergies</h2><p>These civics affect the same jobs or modifiers. Test a job on your planet to see the combined output.</p>` +
+    sheet(`<h2>Shared effects</h2>` +
       (pairs.map(([key, ids]) => `<div class="saved-card">
-        <h3>${entries[key] ? ref(key) : name(key)}</h3>
+        <h3>${ref(key)}</h3>
         <p>${ids.map(ref).join(' · ')}</p>
         ${entries[key]?.kind === 'job' ? button('simulate', 'Test on Planet', key) : ''}
-      </div>`).join('') || '<p>Your currently selected civics have no shared targets in the index.</p>') +
-      button('partners', `Browse ${shared.size} civics with shared effects`, '', 'wide primary'));
+      </div>`).join('') || '<p>Your civics share no jobs or modifiers.</p>') +
+      (shared.size ? button('partners', `Browse matching civics (${shared.size})`, '', 'wide primary') : ''));
   }
-
-  // Hover preview caption on Ethics Wheel
-  document.addEventListener('mouseover', event => {
-    const node = event.target.closest('.ethic-node');
-    if (node && $('wheel-caption')) {
-      $('wheel-caption').textContent = node.dataset.label || '';
-    }
-  });
 
   document.addEventListener('click', event => {
     const jobCard = event.target.closest('[data-job-focus]');
@@ -1141,7 +1021,7 @@
     const el = event.target.closest('button');
     if (!el) return;
     const {action, value:id, page:next, delta} = el.dataset;
-    if (next) return browse(next, {Empire:'gov', Planet:'job', Wiki:'', Compare:''}[next]);
+    if (next) return browse(next, {Empire:'civic', Planet:'job', Wiki:'', Compare:''}[next]);
 
     switch (action) {
       case 'close-modal': dialog.close(); return;
@@ -1158,7 +1038,13 @@
           <p>The catalog combines your local Stellaris base game and Ethics &amp; Civics Classic mod scripts. Known requirements are validated live; unresolved in-game conditions are flagged for manual verification.</p>
           ${drawer('Generation Warnings', list(DATA.warnings))}`);
       case 'tab': return browse(page, id);
-      case 'category': return browse(planet.includes(id) ? 'Planet' : 'Empire', id === 'ethic' || id === 'authority' ? 'gov' : id);
+      case 'category': {
+        const wheel = id === 'ethic' || id === 'authority';
+        browse(planet.includes(id) ? 'Planet' : 'Empire', wheel ? 'civic' : id);
+        if (wheel) document.querySelector(id==='ethic' ? '.ethic-node' : '.authority-tile').focus();
+        else $('query').focus();
+        return;
+      }
       case 'clear-query':
         $('query').value = '';
         limit = 50;
@@ -1194,7 +1080,7 @@
       case 'more': limit += 50; return results();
       case 'focus':
         focus = id;
-        if (page === 'Planet' || matchMedia('(max-width: 960px)').matches) return sheet(dossier(id));
+        if (government() || page === 'Planet' || matchMedia('(max-width: 960px)').matches) return sheet(dossier(id));
         document.querySelector('.current')?.classList.remove('current');
         el.closest('.entry')?.classList.add('current');
         $('detail').innerHTML = dossier(id);
@@ -1202,7 +1088,7 @@
         return;
       case 'inspect': return sheet(dossier(id),true);
       case 'toggle':
-        if (kind==='gov' && entries[id]?.kind==='ethic') pickWheelEthic(build,id);
+        if (government() && entries[id]?.kind==='ethic') pickWheelEthic(build,id);
         else toggle(build, id);
         if (dialog.open) dialog.close();
         break;
@@ -1228,7 +1114,7 @@
       case 'load': case 'new':
         if (JSON.stringify(build) !== JSON.stringify(blank()) && !saved.some(b => JSON.stringify(b) === JSON.stringify(build)) && !confirm('Discard the unsaved draft?')) return;
         build = action === 'load' ? structuredClone(saved[id]) : blank();
-        dialog.close(); persist(); return browse('Empire', 'gov');
+        dialog.close(); persist(); return browse('Empire', 'civic');
       default: return;
     }
     persist();
