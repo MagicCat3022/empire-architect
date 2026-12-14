@@ -70,8 +70,11 @@
     if (!best) return '';
     if (active.length > 1) {
       job.notes.push(`Matching variants: ${active.join(', ')}. ${best.entry.name} wins by weight, then script order. All matching resource effects still apply.`);
+      job.variantReason = `${describe(best.trigger, build)} (wins by weight over ${active.length - 1} other${active.length > 2 ? 's' : ''})`;
     } else if (best.trigger) {
-      job.notes.push(`${best.entry.name}: ${describe(best.trigger, build)}.`);
+      const reason = describe(best.trigger, build);
+      job.notes.push(`${best.entry.name}: ${reason}.`);
+      job.variantReason = reason;
     }
     return best.entry.id;
   }
@@ -209,6 +212,7 @@
     if (regular.length) job.notes.push(`Workforce: ${details(regular, pct)}.`);
     if (bonus.length) job.notes.push(`Bonus workforce: ${details(bonus, pct)}.`);
     job.scale = count / DATA.limits.popUnit;
+    if (job.row) job.row.workforce = { count, scale: job.scale, regular, bonus };
     job.notes.push(`${fmt(count)} workforce ÷ ${DATA.limits.popUnit} = ${fmt(job.scale)}× output and upkeep.`);
     return job.scale;
   }
@@ -248,7 +252,10 @@
       } else if (localEffects[key]) {
         for (const effect of effects) {
           const value = amount(effect, ctx);
-          if (value && effect.source.row) effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${fmt(value)} ${localEffects[key]}.`);
+          if (value && effect.source.row) {
+            effect.source.row.local.push({ effect: localEffects[key], cause: effect.cause, value });
+            effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${fmt(value)} ${localEffects[key]}.`);
+          }
         }
       }
     }
@@ -319,7 +326,15 @@
         const value = sum(amounts) * (1 + capped) * source.scale;
         const net = side === 'produces' ? value : -value;
         ctx.net[resource] = (ctx.net[resource] ?? 0) + net;
-        if (source.row) source.row.net[resource] = (source.row.net[resource] ?? 0) + net;
+        if (source.row) {
+          source.row.net[resource] = (source.row.net[resource] ?? 0) + net;
+          source.row.breakdown.push({
+            resource, side, value, net,
+            amounts: amounts.map(a => ({ name: a.name, value: a.value })),
+            bonuses: bonuses.map(b => ({ name: b.name, value: b.value })),
+            totalMult: total, cappedMult: capped, scale: source.scale,
+          });
+        }
         const percent = bonuses.length ? `; ${details(bonuses, pct)}${total < capped ? ` (limit ${pct(capped)})` : ''}` : '';
         const title = `${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`;
         source.notes.push(`${source.prefix}${title}: ${details(amounts)}${percent}. ${fmt(sum(amounts))} × ${fmt(1 + capped)} × ${fmt(source.scale)} = ${fmt(value)}/month.`);
@@ -348,7 +363,7 @@
         source.prefix = '';
         source.notes = [];
         const variant = variantFor(source, build);
-        source.row = { id, variant, pops: count, net: {}, notes: source.notes };
+        source.row = { id, variant, variantReason: source.variantReason || '', pops: count, net: {}, notes: source.notes, breakdown: [], local: [], workforce: null };
         jobs.push(source.row);
         if (matches(field(entry.script, 'possible'), build) === false) {
           source.notes.push('This job fails its assignment conditions. Totals still use the entered pop count.');

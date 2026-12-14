@@ -91,5 +91,5 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
     }
     return found;
   }
-  return {links, targets, modifiers, matches};
+  return {links, targets, sources, modifiers, matches};
 };
