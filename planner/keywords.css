@@ -25,7 +25,7 @@ button.term-job, button.term-variant { color: var(--gold-bright); }
 button.term-resource { color: var(--teal); }
 button.term:is(:hover, :focus-visible, [aria-describedby]) {
   color: var(--text);
-  background: #88e4c119;
+  background: #a8cfec1a;
   text-decoration-style: solid;
 }
 button.term:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
@@ -52,7 +52,7 @@ button.term > img.resource-icon {
   background: var(--void);
   color: var(--text);
   border: 1px solid var(--border-strong);
-  border-image: url('icons/tiles/tooltip.png') 10 fill / 10px;
+  border-image: url('icons/tiles/tooltip.png?v=7') 10 fill / 10px;
   border-radius: 0;
   box-shadow: 0 8px 20px #0009;
   font: .95rem/1.4 var(--font-body);

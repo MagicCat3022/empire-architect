@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import sys
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 PLANNER = Path(__file__).resolve().parent
@@ -240,11 +240,13 @@ class Icons:
         with Image.open(ROOT / "gfx/event_pictures/new_babylon.dds") as image:
             image.convert("RGB").save(PLANNER / "icons/capital.webp", quality=92)
         for tile in ("tooltip", "subwindow_tile_plain_solid", "tile_header_bg", "black_bg_green_frame_tile", "tiling_selection"):
-            self.convert(f"gfx/interface/tiles/{tile}.dds")
-        self.convert("gfx/interface/buttons/tiling_button_standard.dds", frames=("normal", "hover", "pressed"))
+            self.convert(f"gfx/interface/tiles/{tile}.dds", slate=tile != "tiling_selection")
+        for icon in ("trigger_yes", "trigger_no"):
+            self.convert(f"gfx/interface/icons/text_icons/{icon}.dds")
+        self.convert("gfx/interface/buttons/tiling_button_standard.dds", frames=("normal", "hover", "pressed"), slate=True)
 
     @cache
-    def convert(self, relative: str, frames: tuple[str, ...] = ()) -> str:
+    def convert(self, relative: str, frames: tuple[str, ...] = (), *, slate: bool = False) -> str:
         if not relative.startswith("gfx/interface/") or not relative.endswith(".dds"):
             return ""
         source = Path(relative.removeprefix("gfx/interface/"))
@@ -264,6 +266,10 @@ class Icons:
             except NotImplementedError:
                 image = WikiGenerator._decode_uncompressed_dx10_dds(path, Image)
             with image:
+                if slate:
+                    tinted = ImageOps.colorize(image.convert("L"), "#040609", "#b2d1f4")
+                    tinted.putalpha(image.getchannel("A"))
+                    image = tinted
                 if frames:
                     width = image.width // len(frames)
                     for i, state in enumerate(frames):
@@ -684,7 +690,9 @@ def relationship(r: Relation, extraction: ExtractionResult, linker: EntityLinker
             }.get(r.relation, "; ".join(e.detail for e in r.evidence))
     return {
         "civic": r.civic_id, "job": job, "variant": variant.uid if variant else "",
-        "relation": r.relation, "condition": entries.plain(condition), "detail": entries.plain(detail),
+        "relation": r.relation, "condition": entries.plain(condition),
+        "triggers": [triples(block) for block in r.triggers],
+        "detail": entries.plain(detail),
         "via": r.via_id or "", "confidence": r.confidence,
     }
 
