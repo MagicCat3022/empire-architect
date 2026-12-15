@@ -531,9 +531,9 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 .job-output { container-type: inline-size; display: grid; gap: .6rem; min-width: 0; }
 .output-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem 1.6rem; min-width: 0; }
 @container (min-width: 30rem) {
-  .output-summary:not(:has(.output-resource[open])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .output-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.output-side { display: grid; align-content: start; gap: .1rem; min-width: 0; }
+.output-side { container-type: inline-size; display: grid; align-content: start; gap: .1rem; min-width: 0; }
 .output-side > h4 { margin: 0 0 .1rem; font-size: .95rem; color: var(--gold-bright); }
 .output-side > small { color: var(--muted); padding: .4rem 0; }
 .output-resource { border-top: 1px solid var(--border); min-width: 0; }
@@ -592,7 +592,9 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 .ledger-condition { grid-column: 1 / -1; min-width: 0; }
 .ledger-condition > summary { color: var(--gold-bright); font-size: .86rem; }
 .ledger-condition .conditions { font-size: .86rem; }
-@container (max-width: 17rem) {
+@container (max-width: 19rem) {
+  .ledger-head > span { display: none; }
+  .ledger-line > span:empty { display: none; }
   .output-ledger { grid-template-columns: minmax(0, 1fr) auto; }
   .ledger-line > :nth-child(2) { grid-column: 1; grid-row: 2; text-align: left; }
   .ledger-line > strong { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
