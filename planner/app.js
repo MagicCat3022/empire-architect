@@ -76,30 +76,6 @@
     ETHIC_AXIS.set(s.fanatic, s.axis);
   }
 
-  // Stellaris resource accent colors
-  const RESOURCE_COLORS = {
-    energy: '#f0c954',
-    minerals: '#e0635a',
-    food: '#5cd17a',
-    alloys: '#9d8df1',
-    consumer_goods: '#e89c54',
-    physics_research: '#4fc3f7',
-    society_research: '#4dd091',
-    engineering_research: '#f4a261',
-    unity: '#4ce6be',
-    trade: '#f2d06b',
-    influence: '#b388ff',
-    exotic_gases: '#6ee7b7',
-    rare_crystals: '#f472b6',
-    volatile_motes: '#fb923c',
-    sr_zro: '#67e8f9',
-    sr_dark_matter: '#a78bfa',
-    sr_living_metal: '#cbd5e1',
-    nanites: '#94a3b8',
-    minor_artifacts: '#f59e0b',
-    astral_threads: '#818cf8'
-  };
-  const resColor = key => RESOURCE_COLORS[key] || '#3cd8b2';
 
   const blank = () => ({name:'New Empire', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false});
   const escape = str => String(str ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -567,50 +543,71 @@
     return [...jobIds].sort((a, bId) => (entries[a]?.name || a).localeCompare(entries[bId]?.name || bId));
   }
 
-  function renderSourceBreakdown(jobRow) {
-    const parts = [];
-    if (jobRow.variant && entries[jobRow.variant]) {
-      parts.push(`<div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:.45rem">
-        <span class="swap-badge">${ref(jobRow.id)} → ${ref(jobRow.variant)}</span>
-      </div>`);
+  function resourceLedger(rows, job) {
+    const {resource:key, side} = rows[0];
+    const upkeep = side === 'upkeep';
+    const total = rows.reduce((sum,row) => sum + row.net, 0);
+    const resourceId = `resource:${key}`;
+    const line = (source, modifier, value, cls='') =>
+      `<div class="ledger-line ${cls}"><div>${source}</div><span>${modifier}</span><strong>${value}</strong></div>`;
+    const body = [line('Source', 'Modifier', 'Monthly', 'ledger-head')];
+    for (const row of rows) {
+      let subtotal = 0, baseCount = 0, adjusted = false;
+      for (const term of row.lines) {
+        const {kind, id, trigger, rate, delta} = term;
+        const workforce = kind === 'workforce' || kind === 'bonus';
+        if (kind === 'base' || kind === 'flat') {
+          subtotal += delta;
+          baseCount++;
+        } else if (!adjusted) {
+          if (baseCount > 1) body.push(line('Subtotal', '', amount(subtotal), 'ledger-subtotal'));
+          adjusted = true;
+        }
+        let source;
+        if (kind === 'limit') source = escape(term.name);
+        else if (kind === 'base' && !trigger) source = upkeep ? 'Base upkeep' : 'Base production';
+        else if (kind === 'base' && id === job.id) source = 'Conditional base';
+        else if (id && entries[id]) {
+          source = ref(id);
+          if (entries[id].kind === 'building' && valid.buildings[id] > 1) source += ` × ${valid.buildings[id]}`;
+        } else source = trigger ? 'Conditional effect' : rich(term.name,job.id);
+        if (workforce) source += `<small>${kind === 'bonus' ? 'Bonus workforce' : 'Workforce'}</small>`;
+        const modifier = kind === 'limit' ? `${number(rate * 100)}%`
+          : workforce || kind === 'mult' ? percent(rate,upkeep) : kind === 'flat' ? 'Flat' : '';
+        body.push(line(source, modifier, amount(delta)));
+        if (trigger) {
+          const conditions = Rules.conditions(trigger,valid).items;
+          body.push(`<details class="ledger-condition"><summary>Conditions</summary>${conditionRows(conditions,job.id)}</details>`);
+        }
+      }
+      if (rows.length > 1) body.push(line('Subtotal', '', amount(row.net), 'ledger-subtotal'));
     }
-    if (jobRow.workforce && (jobRow.workforce.regular.length || jobRow.workforce.bonus.length)) {
-      const wfChips = [
-        ...jobRow.workforce.regular.map(t => `<span class="source-chip">${percent(t.value)} ${rich(t.name)}</span>`),
-        ...jobRow.workforce.bonus.map(t => `<span class="source-chip">${percent(t.value)} bonus · ${rich(t.name)}</span>`)
-      ].join('');
-      parts.push(`<div class="source-row" style="--res-color:var(--gold)">
-        <div class="source-row-head"><strong>Workforce Scaling</strong><span>${amount(jobRow.workforce.count)} workforce (${Number(jobRow.workforce.scale.toFixed(2))}×)</span></div>
-        <div class="source-chips">${wfChips}</div>
-      </div>`);
+    if (rows.length > 1 || rows[0].lines.length > 1) body.push(line('Total', '', amount(total), 'ledger-total'));
+    return `<details class="output-resource">
+      <summary><span class="resource-name">${socket(resourceId)}${name(entries[resourceId] ? resourceId : key)}</span><strong>${amount(total)}</strong></summary>
+      <div class="output-ledger">${body.join('')}</div>
+    </details>`;
+  }
+
+  function renderSourceBreakdown(job) {
+    const sides = {produces:new Map(), upkeep:new Map()};
+    for (const row of job.breakdown) {
+      const groups = sides[row.side];
+      if (!groups.has(row.resource)) groups.set(row.resource, []);
+      groups.get(row.resource).push(row);
     }
-    if (jobRow.breakdown && jobRow.breakdown.length) {
-      parts.push(`<div class="source-breakdown">${jobRow.breakdown.map(row => {
-        const isUpkeep = row.side === 'upkeep';
-        const flatChips = row.amounts.map(a => {
-          const value = amount(isUpkeep ? -a.value : a.value);
-          return a.trigger
-            ? `<div>${value}${conditionRows(Rules.conditions(a.trigger,valid).items,jobRow.id)}</div>`
-            : `<span class="source-chip">${value} ${rich(a.name)}</span>`;
-        });
-        const multChips = row.bonuses.map(b => `<span class="source-chip">${percent(b.value,isUpkeep)} ${rich(b.name)}</span>`);
-        const capNote = row.totalMult < row.cappedMult ? `<span class="source-chip">capped at ${percent(row.cappedMult,isUpkeep)}</span>` : '';
-        return `<div class="source-row" style="--res-color:${resColor(row.resource)}">
-          <div class="source-row-head">
-            <span><strong>${resource(row.resource)}</strong> <small>${isUpkeep ? 'upkeep' : 'output'}</small></span>
-            <span>${amount(row.net)}/mo</span>
-          </div>
-          <div class="source-chips">${flatChips.join('')}${multChips.join('')}${capNote}</div>
-        </div>`;
-      }).join('')}</div>`);
-    }
-    if (jobRow.local && jobRow.local.length) {
-      parts.push(`<div class="source-row" style="--res-color:var(--teal)">
-        <div class="source-row-head"><strong>Planetary &amp; Empire Effects</strong></div>
-        <div class="source-chips">${jobRow.local.map(l => `<span class="source-chip">${amount(l.value,lowerIsBetter.test(l.effect))} ${rich(l.effect)} · ${rich(l.cause,jobRow.id)}</span>`).join('')}</div>
-      </div>`);
-    }
-    return parts.join('');
+    const summary = Object.entries(sides).map(([side,groups]) =>
+      `<section class="output-side"><h4>${side === 'produces' ? 'Produces' : 'Upkeep'}</h4>
+        ${groups.size ? [...groups.values()].map(rows=>resourceLedger(rows,job)).join('') : '<small>None</small>'}
+      </section>`).join('');
+    const local = job.local.map(l =>
+      `<div class="row"><div>${rich(l.effect)}<small> · ${rich(l.cause,job.id)}</small></div>${amount(l.value,lowerIsBetter.test(l.effect))}</div>`
+    ).join('');
+    return `<div class="job-output">
+      ${job.breakdown.length ? `<div class="output-summary">${summary}</div>` : '<small>No modeled resource output or upkeep.</small>'}
+      ${drawer('Planet and empire effects',local)}
+      ${drawer('Calculation notes',list(job.notes,undefined,effectText))}
+    </div>`;
   }
 
   function renderJobEffectsStage() {
@@ -678,19 +675,18 @@
           ${jobRow.variant ? `<small>Base job: ${ref(jobRow.id)}</small>` : ''}
         </div>
       </div>
+      <div class="dossier-section">
+        <h3>Monthly output for ${jobRow.pops} pops</h3>
+        ${renderSourceBreakdown(jobRow)}
+      </div>
       ${requirements(e)}
       ${description(e)}
       ${affectingCivics.length ? `<div class="dossier-section">
         <h3>Active civics</h3>
         <div class="source-chips">${affectingCivics.map(cid => `<span class="source-chip is-civic">${ref(cid)}</span>`).join('')}</div>
       </div>` : ''}
-      <div class="dossier-section">
-        <h3>Monthly output for ${jobRow.pops} pops</h3>
-        ${renderSourceBreakdown(jobRow) || '<p>No modeled resource output for this job.</p>'}
-      </div>
       ${button('simulate', 'Open in Planet Simulator', jobRow.id, 'wide primary')}
-      ${drawer('All Civic Interactions for This Job', evidence(jobRow.id))}
-      ${drawer('Calculation Notes', list(jobRow.notes,undefined,effectText))}`;
+      ${drawer('All Civic Interactions for This Job', evidence(jobRow.id))}`;
   }
 
   function results() {
@@ -904,11 +900,11 @@
         ${job ? button('simulate', 'Test on Planet', pick, 'wide') : ''}
       </div>
 
+      ${job ? `<section class="dossier-section"><h3>Monthly output for ${job.pops} pops</h3>
+        ${e.base ? `<small>Base job: ${ref(e.base)}</small>` : ''}
+        ${(job.variant || job.id) !== id ? `<small>Works as ${ref(job.variant || job.id)}</small>` : ''}
+        ${renderSourceBreakdown(job)}</section>` : ''}
       ${description(e)}
-      ${e.base ? `<p>Base job: ${ref(e.base)}</p>` : ''}
-      ${job ? `<section class="dossier-section"><h3>Monthly output for ${limits.popUnit} pops</h3>
-        ${e.base && !job.variant ? `<p>Works as ${ref(e.base)}</p>` : ''}
-        ${renderSourceBreakdown(job) || '<p>No modeled resource output.</p>'}</section>` : ''}
       ${e.variants?.length ? drawer('Job replacements',e.variants.map(v=>`<div>${ref(v)}${requirements(entries[v])}</div>`).join('')) : ''}
       ${drawer('Job effects',civicJobPreview(id))}
       ${drawer('Overlap with your civics',preview(id))}
@@ -965,8 +961,8 @@
       </details>
       ${drawer('Monthly change by civic', contributions())}
       ${economy.jobs.map(j => drawer(
-        `${ref(j.id)}${j.variant ? ` → ${ref(j.variant)}` : ''} · ${j.pops} pops`,
-        renderSourceBreakdown(j) + drawer('Calculation notes', list(j.notes,undefined,effectText))
+        `<span>${name(j.id)}${j.variant ? ` → ${name(j.variant)}` : ''} · ${j.pops} pops</span>`,
+        renderSourceBreakdown(j)
       )).join('')}
       ${drawer('Calculation Notes', list(economy.notes,undefined,effectText), false)}`;
   }
