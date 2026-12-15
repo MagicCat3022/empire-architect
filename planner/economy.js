@@ -276,7 +276,7 @@
         for (const effect of effects) {
           const value = amount(effect, ctx);
           if (value && effect.source.row) {
-            effect.source.row.local.push({ effect: localEffects[key], cause: effect.cause, value });
+            effect.source.row.local.push({ effect: localEffects[key], trigger: effect.trigger, value });
             effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${fmt(value)} ${localEffects[key]}.`);
           }
         }

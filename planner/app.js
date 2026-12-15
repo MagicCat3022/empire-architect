@@ -551,6 +551,12 @@
     return [...jobIds].sort((a, bId) => (entries[a]?.name || a).localeCompare(entries[bId]?.name || bId));
   }
 
+  function effectConditions(trigger, jobId) {
+    if (!trigger) return '';
+    const conditions = Rules.conditions(trigger,valid).items;
+    return `<details class="ledger-condition"><summary>Conditions</summary>${conditionRows(conditions,jobId)}</details>`;
+  }
+
   function resourceLedger(rows, job) {
     const {resource:key, side} = rows[0];
     const upkeep = side === 'upkeep';
@@ -583,10 +589,7 @@
         const modifier = kind === 'limit' ? `${number(rate * 100)}%`
           : workforce || kind === 'mult' ? percent(rate,upkeep) : kind === 'flat' ? 'Flat' : '';
         body.push(line(source, modifier, amount(delta)));
-        if (trigger) {
-          const conditions = Rules.conditions(trigger,valid).items;
-          body.push(`<details class="ledger-condition"><summary>Conditions</summary>${conditionRows(conditions,job.id)}</details>`);
-        }
+        if (trigger) body.push(effectConditions(trigger,job.id));
       }
       if (rows.length > 1) body.push(line('Subtotal', '', amount(row.net), 'ledger-subtotal'));
     }
@@ -608,9 +611,19 @@
       `<section class="output-side"><h4>${side === 'produces' ? 'Produces' : 'Upkeep'}</h4>
         ${groups.size ? [...groups.values()].map(rows=>resourceLedger(rows,job)).join('') : '<small>None</small>'}
       </section>`).join('');
-    const local = job.local.map(l =>
-      `<div class="row"><div>${rich(l.effect)}<small> · ${rich(l.cause,job.id)}</small></div>${amount(l.value,lowerIsBetter.test(l.effect))}</div>`
-    ).join('');
+    const local = job.local.map(({effect,trigger,value}) => {
+      // Multiple variant triggers can grant effects even though only one sets the job title.
+      const variant = trigger && entries[job.id].variants.find(id => {
+        const rule = entries[id].script.find(([key])=>key==='trigger')?.[2];
+        return rule?.length === 1 && rule[0][2] === 'yes' &&
+          trigger.some(([key,op,v])=>key===rule[0][0] && op==='=' && v==='yes');
+      });
+      return `<div class="local-effect">
+        <div>${rich(pretty(effect))} <small>· ${ref(variant || job.id)}</small></div>
+        ${amount(value,lowerIsBetter.test(effect))}
+        ${effectConditions(trigger,job.id)}
+      </div>`;
+    }).join('');
     return `<div class="job-output">
       ${job.breakdown.length ? `<div class="output-summary">${summary}</div>` : '<small>No modeled resource output or upkeep.</small>'}
       ${drawer('Planet and empire effects',local)}
