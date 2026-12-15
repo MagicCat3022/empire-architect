@@ -8,7 +8,12 @@
   const metadata = new Set(['text', 'fail_text', 'show_if_met', 'show_at_empire_creation',
     'show_if_trigger_false', 'show_trigger_if_true', 'limit']);
   const get = (script, key) => script.find(row => row[0] === key)?.[2];
-  const name = id => DATA.entries[id]?.name || id.replaceAll('_', ' ');
+  const classOf = id => DATA.speciesClasses?.find(c => c.id === id);
+  const name = id => DATA.entries[id]?.name || classOf(id)?.name || id.replaceAll('_', ' ');
+  const archetypes = { ROBOT: 'Mechanical' };
+  const archetypeName = id => archetypes[id] || id[0] + id.slice(1).toLowerCase();
+  // A species_class operand that names another scope's species, not a class.
+  const scoped = /^(?:FROM|ROOT|THIS|PREV)(?:\.|$)|[$.]/;
 
   // Only unconditional requirements can establish a fact for other choices. A
   // species mentioned inside an alternative need not be the founder species.
@@ -45,7 +50,15 @@
     return p;
   }
 
+  // The founder species class the empire creator was given, if any.
+  const chosenClass = build => build.species ? classOf(build.species) : undefined;
+
   function species(ctx, field, value) {
+    const chosen = chosenClass(ctx.build);
+    if (chosen) {
+      if (scoped.test(value)) return null;
+      return (field === 'species_class' ? chosen.id : chosen.archetype) === value;
+    }
     const rule = profile(ctx).species.get(field);
     if (!rule || ctx.design === rule.id) return null;
     if (!rule.values.includes(value)) return false;
@@ -179,7 +192,7 @@
     if (list) {
       const result = atom(ctx, matches(ctx, list, value), invert, list, value);
       if (ctx.explain && result.ok === false && (list === 'species_archetype' || list === 'species_class')) {
-        result.conflict = profile(ctx).species.get(list).id;
+        result.conflict = ctx.build.species && chosenClass(ctx.build) ? ctx.build.species : profile(ctx).species.get(list).id;
       }
       return result;
     }
@@ -278,13 +291,13 @@
     const not = invert ? 'not ' : '';
     switch (key) {
       case 'country_type': return `${not}country type ${name(value)}`;
-      case 'species_archetype': return `a ${invert ? 'non-' : ''}${value[0] + value.slice(1).toLowerCase()} species`;
-      case 'species_class': return `${not}species class ${value}`;
+      case 'species_archetype': return `a ${invert ? 'non-' : ''}${archetypeName(value)} species`;
+      case 'species_class': return `a ${invert ? 'non-' : ''}${classOf(value)?.name || value} species`;
       case 'preferred_planet_class': return `${not}a ${name(value.replace(/^pc_/, ''))} homeworld`;
       case 'traits': return `${not}the ${name(value.replace(/^trait_/, ''))} trait`;
       case 'graphical_culture': return `${not}ship set ${name(value)}`;
       case 'is_nomadic': return invert ? 'a settled empire' : 'a nomadic empire';
-      case 'host_has_dlc': case 'has_dlc': return `${not}the ${value} DLC`;
+      case 'host_has_dlc': case 'has_dlc': return `${not}the ${value.replace(/^the /i, '')} DLC`;
       case 'has_climate': return `${not}a ${name(value.replace(/^pc_/, ''))} climate`;
       case 'has_modifier': return `${invert ? 'without' : 'with'} the ${name(value)} modifier`;
       case 'ethics': case 'civics': case 'authority': case 'origin':
@@ -298,6 +311,38 @@
         return not + (key || 'an unavailable condition').replaceAll('_', ' ') + detail;
       }
     }
+  }
+
+  // A species class `possible` block may hold AND blocks gated by a `limit`.
+  // They are alternatives, so they become an if chain; two limits that are
+  // `trigger = yes` and `trigger = no` leave the second as the plain else.
+  const rulesOf = new WeakMap();
+  function classRules(cls) {
+    let rules = rulesOf.get(cls);
+    if (rules) return rules;
+    rules = [];
+    const gated = row => row[0].toLowerCase() === 'and' && Array.isArray(row[2]) && get(row[2], 'limit');
+    const script = cls.possible || [];
+    for (let i = 0; i < script.length; i++) {
+      if (!gated(script[i])) {
+        rules.push(script[i]);
+        continue;
+      }
+      let end = i;
+      while (script[end + 1] && gated(script[end + 1])) end++;
+      for (let j = i; j <= end; j++) {
+        const body = script[j][2];
+        const limit = get(body, 'limit');
+        const previous = j > i && get(script[j - 1][2], 'limit');
+        const opposite = previous?.length === 1 && limit.length === 1 && previous[0][0] === limit[0][0] &&
+          previous[0][2] === 'yes' && limit[0][2] === 'no';
+        const head = j === i ? 'if' : opposite && j === end ? 'else' : 'else_if';
+        rules.push([head, '=', head === 'else' ? body.filter(([k]) => k !== 'limit') : body]);
+      }
+      i = end;
+    }
+    rulesOf.set(cls, rules);
+    return rules;
   }
 
   function report(entry, issue, errors, unresolved) {
@@ -344,6 +389,12 @@
     const ctx = { build, explain: true };
     let points = 0, civicPoints = 0, bonus = 0;
     const p = profile(ctx);
+    const founder = chosenClass(build);
+    if (build.species && !founder) errors.add(`Unknown species class: ${build.species}.`);
+    else if (founder) {
+      ctx.design = '';
+      report({ id: founder.id, name: `${founder.name} species` }, group(ctx, classRules(founder)), errors, unresolved);
+    }
     if (p.nomadic && p.settled) {
       errors.add(`${p.nomadic.name} requires a nomadic empire, but ${p.settled.name} requires a settled empire.`);
     }
@@ -548,5 +599,13 @@
     return result;
   }
 
-  globalThis.Rules = { check, conditions, requirements, test: (script, build) => group({ build }, script).ok };
+  let typesOf, types = [];
+  globalThis.Rules = {
+    get speciesTypes() {
+      if (typesOf !== DATA.speciesClasses) types = (DATA.speciesClasses || []).map(({ id, name }) => ({ id, name }));
+      typesOf = DATA.speciesClasses;
+      return types;
+    },
+    check, conditions, requirements, test: (script, build) => group({ build }, script).ok,
+  };
 })();

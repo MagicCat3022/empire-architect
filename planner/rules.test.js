@@ -18,6 +18,7 @@ globalThis.DATA = {
     ethic_fanatic_authoritarian: ethic('Fanatic Authoritarian', 'col', '2'),
     ethic_materialist: ethic('Materialist', 'spi', '1'),
     auth_corporate: entry('authority', 'Corporate'),
+    auth_hive_mind: entry('authority', 'Hive Mind'),
     auth_machine_intelligence: entry('authority', 'Machine Intelligence',
       eq('possible', [eq('species_archetype', [value('MACHINE')])])),
     origin_broken_shackles: entry('origin', 'Broken Shackles'),
@@ -68,6 +69,18 @@ globalThis.DATA = {
   },
 };
 for (const [id, e] of Object.entries(DATA.entries)) e.id = id;
+const organic = [eq('authority', [eq('NOT', [value('auth_machine_intelligence')])])];
+DATA.speciesClasses = [
+  { id: 'MAM', name: 'Mammalian', archetype: 'BIOLOGICAL', possible: organic },
+  { id: 'LITHOID', name: 'Lithoid', archetype: 'LITHOID', possible: organic },
+  // The real class gates two AND blocks on has_machine_age_dlc = yes / no.
+  { id: 'MACHINE', name: 'Machine', archetype: 'MACHINE', possible: [
+    eq('AND', [eq('limit', [eq('has_machine_age_dlc', 'yes')]),
+      eq('authority', [eq('NOT', [value('auth_hive_mind')])])]),
+    eq('AND', [eq('limit', [eq('has_machine_age_dlc', 'no')]),
+      eq('authority', [eq('NOR', [value('auth_corporate'), value('auth_hive_mind')])])]),
+  ] },
+];
 require('./rules.js');
 
 test('Gestalt leaves one of the five ethic points free', () => {
@@ -260,4 +273,48 @@ test('an OR with an unknown member is unknown unless another member holds', () =
   assert.equal(either(eq('has_origin', 'origin_broken_shackles')).ok, null);
   assert.equal(either(eq('has_ethic', 'ethic_materialist')).ok, null);
   assert.equal(Rules.conditions([eq('OR', [unknownMember, eq('has_origin', 'origin_broken_shackles')])], { ...build, origin: 'origin_broken_shackles' }).ok, true);
+});
+
+test('species types list each selectable class by id and name', () => {
+  assert.deepEqual(Rules.speciesTypes, [
+    { id: 'MAM', name: 'Mammalian' }, { id: 'LITHOID', name: 'Lithoid' }, { id: 'MACHINE', name: 'Machine' },
+  ]);
+});
+
+test('a chosen species settles archetype and class requirements that inference leaves open', () => {
+  const archetype = [eq('species_archetype', [value('MACHINE')])];
+  const klass = [eq('species_class', [value('LITHOID')])];
+  const anyOf = [eq('species_class', [value('FROM')])];
+  for (const [species, wantArchetype, wantClass] of [['', null, null], ['MAM', false, false], ['LITHOID', false, true], ['MACHINE', true, false]]) {
+    const b = { ...build, species };
+    assert.deepEqual([Rules.test(archetype, b), Rules.test(klass, b), Rules.test(anyOf, b)], [wantArchetype, wantClass, null], species);
+  }
+});
+
+test('a chosen species that breaks a civic requirement names the conflict', () => {
+  const empire = { ...build, civics: ['civic_anglers'] };
+  assert.match(Rules.check({ ...empire, species: 'MACHINE' }).errors.join(' '), /Anglers requires a non-Machine species, which conflicts with Machine/);
+  assert.deepEqual(Rules.check({ ...empire, species: 'MAM' }).errors, []);
+});
+
+test('a chosen species overrides what the authority would imply', () => {
+  const empire = { ...build, authority: 'auth_machine_intelligence' };
+  assert.deepEqual(Rules.check({ ...empire, species: 'MACHINE' }).errors, []);
+  const wrong = Rules.check({ ...empire, species: 'MAM' });
+  assert.match(wrong.errors.join(' '), /Machine Intelligence.*Machine species/);
+});
+
+test('a species class rejects an authority it forbids and only guesses where DLC decides', () => {
+  const hive = Rules.check({ ...build, authority: 'auth_hive_mind', species: 'MACHINE' });
+  assert.match(hive.errors.join(' '), /Machine species requires not Hive Mind/);
+  const corporate = Rules.check({ ...build, authority: 'auth_corporate', species: 'MACHINE' });
+  assert.deepEqual(corporate.errors, []);
+  assert.equal(corporate.unknown.length, 1);
+  assert.deepEqual(Rules.check({ ...build, authority: 'auth_machine_intelligence', species: 'MACHINE' }).unknown, []);
+  assert.match(Rules.check({ ...build, authority: 'auth_machine_intelligence', species: 'MAM' }).errors.join(' '), /Mammalian species/);
+});
+
+test('an unknown species class is an error and a blank one changes nothing', () => {
+  assert.deepEqual(Rules.check({ ...build, species: 'NOPE' }).errors, ['Unknown species class: NOPE.']);
+  assert.deepEqual(Rules.check({ ...build, species: '' }), Rules.check(build));
 });

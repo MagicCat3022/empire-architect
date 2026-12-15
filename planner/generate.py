@@ -697,6 +697,30 @@ def relationship(r: Relation, extraction: ExtractionResult, linker: EntityLinker
     }
 
 
+SPECIES_ARCHETYPES = {"BIOLOGICAL", "LITHOID", "MACHINE"}
+
+
+def species_classes(scripts: Scripts, entries: Entries) -> list[dict]:
+    """Founder species classes the empire creator offers, in game order."""
+    result = []
+    for definition in scripts.definitions("species_classes", "species_class").values():
+        block = definition.block
+        archetype = block.first_scalar("archetype")
+        playable = block.first_block("playable")
+        never = playable is not None and [(e.key, e.value.value) for e in playable.entries
+                                          if hasattr(e.value, "value")] == [("always", "no")]
+        if archetype not in SPECIES_ARCHETYPES or never:
+            continue
+        possible = block.first_block("possible")
+        result.append({
+            "id": definition.id,
+            "name": entries.text(definition.id) or humanize_identifier(definition.id),
+            "archetype": archetype,
+            "possible": triples(possible) if possible else [],
+        })
+    return sorted(result, key=lambda c: c["archetype"] == "MACHINE")
+
+
 def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     scripts = Scripts(wiki.game_root)
     limits = scripts.limits()
@@ -747,6 +771,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     return {
         "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
         "triggers": {k: triples(d.block) for k, d in triggers.items()}, "relations": links,
+        "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "warnings": sorted(set(warnings)),
     }, glossary
