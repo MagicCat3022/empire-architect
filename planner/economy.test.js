@@ -165,3 +165,46 @@ test('a stub job named by a swap shares its base job row and is not counted twic
   assert.equal(Economy.rowFor(result, 'arena_star'), result.jobs[0]);
   assert.deepEqual(result.net, { trade: 1, alloys: -0.5 });
 });
+
+entry('civic', 'civic_taskmasters', 'Taskmasters', block('modifier', eq('pop_workforce_mult', '0.2')));
+
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} !== ${expected}`);
+const ledger = (row, resource, side) => row.breakdown.find(item => item.resource === resource && item.side === side);
+const delta = (item, kind, id) => item.lines.find(line => line.kind === kind && line.id === id).delta;
+
+test('ledger lines of an uncapped output carry each source monthly amount and add up to the net', () => {
+  const { jobs } = calculate({ jobs: { miner: 150 }, ethics: ['ethic_industrial'], civics: ['civic_mining_guilds'],
+    buildings: { building_mineral_purification_plant: 1 }, technologies: ['tech_powered_exoskeletons'], traditions: ['tr_domination_adopt'] });
+  const item = ledger(jobs[0], 'minerals', 'produces');
+  close(delta(item, 'base', 'miner'), 6);
+  close(delta(item, 'flat', 'civic_mining_guilds'), 1.5);
+  close(delta(item, 'flat', 'building_mineral_purification_plant'), 0.75);
+  close(delta(item, 'mult', 'ethic_industrial'), 0.5775);
+  close(delta(item, 'mult', 'tr_domination_adopt'), 0.4125);
+  close(delta(item, 'bonus', 'tech_powered_exoskeletons'), 0.462);
+  assert.equal(item.lines.length, 6);
+  close(item.lines.reduce((total, line) => total + line.delta, 0), item.net);
+  close(item.net, 9.702);
+});
+
+test('ledger lines of a capped upkeep are negative, show the limit and apply workforce to the capped value', () => {
+  const { jobs } = calculate({ jobs: { foundry: 200 }, origin: 'origin_nomadic_purger',
+    traditions: ['tr_prosperity_interstellar_franchising'], civics: ['civic_taskmasters'] });
+  const item = ledger(jobs[0], 'minerals', 'upkeep');
+  const limit = item.lines.find(line => line.kind === 'limit');
+  close(delta(item, 'base', 'foundry'), -12);
+  close(delta(item, 'mult', 'origin_nomadic_purger'), 10.8);
+  close(delta(item, 'mult', 'tr_prosperity_interstellar_franchising'), 0.6);
+  assert.equal(limit.rate, -0.9);
+  close(limit.delta, -0.6);
+  close(delta(item, 'workforce', 'civic_taskmasters'), -0.24);
+  close(item.lines.reduce((total, line) => total + line.delta, 0), item.net);
+  close(item.net, -1.44);
+});
+
+test('a triggered output is credited to the one selected entry its trigger names', () => {
+  const { jobs } = calculate({ jobs: { foundry: 100 }, civics: ['civic_eco_warfare', 'civic_catalytic_processing'] });
+  const line = ledger(jobs[0], 'minerals', 'produces').lines[0];
+  assert.deepEqual([line.kind, line.id, line.name], ['base', 'civic_eco_warfare', 'Eco Warfare']);
+  close(line.delta, 0.6);
+});

@@ -180,7 +180,7 @@
           continue;
         }
         cause ??= trigger ? `${source.name} (${describe(trigger, ctx.build)})` : source.name;
-        const add = (id, rate) => append(ctx.modifiers, id, { source, cause, rate, mult });
+        const add = (id, rate) => append(ctx.modifiers, id, { source, cause, rate, mult, trigger });
         if (group) {
           for (const [id, , factor] of group) {
             if (Number.isFinite(number(factor))) add(id, number(raw) * number(factor));
@@ -195,7 +195,7 @@
     for (const key of keys) {
       for (const effect of ctx.modifiers.get(key) ?? []) {
         const value = amount(effect, ctx);
-        if (value) terms.push({ name: effect.cause, value });
+        if (value) terms.push({ name: effect.cause, value, id: effect.source.entry.id, trigger: effect.trigger });
       }
     }
     return terms;
@@ -270,7 +270,7 @@
         const resource = stem.slice(category.length + 1);
         for (const effect of effects) {
           const value = amount(effect, ctx);
-          if (value) append(ctx.accounts, category, { side, type, resource, value, name: effect.cause });
+          if (value) append(ctx.accounts, category, { side, type, resource, value, name: effect.cause, id: effect.source.entry.id, trigger: effect.trigger });
         }
       } else if (localEffects[key]) {
         for (const effect of effects) {
@@ -312,6 +312,28 @@
     return terms;
   }
 
+  // A direct requirement identifies the source before a scripted job swap does.
+  function selectedIn(trigger, ctx) {
+    const { build } = ctx;
+    const chosen = ctx.chosen ??= new Set([build.authority, build.origin, ...build.ethics, ...build.civics,
+      ...build.traditions, ...build.technologies, ...Object.keys(build.buildings).filter(id => build.buildings[id] > 0)]);
+    const direct = new Set(), indirect = new Set();
+    function visit(node, scripted) {
+      if (!node.holds || node.invert || node.op === 'nor' || node.op === 'nand') return;
+      if (node.type === 'leaf') {
+        if (chosen.has(node.value) && DATA.entries[node.value]) (scripted ? indirect : direct).add(node.value);
+      } else if (node.items) {
+        for (const child of node.items) visit(child, scripted || node.scripted);
+      }
+    }
+    visit(Rules.conditions(trigger,build), false);
+    const picked = direct.size ? direct : indirect;
+    if (picked.size !== 1) return undefined;
+    const [id] = picked;
+    const count = build.buildings[id];
+    return { id, name: count > 1 ? `${DATA.entries[id].name} × ${count}` : DATA.entries[id].name };
+  }
+
   function resourceTerms(script, side, source, ctx) {
     const base = new Map();
     for (const [key, , block] of script) {
@@ -322,16 +344,42 @@
       const rawMult = field(block, 'mult') ?? field(block, 'multiplier') ?? '1';
       const mult = number(rawMult);
       const name = trigger ? describe(trigger, ctx.build) : 'base';
+      const credit = trigger && source.row && applies ? selectedIn(trigger, ctx) : undefined;
       for (const [resource, , raw] of block) {
         if (resource === 'trigger' || resource === 'mult' || resource === 'multiplier') continue;
         const value = number(raw) * mult;
         if (applies === null || !Number.isFinite(value)) {
           const why = applies === null ? name : `unresolved ${Number.isFinite(mult) ? raw : rawMult}`;
           skip(source, `${raw} ${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, why);
-        } else if (value) append(base, resource, { name, value, trigger });
+        } else if (value) append(base, resource, { name, value, trigger, id: source.entry.id, credit });
       }
     }
     return base;
+  }
+
+  // Monthly contribution of every source to one job resource. Each stage applies to the running
+  // value of the stage before it, so the deltas add up to the row's net without double counting:
+  // base and flat sources at one pop unit's scale, each multiplier on that flat subtotal, the
+  // economic limit, then the regular and bonus workforce sources up to the actual scale.
+  function ledger(source, side, amounts, bonuses, total, capped, net) {
+    const sign = side === 'produces' ? 1 : -1;
+    const unit = source.row.pops / DATA.limits.popUnit;
+    const subtotal = sum(amounts) * unit * sign;
+    const lines = amounts.map(({ type, name, id, trigger, value, credit }) =>
+      ({ kind: type ? 'flat' : 'base', name: credit?.name ?? name, id: credit?.id ?? id, trigger, delta: value * unit * sign }));
+    for (const { name, id, trigger, value } of bonuses) {
+      lines.push({ kind: 'mult', name, id, trigger, rate: value, delta: subtotal * value });
+    }
+    if (total < capped) lines.push({ kind: 'limit', name: 'Economic limit', rate: capped, delta: subtotal * (capped - total) });
+    let running = subtotal * (1 + capped);
+    const { regular, bonus, count } = source.row.workforce;
+    for (const [kind, terms] of [['workforce', regular], ['bonus', bonus]]) {
+      const before = running;
+      for (const { name, id, trigger, value } of terms) lines.push({ kind, name, id, trigger, rate: value, delta: before * value });
+      running = before * (1 + sum(terms));
+    }
+    if (count === 0 && running !== net) lines.push({ kind: 'limit', name: 'Workforce limit', rate: 0, delta: net - running });
+    return lines;
   }
 
   function account(category, script, source, ctx) {
@@ -351,12 +399,7 @@
         ctx.net[resource] = (ctx.net[resource] ?? 0) + net;
         if (source.row) {
           source.row.net[resource] = (source.row.net[resource] ?? 0) + net;
-          source.row.breakdown.push({
-            resource, side, value, net,
-            amounts: amounts.map(a => ({ name: a.name, value: a.value, trigger: a.trigger })),
-            bonuses: bonuses.map(b => ({ name: b.name, value: b.value })),
-            totalMult: total, cappedMult: capped, scale: source.scale,
-          });
+          source.row.breakdown.push({ resource, side, net, lines: ledger(source, side, amounts, bonuses, total, capped, net) });
         }
         const percent = bonuses.length ? `; ${details(bonuses, pct)}${total < capped ? ` (limit ${pct(capped)})` : ''}` : '';
         const title = `${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`;
