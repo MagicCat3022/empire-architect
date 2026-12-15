@@ -77,7 +77,8 @@
   }
 
 
-  const blank = () => ({name:'New Empire', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false});
+  const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false});
+  const speciesName = b => Rules.speciesTypes.find(s=>s.id===b.species)?.name || 'Automatic';
   const escape = str => String(str ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const pretty = key => key.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
   const name = id => escape(entries[id]?.name || pretty(id));
@@ -180,6 +181,7 @@
     const data = JSON.parse(localStorage.getItem(storageKey));
     if (data) ({saved, build} = data);
     for (const b of [build,...saved]) {
+      b.species ??= '';
       b.climate ??= 'wet';
       b.resort ??= false;
       for (const id of Object.keys(b.jobs)) {
@@ -239,12 +241,13 @@
 
   let page = 'Empire', kind = 'civic', focus = '', filter = '', jobFilter = '', limit = 50, compareIndex = 0;
   const government = () => page === 'Empire' && kind === 'civic';
-  let check, shared, economy, valid;
-  const checks = new Map(), search = new Map();
+  let check, shared, economy, valid, creation;
+  let sharedOnly = false, availableFirst = true;
+  const checks = new Map(), possible = new Map(), search = new Map();
 
   function candidate(id) {
     if (!checks.has(id)) {
-      const next = {...valid, technologies:[], buildings:{}, traditions:[]};
+      const next = {...creation};
       if (government() && entries[id].kind==='ethic') pickWheelEthic(next,id);
       else toggle(next, id);
       checks.set(id, Rules.check(next));
@@ -375,6 +378,11 @@
           ${button('saved', 'Load')}
           ${button('new', 'New')}
         </div>
+        ${isPlanet ? '' : `<label class="species-choice">Species type
+          <select id="species"><option value="">Automatic</option>${Rules.speciesTypes.map(s=>
+            `<option value="${escape(s.id)}" ${build.species===s.id?'selected':''}>${escape(s.name)}</option>`).join('')}
+          </select>
+        </label>`}
         ${contents}
         ${page==='Empire' || page==='Wiki' ? report(check) : ''}
         ${!isPlanet && build.civics.length ? button('synergies','Shared effects','','synergy-cta') : ''}
@@ -701,15 +709,24 @@
       const matchingCivics = sources.get(job) || new Set();
       rows = rows.filter(e => matchingCivics.has(e.id) || (civicRelations.get(e.id) || []).some(r => baseJob(r.job) === job));
     }
-    if (filter === 'fit') rows = rows.filter(e => active.has(e.id) || !candidate(e.id).errors.length);
-    if (filter === 'shared') {
+    const available = e => !active.has(e.id) && !candidate(e.id).errors.length;
+    if (sharedOnly) {
       rows = rows.filter(e => shared.has(e.id));
-      rows.sort((a,b) => Number(!!candidate(a.id).errors.length) - Number(!!candidate(b.id).errors.length) ||
-        shared.get(b.id).size - shared.get(a.id).size);
+      rows.sort((a,b) => shared.get(b.id).size - shared.get(a.id).size);
     }
+    if (filter === 'fit') rows = rows.filter(e => kind === 'civic' ? available(e) : active.has(e.id) || available(e));
+    if (filter === 'possible') rows = rows.filter(e => {
+      if (active.has(e.id)) return false;
+      if (available(e)) return true;
+      if (!possible.has(e.id)) possible.set(e.id, Possible.canTake(creation,e.id));
+      return possible.get(e.id);
+    });
     if (q) {
       const rank = e => e.name.toLowerCase() === q ? 4 : e.variants?.some(id=>entries[id].name.toLowerCase()===q) ? 3 : e.name.toLowerCase().includes(q) ? 2 : e.id.toLowerCase().replaceAll('_',' ').includes(q) ? 1 : 0;
       rows.sort((a,b) => rank(b) - rank(a));
+    }
+    if (kind === 'civic' && availableFirst && filter !== 'fit') {
+      rows.sort((a,b) => Number(available(b)) - Number(available(a)));
     }
     const hasDetail = !government() && page !== 'Planet';
     if (hasDetail && !rows.some(e => e.id === focus)) focus = rows[0]?.id;
@@ -1002,6 +1019,7 @@
         <table>
           <thead><tr><th>Category</th><th>${escape(build.name)} (Current)</th><th>${escape(other.name)} (Saved)</th></tr></thead>
           <tbody>
+            <tr><td>Species type</td><td>${escape(speciesName(build))}</td><td>${escape(speciesName(other))}</td></tr>
             ${[...empire, ...planet].map(k => `<tr><td>${labels[k]}</td><td>${picks(build, k)}</td><td>${picks(other, k)}</td></tr>`).join('')}
             <tr><td>Validation</td><td>${report(check)}</td><td>${report(Rules.check(other,true))}</td></tr>
           </tbody>
@@ -1042,7 +1060,10 @@
     const missing = unavailable(build);
     valid = missing.length ? structuredClone(build) : build;
     for (const id of missing) toggle(valid, id);
-    check = Rules.check(page === 'Empire' || page === 'Wiki' ? {...valid, technologies:[], buildings:{}, traditions:[]} : valid,true);
+    creation = {...valid, technologies:[], buildings:{}, traditions:[]};
+    possible.clear();
+    if (!build.civics.length) sharedOnly = false;
+    check = Rules.check(page === 'Empire' || page === 'Wiki' ? creation : valid,true);
     if (missing.length) check.errors.push(`Remove unavailable entries: ${missing.join(', ')}`);
     shared = matches(build.civics);
     for (const [id, keys] of shared) {
@@ -1088,9 +1109,15 @@
     const jobSelect = kind === 'civic'
       ? `<select id="job-filter" class="job-filter-select" aria-label="Filter civics by affected job"><option value="">All jobs</option>${jobsWithCivics.map(j => `<option value="${escape(j.id)}" ${jobFilter===j.id?'selected':''}>${escape(j.name)} (${j.count})</option>`).join('')}</select>`
       : '';
+    const modes = kind === 'civic'
+      ? [['','All','Show all matching civics'], ['fit','Available','Can be added now'], ['possible','Possible','Can be added now or by spending remaining points and filling open slots']]
+      : [['','All'], ['fit','Compatible']];
     $('filters').innerHTML = empire.includes(kind)
-      ? [['','All'], ['fit','Compatible'], ...(kind === 'civic' && (build.civics.length || filter==='shared') ? [['shared','Shared effects']] : [])]
-          .map(([id, text]) => button('filter', text, id, filter === id ? 'active' : '')).join('') + jobSelect
+      ? modes.map(([id,text,hint]) => `<button data-action="filter" data-value="${id}" aria-pressed="${filter===id}" class="${filter===id?'active':''}" title="${hint || text}">${text}</button>`).join('') + jobSelect
+        + (kind === 'civic' ? `<div class="civic-options">
+          <label><input type="checkbox" id="available-first" ${availableFirst?'checked':''}> Available first</label>
+          ${build.civics.length ? `<label><input type="checkbox" id="shared-only" ${sharedOnly?'checked':''}> Shared effects</label>` : ''}
+        </div>` : '')
       : '';
     results();
     if (page === 'Planet') projection();
@@ -1099,7 +1126,8 @@
   function browse(next, k, mode='') {
     page = next;
     kind = k;
-    filter = mode;
+    if (mode !== 'shared') filter = '';
+    sharedOnly = mode === 'shared';
     if (k !== 'civic') jobFilter = '';
     $('query').value = '';
     $('results').scrollTop = 0;
@@ -1112,7 +1140,7 @@
     sheet(`<h2>Saved empires</h2>` +
       (saved.length ? saved.map((b, i) => `<div class="saved-card">
         <div class="row"><h3>${escape(b.name)}</h3><small>${b.ethics.length} ethics · ${b.civics.length} civics</small></div>
-        <small>${[b.origin, b.authority, ...b.civics].filter(Boolean).map(ref).join(' · ') || 'Blank draft'}</small>
+        <small>${[b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(ref)].filter(Boolean).join(' · ') || 'Blank draft'}</small>
         <div class="saved-actions">
           ${button('load', 'Open', i, 'primary')}
           ${button('against', 'Compare', i)}
@@ -1205,8 +1233,14 @@
         projection();
         return;
       case 'filter':
-        if (id === 'shared' && !build.civics.length) return explore();
-        filter = id; limit = 50; $('results').scrollTop = 0; break;
+        filter = id;
+        limit = 50;
+        $('results').scrollTop = 0;
+        for (const b of $('filters').querySelectorAll('button')) {
+          b.classList.toggle('active',b === el);
+          b.setAttribute('aria-pressed',b === el);
+        }
+        return results();
       case 'more': limit += 50; return results();
       case 'focus':
         focus = id;
@@ -1267,13 +1301,21 @@
   });
 
   document.addEventListener('change', ({target:t}) => {
-    if (t.id==='climate' || t.id==='resort') {
+    if (t.id==='species' || t.id==='climate' || t.id==='resort') {
+      if (t.id==='species') { limit = 50; $('results').scrollTop = 0; }
       build[t.id] = t.id==='resort' ? t.checked : t.value;
       persist();
       render();
       return;
     }
-    if (t.id === 'job-filter') { jobFilter = t.value; limit = 50; $('results').scrollTop = 0; results(); return; }
+    if (t.id === 'job-filter' || t.id === 'available-first' || t.id === 'shared-only') {
+      if (t.id === 'job-filter') jobFilter = t.value;
+      if (t.id === 'available-first') availableFirst = t.checked;
+      if (t.id === 'shared-only') sharedOnly = t.checked;
+      limit = 50;
+      $('results').scrollTop = 0;
+      return results();
+    }
     if (t.id === 'against') { compareIndex = +t.value; return compare(); }
     if (t.id === 'name') {
       build.name = t.value.trim() || 'New Empire';

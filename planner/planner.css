@@ -409,6 +409,12 @@ input::placeholder { color: var(--muted); }
 .clear-btn { position: absolute; right: .22rem; }
 .filter-bar { flex-wrap: wrap; gap: .35rem; }
 .filter-bar:empty { display: none; }
+.species-choice, .civic-options, .civic-options label { display: flex; align-items: center; gap: .45rem; }
+.species-choice, .civic-options { justify-content: space-between; color: var(--text-soft); font-size: .94rem; }
+.species-choice select { min-width: 0; flex: 1; padding: .35rem; }
+.civic-options { flex: 1 0 100%; flex-wrap: wrap; padding-top: .2rem; }
+.civic-options label { cursor: pointer; }
+.civic-options input { margin: 0; accent-color: var(--ice); }
 .filter-bar button, .horizon-pills button, .job-filter-select {
   padding: .37rem .58rem;
   font-size: .92rem;
