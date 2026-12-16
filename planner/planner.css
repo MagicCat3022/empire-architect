@@ -633,6 +633,7 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 :is(.horizon-pills, .pills) .active { color: var(--gold-bright); background: #383422; border-color: #8f7d4f; }
 .pills { gap: .3rem; }
 .pills small { color: var(--muted); font-size: .8rem; }
+.pill-note { flex-basis: 100%; margin-top: -.3rem; text-align: right; color: var(--muted); font-size: .82rem; }
 .finder { display: grid; gap: .45rem; }
 .finder:empty { display: none; }
 .finder-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
@@ -781,6 +782,7 @@ button.wide:not(.btn-danger), .menu-btn {
   .horizon-pills button { padding-inline: .5rem; }
   .modal-body { padding-inline: 1rem; }
   .finder-line > span { min-width: 100%; }
+  .pill-note { text-align: left; }
 }
 @media (max-width: 22rem) {
   :root { --gutter: .7rem; }

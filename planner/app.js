@@ -640,7 +640,8 @@
 
   function pills(action, label, options, value) {
     return `<div class="field"><span>${label}</span><div class="pills" role="group" aria-label="${label}">${options.map(([v, text, title = '']) =>
-      `<button class="${v === value ? 'active' : ''}" data-action="${action}" data-value="${escape(v)}" aria-pressed="${v === value}" title="${escape(title)}">${escape(text)}</button>`).join('')}</div></div>`;
+      `<button class="${v === value ? 'active' : ''}" data-action="${action}" data-value="${escape(v)}" aria-pressed="${v === value}" title="${escape(title)}">${escape(text)}</button>`).join('')}</div></div>${
+      (note => note ? `<small class="pill-note">${escape(note)}</small>` : '')(options.find(([v]) => v === value)?.[2])}`;
   }
 
   function filterRow() {
@@ -658,7 +659,7 @@
         ['possible', 'Still possible', `${noun} you can still unlock by adding picks, without removing any.`],
         ['all', 'All', `Every ${view === 'civics' ? 'civic' : 'origin'}, including ones your picks rule out.`],
       ];
-      if (view === 'civics' && build.civics.length) options.push(['shared', 'Synergy', 'Civics that affect the same jobs or resources as yours.']);
+      if (view === 'civics' && build.civics.length) options.push(['shared', 'Overlap', 'Civics that affect a job or resource your civics affect.']);
       fieldsHtml.push(pills('show', 'Show', options, shows[view]));
     } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
       fieldsHtml.push(pills('show', 'Show', [['fit', 'Allowed', `${labels[kind]} this empire can use.`], ['all', 'All', `Every ${kind}.`]], shows.planet));
@@ -1189,7 +1190,7 @@
         <span>${ids.map(ref).join(', ')}</span>
         ${entries[key]?.kind === 'job' ? button('simulate', 'Test on Planet', key, 'link') : ''}
       </div>`).join('') || '<p>Your civics share no jobs or modifiers.</p>') +
-      (shared.size ? button('partners', `Show civics with synergy (${shared.size})`, '', 'wide primary') : ''));
+      (shared.size ? button('partners', `Show overlapping civics (${shared.size})`, '', 'wide primary') : ''));
   }
 
   function jobEffectsDossier(jobRow) {
