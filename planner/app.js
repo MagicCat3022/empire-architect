@@ -41,7 +41,13 @@
   }
   const playableCivics = new Set(creationOptions.filter(e => e.kind === 'civic').map(e => e.id));
   const SUBJECT_KINDS = {job: 'Job', stratum: 'Pop group', resource: 'Resource', topic: 'Topic'};
-  const FINDER_EFFECTS = [['jobs', 'Adds jobs'], ['boost', 'Boosts'], ['via', 'Through granted jobs'], ['change', 'Changes jobs'], ['penalty', 'Drawbacks']];
+  const FINDER_EFFECTS = [
+    ['jobs', 'Adds jobs', 'The civic adds these jobs, directly or through a building.'],
+    ['boost', 'Boosts', 'The civic raises output, job efficiency or another stat.'],
+    ['via', 'Through new jobs', 'The civic adds a job, and that job improves what you searched for.'],
+    ['change', 'Changes jobs', 'The civic swaps a job for a variant or changes who works it.'],
+    ['penalty', 'Drawbacks', 'The civic lowers output, raises upkeep or removes jobs.'],
+  ];
   const EFFECT_WEIGHT = {jobs: 3, boost: 2, via: 2, change: 1, penalty: 0};
   function subjectLabel(key) {
     const {kind, id, label} = finder.subjects.get(key);
@@ -633,8 +639,8 @@
   }
 
   function pills(action, label, options, value) {
-    return `<div class="field"><span>${label}</span><div class="pills" role="group" aria-label="${label}">${options.map(([v, text]) =>
-      `<button class="${v === value ? 'active' : ''}" data-action="${action}" data-value="${escape(v)}" aria-pressed="${v === value}">${escape(text)}</button>`).join('')}</div></div>`;
+    return `<div class="field"><span>${label}</span><div class="pills" role="group" aria-label="${label}">${options.map(([v, text, title = '']) =>
+      `<button class="${v === value ? 'active' : ''}" data-action="${action}" data-value="${escape(v)}" aria-pressed="${v === value}" title="${escape(title)}">${escape(text)}</button>`).join('')}</div></div>`;
   }
 
   function filterRow() {
@@ -646,14 +652,20 @@
       <button id="clear-query" class="clear-btn" data-action="clear-query" aria-label="Clear search" ${query ? '' : 'hidden'}>×</button>
     </div>`];
     if (view === 'origin' || view === 'civics') {
-      const options = [['fit', 'Fits my build'], ['possible', 'Could fit'], ['all', 'All']];
-      if (view === 'civics' && build.civics.length) options.push(['shared', 'Shares with my civics']);
+      const noun = view === 'civics' ? 'Civics' : 'Origins';
+      const options = [
+        ['fit', 'Allowed now', `${noun} your current picks allow.`],
+        ['possible', 'Still possible', `${noun} you can still unlock by adding picks, without removing any.`],
+        ['all', 'All', `Every ${view === 'civics' ? 'civic' : 'origin'}, including ones your picks rule out.`],
+      ];
+      if (view === 'civics' && build.civics.length) options.push(['shared', 'Synergy', 'Civics that affect the same jobs or resources as yours.']);
       fieldsHtml.push(pills('show', 'Show', options, shows[view]));
     } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
-      fieldsHtml.push(pills('show', 'Show', [['fit', 'Fits this empire'], ['all', 'All']], shows.planet));
+      fieldsHtml.push(pills('show', 'Show', [['fit', 'Allowed', `${labels[kind]} this empire can use.`], ['all', 'All', `Every ${kind}.`]], shows.planet));
     }
     if (view === 'wiki' && wikiKind === 'government') {
-      fieldsHtml.push(pills('show', 'Show', [['all', 'All'], ['ascension', 'From ascension'], ['fit', 'Fits my build']], shows.wiki));
+      fieldsHtml.push(pills('show', 'Show', [['all', 'All', 'Every government.'], ['ascension', 'Ascension', 'Governments an ascension path unlocks.'],
+        ['fit', 'Allowed now', 'Governments your current picks allow.']], shows.wiki));
     }
     const row = `<div class="filter-row">${fieldsHtml.join('')}</div>`;
     if (view === 'wiki') return row + `<div class="filter-row">${pills('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels)], wikiKind)}</div>`;
@@ -681,22 +693,22 @@
     const lines = [];
     const suggestions = subjectSuggestions(q);
     if (suggestions.length) {
-      lines.push(['Filter by', suggestions.map(s => button('finder-add',
+      lines.push(['Find civics that affect', suggestions.map(s => button('finder-add',
         `${escape(s.label)}${s.alias ? ` <small>(${escape(s.alias)})</small>` : ''} <small>${SUBJECT_KINDS[finder.subjects.get(s.key).kind]} · ${s.count}</small>`,
-        s.key, '', `Show civics that affect ${s.label}`)).join('')]);
+        s.key, '', `${s.count} civics affect ${s.label}`)).join('')]);
     }
     if (finderKeys.length) {
-      lines.push(['Civics that affect', finderKeys.map(key => button('finder-remove', `${escape(subjectLabel(key))} <span aria-hidden="true">×</span>`,
+      lines.push(['Affects', finderKeys.map(key => button('finder-remove', `${escape(subjectLabel(key))} <span aria-hidden="true">×</span>`,
         key, 'active', `Remove ${subjectLabel(key)}`)).join('')]);
-      lines.push(['By', FINDER_EFFECTS.map(([effect, label]) =>
-        `<button class="${finderEffects.has(effect) ? 'active' : ''}" data-action="finder-effect" data-value="${effect}" aria-pressed="${finderEffects.has(effect)}">${label}</button>`).join('')]);
+      lines.push(['How', FINDER_EFFECTS.map(([effect, label, title]) =>
+        `<button class="${finderEffects.has(effect) ? 'active' : ''}" data-action="finder-effect" data-value="${effect}" aria-pressed="${finderEffects.has(effect)}" title="${title}">${label}</button>`).join('')]);
     } else if (!q && build.civics.length) {
       const counts = finder.touched(build.civics);
       const order = {job: 0, topic: 1, resource: 2, stratum: 3};
       const top = [...counts].sort(([a, x], [b, y]) => order[finder.subjects.get(a).kind] - order[finder.subjects.get(b).kind] || y - x).slice(0, 6);
       if (top.length) lines.push(['Your civics affect', top.map(([key]) => button('finder-add', escape(subjectLabel(key)), key, '', `Show civics that also affect ${subjectLabel(key)}`)).join('')]);
     } else if (!q) {
-      lines.push(['', '<small class="finder-hint">Type a job, pop group, resource or topic, such as Politician, Slaves or Unity, to filter civics by what they do.</small>']);
+      lines.push(['', '<small class="finder-hint">Search a job, resource or topic, such as Politician, Unity or Slaves.</small>']);
     }
     return lines.map(([label, html]) => `<div class="finder-line">${label ? `<span>${label}</span>` : ''}<div class="pills">${html}</div></div>`).join('');
   }
@@ -1177,7 +1189,7 @@
         <span>${ids.map(ref).join(', ')}</span>
         ${entries[key]?.kind === 'job' ? button('simulate', 'Test on Planet', key, 'link') : ''}
       </div>`).join('') || '<p>Your civics share no jobs or modifiers.</p>') +
-      (shared.size ? button('partners', `Browse matching civics (${shared.size})`, '', 'wide primary') : ''));
+      (shared.size ? button('partners', `Show civics with synergy (${shared.size})`, '', 'wide primary') : ''));
   }
 
   function jobEffectsDossier(jobRow) {
