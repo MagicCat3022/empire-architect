@@ -634,6 +634,8 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 .pills { gap: .3rem; }
 .pills small { color: var(--muted); font-size: .8rem; }
 .pill-note { flex-basis: 100%; margin-top: -.3rem; text-align: right; color: var(--muted); font-size: .82rem; }
+.variant-group { margin: 0 0 .4rem 3.2rem; }
+.variant-group > summary { font-size: .9rem; color: var(--text-soft); }
 .finder { display: grid; gap: .45rem; }
 .finder:empty { display: none; }
 .finder-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }

@@ -332,6 +332,7 @@
 
   let query = '', limit = 50, compareIndex = 0;
   let finderKeys = [];
+  const openGroups = new Set();
   const finderEffects = new Set(['jobs', 'boost', 'via', 'change']);
   let inspected = '', inspectTrail = [];
   let check, planetCheck, shared, economy, valid, creation, effectRows;
@@ -1434,7 +1435,7 @@
       $('stage-body').innerHTML = governmentListHTML(rows, Governments.forAscension(valid));
       return;
     }
-    $('stage-body').innerHTML = rows.slice(0, limit).map(e => {
+    const entryRow = (e, override) => {
       const chosen = active.has(e.id);
       const result = empire.includes(e.kind) && !chosen ? candidate(e.id) : null;
       const conflict = pinned ? result && blockers(result).length : result?.errors.length;
@@ -1446,17 +1447,44 @@
       const swap = swapOf(e);
       const display = swap || e.id;
       const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
-      const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id)
+      const note = override ?? (swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id)
         || (e.kind === 'authority_variant' ? `Replaces ${entries[e.base].name}${e.ascension ? ` · ${e.ascension.path} ascension` : ''}` : '')
-        || (view === 'wiki' && !kind ? labels[e.kind] : '');
+        || (view === 'wiki' && !kind ? labels[e.kind] : ''));
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
       return `<div class="entry ${e.id === inspected ? 'current' : ''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
         ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}${lines.length > 2 && note === jobNote ? `; and ${lines.length - 2} more` : ''}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
         ${fields[e.kind] ? button('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${e.name}`) : ''}
         ${reason ? `<div class="block-reason">${rich(reason,e.id)}</div>` : ''}
       </div>`;
-    }).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide')
+    };
+    if (view === 'wiki' && kind === 'authority') {
+      $('stage-body').innerHTML = authorityGroups(rows, entryRow, q) || '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
+      return;
+    }
+    $('stage-body').innerHTML = rows.slice(0, limit).map(e => entryRow(e)).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide')
       : rows.length ? '' : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>');
+  }
+
+  // Each authority with its variants folded beneath it, ordered by ascension path. A search
+  // keeps an authority whose variants match and opens its group.
+  function authorityGroups(rows, entryRow, q) {
+    const groups = new Map();
+    for (const e of rows) {
+      const base = e.kind === 'authority_variant' ? e.base : e.id;
+      if (!groups.has(base)) groups.set(base, []);
+      if (e.kind === 'authority_variant') groups.get(base).push(e);
+    }
+    const civicOf = e => e.script.find(([key]) => key === 'trigger')?.[2].find(([key]) => key === 'has_civic')?.[2];
+    const noteOf = e => e.ascension ? `${e.ascension.path} ascension: ${e.ascension.choice}`
+      : civicOf(e) ? `With ${entries[civicOf(e)]?.name || pretty(civicOf(e))}` : 'Other requirements';
+    return [...groups].sort(([a], [b]) => entries[a].name.localeCompare(entries[b].name)).map(([base, variants]) => {
+      variants.sort((a, b) => (a.ascension?.path || '~').localeCompare(b.ascension?.path || '~') || a.name.localeCompare(b.name));
+      const open = q || openGroups.has(base) || variants.some(v => v.id === inspected);
+      const fold = variants.length ? `<details class="drawer variant-group" data-base="${escape(base)}" ${open ? 'open' : ''}>
+        <summary>${escape(entries[base].name)} variants (${variants.length})</summary>
+        <div class="drawer-body">${variants.map(v => entryRow(v, noteOf(v))).join('')}</div></details>` : '';
+      return entryRow(entries[base]) + fold;
+    }).join('');
   }
 
   function scriptText(block, pad='') {
@@ -2211,6 +2239,15 @@
 
   // Close modal when clicking backdrop
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+
+  // A click on the summary records the player's choice; a group opened by a search or by the
+  // inspected entry stays out of the set.
+  document.addEventListener('click', ({target}) => {
+    const group = target.closest('.variant-group > summary')?.parentElement;
+    if (!group) return;
+    if (group.open) openGroups.delete(group.dataset.base);
+    else openGroups.add(group.dataset.base);
+  }, true);
 
   document.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target.id === 'query') {
