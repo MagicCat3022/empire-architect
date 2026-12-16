@@ -1538,13 +1538,20 @@
     'show_trigger_if_false', 'trigger_false_key_override', 'trigger_true_key_override', 'custom_tooltip', 'description']);
   function conditionalEffects(e, b = valid) {
     if (e.kind === 'job' || e.kind === 'variant') return {jobs: [], other: '', texts: ''};
-    const jobs = new Map(), possible = new Map(), other = [];
+    const jobs = new Map(), possible = new Map(), groups = new Map();
+    let count = 0;
+    const fold = (trigger, ok, html) => {
+      const key = JSON.stringify(trigger ?? []);
+      if (!groups.has(key)) groups.set(key, {trigger, ok, lines: []});
+      groups.get(key).lines.push(html);
+      count++;
+    };
     // Tooltip texts with a trigger: shown when the build meets it, folded with their conditions when unsettled.
     let texts = '';
     for (const {text, trigger} of e.triggeredDescs || []) {
       const ok = Rules.test(trigger, b);
       if (ok) texts += paragraphs(text, e.id);
-      else if (ok === null) other.push(`<div class="conditional-effect">${paragraphs(text, e.id)}${effectConditions(trigger, e.id)}</div>`);
+      else if (ok === null) fold(trigger, ok, paragraphs(text, e.id));
     }
     for (const [key,,block] of e.script) {
       if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) continue;
@@ -1568,8 +1575,7 @@
           continue;
         }
         if (job && entries[job]?.kind === 'job' && !per) unsettled.set(job, (unsettled.get(job) || 0) + +v * factor);
-        other.push(`<div class="conditional-effect"><div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>
-          ${effectConditions(trigger, e.id)}</div>`);
+        fold(trigger, ok, `<div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>`);
       }
       for (const [job, count] of unsettled) possible.set(job, Math.max(possible.get(job) || 0, count));
     }
@@ -1578,7 +1584,36 @@
     const row = (job, label, value) => `<div class="stat-row"><span>${label}${ref(Economy.activeVariant(entries[job], b) || job)} jobs</span>${value}</div>`;
     const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
     for (const [job, most] of possible) if (!jobs.has(job) && most > 0 && eligible(job, b)) rows.push(row(job, 'Up to ', amount(most)));
-    return {jobs: rows, texts, other: other.length ? drawer(`Conditional effects (${other.length})`, other.join('')) : ''};
+    // One group per condition: met first, then unsettled, then unmet. The summary names the
+    // conditions that are not met or not settled; the full list stays under Conditions.
+    // Groups whose summaries read the same merge; each keeps its own Conditions list.
+    const render = list => {
+      const merged = new Map();
+      for (const {trigger, lines} of list) {
+        const open = [...new Set(trigger ? openLeaves(Rules.conditions(trigger, b).items) : [])];
+        const summary = open.length ? open.slice(0, 3).join(', ') + (open.length > 3 ? ` and ${open.length - 3} more` : '') : 'Met by this empire';
+        if (!merged.has(summary)) merged.set(summary, {lines: [], conditions: ''});
+        const group = merged.get(summary);
+        group.lines.push(...lines);
+        group.conditions += effectConditions(trigger, e.id);
+      }
+      return [...merged].map(([summary, {lines, conditions}]) => `<details class="conditional-group"><summary>${rich(summary, e.id)} <small>· ${lines.length}</small></summary>
+        <div class="conditional-effect">${lines.join('')}${conditions}</div></details>`).join('');
+    };
+    const all = [...groups.values()];
+    const unmet = all.filter(g => g.ok === false);
+    const unmetCount = unmet.reduce((n, g) => n + g.lines.length, 0);
+    // Effects this empire cannot get fold into their own section, so the effects it might get lead.
+    const body = render(all.filter(g => g.ok === true)) + render(all.filter(g => g.ok === null))
+      + (unmet.length ? `<details class="conditional-group"><summary>Not met by this empire <small>· ${unmetCount}</small></summary><div class="conditional-unmet">${render(unmet)}</div></details>` : '');
+    return {jobs: rows, texts, other: count ? drawer(`Conditional effects (${count})`, body) : ''};
+  }
+
+  // The texts of the conditions that do not hold yet, at any depth.
+  function openLeaves(items) {
+    return items.flatMap(item => item.ok === true ? []
+      : item.type === 'leaf' ? [item.text]
+      : openLeaves(item.items || item.branches?.flatMap(({when, then}) => [when, then].filter(Boolean)) || []));
   }
 
   function evidence(id) {
