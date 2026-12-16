@@ -107,12 +107,34 @@
       if (seen.has(key)) continue;
       seen.add(key);
       const result = Rules.check(state);
-      if (!result.errors.length) return state;
+      if (!result.errors.length) return trim(build, state, id);
       if (result.civicPoints > result.civicLimit) continue;
       const next = moves(state);
       if (next) stack.push(...next);
     }
     return null;
+  }
+
+  // Drops each choice the search added beyond `id`, and lowers each fanatic ethic it raised,
+  // while the build still passes Rules.check.
+  function trim(build, state, id) {
+    const valid = b => !Rules.check(b).errors.length;
+    for (const field of ['civics', 'ethics']) {
+      for (const pick of state[field]) {
+        if (pick === id || build[field].includes(pick)) continue;
+        const lower = field === 'ethics' && pick.startsWith('ethic_fanatic_') ? `ethic_${baseOf(pick)}` : null;
+        const lowered = lower && DATA.entries[lower] ? [state[field].map(x => x === pick ? lower : x)] : [];
+        const options = build[field].includes(lower) ? lowered : [state[field].filter(x => x !== pick), ...lowered];
+        for (const option of options) {
+          const next = { ...state, [field]: option };
+          if (valid(next)) { state = next; break; }
+        }
+      }
+    }
+    for (const field of ['origin', 'authority']) {
+      if (state[field] && state[field] !== id && state[field] !== build[field] && valid({ ...state, [field]: '' })) state = { ...state, [field]: '' };
+    }
+    return state;
   }
 
   const canTake = (build, id) => DATA.entries[id]?.kind === 'civic' && complete(build, id) !== null;
