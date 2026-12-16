@@ -1608,7 +1608,10 @@
       // value:<name>|MULT|n| passes n into a script value; the game's per-level values multiply by it.
       const scaled = /^value:(\w+)\|MULT\|([\d.]+)\|/.exec(mult || '');
       const factor = mult === undefined ? 1 : Number.isFinite(+mult) ? +mult : scaled ? +scaled[2] : 1;
-      const per = scaled ? ` per ${pretty(scaled[1].replace(/_skill$/, ''))} level` : mult !== undefined && !Number.isFinite(+mult) ? ` × ${pretty(String(mult).replace(/^value:/, '').split('|')[0])}` : '';
+      // A scale such as owner.modifier:habitat_stability_add reads as the modifier's name.
+      const scale = mult !== undefined && !Number.isFinite(+mult) && String(mult).replace(/^(?:\w+\.)*/, '').split('|')[0];
+      const scaleName = scale && (scale.startsWith('modifier:') ? modifierLabel(scale.slice(9)) : pretty(scale.replace(/^value:/, '').replace(/_(?:value|raw)$/, '')));
+      const per = scaled ? ` per ${pretty(scaled[1].replace(/_skill$/, ''))} level` : scale ? ` × ${scaleName}` : '';
       const unsettled = new Map();
       for (const [stat,,v] of get('modifier') || block) {
         if (TRIGGER_META.has(stat) || Array.isArray(v) || !Number.isFinite(+v)) continue;

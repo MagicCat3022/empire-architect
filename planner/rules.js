@@ -9,7 +9,87 @@
     'show_if_trigger_false', 'show_trigger_if_true', 'limit']);
   const get = (script, key) => script.find(row => row[0] === key)?.[2];
   const classOf = id => DATA.speciesClasses?.find(c => c.id === id);
-  const name = id => DATA.entries[id]?.name || classOf(id)?.name || id.replaceAll('_', ' ');
+  const scopes = new Set(['owner', 'prev', 'planet', 'colony', 'carrier', 'this', 'root', 'from',
+    'controller', 'species', 'solar_system', 'ruler', 'leader', 'overlord', 'sector', 'capital_scope',
+    'target', 'fleet', 'orbital_defence']);
+  const scopeBlocks = new Set(['prev', 'from', 'solar_system', 'ruler', 'leader', 'overlord', 'sector',
+    'capital_scope', 'target', 'fleet', 'orbital_defence']);
+  const smallWords = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+  const titleWords = text => text.replaceAll('_', ' ').split(/\s+/).filter(Boolean)
+    .map((word, i) => i && smallWords.has(word.toLowerCase()) ? word.toLowerCase() : word[0].toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+  const conceptName = id => typeof GLOSSARY === 'undefined' ? undefined : GLOSSARY.terms?.['concept:' + id]?.name;
+  const unscope = id => {
+    const parts = id.split('.');
+    while (parts.length > 1 && scopes.has(parts[0].toLowerCase())) parts.shift();
+    return parts.join('.');
+  };
+  const isScopeBlock = key => key.includes('.') ? scopes.has(key.split('.')[0].toLowerCase()) : scopeBlocks.has(key);
+  const scopePhrase = key => {
+    const words = unscope(key).replaceAll('_', ' ').replaceAll('.', ' ');
+    if (words === 'solar system') return 'its star system';
+    if (words === 'prev' || words === 'from') return 'the previous scope';
+    if (words === 'capital scope') return 'the capital';
+    return `the ${words}`;
+  };
+  const planetClass = id => {
+    const direct = DATA.entries[id]?.name || conceptName(id);
+    if (direct) return direct;
+    const mutations = conceptName('trait_auto_' + id + '_preference');
+    if (mutations) return mutations.replace(/ Mutations$/, '');
+    if (id.endsWith('_habitable')) {
+      const base = id.slice(0, -'_habitable'.length);
+      const baseName = DATA.entries[base]?.name || conceptName(base);
+      if (baseName) return baseName;
+    }
+    return titleWords(id.replace(/^pc_/, ''));
+  };
+  const modifierName = key => DATA.modifierNames?.[key] || titleWords(key.replace(/_(?:add|mult)$/, ''));
+  const valueName = key => {
+    const raw = key.split('|')[0];
+    const base = raw.replace(/_(?:value|raw)$/, '');
+    return DATA.entries[raw]?.name || DATA.entries[base]?.name || conceptName(raw) || conceptName(base) || titleWords(base);
+  };
+  const displayIdentifier = id => {
+    const stripped = unscope(id);
+    const colon = stripped.indexOf(':');
+    if (colon !== -1) {
+      const kind = stripped.slice(0, colon).split('.').pop().toLowerCase();
+      const target = stripped.slice(colon + 1);
+      if (kind === 'modifier') return modifierName(target);
+      if (kind === 'value') return valueName(target);
+      if (kind === 'event_target') return titleWords(target);
+    }
+    return stripped.replaceAll('_', ' ').replaceAll('.', ' ');
+  };
+  const name = id => {
+    if (DATA.entries[id]?.name) return DATA.entries[id].name;
+    if (classOf(id)?.name) return classOf(id).name;
+    if (id.startsWith('pc_')) {
+      if (id.endsWith('_preference')) return `${planetClass(id.slice(0, -'_preference'.length))} preference`;
+      return planetClass(id);
+    }
+    if (id.startsWith('ap_')) return titleWords(id.slice(3));
+    if (id.startsWith('resolution_')) return titleWords(id.slice('resolution_'.length));
+    if (id.includes(':')) return displayIdentifier(id);
+    if (id.includes('.')) return unscope(id).replaceAll('_', ' ').replaceAll('.', ' ');
+    return id.replaceAll('_', ' ');
+  };
+  const countryTypes = {
+    default: 'a regular empire',
+    fallen_empire: 'a Fallen Empire',
+    awakened_fallen_empire: 'an Awakened Fallen Empire',
+    awakened_marauders: 'the Awakened Marauders',
+    exiled: 'an exiled empire',
+  };
+  const districtName = id => {
+    const base = id.replace(/^district_/, '');
+    return DATA.entries[id]?.name || conceptName(id) || conceptName(base + '_district') || titleWords(base);
+  };
+  const zoneName = id => {
+    const base = id.replace(/^zone_/, '');
+    return conceptName(id) || DATA.entries[id]?.name || titleWords(base);
+  };
   const archetypes = { ROBOT: 'Mechanical' };
   const archetypeName = id => archetypes[id] || id[0] + id.slice(1).toLowerCase();
   // A species_class operand that names another scope's species, not a class.
@@ -188,11 +268,19 @@
       }
       if (lists.has(key)) return group(ctx, value, key, false, invert);
       if (localScope.test(key)) return group(ctx, value, '', false, invert);
-      if (key === 'owner_species' || key === 'founder_species') return group(ctx, value, 'founder', false, invert);
+      if (key === 'owner_species' || key === 'founder_species' || key === 'species') return group(ctx, value, 'founder', false, invert);
     }
     if (!block && value.includes('$')) return atom(ctx, null, invert, key, value);
     if (Object.hasOwn(DATA.triggers, id)) return scripted(ctx, id, DATA.triggers[id], value, invert);
-    if (block) return atom(ctx, null, invert, key, value);
+    if (block) {
+      const result = atom(ctx, null, invert, key, value);
+      if (!ctx.explain || !isScopeBlock(key)) return result;
+      const positive = label(group(ctx, value, field, false, false));
+      const negative = label(group(ctx, value, field, false, true));
+      result.scope = invert ? negative : positive;
+      result.scopeTexts = [positive, negative];
+      return result;
+    }
     const list = key === 'value' || !key ? field : membership[key];
     if (list) {
       const result = atom(ctx, matches(ctx, list, value), invert, list, value);
@@ -290,7 +378,7 @@
   }
 
   function label(issue) {
-    const { key, value, parts, invert } = issue;
+    const { key, value, parts, invert, scope } = issue;
     if (parts) {
       const choices = issue.any ? parts.filter(part => !unavailable(part)) : parts;
       const alternatives = choices.map(part => {
@@ -299,18 +387,23 @@
       });
       return [...new Set(alternatives)].join(issue.any ? ' or ' : ' and ');
     }
+    if (scope) return `${scopePhrase(key)}: ${scope}`;
     const not = invert ? 'not ' : '';
     if (key === 'has_country_flag') {
       ascensionFlags ??= new Map(Object.values(DATA.entries).filter(e => e.ascension).map(e => [e.ascension.flag, e.ascension]));
       const choice = ascensionFlags.get(value);
       if (choice) return `${invert ? 'did not choose' : 'chose'} ${choice.choice} on the ${choice.path} path`;
+      return `${not}a game event flag`;
     }
     switch (key) {
-      case 'country_type': return `${not}country type ${name(value)}`;
+      case 'country_type': return `${not}${countryTypes[value] || `country type ${name(value)}`}`;
       case 'species_archetype': return `a ${invert ? 'non-' : ''}${archetypeName(value)} species`;
       case 'species_class': return `a ${invert ? 'non-' : ''}${classOf(value)?.name || value} species`;
       case 'preferred_planet_class': return `${not}a ${name(value.replace(/^pc_/, ''))} homeworld`;
       case 'traits': return `${not}the ${name(value.replace(/^trait_/, ''))} trait`;
+      case 'uses_district_set': return `${invert ? 'does not use' : 'uses'} the ${conceptName(value) || titleWords(name(value))} district set`;
+      case 'has_district': return `${not}${districtName(value)}`;
+      case 'is_same_value': return `${invert ? 'is not' : 'is'} the same scope as ${name(value)}`;
       case 'graphical_culture': return `${not}ship set ${name(value)}`;
       case 'is_nomadic': return invert ? 'a settled empire' : 'a nomadic empire';
       case 'host_has_dlc': case 'has_dlc': return `${not}the ${value.replace(/^the /i, '')} DLC`;
@@ -320,11 +413,12 @@
       case 'building': case 'technology': case 'tradition': return not + name(value);
       case 'num_assigned_jobs': case 'num_buildings': case 'num_zones': {
         const [, op, n] = value.find(([k]) => k === 'value');
-        return `${not}${name(get(value, 'job') || get(value, 'type'))} ${op} ${n}`;
+        const target = key === 'num_zones' ? zoneName(get(value, 'type') || '') : name(get(value, 'job') || get(value, 'type'));
+        return `${not}${target} ${op} ${n}`;
       }
       default: {
         const detail = typeof value === 'string' && value !== 'yes' && value !== 'no' ? `: ${name(value)}` : '';
-        const words = (key || 'an unavailable condition').replaceAll('_', ' ');
+        const words = displayIdentifier(key || 'an unavailable condition');
         if (invert && words.startsWith('is ')) return `is not ${words.slice(3)}${detail}`;
         if (invert && words.startsWith('has ')) return `does not have ${words.slice(4)}${detail}`;
         return not + words + detail;
@@ -511,7 +605,7 @@
       const leaf = items[0];
       leaf.invert = !leaf.invert;
       leaf.holds = flip(leaf.holds);
-      leaf.text = label({ key: leaf.key, value: leaf.value, invert: leaf.invert });
+      leaf.text = label({ key: leaf.key, value: leaf.value, invert: leaf.invert, scope: leaf.scopeTexts?.[leaf.invert ? 1 : 0] });
       leaf.permanent = false;
       return leaf;
     }
@@ -534,6 +628,7 @@
     const atom = term(ctx, key, op, value, field, false);
     const node = { type: 'leaf', key: atom.key, value: atom.value, invert: atom.invert, holds: atom.ok, text: label(atom),
       permanent: atom.ok === false && (atom.key === 'always' || atom.key === 'country_type') };
+    if (atom.scopeTexts) node.scopeTexts = atom.scopeTexts;
     if (atom.conflict) node.conflict = name(atom.conflict);
     return node;
   }
@@ -576,7 +671,7 @@
       if (Object.hasOwn(groupOps, key)) return wrap(groupOps[key], nodes(ctx, value, field));
       if (lists.has(key)) return wrap('and', nodes(ctx, value, key), true);
       if (localScope.test(key)) return wrap('and', nodes(ctx, value, ''), true);
-      if (key === 'owner_species' || key === 'founder_species') return wrap('and', nodes(ctx, value, 'founder'), true);
+      if (key === 'owner_species' || key === 'founder_species' || key === 'species') return wrap('and', nodes(ctx, value, 'founder'), true);
     } else if (value.includes('$')) return leaf(ctx, raw, op, val, field);
     if (!Object.hasOwn(DATA.triggers, id)) return leaf(ctx, raw, op, val, field);
     if (ctx.stack?.has(id) || (!block && value !== 'yes' && value !== 'no')) return leaf(ctx, raw, op, val, field);

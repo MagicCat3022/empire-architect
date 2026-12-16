@@ -12,6 +12,7 @@ const build = { ethics: [], authority: '', origin: '', civics: [], technologies:
 // Small extracts of the mod's requirements and the base game's trigger syntax.
 globalThis.DATA = {
   limits: { ethics: 5, civics: 3 },
+  modifierNames: { habitat_max_districts_add: 'Habitat Max Districts' },
   entries: {
     ethic_gestalt_consciousness: ethic('Gestalt Consciousness', 'hive', '4'),
     ethic_authoritarian: ethic('Authoritarian', 'col', '1'),
@@ -66,7 +67,18 @@ globalThis.DATA = {
     ])],
     enough_workers: [eq('colony?', [eq('num_assigned_jobs', [eq('job', '$JOB$'), ['value', '>=', '300']])])],
     indirect: [eq('cycle', 'no')], cycle: [eq('indirect', 'yes')],
+    is_lithoid: [eq('species', [eq('is_archetype', 'LITHOID')])],
   },
+};
+globalThis.GLOSSARY = {
+  terms: {
+    'concept:pc_habitat': { name: 'Orbital Habitat' },
+    'concept:pc_nuked': { name: 'Tomb World' },
+    'concept:habitat': { name: 'Habitat' },
+    'concept:farming_district': { name: 'Agriculture District' },
+    'concept:zone_ark_food': { name: 'Ark Hydroponics' },
+  },
+  aliases: {},
 };
 for (const [id, e] of Object.entries(DATA.entries)) e.id = id;
 const organic = [eq('authority', [eq('NOT', [value('auth_machine_intelligence')])])];
@@ -264,6 +276,136 @@ test('a technology started with is granted without its prerequisite', () => {
   const [prerequisites] = Rules.requirements('tech_basic_science_lab_1', build);
   assert.equal(prerequisites.granted, true);
   assert.equal(prerequisites.ok, true);
+});
+
+test('planet class conditions name the world instead of the pc_ value', () => {
+  const tree = Rules.conditions([
+    eq('is_planet_class', 'pc_habitat'),
+    eq('is_planet_class', 'pc_continental'),
+    eq('ideal_planet_class', 'pc_nuked'),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), [
+    'is planet class: Orbital Habitat',
+    'is planet class: Continental',
+    'ideal planet class: Tomb World',
+  ]);
+});
+
+test('a planet preference trait names the planet class', () => {
+  const [leaf] = Rules.conditions([eq('has_trait', 'trait_pc_nuked_preference')], build).items;
+  assert.equal(leaf.text, 'the Tomb World preference trait');
+});
+
+test('an ascension perk condition drops the ap_ prefix', () => {
+  const tree = Rules.conditions([
+    eq('has_ascension_perk', 'ap_archaeoengineers'),
+    eq('has_ascension_perk', 'ap_cosmogenesis'),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), [
+    'has ascension perk: Archaeoengineers',
+    'has ascension perk: Cosmogenesis',
+  ]);
+});
+
+test('scope prefixes are stripped from condition keys and values', () => {
+  const tree = Rules.conditions([
+    eq('has_overlord', 'prev.branch_office_owner'),
+    eq('has_branch_office', 'owner.overlord'),
+    eq('exists', 'planet.owner'),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), [
+    'has overlord: branch office owner',
+    'has branch office: overlord',
+    'exists: owner',
+  ]);
+});
+
+test('a scope block shows its phrase and inner conditions', () => {
+  const [positive] = Rules.conditions([
+    eq('solar_system', [eq('has_environmental_effects', 'yes'), eq('has_star_flag', 'storm_system')]),
+  ], build).items;
+  assert.equal(positive.text, 'its star system: has environmental effects and has star flag: storm system');
+  const [negative] = Rules.conditions([
+    eq('NOT', [eq('solar_system', [eq('has_star_flag', 'storm_system')])]),
+  ], build).items;
+  assert.equal(negative.text, 'its star system: does not have star flag: storm system');
+  const [scoped] = Rules.conditions([
+    eq('owner.overlord', [eq('has_technology', 'tech_titans')]),
+  ], build).items;
+  assert.equal(scoped.text, 'the overlord: Titans');
+});
+
+test('a species scope block checks the chosen species', () => {
+  const rule = [eq('owner', [eq('is_lithoid', 'no')])];
+  assert.equal(Rules.test(rule, { ...build, species: 'MAM' }), true);
+  assert.equal(Rules.test(rule, { ...build, species: 'LITHOID' }), false);
+  const tree = Rules.conditions([eq('is_lithoid', 'yes')], { ...build, species: 'LITHOID' });
+  assert.equal(tree.ok, true);
+  assert.equal(tree.items[0].text, 'a Lithoid species');
+});
+
+test('modifier and value keys show readable names', () => {
+  const tree = Rules.conditions([
+    ['modifier:habitat_max_districts_add', '=', 'yes'],
+    ['owner.value:districts_from_major_celestial_objects_value', '=', 'yes'],
+    ['value:scripted_modifier_mult', '=', 'yes'],
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), [
+    'Habitat Max Districts',
+    'Districts from Major Celestial Objects',
+    'Scripted Modifier Mult',
+  ]);
+});
+
+test('an unknown country flag reads as a game event flag', () => {
+  const tree = Rules.conditions([
+    eq('has_country_flag', 'toxoids_7060_A'),
+    eq('NOT', [eq('has_country_flag', 'quest_abandoned')]),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), ['a game event flag', 'not a game event flag']);
+});
+
+test('a district set condition names the district set', () => {
+  const [leaf] = Rules.conditions([eq('uses_district_set', 'habitat')], build).items;
+  assert.equal(leaf.text, 'uses the Habitat district set');
+});
+
+test('a district condition names the district', () => {
+  const [leaf] = Rules.conditions([eq('has_district', 'district_farming')], build).items;
+  assert.equal(leaf.text, 'Agriculture District');
+});
+
+test('a zone condition names the zone', () => {
+  const tree = Rules.conditions([
+    eq('num_zones', [eq('type', 'zone_habitat_knights'), ['value', '>', '0']]),
+    eq('num_zones', [eq('type', 'zone_ark_food'), ['value', '>', '0']]),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), ['Habitat Knights > 0', 'Ark Hydroponics > 0']);
+});
+
+test('a resolution condition names the resolution', () => {
+  const [leaf] = Rules.conditions([eq('is_active_resolution', 'resolution_ecology_paradise_initiative')], build).items;
+  assert.equal(leaf.text, 'is active resolution: Ecology Paradise Initiative');
+});
+
+test('country type conditions use readable names', () => {
+  const tree = Rules.conditions([
+    eq('is_country_type', 'default'),
+    eq('is_country_type', 'fallen_empire'),
+    eq('is_country_type', 'awakened_marauders'),
+    eq('is_country_type', 'exiled'),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), [
+    'a regular empire',
+    'a Fallen Empire',
+    'the Awakened Marauders',
+    'an exiled empire',
+  ]);
+});
+
+test('a scope identity condition names its event target', () => {
+  const [leaf] = Rules.conditions([eq('is_same_value', 'event_target:custodian_bot')], build).items;
+  assert.equal(leaf.text, 'is the same scope as Custodian Bot');
 });
 
 test('resort colony modifier follows the planet and other modifiers stay unknown', () => {
