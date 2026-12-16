@@ -1552,22 +1552,19 @@
       for (const [stat,,v] of get('modifier') || block) {
         if (TRIGGER_META.has(stat) || Array.isArray(v) || !Number.isFinite(+v)) continue;
         const job = stat.match(/^job_(\w+)_add$/)?.[1];
-        if (job && entries[job]?.kind === 'job' && !per) {
-          if (ok === false) continue;
-          const row = jobs.get(job) || {count: 0, certain: true};
-          row.count += +v * factor;
-          row.certain &&= ok === true;
-          jobs.set(job, row);
+        if (job && entries[job]?.kind === 'job' && ok === false) continue;
+        // Blocks the planner cannot settle are often alternatives for one job, so only settled
+        // blocks add up; the others stay separate lines with their conditions.
+        if (job && entries[job]?.kind === 'job' && !per && ok === true) {
+          jobs.set(job, (jobs.get(job) || 0) + +v * factor);
           continue;
         }
         other.push(`<div class="conditional-effect"><div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>
           ${effectConditions(trigger, e.id)}</div>`);
       }
     }
-    const rows = [...jobs].map(([job, {count, certain}]) => {
-      const shown = Economy.activeVariant(entries[job], valid) || job;
-      return `<div class="stat-row"><span>${ref(shown)} jobs${certain ? '' : ' <small>(depends on your empire)</small>'}</span>${amount(count)}</div>`;
-    });
+    const rows = [...jobs].filter(([, count]) => count).map(([job, count]) =>
+      `<div class="stat-row"><span>${ref(Economy.activeVariant(entries[job], valid) || job)} jobs</span>${amount(count)}</div>`);
     return {jobs: rows, other: other.length ? drawer(`Conditional effects (${other.length})`, other.join('')) : ''};
   }
 
