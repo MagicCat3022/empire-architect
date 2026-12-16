@@ -11,7 +11,17 @@ const names = KeywordGuide.index({
   'concept:mining': {id:'concept:mining', name:'Mining', kind:'concept'},
   'concept:building': {id:'concept:building', name:'Buildings', kind:'concept'},
   labour_hero: {id:'labour_hero', name:'Labor Hero', kind:'job'},
-}, {}, s=>s);
+  civic_capitalism: {id:'civic_capitalism', name:'Capitalism', kind:'civic'},
+  PrimPlayer_civic_capitalism: {id:'PrimPlayer_civic_capitalism', name:'Capitalism', kind:'civic'},
+}, {}, new Map([['civic_mining_guilds', new Set(['district_mining'])]]), s=>s);
+
+test('a primitive-player civic never takes a name from a regular entry',()=>{
+  assert.equal(names.exact('Capitalism'), 'civic_capitalism');
+});
+
+test('a shared name resolves to the entry the context script references',()=>{
+  assert.equal(names.exact('Mining', 'civic_mining_guilds'), 'district_mining');
+});
 
 test('a singular building name resolves to its plural catalog entry',()=>{
   assert.equal(names.exact('Food Processing Facility'), 'building_food_processing_facility');

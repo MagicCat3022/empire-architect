@@ -2,7 +2,7 @@
   'use strict';
 
   // Indexes entry names and aliases word by word, for whole-name lookups.
-  function index(entries, aliases, escape) {
+  function index(entries, aliases, links, escape) {
     const roots = new Map();
     const tokens = /[\p{L}\p{N}]+(?:[’'‑-][\p{L}\p{N}]+)*/gu;
     // Mod text mixes British and American spellings of one name, such as Labour Hero and Labor Hero.
@@ -34,6 +34,7 @@
     }
     // The one entry a whole label names, or undefined when the label names none, several, or
     // only a variant, an early-game job or a primitive-player civic. A trailing plural s may be dropped.
+    // When several entries share the name, the one the context entry's script references wins.
     function exact(label, context) {
       const find = text => {
         let node = roots;
@@ -42,7 +43,9 @@
       };
       const ids = find(label) || (/s$/i.test(label) ? find(label.replace(/(?:es|s)$/i, '')) || find(label.slice(0, -1)) : null);
       const usable = [...ids || []].filter(id => id !== context && !/variant$/.test(entries[id].kind) && !/^(?:low_tech_|primitive_|PrimPlayer_)/.test(id));
-      return usable.length === 1 ? usable[0] : undefined;
+      if (usable.length === 1) return usable[0];
+      const own = usable.filter(id => links.get(context)?.has(id));
+      return own.length === 1 ? own[0] : undefined;
     }
     // A run of capitalised words links when the whole run names one entry: "+200 Trader jobs".
     // The first word of a sentence may stand outside the name ("Replaces Science Directors").

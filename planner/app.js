@@ -115,7 +115,7 @@
   }
   const percent = (rate, inverse) => amount(rate * 100, inverse, '%');
   const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
-  const {link,exact,names} = KeywordGuide.index(entries, aliases, escape);
+  const {link,exact,names} = KeywordGuide.index(entries, aliases, links, escape);
   // Links a label only when the whole of it names one entry; otherwise it stays plain.
   const whole = (label, context) => { const id = exact(label, context); return id ? link(id, label) : escape(label); };
   const ref = id => entries[id] ? link(id) : whole(modifierLabel(id));

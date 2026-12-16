@@ -187,6 +187,12 @@ test('a parameterized colony trigger counts assigned pops at the threshold', () 
   assert.equal(Rules.test(rule, { ...build, jobs: { enforcer: 300 } }), true);
 });
 
+test('a parameterized count condition names the job it was given', () => {
+  const [leaf] = Rules.conditions([eq('enough_workers', [eq('JOB', 'enforcer')])], build).items;
+  assert.match(leaf.text, /enforcer/i);
+  assert.doesNotMatch(leaf.text, /\$/);
+});
+
 test('unknown game state survives negation unless a known condition decides the group', () => {
   const unavailable = eq('NOT', [eq('has_country_flag', 'cyber_individualist')]);
   assert.equal(Rules.test([unavailable], build), null);
