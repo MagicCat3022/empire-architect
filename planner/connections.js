@@ -80,11 +80,13 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
       }
     }
   }
-  // A stat that reaches a whole stratum or every job (65+ jobs; the widest job-category
-  // stat reaches 35) stacks with everything, so it is no evidence of a synergy. An
+  // A synergy needs a shared job or a shared resource. A stat that reaches a whole stratum
+  // or every job (65+ jobs; the widest job-category stat reaches 35) stacks with everything,
+  // and a flat empire stat such as a capacity reaches no job, so neither is evidence. An
   // empire-wide resource stat targets the resource, not every job.
   const GENERIC_REACH = 50;
   const empireResource = /^(?:country|planet_jobs)_(\w+)_produces_mult$/;
+  const jobResource = stat => [...resourceKeys].find(r => new RegExp(`_${r}_produces_(?:mult|add)$`).test(stat));
   for (const {id, kind, script} of Object.values(entries)) {
     if (kind !== 'civic') continue;
     for (const [key, , block] of script) {
@@ -105,8 +107,10 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
           const jobs = stat.endsWith('_add') ? directJobs : scopeJobs;
           for (const job of jobs.get(scope) || []) reached.add(job);
         }
-        if (reached.size >= GENERIC_REACH) continue;
+        if (!reached.size || reached.size >= GENERIC_REACH) continue;
         target(id, stat);
+        const produced = jobResource(stat);
+        if (produced) target(id, `resource:${produced}`);
         for (const job of reached) {
           target(id, job);
           connect(id, job);

@@ -19,6 +19,9 @@ civic('civic_grant', 'planet_researchers_upkeep_mult');
 civic('civic_all_jobs', 'planet_jobs_produces_mult');
 civic('civic_unity', 'country_unity_produces_mult');
 civic('civic_unity_jobs', 'planet_jobs_unity_produces_mult');
+civic('civic_preachers', 'planet_researchers_unity_produces_add');
+civic('civic_scholars', 'country_scientist_cap_add');
+civic('civic_academy', 'country_scientist_cap_add');
 
 const categories = {
   planet_jobs: [],
@@ -39,4 +42,12 @@ test('a civic that boosts every job is no synergy partner', () => {
 
 test('empire-wide resource modifiers match on the resource', () => {
   assert.deepEqual([...matches(['civic_unity']).get('civic_unity_jobs')], ['resource:unity']);
+});
+
+test('a job modifier for a resource matches an empire-wide modifier for that resource', () => {
+  assert.deepEqual([...matches(['civic_unity']).get('civic_preachers')], ['resource:unity']);
+});
+
+test('two civics sharing only a flat empire stat are no synergy partners', () => {
+  assert.equal(matches(['civic_scholars']).has('civic_academy'), false);
 });
