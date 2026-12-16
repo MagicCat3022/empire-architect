@@ -211,7 +211,9 @@
       case 'has_carrier_flag': return atom(ctx, false, invert, key, value);
       case 'has_country_flag': {
         const known = ctx.flags && Object.hasOwn(ctx.flags, value);
-        return atom(ctx, known ? ctx.flags[value] : profile(ctx).flags.has(value) || null, invert, key, value);
+        // The game sets fallen_empire_<n> only on Fallen Empires, which start with an Elder Race origin.
+        const elder = /^fallen_empire_\d$/.test(value) && !ctx.build.origin?.startsWith('origin_fallen_empire') ? false : null;
+        return atom(ctx, known ? ctx.flags[value] : profile(ctx).flags.has(value) || elder, invert, key, value);
       }
       case 'has_trait': return atom(ctx, field === 'founder' ? matches(ctx, 'traits', value) : null, invert, 'traits', value);
       case 'exists': {

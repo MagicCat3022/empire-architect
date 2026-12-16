@@ -1549,6 +1549,7 @@
       const scaled = /^value:(\w+)\|MULT\|([\d.]+)\|/.exec(mult || '');
       const factor = mult === undefined ? 1 : Number.isFinite(+mult) ? +mult : scaled ? +scaled[2] : 1;
       const per = scaled ? ` per ${pretty(scaled[1].replace(/_skill$/, ''))} level` : mult !== undefined && !Number.isFinite(+mult) ? ` × ${pretty(String(mult).replace(/^value:/, '').split('|')[0])}` : '';
+      const unsettled = new Map();
       for (const [stat,,v] of get('modifier') || block) {
         if (TRIGGER_META.has(stat) || Array.isArray(v) || !Number.isFinite(+v)) continue;
         const job = stat.match(/^job_(\w+)_add$/)?.[1];
@@ -1559,16 +1560,17 @@
           jobs.set(job, (jobs.get(job) || 0) + +v * factor);
           continue;
         }
-        if (job && entries[job]?.kind === 'job' && !per) possible.set(job, Math.max(possible.get(job) || 0, +v * factor));
+        if (job && entries[job]?.kind === 'job' && !per) unsettled.set(job, (unsettled.get(job) || 0) + +v * factor);
         other.push(`<div class="conditional-effect"><div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>
           ${effectConditions(trigger, e.id)}</div>`);
       }
+      for (const [job, count] of unsettled) possible.set(job, Math.max(possible.get(job) || 0, count));
     }
     // A job with only unsettled blocks shows its largest single block, so a new empire still
     // sees that the building adds jobs.
     const row = (job, label, value) => `<div class="stat-row"><span>${label}${ref(Economy.activeVariant(entries[job], b) || job)} jobs</span>${value}</div>`;
     const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
-    for (const [job, most] of possible) if (!jobs.has(job) && most > 0) rows.push(row(job, 'Up to ', amount(most)));
+    for (const [job, most] of possible) if (!jobs.has(job) && most > 0 && eligible(job, b)) rows.push(row(job, 'Up to ', amount(most)));
     return {jobs: rows, other: other.length ? drawer(`Conditional effects (${other.length})`, other.join('')) : ''};
   }
 
