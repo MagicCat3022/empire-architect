@@ -884,7 +884,6 @@ class Entries:
             desc = self.text(f"pft_{key}_desc")
             if name and desc and f"concept:faction_{key}" not in terms:
                 term(f"concept:faction_{key}", name, desc, "")
-                alias(f"concept:faction_{key}", re.sub(r"\s+Faction$", "", name))
         return {"terms": terms, "aliases": aliases}
 
 

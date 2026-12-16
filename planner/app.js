@@ -1816,12 +1816,13 @@
   }
 
   // Flavor text and the given extra sections sit in one closed reveal under the effects.
-  // An entry without effect text, such as a game concept, shows its description openly.
+  // A glossary term has no effect text, so its description is the main text.
   function description(e, b = valid, extra = '') {
-    const flavor = e.effects && e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,plainText)}</div>` : '';
+    const term = !!terms[e.id];
+    const flavor = !term && e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,plainText)}</div>` : '';
     const {stats,attunement} = effects(e, b);
     const more = flavor + extra;
-    return stats + startBuildings(e, b) + paragraphs(e.effects || e.desc,e.id) + attunement
+    return stats + startBuildings(e, b) + paragraphs(term ? e.desc : e.effects,e.id) + attunement
       + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');
   }
 
