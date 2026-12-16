@@ -466,6 +466,12 @@ input::placeholder { color: var(--muted); }
 .dossier-header h2 { font-size: 1.45rem; }
 .flavor-quote { color: var(--text-soft); white-space: pre-line; }
 .report-box { font-size: .95rem; }
+.verdicts { display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
+.verdict { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; }
+.verdict:not(.is-bad, .is-warn) { color: var(--good); }
+.in-game-checks { margin-top: .4rem; }
+.in-game-checks > summary { color: var(--warn); cursor: pointer; }
+.in-game-checks > p { margin: .3rem 0; color: var(--muted); font-size: .9rem; }
 .requirements { margin-block: .5rem; font-size: .95rem; }
 .requirements > summary, .conditions summary { color: var(--gold-bright); }
 .requirements > summary { display: flex; align-items: center; gap: .4rem; }

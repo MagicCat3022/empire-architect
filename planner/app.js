@@ -166,6 +166,13 @@
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('.modal-close').focus({preventScroll:true});
   }
+  function goBack() {
+    const previous = trail.pop();
+    $('sheet').replaceChildren(previous.nodes);
+    $('sheet').scrollTop = previous.top;
+    $('back').hidden = !trail.length;
+    previous.focus.focus({preventScroll:true});
+  }
   dialog.addEventListener('close',()=>{ trail.length=0; });
 
   let timer;
@@ -180,18 +187,58 @@
   try {
     const data = JSON.parse(localStorage.getItem(storageKey));
     if (data) ({saved, build} = data);
-    for (const b of [build,...saved]) {
-      b.species ??= '';
-      b.climate ??= 'wet';
-      b.resort ??= false;
-      for (const id of Object.keys(b.jobs)) {
-        const base = baseJob(id);
-        if (base === id) continue;
-        b.jobs[base] = (b.jobs[base] || 0) + b.jobs[id];
-        delete b.jobs[id];
-      }
-    }
+    for (const b of [build,...saved]) normalize(b);
+    Saves.ensureIds(saved);
   } catch { notify('Browser storage is unavailable. Changes stay in this tab.'); }
+
+  function normalize(b) {
+    b.species ??= '';
+    b.climate ??= 'wet';
+    b.resort ??= false;
+    for (const id of Object.keys(b.jobs)) {
+      const base = baseJob(id);
+      if (base === id) continue;
+      b.jobs[base] = (b.jobs[base] || 0) + b.jobs[id];
+      delete b.jobs[id];
+    }
+  }
+
+  const sameBuild = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const unsavedDraft = () => !sameBuild(build, blank()) && !saved.some(b => sameBuild(b, build));
+
+  // Opens a share link from the URL hash as the draft. The decoded data is checked once here.
+  function openShared() {
+    if (!Saves.isLink(location.hash)) return false;
+    const shared = Saves.decode(location.hash, blank());
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!shared) { notify('The share link is not valid. Your draft is unchanged.'); return false; }
+    normalize(shared);
+    const kept = unsavedDraft();
+    if (kept) Saves.save(saved, {...structuredClone(build), savedId:''});
+    build = shared;
+    persist();
+    notify(kept ? `Opened "${build.name}". Your earlier draft is in Load.` : `Opened "${build.name}".`);
+    return true;
+  }
+
+  function copyText(text, done) {
+    navigator.clipboard.writeText(text).then(() => notify(done), () => notify('Could not copy. Allow clipboard access and try again.'));
+  }
+
+  // Asks before a destructive step. Escape and Cancel leave everything as it is.
+  let confirmed = null;
+  function confirmSheet(title, text, label, run) {
+    confirmed = run;
+    sheet(`<h2>${title}</h2><p>${text}</p>
+      <div class="saved-actions">${button('confirm-yes', label, '', 'btn-danger')}${button('confirm-no', 'Cancel')}</div>`, true);
+    dialog.querySelector('[data-action="confirm-no"]').focus({preventScroll:true});
+  }
+  dialog.addEventListener('close', () => { confirmed = null; });
+
+  function discardable(run) {
+    if (!unsavedDraft()) return run();
+    confirmSheet('Discard the unsaved draft?', `"${escape(build.name)}" has changes that are not saved.`, 'Discard draft', run);
+  }
 
   function persist() {
     try { localStorage.setItem(storageKey, JSON.stringify({saved, build})); }
@@ -300,21 +347,56 @@
     return `<details class="requirements"${failed.length && e.kind !== 'civic' ? ' open' : ''}><summary>${mark(status)}Requirements</summary>${conditionRows(failed,e.id)}${more}</details>`;
   }
 
-  function report({errors, unknown, issues}) {
-    if (!errors.length && !unknown.length) return page === 'Compare' ? `${mark(true)} No known conflicts` : '';
-    const summary = errors.length ? `${errors.length} conflict${errors.length===1?'':'s'}` : 'Check in game';
-    const groups = new Map();
-    for (const text of [...errors,...unknown]) {
+  // DLC ownership and species archetype requirements cannot be decided in the planner.
+  const gameCheckKey = /dlc$|^species_(?:archetype|class)$/;
+  function unknownLeaves(node) {
+    if (node.type === 'leaf') return node.ok === null ? [node] : [];
+    if (node.op === 'if') return node.branches.flatMap(({when,then}) => [...(when?.items || []), then].flatMap(unknownLeaves));
+    return node.items.flatMap(unknownLeaves);
+  }
+
+  function reportBody({errors, unknown, issues}) {
+    const groups = new Map(), gameChecks = new Map();
+    for (const text of errors) addToGroup(groups, text, issues, false);
+    for (const text of unknown) {
       const issue = issues.get(text);
-      const id = issue?.id || '';
-      if (!groups.has(id)) groups.set(id,new Set());
-      const group = groups.get(id);
-      if (issue) {
-        for (const item of issue.tree.items) if (!item.ok) group.add(item);
-      } else group.add({type:'leaf',text,ok:!errors.includes(text)?null:false});
+      const leaves = issue ? issue.tree.items.flatMap(unknownLeaves) : [];
+      if (leaves.length && leaves.every(l => gameCheckKey.test(l.key || ''))) {
+        if (!gameChecks.has(issue.id)) gameChecks.set(issue.id, new Set());
+        for (const leaf of leaves) gameChecks.get(issue.id).add(leaf);
+      } else addToGroup(groups, text, issues, true);
     }
-    const body = [...groups].map(([id,nodes])=>`<div>${id ? ref(id) : ''}${conditionRows([...nodes],id)}</div>`).join('');
-    return `<details class="report-box ${errors.length?'is-bad':'is-warn'}" ${errors.length?'open':''}><summary>${summary}</summary>${body}</details>`;
+    const rows = map => [...map].map(([id,nodes]) => `<div>${id ? ref(id) : ''}${conditionRows([...nodes],id)}</div>`).join('');
+    const count = [...gameChecks.values()].reduce((n,s) => n + s.size, 0);
+    const note = count ? `<details class="in-game-checks"><summary>In-game checks (${count})</summary><p>The planner cannot tell which DLC you own or the species type. Confirm these in game.</p>${rows(gameChecks)}</details>` : '';
+    return rows(groups) + note;
+  }
+
+  function addToGroup(groups, text, issues, pending) {
+    const issue = issues.get(text);
+    const id = issue?.id || '';
+    if (!groups.has(id)) groups.set(id,new Set());
+    const group = groups.get(id);
+    if (issue) {
+      for (const item of issue.tree.items) if (!item.ok) group.add(item);
+    } else group.add({type:'leaf',text,ok:pending ? null : false});
+  }
+
+  function report(result) {
+    const {errors, unknown} = result;
+    if (!errors.length && !unknown.length) return '';
+    const summary = errors.length ? `${errors.length} conflict${errors.length===1?'':'s'}` : 'Check in game';
+    return `<details class="report-box ${errors.length?'is-bad':'is-warn'}" ${errors.length?'open':''}><summary>${summary}</summary>${reportBody(result)}</details>`;
+  }
+
+  // One-line verdict for the Compare table; the requirement trees stay folded.
+  function verdict(result) {
+    const {errors, unknown} = result;
+    if (!errors.length && !unknown.length) return `<span class="verdict">${mark(true)} Valid</span>`;
+    const badges = [];
+    if (errors.length) badges.push(`<span class="verdict is-bad">${mark(false)} ${errors.length} conflict${errors.length===1?'':'s'}</span>`);
+    if (unknown.length) badges.push(`<span class="verdict is-warn">${mark(null)} ${unknown.length} to check in game</span>`);
+    return `<div class="verdicts">${badges.join('')}</div><details class="report-box"><summary>Details</summary>${reportBody(result)}</details>`;
   }
 
   function planetSettings() {
@@ -374,9 +456,12 @@
       </div>
       <div class="sidebar-body">
         <div class="tools-bar">
-          ${button('save', 'Save', '', 'primary')}
+          ${button('save', 'Save', '', 'primary', build.savedId && saved.some(b => b.savedId === build.savedId) ? 'Update the saved empire' : 'Add to saved empires')}
+          ${button('save-copy', 'Save as copy', '', '', 'Add a new saved empire')}
           ${button('saved', 'Load')}
           ${button('new', 'New')}
+          ${button('copy-build', 'Copy build', '', '', 'Copy a text summary')}
+          ${button('copy-link', 'Copy link', '', '', 'Copy a link that opens this build')}
         </div>
         ${isPlanet ? '' : `<label class="species-choice">Species type
           <select id="species"><option value="">Automatic</option>${Rules.speciesTypes.map(s=>
@@ -1125,7 +1210,7 @@
           <tbody>
             <tr><td>Species type</td><td>${escape(speciesName(build))}</td><td>${escape(speciesName(other))}</td></tr>
             ${[...empire, ...planet].map(k => `<tr><td>${labels[k]}</td><td>${picks(build, k)}</td><td>${picks(other, k)}</td></tr>`).join('')}
-            <tr><td>Validation</td><td>${report(check)}</td><td>${report(Rules.check(other,true))}</td></tr>
+            <tr><td>Validation</td><td>${verdict(Rules.check(build,true))}</td><td>${verdict(Rules.check(other,true))}</td></tr>
           </tbody>
         </table>
       </div>
@@ -1248,7 +1333,7 @@
   function stored() {
     sheet(`<h2>Saved empires</h2>` +
       (saved.length ? saved.map((b, i) => `<div class="saved-card">
-        <div class="row"><h3>${escape(b.name)}</h3><small>${b.ethics.length} ethics · ${b.civics.length} civics</small></div>
+        <div class="row"><h3>${escape(b.name)}</h3><small>${b.savedId === build.savedId ? 'Open now · ' : ''}${b.ethics.length} ethics · ${b.civics.length} civics</small></div>
         <small>${[b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(ref)].filter(Boolean).join(' · ') || 'Blank draft'}</small>
         <div class="saved-actions">
           ${button('load', 'Open', i, 'primary')}
@@ -1292,13 +1377,12 @@
 
     switch (action) {
       case 'close-modal': dialog.close(); return;
-      case 'back': {
-        const previous = trail.pop();
-        $('sheet').replaceChildren(previous.nodes);
-        $('sheet').scrollTop = previous.top;
-        $('back').hidden = !trail.length;
-        previous.focus.focus({preventScroll:true});
-        return;
+      case 'back': return goBack();
+      case 'confirm-no': return trail.length ? goBack() : dialog.close();
+      case 'confirm-yes': {
+        const run = confirmed;
+        confirmed = null;
+        return run?.();
       }
       case 'about':
         return sheet(`<h2>Stellaris ${escape(DATA.version)}</h2>
@@ -1371,27 +1455,49 @@
         build.jobs[baseJob(id)] ||= limits.popUnit;
         dialog.close(); persist(); focus = id;
         return browse('Planet', 'job');
-      case 'save':
-        saved.unshift(structuredClone(build));
-        compareIndex = 0;
-        notify(`Saved "${build.name}"`); break;
+      case 'save': case 'save-copy': {
+        const {outcome} = Saves.save(saved, build, action === 'save-copy');
+        if (outcome !== 'updated') compareIndex = 0;
+        notify({updated:`Updated "${build.name}"`, added:`Saved "${build.name}" as a new empire`, copied:`Saved a copy as "${build.name}"`}[outcome]);
+        break;
+      }
       case 'saved': return stored();
       case 'copy':
-        saved.unshift({...structuredClone(saved[id]), name:`${saved[id].name} copy`});
+        Saves.duplicate(saved, +id);
         stored(); break;
-      case 'delete':
-        if (!confirm(`Delete "${saved[id].name}"?`)) return;
-        saved.splice(+id, 1); compareIndex = 0; stored(); break;
+      case 'delete': {
+        const target = saved[+id];
+        return confirmSheet('Delete this saved empire?', `"${escape(target.name)}" is removed from this browser.`, 'Delete', () => {
+          saved.splice(saved.indexOf(target), 1);
+          if (build.savedId === target.savedId) delete build.savedId;
+          compareIndex = 0;
+          persist();
+          render();
+          stored();
+        });
+      }
+      case 'copy-build': return copyText(Saves.summary(build, id => entries[id]?.name || pretty(id)), 'Copied the build summary.');
+      case 'copy-link':
+        return copyText(location.href.split('#')[0] + Saves.encode(build), 'Copied a link that opens this build.');
       case 'against':
         dialog.close(); compareIndex = +id; return browse('Compare', '');
-      case 'load': case 'new':
-        if (JSON.stringify(build) !== JSON.stringify(blank()) && !saved.some(b => JSON.stringify(b) === JSON.stringify(build)) && !confirm('Discard the unsaved draft?')) return;
-        build = action === 'load' ? structuredClone(saved[id]) : blank();
-        dialog.close(); persist(); return browse('Empire', 'civic');
+      case 'load': case 'new': {
+        const next = action === 'load' ? structuredClone(saved[id]) : blank();
+        return discardable(() => {
+          build = next;
+          dialog.close(); persist(); browse('Empire', 'civic');
+        });
+      }
       default: return;
     }
     persist();
     render();
+  });
+
+  window.addEventListener('hashchange', () => {
+    if (!openShared()) return;
+    dialog.close();
+    browse('Empire', 'civic');
   });
 
   // Close modal when clicking backdrop
@@ -1450,5 +1556,6 @@
 
   KeywordGuide.install(tooltip);
   $('version').textContent = `Stellaris ${DATA.version}`;
+  openShared();
   render();
 })();
