@@ -274,7 +274,8 @@
           const value = amount(effect, ctx);
           if (value && effect.source.row) {
             effect.source.row.local.push({ key, trigger: effect.trigger, value });
-            effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${fmt(value)} ${effectName(key)}.`);
+            const shown = key.endsWith('_mult') || DATA.percentStats?.includes(key) ? pct(value) : fmt(value);
+            effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${shown} ${effectName(key)}.`);
           }
         }
       }
