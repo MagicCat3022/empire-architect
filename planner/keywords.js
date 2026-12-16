@@ -67,7 +67,7 @@
 
   function install(preview) {
     const selector = '[data-action="inspect"], [data-action="focus"], .ethic-node, .authority-tile, [data-job-focus]';
-    const lockDelay = 600, crossingDelay = 320;
+    const lockDelay = 600, crossingDelay = 320, intentDelay = 350;
     const stack = [];
     let pending, timer;
 
@@ -98,9 +98,11 @@
       tip.style.maxHeight = '';
       const r = anchor.getBoundingClientRect();
       const gap = 8;
+      // Dense controls (wheel, civic list) keep their neighbours visible: the tip sits outside the whole group.
+      const zone = !parent && anchor.closest('.wheel-canvas, .results-list')?.getBoundingClientRect() || r;
       // Reserve room for a job and its resources beside a catalog preview.
       if (!parent && anchor.matches('.item')) {
-        const available = Math.max(r.left, innerWidth - r.right);
+        const available = Math.max(zone.left, innerWidth - zone.right);
         tip.style.maxWidth = `${Math.max(300, (available - 4*gap) / 3)}px`;
       }
       const {width, height} = tip.getBoundingClientRect();
@@ -113,9 +115,9 @@
       }
       // Keep the parent readable, then protect just the link on narrow screens.
       let x = parent && beside(parent.tip.getBoundingClientRect());
-      x ??= beside(r);
+      x ??= beside(zone);
       let y = r.top - gap, h = height;
-      layer.right = x == null ? undefined : x >= r.right;
+      layer.right = x == null ? undefined : x >= zone.right;
       if (x == null) {
         x = (r.left + r.right - width) / 2;
         const above = r.top - 2*gap, below = innerHeight - r.bottom - 2*gap;
@@ -184,7 +186,7 @@
       if (keyboard || (event.shiftKey && anchor && !crossing)) return show(depth, anchor, true);
       pending = {depth, anchor, locked:event.shiftKey};
       if (crossing) pending.destination = stack.at(-1).tip.getBoundingClientRect();
-      timer = setTimeout(settle, crossing ? crossingDelay : anchor ? 160 : 100);
+      timer = setTimeout(settle, crossing ? crossingDelay : anchor ? (depth ? 160 : intentDelay) : 100);
     }
     document.addEventListener('pointerover', enter);
     document.addEventListener('pointermove', event => {

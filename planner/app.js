@@ -710,6 +710,32 @@
       ${drawer('All Civic Interactions for This Job', evidence(jobRow.id))}`;
   }
 
+  // First unmet requirement of a civic as a short sentence, or an error from the candidate build.
+  function blockReason(e, result) {
+    const find = (items, inverted) => {
+      for (const node of items) {
+        if (node.ok !== false) continue;
+        if (node.type === 'leaf') {
+          const target = node.conflict || (typeof node.value === 'string' && entries[node.value] && node.value);
+          const text = node.conflict || node.text.replace(/^./, c => c.toUpperCase());
+          return inverted || node.conflict ? `Conflicts with ${text}` : target ? `Needs ${node.text}` : text;
+        }
+        if (node.op === 'if') continue;
+        if (node.op === 'or' && node.items.every(n => n.type === 'leaf' && !n.conflict)) {
+          const names = [...new Set(node.items.map(n => n.text))];
+          return `Needs ${names.slice(0,2).join(' or ')}${names.length > 2 ? ' or more' : ''}`;
+        }
+        const found = find(node.items, inverted !== (node.op === 'nor' || node.op === 'nand'));
+        if (found) return found;
+      }
+    };
+    const fromTree = Rules.requirements(e, valid).flatMap(s => s.granted ? [] : s.tree.items);
+    const reason = find(fromTree, false);
+    if (reason) return reason;
+    const known = new Set(check.errors);
+    return result.blocking.find(text => !known.has(text)) || result.blocking[0] || '';
+  }
+
   function results() {
     const rawQ = $('query').value;
     $('clear-query').hidden = !rawQ;
@@ -722,15 +748,15 @@
       const matchingCivics = sources.get(job) || new Set();
       rows = rows.filter(e => matchingCivics.has(e.id) || (civicRelations.get(e.id) || []).some(r => baseJob(r.job) === job));
     }
-    const available = e => !active.has(e.id) && !candidate(e.id).errors.length;
+    const available = e => !active.has(e.id) && !candidate(e.id).blocking.length;
+    const pinned = kind === 'civic';
     if (sharedOnly) {
       rows = rows.filter(e => shared.has(e.id));
       rows.sort((a,b) => shared.get(b.id).size - shared.get(a.id).size);
     }
-    if (filter === 'fit') rows = rows.filter(e => kind === 'civic' ? available(e) : active.has(e.id) || available(e));
+    if (filter === 'fit') rows = rows.filter(e => active.has(e.id) || available(e));
     if (filter === 'possible') rows = rows.filter(e => {
-      if (active.has(e.id)) return false;
-      if (available(e)) return true;
+      if (active.has(e.id) || available(e)) return true;
       if (!possible.has(e.id)) possible.set(e.id, Possible.canTake(creation,e.id));
       return possible.get(e.id);
     });
@@ -738,15 +764,18 @@
       const rank = e => e.name.toLowerCase() === q ? 4 : e.variants?.some(id=>entries[id].name.toLowerCase()===q) ? 3 : e.name.toLowerCase().includes(q) ? 2 : e.id.toLowerCase().replaceAll('_',' ').includes(q) ? 1 : 0;
       rows.sort((a,b) => rank(b) - rank(a));
     }
-    if (kind === 'civic' && availableFirst && filter !== 'fit') {
+    if (kind === 'civic' && availableFirst) {
       rows.sort((a,b) => Number(available(b)) - Number(available(a)));
     }
+    if (pinned) rows.sort((a,b) => Number(active.has(b.id)) - Number(active.has(a.id)));
     const hasDetail = !government() && page !== 'Planet';
     if (hasDetail && !rows.some(e => e.id === focus)) focus = rows[0]?.id;
     $('results').innerHTML = rows.slice(0, limit).map(e => {
       const chosen = active.has(e.id);
       const result = empire.includes(e.kind) && !chosen ? candidate(e.id) : null;
-      const conflict = result?.errors.length;
+      const conflict = pinned ? result?.blocking.length : result?.errors.length;
+      const slotsFull = pinned && result && !result.blocking.length && result.slotsFull;
+      const reason = pinned && conflict ? blockReason(e, result) : '';
       const jobNote = kind === 'civic' && jobFilter ? civicJobMatchReason(e.id, baseJob(jobFilter)) : '';
       const swap = page==='Planet' && e.variants?.length ? Economy.activeVariant(e,valid) : '';
       const display = swap || e.id;
@@ -754,8 +783,9 @@
       const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || (page==='Wiki' && !kind ? labels[e.kind] : '');
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
       return `<div class="entry ${hasDetail && e.id===focus?'current':''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
-        ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}</small>` : ''}</span>`, e.id, 'item')}
+        ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
         ${fields[e.kind] ? button('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${e.name}`) : ''}
+        ${reason ? `<div class="block-reason">${rich(reason,e.id)}</div>` : ''}
       </div>`;
     }).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide') : rows.length ? '' : '<p class="empty-state">No matches</p>');
 

@@ -318,3 +318,14 @@ test('an unknown species class is an error and a blank one changes nothing', () 
   assert.deepEqual(Rules.check({ ...build, species: 'NOPE' }).errors, ['Unknown species class: NOPE.']);
   assert.deepEqual(Rules.check({ ...build, species: '' }), Rules.check(build));
 });
+
+test('full civic slots are reported apart from other blockers', () => {
+  const full = { ...build, civics: ['civic_criminal_heritage', 'civic_void_reavers', 'civic_military_junta'] };
+  const compatible = Rules.check({ ...full, civics: [...full.civics, 'civic_merchant_guilds'] });
+  assert.equal(compatible.slotsFull, true);
+  assert.deepEqual(compatible.blocking, []);
+  assert.equal(compatible.errors.length, 1);
+  const blocked = Rules.check({ ...full, civics: [...full.civics, 'civic_technocracy'] });
+  assert.equal(blocked.slotsFull, true);
+  assert.match(blocked.blocking.join(' '), /Technocracy/);
+});

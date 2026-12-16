@@ -457,8 +457,10 @@
     for (const id in build.buildings) if (build.buildings[id] > 0) validate(id, 'building', build.buildings[id]);
     const civicLimit = DATA.limits.civics + Math.max(0, Math.trunc(bonus));
     if (points > DATA.limits.ethics) errors.add(`Ethics cost ${points} points. The limit is ${DATA.limits.ethics}.`);
-    if (civicPoints > civicLimit) errors.add(`Civics cost ${civicPoints} points. The limit is ${civicLimit}.`);
-    return { errors: [...errors], unknown: [...unresolved], points, civicPoints, civicLimit, issues };
+    const blocking = [...errors];
+    const slotsFull = civicPoints > civicLimit;
+    if (slotsFull) errors.add(`Civics cost ${civicPoints} points. The limit is ${civicLimit}.`);
+    return { errors: [...errors], blocking, slotsFull, unknown: [...unresolved], points, civicPoints, civicLimit, issues };
   }
 
   // Requirement trees. Every node has `holds`, the truth of the expression

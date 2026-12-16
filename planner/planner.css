@@ -394,6 +394,7 @@ input::placeholder { color: var(--muted); }
     background-color: transparent;
   }
   .government .results-list .entry:hover { background-color: var(--surface); }
+  .government .results-list .block-reason { margin-left: calc(2.25rem + .6rem); }
   .government .results-list > :not(.entry) { grid-column: 1 / -1; }
 }
 .catalog-title { display: flex; align-items: center; justify-content: space-between; }
@@ -438,6 +439,9 @@ input::placeholder { color: var(--muted); }
 .item-meta { display: grid; min-width: 0; gap: .18rem; }
 .item-meta b { font-weight: 500; }
 .item-meta small { font-weight: 400; }
+.entry:has(.block-reason) { flex-wrap: wrap; }
+.block-reason { flex: 1 0 100%; margin: -.25rem 0 .5rem calc(2.25rem + .95rem); color: var(--muted); font-size: .88rem; }
+.slots-note { color: var(--gold-bright); }
 .entry.is-conflict:not(:hover, :focus-within) { color: var(--muted); }
 .entry.is-conflict:not(:hover, :focus-within) img { opacity: .65; }
 .pick { color: var(--ice); width: 2.25rem; height: 2.25rem; font-size: 1.45rem; }
