@@ -62,6 +62,32 @@ HIGHLIGHT = re.compile(r"§[YH]((?:(?!§).)+?)§!", re.S)
 LOC_VARIABLE = re.compile(r"\$(@\w+)(?:\|([^$]*))?\$")
 LOC_LINE = re.compile(r'^\s*([^\s:#][^:]*)\s*:\s*\d*\s*"(.*?)"\s*(?:#.*)?$')
 SCRIPTED_TEXT = re.compile(r"\[(?:\w+\.)*(Get\w+)\]")
+DYNAMIC_BRACKET = re.compile(r"\[(?!\s*['\"\[])([^\]\n]+)\]")
+DYNAMIC_STATUS = {
+    "GetSpeciesMouthName": "mouth",
+    "GetHandNamePlural": "hands",
+    "GetBrainName": "collective mind",
+    "GetNetworkName": "network",
+    "GetResearchers": "researchers",
+    "GetCrew": "crew",
+    "GetParadeStudy": "parade",
+    "CrimeOrDeviancy": "Crime or Deviancy",
+    "EnergyProducerWithIcon": "energy producers",
+    "MineralsProducerWithIcon": "mineral producers",
+    "AlloysProducerWithIcon": "alloy producers",
+    "AlloysProducerResources": "alloy producers'",
+    "FoodProducerWithIcon": "food producers",
+    "ConsumerGoodsProducerWithIcon": "consumer goods producers",
+    "ResearchProducerWithIcon": "researchers",
+    "SubjectResearcherUpkeep": "upkeep",
+    "OverlordConsumes": "resources",
+    "WildernessGladeProvides": "local resources",
+    "GetTotalIdentities": "X",
+}
+MODIFIER_SCOPES = ("PLANET", "COUNTRY", "SHIP", "LEADER", "SPECIES", "POP",
+                   "SYSTEM", "STARBASE", "FLEET", "ARMY")
+PERCENT_VALUE = re.compile(r"\$(?:VALUE|VAL)\|[^$]*%[^$]*\$")
+PERCENT_STAT = re.compile(r"(?:^|_)automated_workforce$|_influence_add$")
 BARE_ICON = re.compile(
     r"£(\w+)£(?=(?:§.|\s)*(?:\$(?:produced_|upkeep_|@)|Collection Efficiency|due to\b|[0-9+,:;.)]|$))"
 )
@@ -489,8 +515,12 @@ class PlannerCatalog(LocalizationCatalog):
             text = HIGHLIGHT.sub(lambda m: f"\x0e{m[1]}\x0f", text)
         if "[" in text:
             text = text.replace("[Ruler.GetTitle]", "$RULER$")
-            text = re.sub(r"\[owner\.ideology\.Get(?:Name|EthicNoun)\]", "$IDEOLOGY$", text, flags=re.I)
+            text = re.sub(r"\[\s*(?:[\w]+\s*\.\s*)*ideology\s*\.\s*Get(?:Name|EthicNoun)\s*\]",
+                          "$IDEOLOGY$", text, flags=re.I)
             text = SCRIPTED_TEXT.sub(self.scripted_text, text)
+            text = DYNAMIC_BRACKET.sub(self.dynamic_text, text)
+            text = re.sub(r"\bthe (our|your species)\b", self.drop_article, text, flags=re.I)
+            text = re.sub(r"\bevery (our|your species) (\w+)", self.rephrase_every, text, flags=re.I)
         if "£" in text:
             text = BARE_ICON.sub(self.bare_icon, text)
         if link_for and "$" in text:
@@ -507,6 +537,211 @@ class PlannerCatalog(LocalizationCatalog):
         if len(stack) > 1:
             return super()._render_text(f"\0{text}\0", link_for=link_for, stack=stack)[1:-1]
         return super()._render_text(text, link_for=link_for, stack=stack)
+
+    def dynamic_text(self, match: re.Match[str]) -> str:
+        raw = re.sub(r"\s*\.\s*", ".", match[1].strip())
+        last = raw.rsplit(".", 1)[-1]
+        before = match.string[:match.start()]
+        replacement = ""
+        if last in ("GetAdj", "GetSpeciesAdj", "GetAdjective", "GetSpeciesAdjective"):
+            replacement = "our"
+        elif last in ("GetSpeciesNamePlural", "GetSpeciesName"):
+            if last == "GetSpeciesNamePlural" and re.search(r"\bother\s+$", before, re.I):
+                replacement = "species"
+            else:
+                replacement = "your species"
+        elif last in ("GetName", "GetNamePlural", "GetRealName", "GetHomeWorldName"):
+            simple = re.fullmatch(r"([A-Za-z0-9_]+)\.(GetName(?:Plural)?)", raw)
+            preserve = False
+            if simple:
+                object_id, getter = simple.groups()
+                loc_key = f"job_{object_id}{'_plural' if getter == 'GetNamePlural' else ''}"
+                if self.get(loc_key) or (
+                        loc_key.startswith("job_pop_cat_") and self.get(loc_key.removeprefix("job_"))):
+                    preserve = True
+                elif object_id.lower() not in ("this", "root", "owner", "from", "fromfrom"):
+                    preserve = True
+            if preserve:
+                return match[0]
+            replacement = "this planet"
+        elif last == "GetIcon":
+            return match[0]
+        elif last.endswith("_timer") or last.endswith("Timer"):
+            replacement = "a later date"
+        elif re.fullmatch(r"Get(?:Miner|Forger)Var\d+", last):
+            replacement = "X"
+        elif last in DYNAMIC_STATUS:
+            replacement = DYNAMIC_STATUS[last]
+        elif last.startswith("Get"):
+            replacement = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", last[3:]).strip() or "X"
+        elif "_" in last:
+            replacement = "X"
+        else:
+            replacement = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", last).strip() or "X"
+        prefix = before.rstrip(" \t\u00a0\x0e")
+        if replacement and (not prefix or prefix[-1] in ".!?\n"):
+            replacement = replacement[0].upper() + replacement[1:]
+        return replacement
+
+    @staticmethod
+    def drop_article(match: re.Match[str]) -> str:
+        word = match[1]
+        if match[0][0].isupper():
+            word = word[0].upper() + word[1:]
+        return word
+
+    @staticmethod
+    def rephrase_every(match: re.Match[str]) -> str:
+        owner = "ours" if match[1].lower() == "our" else match[1]
+        return f"every {match[2]} of {owner}"
+
+
+def modifier_loc_keys(key: str):
+    upper = key.upper()
+    old = [f"mod_{key}", f"MOD_{upper}", f"MOD_COUNTRY_{upper}",
+           key if key.endswith(("_mult", "_add")) else ""]
+    seen = set()
+    for loc in old:
+        if loc and loc not in seen:
+            seen.add(loc)
+            yield loc
+    bases = [key]
+    for suffix in ("_mult", "_add"):
+        if key.endswith(suffix):
+            base = key[:-len(suffix)]
+            if base not in bases:
+                bases.append(base)
+    new = [key, upper]
+    for base in bases[1:]:
+        base_upper = base.upper()
+        new += [f"mod_{base}", f"MOD_{base_upper}", f"MOD_COUNTRY_{base_upper}",
+                base, base_upper]
+        new += [f"MOD_{scope}_{base_upper}" for scope in MODIFIER_SCOPES]
+    new += [f"MOD_{scope}_{upper}" for scope in MODIFIER_SCOPES]
+    for loc in new:
+        if loc and loc not in seen:
+            seen.add(loc)
+            yield loc
+
+
+def _tokens_match(left: tuple[str, ...], right: tuple[str, ...]) -> bool:
+    if len(left) != len(right):
+        return False
+    if sorted(left) == sorted(right):
+        return True
+    used = [False] * len(right)
+    order = sorted(left, key=len)
+    def fit(index: int) -> bool:
+        if index == len(order):
+            return True
+        a = order[index]
+        for j, b in enumerate(right):
+            if used[j]:
+                continue
+            if a == b or (len(a) >= 4 and len(b) >= 4 and (a.startswith(b) or b.startswith(a))):
+                used[j] = True
+                if fit(index + 1):
+                    return True
+                used[j] = False
+        return False
+    return fit(0)
+
+
+def _fuzzy_modifier_candidates(catalog: LocalizationCatalog) -> dict[int, list[tuple[str, tuple[str, ...]]]]:
+    by_length: dict[int, list[tuple[str, tuple[str, ...]]]] = {}
+    for loc_key in sorted(catalog.values):
+        if not loc_key.upper().startswith("MOD_") or loc_key.upper().endswith("_DESC"):
+            continue
+        tokens = tuple(part for part in loc_key[4:].lower().split("_") if part)
+        by_length.setdefault(len(tokens), []).append((loc_key, tokens))
+    return by_length
+
+
+def _fuzzy_modifier_label(catalog: LocalizationCatalog, key: str, text,
+                          candidates: dict[int, list[tuple[str, tuple[str, ...]]]]) -> str:
+    base = key
+    for suffix in ("_mult", "_add"):
+        base = base.removesuffix(suffix)
+    key_tokens = tuple(part for part in base.lower().split("_") if part)
+    if len(key_tokens) < 2:
+        return ""
+    scope_tokens = {scope.lower() for scope in MODIFIER_SCOPES}
+    for token_count in (len(key_tokens), len(key_tokens) + 1):
+        for loc_key, tokens in candidates.get(token_count, ()):
+            if token_count == len(key_tokens) + 1:
+                if not tokens or tokens[0] not in scope_tokens:
+                    continue
+                tokens = tokens[1:]
+            if not _tokens_match(key_tokens, tokens):
+                continue
+            raw = catalog.get(loc_key)
+            if not raw or "$VALUE" in raw:
+                continue
+            label = text(loc_key)
+            if label and not re.search(r"[\n£§$\[\]]", label):
+                return label
+    return ""
+
+
+def modifier_names(catalog: LocalizationCatalog, stat_keys: set[str], text=None) -> dict[str, str]:
+    render_label = text or (lambda loc: catalog.resolve_plain(loc))
+    names = {}
+    fuzzy_candidates = None
+    for key in sorted(stat_keys):
+        label = ""
+        for loc in modifier_loc_keys(key):
+            raw = catalog.get(loc)
+            if not raw or "$VALUE" in raw:
+                continue
+            rendered = render_label(loc)
+            if rendered and not re.search(r"[\n£§$\[\]]", rendered):
+                label = rendered
+                break
+        if not label:
+            if fuzzy_candidates is None:
+                fuzzy_candidates = _fuzzy_modifier_candidates(catalog)
+            label = _fuzzy_modifier_label(catalog, key, render_label, fuzzy_candidates)
+        if label:
+            names[key] = label
+    return names
+
+
+def modifier_percentages(scripts: Scripts, catalog: LocalizationCatalog, stat_keys: set[str],
+                         static_modifiers: dict | None = None,
+                         scripted_modifiers: dict | None = None) -> dict[str, bool]:
+    if scripted_modifiers is None:
+        scripted_modifiers = scripts.definitions("scripted_modifiers", "modifier")
+    if static_modifiers is None:
+        static_modifiers = scripts.definitions("static_modifiers", "modifier")
+    flags = {}
+    for key, definition in scripted_modifiers.items():
+        value = definition.block.first_scalar("percentage")
+        if value in ("yes", "no"):
+            flags[key] = value == "yes"
+    def basic_percent(key: str) -> bool:
+        if key in flags:
+            return flags[key]
+        return is_percentage(key) or bool(PERCENT_STAT.search(key))
+    def formatted_percent(key: str) -> bool:
+        for loc in modifier_loc_keys(key):
+            raw = catalog.get(loc)
+            if raw and PERCENT_VALUE.search(raw):
+                return True
+        return False
+    result = dict(flags)
+    for key in sorted(stat_keys):
+        if key in flags:
+            continue
+        if basic_percent(key) or formatted_percent(key):
+            result[key] = True
+            continue
+        definition = static_modifiers.get(key)
+        if definition:
+            inner = [e.key for e in definition.block.assignments()
+                     if e.key and isinstance(e.value, Scalar) and as_number(e.value.value) is not None]
+            if any(basic_percent(inner_key) or formatted_percent(inner_key) for inner_key in inner):
+                result[key] = True
+    return result
 
 
 def link_token(key: str, label: str) -> str | None:
@@ -634,19 +869,7 @@ class Entries:
                 item["text"] = resolve(item["text"])
 
     def modifier_names(self) -> dict[str, str]:
-        names = {}
-        for key in sorted(self.stat_keys):
-            upper = key.upper()
-            for loc in (f"mod_{key}", f"MOD_{upper}", f"MOD_COUNTRY_{upper}",
-                        key if key.endswith(("_mult", "_add")) else ""):
-                raw = self.catalog.get(loc)
-                if not raw or "$VALUE" in raw:
-                    continue
-                label = self.text(loc)
-                if label and not re.search(r"[\n£§$\[\]]", label):
-                    names[key] = label
-                    break
-        return names
+        return modifier_names(self.catalog, self.stat_keys, self.text)
 
     def add(self, item: Definition | JobVariant):
         kind = "variant" if isinstance(item, JobVariant) else item.kind
@@ -1043,8 +1266,9 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     groups = {kind: scripts.definitions(folder, kind) for kind, folder in FOLDERS.items()}
     triggers = scripts.definitions("scripted_triggers", "trigger")
     trigger_rows = {k: triples(d.block) for k, d in triggers.items()}
+    scripted_modifiers = scripts.definitions("scripted_modifiers", "modifier")
     render.percentage_flags.update({k: d.block.first_scalar("percentage") == "yes"
-                                    for k, d in scripts.definitions("scripted_modifiers", "modifier").items()
+                                    for k, d in scripted_modifiers.items()
                                     if d.block.first_scalar("percentage") in ("yes", "no")})
     extraction = ExtractionResult(
         jobs=groups["job"], civics={k: v for k, v in groups["civic"].items() if v.kind == "civic"},
@@ -1087,9 +1311,12 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
 
     starts = [s for s in start_buildings(scripts) if s["building"] in entries.entries]
     categories = {k: triples(d.block) for k, d in scripts.definitions("economic_categories", "category").items()}
-    modifiers = {k: triples(d.block, entries.stat_keys) for k, d in scripts.definitions("static_modifiers", "modifier").items()
+    static_modifiers = scripts.definitions("static_modifiers", "modifier")
+    modifiers = {k: triples(d.block, entries.stat_keys) for k, d in static_modifiers.items()
                  if k.endswith(("_add", "_mult"))}
     modifier_names = entries.modifier_names()
+    render.percentage_flags.update(modifier_percentages(
+        scripts, catalog, entries.stat_keys, static_modifiers, scripted_modifiers))
     glossary = entries.glossary()
     entries.resolve_links(glossary["terms"])
     warnings.extend(scripts.warnings)

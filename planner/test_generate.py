@@ -73,5 +73,192 @@ class NestedTooltipTests(unittest.TestCase):
         self.assertIn("⟦r_minerals|Minerals⟧", self.linked("mining_tooltip"))
 
 
+MODIFIER_LOCALISATION = """l_english:
+ MOD_OLD_STAT_MULT:0 "Old Label"
+ MOD_OLD_STAT:0 "Stripped Label"
+ MOD_SHIP_ANOMALY_RESEARCH_SPEED:0 "Anomaly Research Speed"
+ storm_attraction_field_modifier:0 "Storm Attraction Field Modifier"
+ MONTHLY_LOYALTY:0 "Monthly Loyalty"
+ MOD_PLANET_DISTRICT_AUTOMATED_WORKFORCE:0 "Automated Workforce for this District"
+ MOD_SHIP_SCIENCE_SURVEY_SPEED:0 "Survey Speed"
+ MOD_LEADER_SPECIES_EXP_GAIN:0 "Leader Experience Gain"
+ MOD_COUNTRY_ALL_TECH_RESEARCH_SPEED:0 "Research Speed"
+ MOD_ARMY_HEALTH:0 "Army Health"
+ MOD_LOC_PERCENT:0 "$VALUE|%$"
+"""
+
+
+class ModifierLabelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "test_l_english.yml"
+            path.write_text(MODIFIER_LOCALISATION, encoding="utf-8")
+            cls.scripts = generate.Scripts(game)
+            cls.catalog = generate.PlannerCatalog(cls.scripts)
+            cls.catalog.add_file(path, "test_l_english.yml", "mod")
+
+    def labels(self, *keys: str) -> dict[str, str]:
+        return generate.modifier_names(self.catalog, set(keys))
+
+    def test_an_existing_direct_label_keeps_priority(self) -> None:
+        self.assertEqual(self.labels("old_stat_mult"), {"old_stat_mult": "Old Label"})
+
+    def test_a_suffix_stripped_key_uses_the_base_label(self) -> None:
+        self.assertEqual(self.labels("monthly_loyalty_mult", "ship_anomaly_research_speed_mult"), {
+            "monthly_loyalty_mult": "Monthly Loyalty",
+            "ship_anomaly_research_speed_mult": "Anomaly Research Speed",
+        })
+
+    def test_a_non_suffixed_key_uses_its_exact_localization_key(self) -> None:
+        self.assertEqual(self.labels("storm_attraction_field_modifier"),
+                         {"storm_attraction_field_modifier": "Storm Attraction Field Modifier"})
+
+    def test_a_stat_key_uses_its_uppercase_localization_key(self) -> None:
+        self.assertEqual(self.labels("monthly_loyalty"), {"monthly_loyalty": "Monthly Loyalty"})
+
+    def test_a_stat_key_uses_a_scope_prefixed_label(self) -> None:
+        self.assertEqual(self.labels("district_automated_workforce"),
+                         {"district_automated_workforce": "Automated Workforce for this District"})
+
+    def test_a_reordered_key_uses_the_matching_modifier_label(self) -> None:
+        self.assertEqual(self.labels("science_ship_survey_speed", "species_leader_exp_gain"), {
+            "science_ship_survey_speed": "Survey Speed",
+            "species_leader_exp_gain": "Leader Experience Gain",
+        })
+
+    def test_a_short_token_matches_its_longer_form(self) -> None:
+        self.assertEqual(self.labels("all_technology_research_speed"),
+                         {"all_technology_research_speed": "Research Speed"})
+
+    def test_a_single_token_key_does_not_fuzzy_match_a_longer_label(self) -> None:
+        self.assertEqual(self.labels("healthcare"), {})
+
+
+class PercentageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        modifiers = game / "common/scripted_modifiers/zz_planner_test_modifiers.txt"
+        modifiers.parent.mkdir(parents=True)
+        modifiers.write_text(
+            "scripted_percent = { percentage = yes }\n"
+            "scripted_flat = { percentage = no }\n",
+            encoding="utf-8",
+        )
+        static = game / "common/static_modifiers/zz_planner_test_static_modifiers.txt"
+        static.parent.mkdir(parents=True)
+        static.write_text(
+            "storm_attraction_field_modifier = {\n"
+            "    system_storm_influence_add = 1.0\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        path = game / "test_l_english.yml"
+        path.write_text(MODIFIER_LOCALISATION, encoding="utf-8")
+        cls.scripts = generate.Scripts(game)
+        cls.catalog = generate.PlannerCatalog(cls.scripts)
+        cls.catalog.add_file(path, "test_l_english.yml", "mod")
+        cls.static_modifiers = cls.scripts.definitions("static_modifiers", "modifier")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def flags(self, *keys: str) -> dict[str, bool]:
+        return generate.modifier_percentages(self.scripts, self.catalog, set(keys),
+                                             self.static_modifiers)
+
+    def test_a_scripted_modifier_flag_controls_the_stat_format(self) -> None:
+        flags = self.flags("scripted_percent", "scripted_flat")
+        self.assertIs(flags["scripted_percent"], True)
+        self.assertIs(flags["scripted_flat"], False)
+
+    def test_a_localisation_value_format_marks_the_stat_as_a_percentage(self) -> None:
+        self.assertIs(self.flags("loc_percent").get("loc_percent"), True)
+
+    def test_a_static_modifier_inherits_percentage_from_its_inner_stat(self) -> None:
+        self.assertIs(self.flags("storm_attraction_field_modifier").get("storm_attraction_field_modifier"), True)
+
+    def test_a_district_automated_workforce_stat_is_a_percentage(self) -> None:
+        self.assertIs(self.flags("district_automated_workforce").get("district_automated_workforce"), True)
+
+
+PLACEHOLDER_LOCALISATION = """l_english:
+ IDEOLOGY:0 "Ideology"
+ placeholders_planet:0 "Having completed transformation of [This.GetName] into a Gaia World."
+ placeholders_target_planet:0 "A sanctuary in the oceans of [event_target:pinnipeds_home_planet.GetName]."
+ placeholders_species:0 "[Root.GetSpeciesNamePlural] never move so fast as when other [Root.GetSpeciesNamePlural] are setting the pace."
+ placeholders_adjective:0 "The [This.GetAdj] people and the [This.GetAdj] mind."
+ placeholders_every:0 "Honor every [This. Owner.GetAdj] sacrifice."
+ placeholders_branch:0 "[Root.EnergyProducerWithIcon] produce; [Root.CrimeOrDeviancy]."
+ placeholders_resources:0 "Subject turns [owner.WildernessGladeProvides] into Basic Resources; [Root.SubjectResearcherUpkeep]; [Root.OverlordConsumes]; [Root.AlloysProducerResources] upkeep."
+ placeholders_people:0 "Our [Owner.GetResearchers], engineering [Owner.GetCrew], [Owner.GetBrainName], collective [Owner.GetNetworkName], the [Owner.GetParadeStudy], strict [This.GetSpeciesMouthName], our [owner.species.GetHandNamePlural]."
+ placeholders_timer:0 "The next Bloom will occur on [Carrier.gaia_seeder_bloom_timer]."
+ placeholders_numbers:0 "Neural Chips +[num_neural_chips]%; Progress +[root.GetMinerVar1]; Pops: [num_tranferred_pops]; Identities [Owner.GetTotalIdentities]."
+ placeholders_ideology:0 "System Effects:\\n§H[root.planet.owner.overlord.ideology.GetName]§! Ideological Reach Resistance: -20%"
+ placeholders_objects:0 "The [agri_drone.GetName] Jobs and [agri_drone.GetIcon] [pop_cat_ruler.GetNamePlural]."
+ job_agri_drone:0 "Agri-Drone"
+ pop_cat_ruler_plural:0 "Elites"
+"""
+
+
+class PlaceholderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "test_l_english.yml"
+            path.write_text(PLACEHOLDER_LOCALISATION, encoding="utf-8")
+            cls.catalog = generate.PlannerCatalog(generate.Scripts(game))
+            cls.catalog.add_file(path, "test_l_english.yml", "mod")
+
+    def rendered(self, key: str) -> str:
+        return self.catalog.render_markdown(key)
+
+    def test_a_planet_name_placeholder_reads_as_this_planet(self) -> None:
+        self.assertEqual(self.rendered("placeholders_planet"),
+                         "Having completed transformation of this planet into a Gaia World.")
+        self.assertEqual(self.rendered("placeholders_target_planet"),
+                         "A sanctuary in the oceans of this planet.")
+
+    def test_a_species_name_placeholder_reads_as_your_species(self) -> None:
+        self.assertEqual(self.rendered("placeholders_species"),
+                         "Your species never move so fast as when other species are setting the pace.")
+
+    def test_a_species_adjective_placeholder_reads_as_our(self) -> None:
+        self.assertEqual(self.rendered("placeholders_adjective"), "Our people and our mind.")
+        self.assertEqual(self.rendered("placeholders_every"), "Honor every sacrifice of ours.")
+
+    def test_a_scripted_branch_placeholder_uses_its_label(self) -> None:
+        self.assertEqual(self.rendered("placeholders_branch"),
+                         "Energy producers produce; Crime or Deviancy.")
+
+    def test_resource_branch_placeholders_use_their_labels(self) -> None:
+        self.assertEqual(self.rendered("placeholders_resources"),
+                         "Subject turns local resources into Basic Resources; upkeep; resources; alloy producers' upkeep.")
+
+    def test_people_placeholders_use_their_labels(self) -> None:
+        self.assertEqual(self.rendered("placeholders_people"),
+                         "Our researchers, engineering crew, collective mind, collective network, the parade, strict mouth, our hands.")
+
+    def test_a_timer_placeholder_reads_as_a_later_date(self) -> None:
+        self.assertEqual(self.rendered("placeholders_timer"), "The next Bloom will occur on a later date.")
+
+    def test_a_dynamic_number_placeholder_reads_as_x(self) -> None:
+        self.assertEqual(self.rendered("placeholders_numbers"),
+                         "Neural Chips +X%; Progress +X; Pops: X; Identities X.")
+
+    def test_an_ideology_placeholder_resolves_from_a_deep_scope(self) -> None:
+        self.assertEqual(self.rendered("placeholders_ideology"),
+                         "System Effects:\nIdeology Ideological Reach Resistance: -20%")
+
+    def test_existing_object_name_placeholders_keep_their_localization_labels(self) -> None:
+        self.assertEqual(self.rendered("placeholders_objects"),
+                         "The Agri-Drone Jobs and Elites.")
+
+
 if __name__ == "__main__":
     unittest.main()
