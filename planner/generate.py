@@ -673,6 +673,35 @@ class Entries:
             "source": f"{item.source.path}:{item.source.line}", "script": triples(block, self.stat_keys), **extra,
         }
 
+    def add_authority_variant(self, base: str, block: Block, where: SourceRef):
+        """An advanced_authority_swap: an authority that replaces its base when the trigger holds."""
+        key = block.first_scalar("name", "")
+        identifier = f"{base}--{key}"
+        if not key or identifier in self.entries:
+            return
+        base_entry = self.entries[base]
+        base_entry.setdefault("variants", []).append(identifier)
+        name = self.text(key, f"{key}_name") or humanize_identifier(key)
+        desc = self.text(block.first_scalar("description", ""), f"{key}_desc")
+        icon = (self.icons.get("authority", key, block) if block.first_scalar("inherit_icon") == "no" else "") or base_entry["icon"]
+        trigger = block.first_block("trigger")
+
+        def required(rows: list) -> list:
+            # A flag under NOT or NOR excludes an ascension, as civic swaps do for every path.
+            return [(k, op, required(v) if isinstance(v, list) else v) for k, op, v in rows if k not in ("NOT", "NOR")]
+
+        rows = required(triples(trigger)) if trigger else []
+        flags = [flag for flag in trigger_flags(rows, self.triggers) if flag in ASCENSION_FLAGS]
+        extra = {}
+        if flags:
+            meta = ASCENSION_FLAGS[flags[0]]
+            extra["ascension"] = {"path": meta["path"], "choice": meta["choice"], "flag": flags[0], "source": meta["source"]}
+        self.entries[identifier] = {
+            "id": identifier, "kind": "authority_variant", "name": name, "desc": desc, "effects": "",
+            "icon": icon, "source": f"{where.path}:{where.line}", "script": triples(block, self.stat_keys),
+            "base": base, **extra,
+        }
+
     def glossary(self) -> dict:
         terms = {}
         aliases = {}
@@ -848,6 +877,10 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
             entries.add(item)
     for variant in extraction.variants.values():
         entries.add(variant)
+    for authority in groups["authority"].values():
+        for swap in authority.block.all("advanced_authority_swap"):
+            if isinstance(swap.value, Block):
+                entries.add_authority_variant(authority.id, swap.value, source(swap))
 
     support = (branch for kind in ("building", "technology", "tradition", "policy", "decision", "edict")
                for item in groups[kind].values() for branch in support_branches(item))

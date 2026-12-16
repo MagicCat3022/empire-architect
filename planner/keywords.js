@@ -4,7 +4,7 @@
   // Prefer the longest display name. A resource such as Food can also start a building name.
   function index(entries, aliases, links, escape) {
     const roots = new Map();
-    const ranks = {resource: 6, job: 5, ethic: 4, variant: 2, concept: 1};
+    const ranks = {resource: 6, job: 5, ethic: 4, variant: 2, authority_variant: 2, concept: 1};
     const tokens = /[\p{L}\p{N}]+(?:[’'‑-][\p{L}\p{N}]+)*/gu;
     const normalize = s => s.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-');
     for (const e of Object.values(entries)) {

@@ -14,7 +14,7 @@
   const {links, targets, modifiers, conditional, matches} = connections;
   const finder = Finder(DATA, connections);
   const jobAliases = Economy.aliases();
-  const baseJob = id => jobAliases.get(id)?.job || entries[id]?.base || id;
+  const baseJob = id => jobAliases.get(id)?.job || (entries[id]?.kind === 'variant' ? entries[id].base : id);
   const catalog = Object.values(entries).filter(e=>!jobAliases.has(e.id)).sort((a,b) => a.name.localeCompare(b.name));
   // Event and NPC choices remain searchable in the encyclopedia.
   const creationOptions = catalog.filter(e => {
@@ -67,7 +67,7 @@
     civic:'Civics', ethic:'Ethics', authority:'Authorities', origin:'Origins',
     job:'Jobs', variant:'Job variants', building:'Buildings', tradition:'Traditions',
     technology:'Technologies', policy:'Policies', decision:'Decisions', edict:'Edicts',
-    resource:'Resources', concept:'Concepts', government:'Governments'
+    resource:'Resources', concept:'Concepts', government:'Governments', authority_variant:'Authority variants'
   };
   const fields = {
     civic:'civics', ethic:'ethics', authority:'authority', origin:'origin',
@@ -669,7 +669,7 @@
         ['fit', 'Allowed now', 'Governments your current picks allow.']], shows.wiki));
     }
     const row = `<div class="filter-row">${fieldsHtml.join('')}</div>`;
-    if (view === 'wiki') return row + `<div class="filter-row">${pills('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels)], wikiKind)}</div>`;
+    if (view === 'wiki') return row + `<div class="filter-row">${pills('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels).filter(([k]) => k !== 'authority_variant')], wikiKind)}</div>`;
     return row + (view === 'civics' ? '<div id="finder" class="finder"></div>' : '');
   }
 
@@ -1386,7 +1386,9 @@
     const active = new Set(kind && fields[kind] ? selected(build, kind) : []);
     const options = creating ? creationOptions : catalog;
     if ($('finder')) $('finder').innerHTML = finderHtml(q);
-    let rows = options.filter(e => (!kind || e.kind === kind) && (!q || searchable(e).includes(q)));
+    // Authority variants list under Authorities, beside the authority each one replaces.
+    const ofKind = e => !kind || e.kind === kind || (kind === 'authority' && e.kind === 'authority_variant');
+    let rows = options.filter(e => ofKind(e) && (!q || searchable(e).includes(q)));
     const found = kind === 'civic' && finderKeys.length ? finder.search(finderKeys, finderEffects) : null;
     if (found) {
       rows = rows.filter(e => found.has(e.id));
@@ -1444,7 +1446,9 @@
       const swap = swapOf(e);
       const display = swap || e.id;
       const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
-      const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id) || (view === 'wiki' && !kind ? labels[e.kind] : '');
+      const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id)
+        || (e.kind === 'authority_variant' ? `Replaces ${entries[e.base].name}${e.ascension ? ` · ${e.ascension.path} ascension` : ''}` : '')
+        || (view === 'wiki' && !kind ? labels[e.kind] : '');
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
       return `<div class="entry ${e.id === inspected ? 'current' : ''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
         ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}${lines.length > 2 && note === jobNote ? `; and ${lines.length - 2} more` : ''}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
@@ -1692,8 +1696,10 @@
         ${e.base ? `<small>Base job: ${ref(e.base)}</small>` : ''}
         ${(job.variant || job.id) !== id ? `<small>Works as ${ref(job.variant || job.id)}</small>` : ''}
         ${renderSourceBreakdown(job)}</section>` : ''}
+      ${e.kind === 'authority_variant' ? authorityVariantFacts(e) : ''}
       ${description(e)}
-      ${e.variants?.length ? drawer('Job replacements',e.variants.map(v=>`<div>${ref(v)}${requirements(entries[v])}</div>`).join('')) : ''}
+      ${e.variants?.length ? drawer(e.kind === 'authority' ? `Authority variants (${e.variants.length})` : 'Job replacements',
+        e.variants.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v])}</div>`).join('')) : ''}
       ${drawer('Job effects',civicJobPreview(id))}
       ${drawer('Overlap with your civics',preview(id))}
 
@@ -1702,6 +1708,11 @@
       ${drawer('Job interactions', evidence(pick))}
       ${drawer('Related entries', related.map(x => `<div class="row" style="padding:.15rem 0">${ref(x)}<small>${labels[entries[x].kind]}</small></div>`).join(''))}
       ${drawer('Game script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`)}`;
+  }
+
+  function authorityVariantFacts(e) {
+    const how = e.ascension ? `<p>${ascensionHow(e)}</p>` : '';
+    return `<p>Replaces ${ref(e.base)} when its requirements hold.</p>${how}`;
   }
 
   function balance(net, months = 1) {
