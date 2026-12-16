@@ -152,7 +152,7 @@ class PercentageTests(unittest.TestCase):
         static.parent.mkdir(parents=True)
         static.write_text(
             "storm_attraction_field_modifier = {\n"
-            "    system_storm_influence_add = 1.0\n"
+            "    country_storm_repulsion_influence_add = 1.0\n"
             "}\n",
             encoding="utf-8",
         )
@@ -184,6 +184,9 @@ class PercentageTests(unittest.TestCase):
 
     def test_a_district_automated_workforce_stat_is_a_percentage(self) -> None:
         self.assertIs(self.flags("district_automated_workforce").get("district_automated_workforce"), True)
+
+    def test_a_flat_influence_stat_stays_flat(self) -> None:
+        self.assertIsNone(self.flags("country_max_influence_add").get("country_max_influence_add"))
 
 
 PLACEHOLDER_LOCALISATION = """l_english:

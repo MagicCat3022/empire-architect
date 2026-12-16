@@ -87,7 +87,7 @@ DYNAMIC_STATUS = {
 MODIFIER_SCOPES = ("PLANET", "COUNTRY", "SHIP", "LEADER", "SPECIES", "POP",
                    "SYSTEM", "STARBASE", "FLEET", "ARMY")
 PERCENT_VALUE = re.compile(r"\$(?:VALUE|VAL)\|[^$]*%[^$]*\$")
-PERCENT_STAT = re.compile(r"(?:^|_)automated_workforce$|_influence_add$")
+PERCENT_STAT = re.compile(r"(?:^|_)automated_workforce$|^country_storm_(?:attraction|repulsion)_influence_add$")
 BARE_ICON = re.compile(
     r"£(\w+)£(?=(?:§.|\s)*(?:\$(?:produced_|upkeep_|@)|Collection Efficiency|due to\b|[0-9+,:;.)]|$))"
 )
@@ -867,6 +867,8 @@ class Entries:
                     entry[field] = resolve(entry[field])
             for item in entry.get("triggeredDescs", []):
                 item["text"] = resolve(item["text"])
+            for key, text in entry.get("modifierTips", {}).items():
+                entry["modifierTips"][key] = resolve(text)
 
     def modifier_names(self) -> dict[str, str]:
         return modifier_names(self.catalog, self.stat_keys, self.text)
@@ -946,6 +948,14 @@ class Entries:
                             and text not in effects]
         if conditional:
             extra["triggeredDescs"] = conditional
+        # A civic's triggered modifier can name its effects in a custom tooltip, which can hold
+        # effects its modifier block lacks, such as Social Concord's Ideological Strength.
+        if kind in ("civic", "origin"):
+            tips = {key: text for e in block.entries
+                    if re.fullmatch(r"triggered_(?:planet_|country_)?modifier", e.key or "") and isinstance(e.value, Block)
+                    and (key := e.value.first_scalar("custom_tooltip", "")) and (text := self.linked(key))}
+            if tips:
+                extra["modifierTips"] = tips
         if kind == "tradition":
             tree = key.removeprefix("tr_").rsplit("_", 1)[0]
             desc = self.linked(f"{loc}_delayed", f"tradition_{tree}_desc" if key.endswith(("_adopt", "_finish")) else "")

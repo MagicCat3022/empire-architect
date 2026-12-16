@@ -1643,6 +1643,9 @@
       const scaleName = scale && (scale.startsWith('modifier:') ? modifierLabel(scale.slice(9)) : pretty(scale.replace(/^value:/, '').replace(/_(?:value|raw)$/, '')));
       const per = scaled ? ` per ${pretty(scaled[1].replace(/_skill$/, ''))} level` : scale ? ` × ${scaleName}` : '';
       const unsettled = new Map();
+      // The game shows a custom tooltip in place of the block's modifier rows.
+      const tip = e.modifierTips?.[get('custom_tooltip')];
+      if (tip) fold(trigger, ok, paragraphs(tip, e.id));
       for (const [stat,,v] of get('modifier') || block) {
         if (TRIGGER_META.has(stat) || Array.isArray(v) || !Number.isFinite(+v)) continue;
         const job = stat.match(/^job_(\w+)_add$/)?.[1];
@@ -1654,6 +1657,7 @@
           continue;
         }
         if (job && entries[job]?.kind === 'job' && !per) unsettled.set(job, (unsettled.get(job) || 0) + +v * factor);
+        if (tip) continue;
         const perPop = stat.match(/^job_(\w+)_per_pop$/)?.[1];
         const label = perPop && entries[perPop]?.kind === 'job'
           ? `${ref(Economy.activeVariant(entries[perPop], b) || perPop)} jobs per pop` : whole(modifierLabel(stat),e.id);
@@ -1985,9 +1989,12 @@
   }
 
   function dossier(id) {
+    // A stub job opens as the variant it stands for; its own replacements still apply.
+    const stub = jobAliases.has(id) ? id : [...jobAliases].find(([, alias]) => alias.variant === id)?.[0];
     id = jobAliases.get(id)?.variant || id;
     const e = entries[id];
     if (!e) return '';
+    const replacements = e.variants?.length ? e.variants : entries[stub]?.variants || [];
     if (e.kind === 'government') return governmentDossier(e);
     const title = `<div class="dossier-header">${e.icon ? socket(id,'is-hero',true) : ''}<h2>${name(id)}</h2></div>`;
     if (terms[id]) {
@@ -2016,8 +2023,8 @@
         ${renderSourceBreakdown(job)}</section>` : ''}
       ${e.kind === 'authority_variant' ? authorityVariantFacts(e) : ''}
       ${description(e, b, [
-        e.variants?.length ? drawer(e.kind === 'authority' ? `Authority variants (${e.variants.length})` : 'Job replacements',
-          e.variants.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v])}</div>`).join('')) : '',
+        replacements.length ? drawer(e.kind === 'authority' ? `Authority variants (${replacements.length})` : 'Job replacements',
+          replacements.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v])}</div>`).join('')) : '',
         e.kind === 'civic' || e.kind === 'origin'
           ? `<details class="drawer lazy-job-effects" data-value="${escape(id)}" data-chain="${escape([...inspectTrail.filter(x => entries[x]), id].join(' '))}"><summary>Job effects</summary><div class="drawer-body"></div></details>` : '',
         drawer('Overlap with your civics',preview(id)),
