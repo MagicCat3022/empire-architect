@@ -249,6 +249,7 @@
 
   function skipped(key, value, field) {
     return metadata.has(key) || (key === 'add' && field === 'limit_modifier') || (!key && value === 'optimize_memory') ||
+      (key === 'is_scope_valid' && value === 'yes') ||
       (key === 'custom_tooltip' && !Array.isArray(value));
   }
 

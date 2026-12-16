@@ -158,7 +158,10 @@ def variables(doc: Block) -> dict[str, str]:
 
 def trigger_flags(rows: list, triggers: dict[str, list], seen: tuple[str, ...] = ()):
     # Follow scripted triggers so a government gated through is_purity_authority still records bio_purity.
+    # A flag under NOT or NOR excludes that path, so it is not a requirement.
     for key, _, value in rows:
+        if key in ("NOT", "NOR"):
+            continue
         if key == "has_country_flag" and isinstance(value, str):
             yield value
         if isinstance(value, list):
@@ -685,13 +688,7 @@ class Entries:
         desc = self.text(block.first_scalar("description", ""), f"{key}_desc")
         icon = (self.icons.get("authority", key, block) if block.first_scalar("inherit_icon") == "no" else "") or base_entry["icon"]
         trigger = block.first_block("trigger")
-
-        def required(rows: list) -> list:
-            # A flag under NOT or NOR excludes an ascension, as civic swaps do for every path.
-            return [(k, op, required(v) if isinstance(v, list) else v) for k, op, v in rows if k not in ("NOT", "NOR")]
-
-        rows = required(triples(trigger)) if trigger else []
-        flags = [flag for flag in trigger_flags(rows, self.triggers) if flag in ASCENSION_FLAGS]
+        flags = [flag for flag in trigger_flags(triples(trigger) if trigger else [], self.triggers) if flag in ASCENSION_FLAGS]
         extra = {}
         if flags:
             meta = ASCENSION_FLAGS[flags[0]]
@@ -881,6 +878,12 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         for swap in authority.block.all("advanced_authority_swap"):
             if isinstance(swap.value, Block):
                 entries.add_authority_variant(authority.id, swap.value, source(swap))
+        # The game names some variants alike, such as four Dictatorial Alignments that differ by ruler class.
+        swaps = [entries.entries[v] for v in entries.entries[authority.id].get("variants", [])]
+        names = Counter(v["name"] for v in swaps)
+        for variant in swaps:
+            if names[variant["name"]] > 1:
+                variant["name"] += f" ({humanize_identifier(variant['id'].rsplit('_', 1)[1])})"
 
     support = (branch for kind in ("building", "technology", "tradition", "policy", "decision", "edict")
                for item in groups[kind].values() for branch in support_branches(item))
