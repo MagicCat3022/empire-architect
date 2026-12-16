@@ -1656,7 +1656,11 @@
     }).filter(Boolean);
 
     if (!items.length) return '';
+    // A description can credit a job with an effect the civic grants empire-wide, such as
+    // Harmony Between Classes' Empire Size reduction "from Nobles".
+    const wide = [...modifiers.get(id) || []].map(({stat, value}) => `${rich(modifierLabel(stat))} ${statAmount(stat, value)}`);
     return `<div class="overlap-card">
+      ${wide.length ? `<p><small>Empire-wide, whatever the jobs: ${wide.join(', ')}</small></p>` : ''}
       <h3>Monthly change per ${limits.popUnit} pops</h3>
       <div class="source-breakdown">${items.join('')}</div>
       ${drawer('More affected jobs', jobList.slice(6).map(ref).join(', '))}
