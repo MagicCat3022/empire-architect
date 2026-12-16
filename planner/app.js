@@ -1492,8 +1492,37 @@
       $('stage-body').innerHTML = authorityGroups(rows, entryRow, q) || '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
       return;
     }
-    $('stage-body').innerHTML = rows.slice(0, limit).map(e => entryRow(e)).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide')
+    $('stage-body').innerHTML = rows.slice(0, limit).map(e => entryRow(e)).join('') + (rows.length > limit ? '<div class="more-rows" aria-hidden="true"></div>'
       : rows.length ? '' : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>');
+    pageRows = rows.length > limit ? {rows, entryRow} : null;
+    if (pageRows) watchRows($('stage-body').querySelector('.more-rows'));
+  }
+
+  // The list renders 50 rows at a time. A marker after the last row loads the next 50 when it
+  // comes within a screen of view, so scrolling never waits on a button or a full re-render.
+  // The list scrolls in its own box on wide screens and with the window on narrow ones; the
+  // observer's root is whichever scrolls, so its margin reaches below the visible rows.
+  let pageRows = null, rowObserver = null;
+  function watchRows(marker) {
+    const body = $('stage-body');
+    const root = getComputedStyle(body).overflowY === 'visible' ? null : body;
+    if (rowObserver?.root !== root) {
+      rowObserver?.disconnect();
+      rowObserver = new IntersectionObserver(moreRows, {root, rootMargin: '100% 0px'});
+    }
+    rowObserver.observe(marker);
+  }
+  function moreRows(found, observer) {
+    const marker = found.find(f => f.isIntersecting)?.target;
+    if (!marker) return;
+    observer.unobserve(marker);
+    if (!pageRows || !marker.isConnected) return;
+    const {rows, entryRow} = pageRows;
+    marker.insertAdjacentHTML('beforebegin', rows.slice(limit, limit + 50).map(e => entryRow(e)).join(''));
+    limit += 50;
+    if (limit >= rows.length) { marker.remove(); pageRows = null; }
+    // Observing again reports the marker's position at once, so a tall screen keeps filling.
+    else observer.observe(marker);
   }
 
   // Each authority with its variants folded beneath it, ordered by ascension path. A search
@@ -2439,7 +2468,6 @@
         persist();
         renderInspector();
         return;
-      case 'more': limit += 50; return results();
       case 'toggle':
         if (entries[id]?.kind==='ethic') pickWheelEthic(build,id);
         else toggle(build, id);
@@ -2585,7 +2613,37 @@
     render();
   });
 
+  // A refresh keeps the search, the open entry, the filters and the scroll positions. The record
+  // lives in sessionStorage, so it belongs to this tab and a new tab starts fresh.
+  const sessionKey = 'eac.planner.session';
+  window.addEventListener('pagehide', () => {
+    const record = {view, query, limit, inspected, inspectTrail, shows, finderKeys,
+      stage: $('stage-body').scrollTop, inspector: $('inspector').scrollTop, page: window.scrollY};
+    try { sessionStorage.setItem(sessionKey, JSON.stringify(record)); }
+    catch { /* Without storage a refresh starts at the top of the view. */ }
+  });
+  let restored = null;
+  try { restored = JSON.parse(sessionStorage.getItem(sessionKey)); }
+  catch { /* An unreadable record restores nothing. */ }
+  const known = id => id === '' || !!entries[id] || /^#/.test(id);
+
   KeywordGuide.install(tooltip);
   if (openShared()) view = 'review';
+  else if (restored?.view === view) {
+    query = typeof restored.query === 'string' ? restored.query : '';
+    limit = Math.max(50, +restored.limit || 50);
+    if (typeof restored.inspected === 'string' && known(restored.inspected)) {
+      inspected = restored.inspected;
+      inspectTrail = (restored.inspectTrail || []).filter(id => typeof id === 'string' && known(id));
+      if (inspected) document.body.classList.add('show-inspector');
+    }
+    for (const key of Object.keys(shows)) if (typeof restored.shows?.[key] === 'string') shows[key] = restored.shows[key];
+    if (Array.isArray(restored.finderKeys)) finderKeys = restored.finderKeys.filter(k => typeof k === 'string');
+  }
   render();
+  if (restored?.view === view) requestAnimationFrame(() => {
+    $('stage-body').scrollTop = +restored.stage || 0;
+    $('inspector').scrollTop = +restored.inspector || 0;
+    window.scrollTo(0, +restored.page || 0);
+  });
 })();
