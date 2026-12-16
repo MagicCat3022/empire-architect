@@ -2,7 +2,7 @@
 globalThis.Connections = function ({entries, relations, categories, modifierGroups}) {
   const links = new Map(), targets = new Map(), sources = new Map();
   const modifiers = new Map(), conditional = new Map(), scopeJobs = new Map(), directJobs = new Map();
-  const workforce = new Map();
+  const workforce = new Map(), resourceKeys = new Set();
   function add(map, key, value) {
     if (!map.has(key)) map.set(key, new Set());
     map.get(key).add(value);
@@ -33,6 +33,10 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
     }
     for (const [key, , block] of script) {
       if (key !== 'resources' || !Array.isArray(block)) continue;
+      for (const [side, , amounts] of block) {
+        if ((side !== 'produces' && side !== 'upkeep') || !Array.isArray(amounts)) continue;
+        for (const [resource, , amount] of amounts) if (!Array.isArray(amount) && resource !== 'multiplier') resourceKeys.add(resource);
+      }
       let scope = block.find(([k]) => k === 'category')?.[2];
       if (scope) add(directJobs, scope, id);
       const seen = new Set();
@@ -76,23 +80,34 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
       }
     }
   }
+  // A stat that reaches a whole stratum or every job (65+ jobs; the widest job-category
+  // stat reaches 35) stacks with everything, so it is no evidence of a synergy. An
+  // empire-wide resource stat targets the resource, not every job.
+  const GENERIC_REACH = 50;
+  const empireResource = /^(?:country|planet_jobs)_(\w+)_produces_mult$/;
   for (const {id, kind, script} of Object.values(entries)) {
     if (kind !== 'civic') continue;
     for (const [key, , block] of script) {
       if (key !== 'modifier' || !Array.isArray(block)) continue;
       for (const [stat] of stats(block)) {
-        target(id, stat);
-        for (const [key] of modifierGroups[stat] || [[stat]]) {
-          for (const job of workforce.get(key) || []) {
-            target(id,job);
-            connect(id,job);
-          }
+        const resource = stat.match(empireResource)?.[1];
+        if (resourceKeys.has(resource)) {
+          target(id, `resource:${resource}`);
+          continue;
         }
-        if (!/_(produces|upkeep)_(mult|add)$/.test(stat)) continue;
-        let scope = stat;
-        while (scope.includes('_') && !scopeJobs.has(scope)) scope = scope.slice(0, scope.lastIndexOf('_'));
-        const jobs = stat.endsWith('_add') ? directJobs : scopeJobs;
-        for (const job of jobs.get(scope) || []) {
+        const reached = new Set();
+        for (const [key] of modifierGroups[stat] || [[stat]]) {
+          for (const job of workforce.get(key) || []) reached.add(job);
+        }
+        if (/_(produces|upkeep)_(mult|add)$/.test(stat)) {
+          let scope = stat;
+          while (scope.includes('_') && !scopeJobs.has(scope)) scope = scope.slice(0, scope.lastIndexOf('_'));
+          const jobs = stat.endsWith('_add') ? directJobs : scopeJobs;
+          for (const job of jobs.get(scope) || []) reached.add(job);
+        }
+        if (reached.size >= GENERIC_REACH) continue;
+        target(id, stat);
+        for (const job of reached) {
           target(id, job);
           connect(id, job);
         }

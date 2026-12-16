@@ -1309,7 +1309,8 @@
       const conflict = pinned ? result && blockers(result).length : result?.errors.length;
       const slotsFull = pinned && result && !blockers(result).length && result.slotsFull;
       const reason = pinned && conflict ? blockReason(e, result) : '';
-      const jobNote = kind === 'civic' && jobFilter ? civicJobMatchReason(e.id, baseJob(jobFilter)) : '';
+      const jobNote = kind === 'civic' && jobFilter ? civicJobMatchReason(e.id, baseJob(jobFilter))
+        : kind === 'civic' && mode === 'shared' && shared.has(e.id) ? sharedNote(shared.get(e.id)) : '';
       const swap = swapOf(e);
       const display = swap || e.id;
       const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
@@ -1434,6 +1435,13 @@
       }
     }
     return {rows: rows.filter(e => keep.has(e.id)), notes};
+  }
+
+  // Names the jobs first: a shared job is the strongest evidence of a synergy.
+  function sharedNote(keys) {
+    const sorted = [...keys].sort((a,b) => Number(entries[b]?.kind === 'job') - Number(entries[a]?.kind === 'job'));
+    const names = [...new Set(sorted.map(k => entries[k]?.name || DATA.modifierNames?.[k] || pretty(k.replace(/^resource:/, ''))))];
+    return `Shares ${names.slice(0,3).join(', ')}${names.length > 3 ? ' and more' : ''}`;
   }
 
   function preview(id) {
