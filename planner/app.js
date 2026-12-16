@@ -1497,10 +1497,9 @@
       .replace(/^empire_size_/, 'empire_size_from_').replace(/_produces$/, '_output'));
   }
 
-  // The game shows these stats as percentages although their keys do not end in _mult:
-  // experience gain, happiness, attraction, research speed, chances, combat ratings.
-  const PERCENT_STAT = /_mult$|_exp_gain$|happiness$|_attraction$|research_speed$|weapon_damage$|survey_speed$|army_(?:health|morale)$|habitability|_chance(?:_add)?$|_perc$|environment_tolerance$|trade_(?:attractiveness|fee)$|purge_speed$|insult_efficiency$|progress_speed$|action_speed$|integration_speed_add$|faction_approval$|_(?:hardening|penetration)_add$|trust_growth$|delve_(?:cost|cooldown)$|relocate_cost$/;
-  const percentStat = stat => PERCENT_STAT.test(stat);
+  // generate.py lists the stats the game shows as percentages.
+  const percentStats = new Set(DATA.percentStats);
+  const percentStat = stat => percentStats.has(stat) || stat.endsWith('_mult');
 
   function statAmount(stat, value, key) {
     if (!Number.isFinite(+value)) return escape(value);

@@ -23,7 +23,8 @@ from eac_wiki.generator import WikiGenerator, _game_version
 from eac_wiki.localization import LocOccurrence, LocalizationCatalog, humanize_identifier
 from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
 from eac_wiki.relationships import infer_relationships
-from eac_wiki.render import EntityLinker, _relation_effect_summaries, render_condition
+from eac_wiki import render
+from eac_wiki.render import EntityLinker, _relation_effect_summaries, is_percentage, render_condition
 
 
 FOLDERS = {
@@ -860,6 +861,9 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     groups = {kind: scripts.definitions(folder, kind) for kind, folder in FOLDERS.items()}
     triggers = scripts.definitions("scripted_triggers", "trigger")
     trigger_rows = {k: triples(d.block) for k, d in triggers.items()}
+    render.percentage_flags.update({k: d.block.first_scalar("percentage") == "yes"
+                                    for k, d in scripts.definitions("scripted_modifiers", "modifier").items()
+                                    if d.block.first_scalar("percentage") in ("yes", "no")})
     extraction = ExtractionResult(
         jobs=groups["job"], civics={k: v for k, v in groups["civic"].items() if v.kind == "civic"},
         scripted_triggers=triggers, variants={v.uid: v for v in variants(groups["job"])},
@@ -917,6 +921,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "triggers": trigger_rows, "relations": links,
         "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
+        "percentStats": sorted(key for key in entries.stat_keys | render.percentage_flags.keys() if is_percentage(key)),
         "warnings": sorted(set(warnings)),
     }, glossary
 

@@ -659,7 +659,7 @@ def _modifier_line(
         return f"**{target} — {_human_label(suffix)}:** {_format_number(number)}"
 
     label_key = key
-    percentage = key.endswith("_mult") or "_attraction_mult" in key
+    percentage = is_percentage(key)
     for suffix in ("_mult", "_add"):
         label_key = label_key.removesuffix(suffix)
     label = _human_label(label_key)
@@ -892,6 +892,23 @@ def _resource_rows(
     return rows
 
 
+# Scripted modifiers declare `percentage = yes/no`; generate.py fills this map from the game
+# and the mod. The engine formats its built-in modifiers itself, so the pattern lists the
+# built-in stats it shows as percentages: experience gain, happiness, political power and others.
+percentage_flags: dict[str, bool] = {}
+_PERCENT_PATTERN = re.compile(
+    r"_mult$|_exp_gain$|happiness$|political_power$|_attraction$|research_speed$|weapon_damage$|survey_speed$"
+    r"|army_(?:health|morale)$|habitability|_chance(?:_add)?$|_perc$|environment_tolerance$"
+    r"|trade_(?:attractiveness|fee)$|purge_speed$|insult_efficiency$|progress_speed$|action_speed$"
+    r"|integration_speed_add$|faction_approval$|_(?:hardening|penetration)_add$|trust_growth$|bombardment_damage$"
+)
+
+
+def is_percentage(key: str) -> bool:
+    flag = percentage_flags.get(key)
+    return flag if flag is not None else bool(_PERCENT_PATTERN.search(key))
+
+
 def _relationship_label(relation: Relation) -> str:
     return {
         "adds": "grants jobs",
@@ -928,7 +945,7 @@ def _job_modifier_effect(effect: RelationEffect) -> str:
         label = f"{_human_label(subject)} {'production' if operation == 'produces' else 'upkeep'}"
         percentage = value_kind == "mult"
     else:
-        percentage = suffix.endswith("_mult")
+        percentage = is_percentage(suffix)
         label_key = suffix.removesuffix("_mult").removesuffix("_add")
         label = {
             "output": "Job output",
