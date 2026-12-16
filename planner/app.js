@@ -115,8 +115,10 @@
   }
   const percent = (rate, inverse) => amount(rate * 100, inverse, '%');
   const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
-  const {rich,link} = KeywordGuide.index(entries, aliases, links, escape);
-  const ref = id => entries[id] ? link(id) : rich(modifierLabel(id));
+  const {rich,link,exact} = KeywordGuide.index(entries, aliases, links, escape);
+  // Links a label only when the whole of it names one entry; otherwise it stays plain.
+  const whole = (label, context) => { const id = exact(label, context); return id ? link(id, label) : escape(label); };
+  const ref = id => entries[id] ? link(id) : whole(modifierLabel(id));
   const list = (items,context,render=rich) => items.length ? `<ul>${items.map(s => `<li>${render(s,context)}</li>`).join('')}</ul>` : '';
   function proseChange(before, after) {
     if (/^\s+(?:less|fewer)\b(?! likely)/i.test(after)) return -1;
@@ -126,8 +128,28 @@
     if (/\b(?:produces?|provides?|gains?|consumes?|spends?|costs?|upkeep of)(?: an additional| additional| of| Influence| Unity)?\s*$/i.test(before)) return 1;
     return 0;
   }
-  // Read the surrounding words before turning terms into links. Counts in "per 100 Pops" are not changes.
-  function effectText(text, context, render=rich) {
+  // Game text carries tokens where the game itself links or highlights a name (see generate.py):
+  // ⟦id|label⟧ links to an entry, ⟦?label⟧ is a highlighted name the keyword index resolves.
+  // Text outside the tokens stays plain, so lore and prose never gain links.
+  const TOKEN = /⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g;
+  const unmark = text => String(text ?? '').replace(TOKEN, (m, guess, a, b) => guess ? a : (b ?? a));
+  const plainText = text => escape(unmark(text));
+  function marked(text, context) {
+    let html = '', start = 0;
+    for (const match of String(text).matchAll(TOKEN)) {
+      const [all, guess, a, b] = match;
+      html += escape(text.slice(start, match.index));
+      html += guess ? whole(a, context) : entries[a] && a !== context ? link(a, b) : escape(b ?? a);
+      start = match.index + all.length;
+    }
+    return html + escape(text.slice(start));
+  }
+  // Read the surrounding words before colouring numbers. Counts in "per 100 Pops" are not changes.
+  function effectText(text, context, render=marked) {
+    // Tokens become one private-use character each, so number matching cannot split them.
+    const tokens = [];
+    text = String(text).replace(TOKEN, whole => String.fromCharCode(0xE000 + tokens.push(whole) - 1));
+    const restore = part => part.replace(/[\uE000-\uF8FF]/g, c => tokens[c.charCodeAt(0) - 0xE000]);
     const numbers = /(?<![\w.+−/-])([+−-]?)(\d+(?:\.\d+)?)(?:\/\d+)?(?:%|[kK])?(?![\w+−-]|\/\d)/g;
     const calculation = /\b(output|upkeep|workforce): (?=[−\d])/i.exec(text);
     let html = '', start = 0;
@@ -148,16 +170,16 @@
         const sharedExpense = /\band\s*$/i.test(before) && /\b(?:spend|consume|cost)s? [^,;.!?]+$/i.test(text.slice(0,index));
         if (sharedExpense || lowerIsBetter.test(before) || lowerIsBetter.test(after)) direction *= -1;
       }
-      html += render(prefix,context) + colored(label,direction);
+      html += render(restore(prefix),context) + colored(label,direction);
       start = end;
     }
-    return html + render(text.slice(start),context);
+    return html + render(restore(text.slice(start)),context);
   }
   function resource(key) {
     const id = `resource:${key}`;
     return entries[id] ? link(id) : rich(pretty(key));
   }
-  function paragraphs(text,context) {
+  function paragraphs(text,context,render=marked) {
     if (!text) return '';
     return text.trim().split(/\n\s*\n/).map(block => {
       const lines = block.split('\n');
@@ -166,7 +188,7 @@
         const item = line.startsWith('- ');
         if (item !== bullets) html += item ? '<ul class="effect-list">' : '</ul>';
         bullets = item;
-        html += item ? `<li>${effectText(line.slice(2),context)}</li>` : `<p>${effectText(line,context)}</p>`;
+        html += item ? `<li>${effectText(line.slice(2),context,render)}</li>` : `<p>${effectText(line,context,render)}</p>`;
       }
       return html + (bullets ? '</ul>' : '');
     }).join('');
@@ -903,7 +925,7 @@
 
   function searchable(e) {
     if (!search.has(e.id)) {
-      const text = [e.id, e.name, e.desc, e.effects, ...(aliases[e.id] || [])];
+      const text = [e.id, e.name, unmark(e.desc), unmark(e.effects), ...(aliases[e.id] || [])];
       function walk(script) {
         for (const [k,,v] of script) {
           text.push(k, DATA.modifierNames?.[k]);
@@ -1005,7 +1027,7 @@
           trigger.some(([key,op,v])=>key===rule[0][0] && op==='=' && v==='yes');
       });
       return `<div class="local-effect">
-        <div>${rich(modifierLabel(key))} <small>on ${ref(variant || job.id)}</small></div>
+        <div>${whole(modifierLabel(key))} <small>on ${ref(variant || job.id)}</small></div>
         ${statAmount(key, value)}
         ${effectConditions(trigger,job.id)}
       </div>`;
@@ -1143,11 +1165,11 @@
     const {rows, conditional:apart} = Economy.summarize(picks, {modifiers, conditional}, valid);
     rows.sort((a, b) => modifierLabel(a.stat).localeCompare(modifierLabel(b.stat)));
     const modifierRows = rows.map(({stat, total, sources}) => `<details class="summary-row">
-      <summary><span>${rich(modifierLabel(stat))}</span>${statAmount(stat, total)}</summary>
+      <summary><span>${whole(modifierLabel(stat))}</span>${statAmount(stat, total)}</summary>
       <div class="summary-sources">${sources.map(s => `<div class="stat-row"><span>${ref(s.id)}</span>${statAmount(stat, s.value)}</div>`).join('')}</div>
     </details>`).join('');
     const conditionalRows = apart.map(({id, stat, value, trigger, scale, applies}) => `<div class="summary-conditional">
-      <div class="stat-row"><span>${ref(id)}: ${rich(modifierLabel(stat))}</span>${statAmount(stat, value)}</div>
+      <div class="stat-row"><span>${ref(id)}: ${whole(modifierLabel(stat))}</span>${statAmount(stat, value)}</div>
       ${scale === undefined ? effectConditions(trigger, id) : `<small>Scaled by ${escape(scaleLabel(scale).toLowerCase())} in game. Not included above.</small>`}
       ${scale === undefined && applies === false ? '<small>Condition not met.</small>' : ''}
     </div>`).join('');
@@ -1519,8 +1541,13 @@
           attunement.push(`<div class="stat-row"><span>${rich(pretty(entity),e.id)}</span>${statAmount(stat,v)}</div>`);
           return [];
         }
+        // job_<id>_add and job_<id>_per_pop grant jobs; the row names the job the build would work.
+        const [, job, perPop] = stat.match(/^job_(\w+?)_(?:add|(per_pop))$/) || [];
+        if (job && entries[job]?.kind === 'job') {
+          return [`<div class="stat-row"><span>${ref(Economy.activeVariant(entries[job], b) || job)} jobs${perPop ? ' per pop' : ''}</span>${amount(+v)}</div>`];
+        }
         const label = key === 'produces' ? resource(stat) : key === 'upkeep' || key === 'cost'
-          ? `${resource(stat)} ${key}` : rich(modifierLabel(stat),e.id);
+          ? `${resource(stat)} ${key}` : whole(modifierLabel(stat),e.id);
         return [`<div class="stat-row"><span>${label}</span>${statAmount(stat,v,key)}</div>`];
       });
     });
@@ -1575,7 +1602,7 @@
           continue;
         }
         if (job && entries[job]?.kind === 'job' && !per) unsettled.set(job, (unsettled.get(job) || 0) + +v * factor);
-        fold(trigger, ok, `<div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>`);
+        fold(trigger, ok, `<div class="stat-row"><span>${whole(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>`);
       }
       for (const [job, count] of unsettled) possible.set(job, Math.max(possible.get(job) || 0, count));
     }
@@ -1621,7 +1648,7 @@
       const script = r.triggers.length>1 ? [['OR','=',r.triggers.map(block=>['AND','=',block])]] : r.triggers[0];
       const conditions = script ? conditionRows(Rules.conditions(script,valid).items,id) : rich(r.condition,id);
       const refs = [r.civic, r.job, r.variant, r.via].filter(x=>x && x!==id && entries[x]).map(ref);
-      return `<div class="interaction">${refs.join(', ')}<p>${effectText(r.detail || r.relation,id)}</p>${conditions}</div>`;
+      return `<div class="interaction">${refs.join(', ')}<p>${effectText(r.detail || r.relation,id,rich)}</p>${conditions}</div>`;
     }).join('');
   }
 
@@ -1749,7 +1776,7 @@
     if (!items.length) return '';
     // A description can credit a job with an effect the civic grants empire-wide, such as
     // Harmony Between Classes' Empire Size reduction "from Nobles".
-    const wide = [...modifiers.get(id) || []].map(({stat, value}) => `${rich(modifierLabel(stat))} ${statAmount(stat, value)}`);
+    const wide = [...modifiers.get(id) || []].map(({stat, value}) => `${whole(modifierLabel(stat))} ${statAmount(stat, value)}`);
     return `<div class="overlap-card">
       ${wide.length ? `<p><small>The civic also gives, empire-wide: ${wide.join(', ')}</small></p>` : ''}
       <h3>Monthly change</h3>
@@ -1765,7 +1792,7 @@
   }
 
   function description(e, b = valid) {
-    const flavor = e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id)}</div>` : '';
+    const flavor = e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,plainText)}</div>` : '';
     const {stats,attunement} = effects(e, b);
     return stats + startBuildings(e, b) + paragraphs(e.effects,e.id) + flavor + attunement;
   }
@@ -1853,7 +1880,7 @@
       const amounts = Object.entries(row.net).map(([key,value])=>`<span>${amount(value)} ${resource(key)}</span>`);
       const local = new Map();
       for (const {key, value} of row.local) local.set(key, (local.get(key) || 0) + value);
-      for (const [key, value] of local) amounts.push(`<span>${statAmount(key, value)} ${rich(modifierLabel(key))}</span>`);
+      for (const [key, value] of local) amounts.push(`<span>${statAmount(key, value)} ${whole(modifierLabel(key))}</span>`);
       if (amounts.length) facts = `<div class="tip-stats">Monthly output
         <div class="tip-facts">${amounts.join('')}</div></div>`;
       if (e.base) facts += `<p>Base job: ${ref(e.base)}</p>`;
@@ -1943,7 +1970,7 @@
     const after = sum(rows), before = sum(baseRows);
     return [...new Set([...Object.keys(after), ...Object.keys(before)])].flatMap(key => {
       const delta = (after[key] || 0) - (before[key] || 0);
-      return Math.abs(delta) > 1e-8 ? [`${rich(modifierLabel(key))} ${statAmount(key, delta)}`] : [];
+      return Math.abs(delta) > 1e-8 ? [`${whole(modifierLabel(key))} ${statAmount(key, delta)}`] : [];
     }).join(', ');
   }
 
@@ -2051,7 +2078,7 @@
       return groups;
     });
     return [...new Set(stats.flatMap(m => [...m.keys()]))].map(k =>
-      `<tr><td>${rich(modifierLabel(k))}</td>${stats.map(m => `<td>${m.get(k)?.join('<br>') || '—'}</td>`).join('')}</tr>`
+      `<tr><td>${whole(modifierLabel(k))}</td>${stats.map(m => `<td>${m.get(k)?.join('<br>') || '—'}</td>`).join('')}</tr>`
     ).join('');
   }
 

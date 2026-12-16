@@ -55,6 +55,10 @@ OBJECT = re.compile(
     r"scripted_action|starbase_building|starbase_module|tech|technology|tradition|tradition_category|trait)"
     r":\w+(?::\w*)?|(?:concept|pop_cat|r)_\w+)\b"
 )
+# Text tokens for the places the game itself marks: ⟦key|label⟧ is a concept or reference the game
+# links, resolved to a planner id after all entries exist; ⟦?label⟧ is a highlighted name.
+LINK_TOKEN = re.compile(r"⟦([^|⟦⟧]*)\|([^⟦⟧]*)⟧")
+HIGHLIGHT = re.compile(r"§[YH]((?:(?!§).)+?)§!", re.S)
 LOC_VARIABLE = re.compile(r"\$(@\w+)(?:\|([^$]*))?\$")
 LOC_LINE = re.compile(r'^\s*([^\s:#][^:]*)\s*:\s*\d*\s*"(.*?)"\s*(?:#.*)?$')
 SCRIPTED_TEXT = re.compile(r"\[(?:\w+\.)*(Get\w+)\]")
@@ -480,6 +484,9 @@ class PlannerCatalog(LocalizationCatalog):
         return match[0]
 
     def _render_text(self, text: str, *, link_for, stack: tuple[str, ...]) -> str:
+        if link_for and "§" in text:
+            # Sentinels survive the colour stripping; highlight_tokens turns them into tokens.
+            text = HIGHLIGHT.sub(lambda m: f"\x0e{m[1]}\x0f", text)
         if "[" in text:
             text = text.replace("[Ruler.GetTitle]", "$RULER$")
             text = re.sub(r"\[owner\.ideology\.Get(?:Name|EthicNoun)\]", "$IDEOLOGY$", text, flags=re.I)
@@ -491,6 +498,25 @@ class PlannerCatalog(LocalizationCatalog):
         if len(stack) > 1:
             return super()._render_text(f"\0{text}\0", link_for=link_for, stack=stack)[1:-1]
         return super()._render_text(text, link_for=link_for, stack=stack)
+
+
+def link_token(key: str, label: str) -> str | None:
+    """A token for a game link whose label is a short name."""
+    if not label or len(label) > 60 or "\n" in label or "⟦" in label or "\x0e" in label:
+        return None
+    space = " " if label[0] == " " else ""
+    return f"{space}⟦{key}|{label.strip()}⟧"
+
+
+def highlight_tokens(text: str) -> str:
+    """Highlighted spans become ⟦?label⟧ unless they hold a number or a link already."""
+    def span(match: re.Match[str]) -> str:
+        label = match[1].strip()
+        if "⟦" in label or not re.search(r"[A-Za-z]{3}", label) or re.search(r"\d", label) or len(label) > 60:
+            return match[1]
+        return f"⟦?{label}⟧" if label == match[1] else match[1].replace(label, f"⟦?{label}⟧")
+    text = re.sub(r"\x0e([^\x0e\x0f]*)\x0f", span, text)
+    return text.replace("\x0e", "").replace("\x0f", "")
 
 
 def database_label(token: str) -> str:
@@ -538,6 +564,16 @@ class Entries:
         return self.catalog.resolve_plain(key, fallback=humanize_identifier(key.removeprefix("r_")))
 
     def plain(self, text: str) -> str:
+        # Token keys hold underscores and colons; keep them out of the object-name rewrite.
+        keys = []
+        def hide(match: re.Match[str]) -> str:
+            keys.append(match[1])
+            return f"⟦{len(keys) - 1}|{match[2]}⟧"
+        text = LINK_TOKEN.sub(hide, text)
+        text = self.plain_text(text)
+        return re.sub(r"⟦(\d+)\|", lambda m: f"⟦{keys[int(m[1])]}|", text)
+
+    def plain_text(self, text: str) -> str:
         if "[" in text:
             text = re.sub(r"\[\[[^|\]]+\|([^\]]+)\]\]", r"\1", text)
             text = re.sub(r"\[\s*'([^']+)'\s*(?:,\s*([^\]]+))?\]", lambda m: m[2] or m[1], text)
@@ -557,6 +593,36 @@ class Entries:
             if key and self.catalog.get(key) and (text := self.plain(self.catalog.resolve_plain(key))):
                 return text
         return ""
+
+    def linked(self, *keys: str) -> str:
+        """Like text, with tokens where the game links or highlights a name."""
+        for key in keys:
+            if key and self.catalog.get(key):
+                text = self.plain(highlight_tokens(self.catalog.render_markdown(key, link_for=link_token)))
+                if text:
+                    return text
+        return ""
+
+    def resolve_links(self, terms: dict) -> None:
+        """Turns each ⟦key|label⟧ into ⟦id|label⟧ for a known entry or glossary term, or into its plain label."""
+        def target(key: str) -> str | None:
+            kind, _, stem = key.partition(":")
+            for candidate in (self.loc_ids.get(key), key, f"concept:{key.removeprefix('concept_')}",
+                              f"resource:{key.removeprefix('r_')}" if key.startswith("r_") else None,
+                              self.loc_ids.get(database_label(key)) if stem else None, stem.partition(":")[0] or None):
+                if candidate and (candidate in self.entries or candidate in terms):
+                    return candidate
+            return None
+
+        def resolve(text: str) -> str:
+            return LINK_TOKEN.sub(lambda m: f"⟦{t}|{m[2]}⟧" if (t := target(m[1])) else m[2], text)
+
+        for entry in self.entries.values():
+            for field in ("desc", "effects"):
+                if "⟦" in entry.get(field, ""):
+                    entry[field] = resolve(entry[field])
+            for item in entry.get("triggeredDescs", []):
+                item["text"] = resolve(item["text"])
 
     def modifier_names(self) -> dict[str, str]:
         names = {}
@@ -630,7 +696,7 @@ class Entries:
                 extra["ascension"] = {
                     "path": meta["path"], "choice": meta["choice"], "flag": flag, "source": meta["source"],
                 }
-        effects = [self.text(e.value.value) for e in block.entries
+        effects = [self.linked(e.value.value) for e in block.entries
                    if e.key in ("description", "negative_description", "custom_tooltip_with_modifiers", "custom_tooltip")
                    and isinstance(e.value, Scalar)]
         effects += self.nested_tooltips(block)
@@ -638,20 +704,20 @@ class Entries:
         conditional = [{"text": text, "trigger": triples(trigger)}
                        for e in block.all("triggered_desc") if isinstance(e.value, Block)
                        and (trigger := e.value.first_block("trigger"))
-                       and (text := self.text(e.value.first_scalar("text", "")))]
+                       and (text := self.linked(e.value.first_scalar("text", "")))]
         if conditional:
             extra["triggeredDescs"] = conditional
         if kind == "tradition":
             tree = key.removeprefix("tr_").rsplit("_", 1)[0]
-            desc = self.text(f"{loc}_delayed", f"tradition_{tree}_desc" if key.endswith(("_adopt", "_finish")) else "")
-            effects.append(self.text(f"{loc}_desc"))
+            desc = self.linked(f"{loc}_delayed", f"tradition_{tree}_desc" if key.endswith(("_adopt", "_finish")) else "")
+            effects.append(self.linked(f"{loc}_desc"))
         else:
-            desc = self.text(custom, f"{loc}_desc", f"{key}_desc")
+            desc = self.linked(custom, f"{loc}_desc", f"{key}_desc")
             if not desc and kind == "variant":
                 desc = base["desc"]
-        effects.append(self.text(f"{loc}_effect_desc", f"{loc}_effects"))
+        effects.append(self.linked(f"{loc}_effect_desc", f"{loc}_effects"))
         if not any(effects):
-            effects.append(self.text(f"{loc}_effect"))
+            effects.append(self.linked(f"{loc}_effect"))
         if kind == "ethic":
             desc, _, extra_effects = desc.partition("\n\n")
             effects.insert(0, extra_effects)
@@ -664,7 +730,7 @@ class Entries:
             for option in block.all("option"):
                 if isinstance(option.value, Block) and (option_key := option.value.first_scalar("name")):
                     title = self.text(option_key) or humanize_identifier(option_key)
-                    effects.append(": ".join(filter(None, [title, self.text(f"{option_key}_desc")])))
+                    effects.append(": ".join(filter(None, [title, self.linked(f"{option_key}_desc")])))
         icon = "" if kind == "government" else self.icons.get(kind, key, display, inherited)
         if kind == "job" and not icon:
             # Some specializations share the base job's art or name it in their tooltip.
@@ -692,9 +758,9 @@ class Entries:
             if not isinstance(e.value, Block):
                 continue
             if e.key in ("modifier", "country_modifier", "planet_modifier"):
-                texts += [self.text(t.value.value) for t in e.value.all("custom_tooltip") if isinstance(t.value, Scalar)]
+                texts += [self.linked(t.value.value) for t in e.value.all("custom_tooltip") if isinstance(t.value, Scalar)]
             elif e.key == "triggered_desc" and not e.value.first_block("trigger"):
-                texts.append(self.text(e.value.first_scalar("text", "")))
+                texts.append(self.linked(e.value.first_scalar("text", "")))
         return texts
 
     def add_authority_variant(self, base: str, block: Block, where: SourceRef):
@@ -706,7 +772,7 @@ class Entries:
         base_entry = self.entries[base]
         base_entry.setdefault("variants", []).append(identifier)
         name = self.text(key, f"{key}_name") or humanize_identifier(key)
-        desc = self.text(block.first_scalar("description", ""), f"{key}_desc")
+        desc = self.linked(block.first_scalar("description", ""), f"{key}_desc")
         icon = (self.icons.get("authority", key, block) if block.first_scalar("inherit_icon") == "no" else "") or base_entry["icon"]
         trigger = block.first_block("trigger")
         flags = [flag for flag in trigger_flags(triples(trigger) if trigger else [], self.triggers) if flag in ASCENSION_FLAGS]
@@ -970,6 +1036,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
                  if k.endswith(("_add", "_mult"))}
     modifier_names = entries.modifier_names()
     glossary = entries.glossary()
+    entries.resolve_links(glossary["terms"])
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)
     if scripts.missing_hooks:

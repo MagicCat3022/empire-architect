@@ -6,7 +6,9 @@
     const roots = new Map();
     const ranks = {resource: 6, job: 5, ethic: 4, variant: 2, authority_variant: 2, concept: 1};
     const tokens = /[\p{L}\p{N}]+(?:[’'‑-][\p{L}\p{N}]+)*/gu;
-    const normalize = s => s.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-');
+    // Mod text mixes British and American spellings of one name, such as Labour Hero and Labor Hero.
+    const normalize = s => s.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-')
+      .replace(/\b(lab|col|hon|fav|arm|harb|neighb|behavi|flav|val|vig|rig|endeav|hum|rum)our/g, '$1or');
     for (const e of Object.values(entries)) {
       const labels = [e.name, ...(aliases[e.id] || [])];
       if (e.kind==='building') {
@@ -64,7 +66,19 @@
       }
       return html + escape(text.slice(start));
     }
-    return {link, rich};
+    // The one entry a whole label names, or undefined when the label names none, several, or
+    // only a variant or an early-game job. A trailing plural s may be dropped.
+    function exact(label, context) {
+      const find = text => {
+        let node = roots;
+        for (const word of normalize(text).split(/\s+/)) if (!(node = node.get(word))) return null;
+        return node.ids;
+      };
+      const ids = find(label) || (/s$/i.test(label) ? find(label.replace(/(?:es|s)$/i, '')) || find(label.slice(0, -1)) : null);
+      const usable = [...ids || []].filter(id => id !== context && !/variant$/.test(entries[id].kind) && !/^(?:low_tech|primitive)_/.test(id));
+      return usable.length === 1 ? usable[0] : undefined;
+    }
+    return {link, rich, exact};
   }
 
   function install(preview) {
