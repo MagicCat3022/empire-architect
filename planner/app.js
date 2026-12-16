@@ -1523,6 +1523,8 @@
   }
 
   function modifierLabel(stat) {
+    const [, job, perPop] = stat.match(/^job_(\w+?)_(?:add|(per_pop))$/) || [];
+    if (entries[job]?.kind === 'job') return `${entries[job].name} jobs${perPop ? ' per pop' : ''}`;
     return DATA.modifierNames?.[stat] || pretty(stat.replace(/_(add|mult)$/,'')
       .replace(/^planet_jobs_/, '').replace(/^add_attunement_/, 'attunement_to_')
       .replace(/^empire_size_/, 'empire_size_from_').replace(/_produces$/, '_output'));
@@ -1589,13 +1591,19 @@
       if (ok) texts += paragraphs(text, e.id);
       else if (ok === null) fold(trigger, ok, paragraphs(text, e.id));
     }
-    // A civic or origin swap adds its modifier block when its trigger holds, as the economy reads it.
+    // A civic or origin swap adds its modifier block to the base block. As in Economy's
+    // selectEffects, only the first swap whose trigger holds applies.
+    let swapped = false;
     for (const [key,,block] of e.script) {
       if (!/^(?:triggered_(?:planet_|country_)?modifier|swap_type)$/.test(key) || !Array.isArray(block)) continue;
-      if (key === 'swap_type' && !block.some(([k]) => k === 'modifier')) continue;
       const get = name => block.find(([k]) => k === name)?.[2];
       const trigger = get('potential') ?? get('trigger');
       const ok = trigger ? Rules.test(trigger, b) : true;
+      if (key === 'swap_type') {
+        if (swapped) continue;
+        swapped ||= ok === true;
+        if (!get('modifier')) continue;
+      }
       const mult = get('mult');
       // value:<name>|MULT|n| passes n into a script value; the game's per-level values multiply by it.
       const scaled = /^value:(\w+)\|MULT\|([\d.]+)\|/.exec(mult || '');
@@ -1811,6 +1819,15 @@
     </div>`;
   }
 
+  // Job effects runs the economy for many jobs, so it waits until a player opens the drawer.
+  document.addEventListener('toggle', event => {
+    const drawer = event.target;
+    if (!drawer.matches?.('.lazy-job-effects') || !drawer.open || drawer.dataset.filled) return;
+    drawer.dataset.filled = 'yes';
+    drawer.querySelector('.drawer-body').innerHTML = civicJobPreview(drawer.dataset.value, contextBuild(drawer.dataset.chain.split(' ')))
+      || '<small>No job changes for this empire.</small>';
+  }, true);
+
   function sampleJob(id, b = valid) {
     const job = baseJob(id);
     const jobs = {...b.jobs, [job]:limits.popUnit};
@@ -1968,7 +1985,8 @@
       ${description(e, b, [
         e.variants?.length ? drawer(e.kind === 'authority' ? `Authority variants (${e.variants.length})` : 'Job replacements',
           e.variants.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v])}</div>`).join('')) : '',
-        drawer('Job effects',civicJobPreview(id, b)),
+        e.kind === 'civic' || e.kind === 'origin'
+          ? `<details class="drawer lazy-job-effects" data-value="${escape(id)}" data-chain="${escape([...inspectTrail.filter(x => entries[x]), id].join(' '))}"><summary>Job effects</summary><div class="drawer-body"></div></details>` : '',
         drawer('Overlap with your civics',preview(id)),
         drawer('Shared targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join('')),
         drawer('Job interactions', evidence(pick)),
