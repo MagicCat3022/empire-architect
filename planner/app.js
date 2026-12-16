@@ -1508,7 +1508,7 @@
     return percentStat(stat) ? percent(+value,inverse) : amount(+value,inverse);
   }
 
-  function effects(e) {
+  function effects(e, b = valid) {
     const attunement = [];
     const rows = e.script.flatMap(([key,,block]) => {
       if (!['modifier','planet_modifier','country_modifier','produces','upkeep','cost'].includes(key) || !Array.isArray(block)) return [];
@@ -1524,7 +1524,7 @@
         return [`<div class="stat-row"><span>${label}</span>${statAmount(stat,v,key)}</div>`];
       });
     });
-    const {jobs, other} = conditionalEffects(e);
+    const {jobs, other} = conditionalEffects(e, b);
     rows.push(...jobs);
     const stats = rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
     return {stats: stats + other, attunement:drawer('Attunement',attunement.join(''))};
@@ -1536,14 +1536,14 @@
   // Jobs and variants show these in their output breakdown instead.
   const TRIGGER_META = new Set(['potential', 'trigger', 'mult', 'fix_key', 'should_mult_desc', 'show_if_trigger_false',
     'show_trigger_if_false', 'trigger_false_key_override', 'trigger_true_key_override', 'custom_tooltip', 'description']);
-  function conditionalEffects(e) {
+  function conditionalEffects(e, b = valid) {
     if (e.kind === 'job' || e.kind === 'variant') return {jobs: [], other: ''};
     const jobs = new Map(), possible = new Map(), other = [];
     for (const [key,,block] of e.script) {
       if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) continue;
       const get = name => block.find(([k]) => k === name)?.[2];
       const trigger = get('potential') ?? get('trigger');
-      const ok = trigger ? Rules.test(trigger, valid) : true;
+      const ok = trigger ? Rules.test(trigger, b) : true;
       const mult = get('mult');
       // value:<name>|MULT|n| passes n into a script value; the game's per-level values multiply by it.
       const scaled = /^value:(\w+)\|MULT\|([\d.]+)\|/.exec(mult || '');
@@ -1566,7 +1566,7 @@
     }
     // A job with only unsettled blocks shows its largest single block, so a new empire still
     // sees that the building adds jobs.
-    const row = (job, label, value) => `<div class="stat-row"><span>${label}${ref(Economy.activeVariant(entries[job], valid) || job)} jobs</span>${value}</div>`;
+    const row = (job, label, value) => `<div class="stat-row"><span>${label}${ref(Economy.activeVariant(entries[job], b) || job)} jobs</span>${value}</div>`;
     const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
     for (const [job, most] of possible) if (!jobs.has(job) && most > 0) rows.push(row(job, 'Up to ', amount(most)));
     return {jobs: rows, other: other.length ? drawer(`Conditional effects (${other.length})`, other.join('')) : ''};
@@ -1715,24 +1715,65 @@
     </div>`;
   }
 
-  function sampleJob(id) {
+  function sampleJob(id, b = valid) {
     const job = baseJob(id);
-    const jobs = {...valid.jobs, [job]:limits.popUnit};
-    return Economy.rowFor(Economy.calculate({...valid,jobs}),job);
+    const jobs = {...b.jobs, [job]:limits.popUnit};
+    return Economy.rowFor(Economy.calculate({...b,jobs}),job);
   }
 
-  function description(e) {
+  function description(e, b = valid) {
     const flavor = e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id)}</div>` : '';
-    const {stats,attunement} = effects(e);
+    const {stats,attunement} = effects(e, b);
     return stats + paragraphs(e.effects,e.id) + flavor + attunement;
   }
 
-  function tooltip(id) {
+  // The build an entry is read in. A player who looks at an entry the build cannot hold is
+  // scouting it, so each entry along the way (the pages and tips that led here, then the entry
+  // itself) joins the build when it can: a building opened from a Machine Intelligence civic
+  // shows the jobs a Machine Intelligence gets from it.
+  function contextBuild(chain) {
+    let b = valid;
+    for (const id of chain) b = scoutWith(b, id);
+    return b;
+  }
+  function adopt(b, id) {
+    if (selected(b, entries[id].kind).includes(id)) return b;
+    const cleared = {...b, ethics:[], authority:'', origin:'', civics:[]};
+    return Possible.complete(b, id) || Possible.complete(cleared, id) || Possible.complete({...cleared, species:''}, id);
+  }
+  function scoutWith(b, id) {
+    const e = entries[id];
+    if (empire.includes(e?.kind)) return adopt(b, id) || b;
+    if (e?.kind !== 'building') return b;
+    // Prefer a build that surely meets the building's requirements over one the rules cannot settle.
+    const blocked = (x, strict) => Rules.requirements(e, x).some(s => !s.granted && (s.ok === false || strict && s.ok === null));
+    if (!blocked(b, false)) return b;
+    const unlocks = [...links.get(id) || []].filter(x => empire.includes(entries[x]?.kind));
+    const fallback = [];
+    for (const unlock of unlocks) {
+      const next = adopt(b, unlock);
+      if (!next || blocked(next, false)) continue;
+      if (!blocked(next, true)) return next;
+      fallback.push(next);
+    }
+    return fallback[0] || b;
+  }
+  // Names the choices a context build adds to the saved build.
+  function contextNote(b) {
+    if (b === valid) return '';
+    const added = empire.flatMap(kind => selected(b, kind).filter(id => !selected(valid, kind).includes(id)));
+    return added.length ? `<small class="context-note">Shown for an empire with ${added.map(ref).join(', ')}</small>` : '';
+  }
+  const contextOf = anchor => anchor?.closest('[data-context]')?.dataset.context.split(' ').filter(id => entries[id]) || [];
+
+  function tooltip(id, anchor) {
     const e = entries[jobAliases.get(id)?.variant || id];
     if (!e) return '';
+    const chain = [...contextOf(anchor), e.id];
+    const b = contextBuild(chain);
     let facts = '';
     if (e.kind==='job' || e.kind==='variant') {
-      const row = sampleJob(id);
+      const row = sampleJob(id, b);
       const amounts = Object.entries(row.net).map(([key,value])=>`<span>${amount(value)} ${resource(key)}</span>`);
       const local = new Map();
       for (const {key, value} of row.local) local.set(key, (local.get(key) || 0) + value);
@@ -1748,7 +1789,7 @@
         facts = `<small>${escape(cost)} ethic point${+cost===1?'':'s'}</small>`;
       }
     }
-    return `<div class="tip-title">${e.icon ? iconImg(e.id,true) : ''}<b>${name(e.id)}</b></div>${facts}${requirements(e)}${description(e)}`;
+    return `<div data-context="${escape(chain.join(' '))}"><div class="tip-title">${e.icon ? iconImg(e.id,true) : ''}<b>${name(e.id)}</b></div>${contextNote(b)}${facts}${requirements(e)}${description(e, b)}</div>`;
   }
 
   function dossier(id) {
@@ -1763,11 +1804,13 @@
     }
     const pick = baseJob(id);
     const chosen = selected(build,entries[pick].kind).includes(pick);
-    const job = entries[pick].kind==='job' ? sampleJob(pick) : null;
+    const b = contextBuild([...inspectTrail.filter(x => entries[x]), id]);
+    const job = entries[pick].kind==='job' ? sampleJob(pick, b) : null;
     const related = [...(links.get(id)||[])].sort((a,b) => entries[a].kind.localeCompare(entries[b].kind));
     const common = e.kind === 'civic' ? [...matches([id])].sort((a,b) => b[1].size - a[1].size) : [];
     return `
       ${title}
+      ${contextNote(b)}
       ${requirements(e)}
 
       <div class="row" style="gap:.5rem">
@@ -1780,7 +1823,7 @@
         ${(job.variant || job.id) !== id ? `<small>Works as ${ref(job.variant || job.id)}</small>` : ''}
         ${renderSourceBreakdown(job)}</section>` : ''}
       ${e.kind === 'authority_variant' ? authorityVariantFacts(e) : ''}
-      ${description(e)}
+      ${description(e, b)}
       ${e.variants?.length ? drawer(e.kind === 'authority' ? `Authority variants (${e.variants.length})` : 'Job replacements',
         e.variants.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v])}</div>`).join('')) : ''}
       ${drawer('Job effects',civicJobPreview(id))}
@@ -1969,7 +2012,7 @@
     if (inspected === '#about') return `<h2>Stellaris ${escape(DATA.version)}</h2>
       <p>The catalog combines your local Stellaris base game and Ethics &amp; Civics Classic mod scripts. Known requirements are validated live; unresolved in-game conditions are flagged for manual verification.</p>
       ${drawer('Generation warnings', list(DATA.warnings))}`;
-    return dossier(inspected);
+    return `<div data-context="${escape([...inspectTrail, inspected].filter(id => entries[id]).join(' '))}">${dossier(inspected)}</div>`;
   }
 
   function renderInspector() {

@@ -87,15 +87,18 @@
     return null;
   }
 
-  // Can `id` join a creation build by only adding choices? Selected ethics
-  // stay, except a normal ethic may be raised to fanatic for the point
-  // difference. Free ethic points, civic slots, authority and origin are the
-  // only room. Rules.check is the final judge.
-  function canTake(build, id) {
-    const entry = DATA.entries[id];
-    if (entry?.kind !== 'civic') return false;
-    const start = build.civics.includes(id) ? build : add(build, 'civics', id);
-    if (!start) return false;
+  const FIELDS = { ethic: 'ethics', civic: 'civics', authority: 'authority', origin: 'origin' };
+
+  // First build that holds `id` and passes Rules.check, reached by only adding
+  // choices, or null. Selected ethics stay, except a normal ethic may be raised
+  // to fanatic for the point difference. Free ethic points, civic slots,
+  // authority and origin are the only room. Rules.check is the final judge.
+  function complete(build, id) {
+    const field = FIELDS[DATA.entries[id]?.kind];
+    if (!field) return null;
+    const held = field === 'authority' || field === 'origin' ? build[field] === id : build[field].includes(id);
+    const start = held ? build : add(build, field, id);
+    if (!start) return null;
     const seen = new Set();
     const stack = [start];
     while (stack.length) {
@@ -104,13 +107,15 @@
       if (seen.has(key)) continue;
       seen.add(key);
       const result = Rules.check(state);
-      if (!result.errors.length) return true;
+      if (!result.errors.length) return state;
       if (result.civicPoints > result.civicLimit) continue;
       const next = moves(state);
       if (next) stack.push(...next);
     }
-    return false;
+    return null;
   }
 
-  globalThis.Possible = { canTake };
+  const canTake = (build, id) => DATA.entries[id]?.kind === 'civic' && complete(build, id) !== null;
+
+  globalThis.Possible = { canTake, complete };
 })();
