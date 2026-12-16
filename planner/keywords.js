@@ -78,7 +78,25 @@
       const usable = [...ids || []].filter(id => id !== context && !/variant$/.test(entries[id].kind) && !/^(?:low_tech|primitive)_/.test(id));
       return usable.length === 1 ? usable[0] : undefined;
     }
-    return {link, rich, exact};
+    // A run of capitalised words links when the whole run names one entry: "+200 Trader jobs".
+    // The first word of a sentence may stand outside the name ("Replaces Science Directors").
+    // Part of a run never links, so "Corporate Building" stays plain.
+    function names(text, context) {
+      let html = '', start = 0;
+      for (const run of text.matchAll(/(?<![\p{L}'’-])\p{Lu}[\p{L}'’-]*(?:[ ]+\p{Lu}[\p{L}'’-]*)*/gu)) {
+        let label = run[0], from = run.index, id = exact(label, context);
+        const rest = /^\S+ +(.+)$/.exec(label);
+        if (!id && rest && /(?:^|[.:!?]\s+|^- )$/.test(text.slice(0, from)) && (id = exact(rest[1], context))) {
+          from += label.length - rest[1].length;
+          label = rest[1];
+        }
+        if (!id) continue;
+        html += escape(text.slice(start, from)) + link(id, label);
+        start = from + label.length;
+      }
+      return html + escape(text.slice(start));
+    }
+    return {link, rich, exact, names};
   }
 
   function install(preview) {

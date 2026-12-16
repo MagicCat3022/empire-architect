@@ -61,6 +61,20 @@ test('a phrase that only ends in a known name resolves to none',()=>{
   assert.equal(names.exact('Capital Buildings'), undefined);
 });
 
+const linked = (text) => [...names.names(text).matchAll(/data-value="([^"]+)">([^<]+)</g)].map(m=>`${m[2]}→${m[1]}`);
+
+test('a capitalised run in effect text links when the whole run is one name',()=>{
+  assert.deepEqual(linked('Adds +200 Labor Hero jobs.'), ['Labor Hero→labour_hero']);
+});
+
+test('a capitalised run that only contains a name stays plain',()=>{
+  assert.deepEqual(linked('The Embassy Buildings employ Corporate Labor Heroes.'), []);
+});
+
+test('the first word of a sentence may stand outside the name',()=>{
+  assert.deepEqual(linked('Replaces Labor Heroes. Adds Capital Buildings'), ['Labor Heroes→labour_hero']);
+});
+
 test('British and American spellings name the same entry',()=>{
   assert.equal(names.exact('Labour Hero'), 'labour_hero');
 });

@@ -115,7 +115,7 @@
   }
   const percent = (rate, inverse) => amount(rate * 100, inverse, '%');
   const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
-  const {rich,link,exact} = KeywordGuide.index(entries, aliases, links, escape);
+  const {rich,link,exact,names} = KeywordGuide.index(entries, aliases, links, escape);
   // Links a label only when the whole of it names one entry; otherwise it stays plain.
   const whole = (label, context) => { const id = exact(label, context); return id ? link(id, label) : escape(label); };
   const ref = id => entries[id] ? link(id) : whole(modifierLabel(id));
@@ -134,24 +134,6 @@
   const TOKEN = /⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g;
   const unmark = text => String(text ?? '').replace(TOKEN, (m, guess, a, b) => guess ? a : (b ?? a));
   const plainText = text => escape(unmark(text));
-  // A run of capitalised words outside the tokens links when the whole run names one entry:
-  // "+200 Trader jobs". The first word of a sentence may stand outside the name ("Replaces
-  // Science Directors"). Part of a run never links, so "Corporate Building" stays plain.
-  function names(text, context) {
-    let html = '', start = 0;
-    for (const run of text.matchAll(/(?<![\p{L}'’-])\p{Lu}[\p{L}'’-]*(?:[ ]+\p{Lu}[\p{L}'’-]*)*/gu)) {
-      let label = run[0], from = run.index, id = exact(label, context);
-      const rest = /^\S+ +(.+)$/.exec(label);
-      if (!id && rest && /(?:^|[.:!?]\s+|^- )$/.test(text.slice(0, from)) && (id = exact(rest[1], context))) {
-        from += label.length - rest[1].length;
-        label = rest[1];
-      }
-      if (!id) continue;
-      html += escape(text.slice(start, from)) + link(id, label);
-      start = from + label.length;
-    }
-    return html + escape(text.slice(start));
-  }
   function marked(text, context) {
     let html = '', start = 0;
     for (const match of String(text).matchAll(TOKEN)) {
