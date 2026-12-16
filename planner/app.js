@@ -115,11 +115,11 @@
   }
   const percent = (rate, inverse) => amount(rate * 100, inverse, '%');
   const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
-  const {rich,link,exact,names} = KeywordGuide.index(entries, aliases, links, escape);
+  const {link,exact,names} = KeywordGuide.index(entries, aliases, escape);
   // Links a label only when the whole of it names one entry; otherwise it stays plain.
   const whole = (label, context) => { const id = exact(label, context); return id ? link(id, label) : escape(label); };
   const ref = id => entries[id] ? link(id) : whole(modifierLabel(id));
-  const list = (items,context,render=rich) => items.length ? `<ul>${items.map(s => `<li>${render(s,context)}</li>`).join('')}</ul>` : '';
+  const list = (items,context,render=names) => items.length ? `<ul>${items.map(s => `<li>${render(s,context)}</li>`).join('')}</ul>` : '';
   function proseChange(before, after) {
     if (/^\s+(?:less|fewer)\b(?! likely)/i.test(after)) return -1;
     if (/^\s+(?:more|additional)\b/i.test(after)) return 1;
@@ -184,7 +184,7 @@
   }
   function resource(key) {
     const id = `resource:${key}`;
-    return entries[id] ? link(id) : rich(pretty(key));
+    return entries[id] ? link(id) : names(pretty(key));
   }
   function paragraphs(text,context,render=marked) {
     if (!text) return '';
@@ -1001,7 +1001,7 @@
         else if (id && entries[id]) {
           source = ref(id);
           if (entries[id].kind === 'building' && valid.buildings[id] > 1) source += ` × ${valid.buildings[id]}`;
-        } else source = trigger ? 'Conditional effect' : rich(term.name,job.id);
+        } else source = trigger ? 'Conditional effect' : names(term.name,job.id);
         if (workforce) source += `<small>${kind === 'bonus' ? 'Bonus workforce' : 'Workforce'}</small>`;
         const modifier = kind === 'limit' ? `${number(rate * 100)}%`
           : workforce || kind === 'mult' ? percent(rate,upkeep) : kind === 'flat' ? 'Flat' : '';
@@ -1485,7 +1485,7 @@
       return `<div class="entry ${e.id === inspected ? 'current' : ''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
         ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}${lines.length > 2 && note === jobNote ? `; and ${lines.length - 2} more` : ''}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
         ${fields[e.kind] ? button('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${e.name}`) : ''}
-        ${reason ? `<div class="block-reason">${rich(reason,e.id)}</div>` : ''}
+        ${reason ? `<div class="block-reason">${names(reason,e.id)}</div>` : ''}
       </div>`;
     };
     if (view === 'wiki' && kind === 'authority') {
@@ -1547,7 +1547,7 @@
         if (Array.isArray(v) || !Number.isFinite(+v)) return [];
         if (stat.includes('attunement')) {
           const entity = stat.replace(/^add_attunement_/, '').replace(/_attunement_(mult|add)$/,'');
-          attunement.push(`<div class="stat-row"><span>${rich(pretty(entity),e.id)}</span>${statAmount(stat,v)}</div>`);
+          attunement.push(`<div class="stat-row"><span>${names(pretty(entity),e.id)}</span>${statAmount(stat,v)}</div>`);
           return [];
         }
         // job_<id>_add and job_<id>_per_pop grant jobs; the row names the job the build would work.
@@ -1633,7 +1633,7 @@
         group.count += lines.length;
         group.blocks += `<div class="conditional-effect">${lines.join('')}${effectConditions(trigger, e.id)}</div>`;
       }
-      return [...merged].map(([summary, {count, blocks}]) => `<details class="conditional-group"><summary>${rich(summary, e.id)} <small>· ${count}</small></summary>${blocks}</details>`).join('');
+      return [...merged].map(([summary, {count, blocks}]) => `<details class="conditional-group"><summary>${names(summary, e.id)} <small>· ${count}</small></summary>${blocks}</details>`).join('');
     };
     const all = [...groups.values()];
     const unmet = all.filter(g => g.ok === false);
@@ -1655,9 +1655,9 @@
     const items = relations.filter(r => [r.civic, r.job, r.variant, r.via].includes(id));
     return items.map(r => {
       const script = r.triggers.length>1 ? [['OR','=',r.triggers.map(block=>['AND','=',block])]] : r.triggers[0];
-      const conditions = script ? conditionRows(Rules.conditions(script,valid).items,id) : rich(r.condition,id);
+      const conditions = script ? conditionRows(Rules.conditions(script,valid).items,id) : names(r.condition,id);
       const refs = [r.civic, r.job, r.variant, r.via].filter(x=>x && x!==id && entries[x]).map(ref);
-      return `<div class="interaction">${refs.join(', ')}<p>${effectText(r.detail || r.relation,id,rich)}</p>${conditions}</div>`;
+      return `<div class="interaction">${refs.join(', ')}<p>${effectText(r.detail || r.relation,id,names)}</p>${conditions}</div>`;
     }).join('');
   }
 

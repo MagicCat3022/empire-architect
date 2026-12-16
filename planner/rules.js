@@ -184,7 +184,7 @@
         case 'nand': return group(ctx, value, field, false, !invert);
         case 'country_trigger': return atom(ctx, false, invert, 'country_type', 'existing empire');
         case 'num_buildings': case 'num_assigned_jobs': case 'num_zones':
-          return atom(ctx, countTest(ctx, key, value), invert, key, value);
+          return atom(ctx, countTest(ctx, key, value), invert, key, value.map(([k, o, v]) => [k, o, substitute(ctx, v)]));
       }
       if (lists.has(key)) return group(ctx, value, key, false, invert);
       if (localScope.test(key)) return group(ctx, value, '', false, invert);

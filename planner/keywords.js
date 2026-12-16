@@ -1,10 +1,9 @@
 (() => {
   'use strict';
 
-  // Prefer the longest display name. A resource such as Food can also start a building name.
-  function index(entries, aliases, links, escape) {
+  // Indexes entry names and aliases word by word, for whole-name lookups.
+  function index(entries, aliases, escape) {
     const roots = new Map();
-    const ranks = {resource: 6, job: 5, ethic: 4, variant: 2, authority_variant: 2, concept: 1};
     const tokens = /[\p{L}\p{N}]+(?:[’'‑-][\p{L}\p{N}]+)*/gu;
     // Mod text mixes British and American spellings of one name, such as Labour Hero and Labor Hero.
     const normalize = s => s.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-')
@@ -33,41 +32,8 @@
       const icon = e.icon ? `<img class="resource-icon" alt="" src="${escape(e.icon)}">` : '';
       return `<button type="button" class="term term-${e.kind}" data-action="inspect" data-value="${escape(id)}">${icon}${escape(label || e.name)}</button>`;
     }
-    function rich(text, context) {
-      if (!text) return '';
-      const words = [...text.matchAll(tokens)];
-      let html = '', start = 0;
-      for (let i = 0; i < words.length; i++) {
-        let node = roots, best, end;
-        for (let j = i; j < words.length; j++) {
-          if (j > i && !/^\s+$/.test(text.slice(words[j-1].index + words[j-1][0].length, words[j].index))) break;
-          node = node.get(normalize(words[j][0]));
-          if (!node) break;
-          if (node.ids) { best = node.ids; end = j; }
-        }
-        if (!best) continue;
-        const from = words[i].index, to = words[end].index + words[end][0].length;
-        const label = text.slice(from,to);
-        i = end;
-        let id, score = -1;
-        const own = best.has(context);
-        for (const key of best) {
-          // A same-named entry of the open entry's kind is a twin of it, such as an overlord job.
-          if (own && entries[key].kind === entries[context].kind) continue;
-          const entry = entries[key];
-          if (entry.kind==='concept' && /[:_]trait_/.test(key) && label===label.toLowerCase()) continue;
-          const canonical = key === normalize(entry.name).replaceAll(' ','_');
-          const rank = (links.get(context)?.has(key) ? 10 : 0) + (ranks[entry.kind] ?? 3) + (canonical ? .5 : 0);
-          if (rank > score) { id = key; score = rank; }
-        }
-        if (!id) continue;
-        html += escape(text.slice(start,from)) + link(id,label);
-        start = to;
-      }
-      return html + escape(text.slice(start));
-    }
     // The one entry a whole label names, or undefined when the label names none, several, or
-    // only a variant or an early-game job. A trailing plural s may be dropped.
+    // only a variant, an early-game job or a primitive-player civic. A trailing plural s may be dropped.
     function exact(label, context) {
       const find = text => {
         let node = roots;
@@ -75,7 +41,7 @@
         return node.ids;
       };
       const ids = find(label) || (/s$/i.test(label) ? find(label.replace(/(?:es|s)$/i, '')) || find(label.slice(0, -1)) : null);
-      const usable = [...ids || []].filter(id => id !== context && !/variant$/.test(entries[id].kind) && !/^(?:low_tech|primitive)_/.test(id));
+      const usable = [...ids || []].filter(id => id !== context && !/variant$/.test(entries[id].kind) && !/^(?:low_tech_|primitive_|PrimPlayer_)/.test(id));
       return usable.length === 1 ? usable[0] : undefined;
     }
     // A run of capitalised words links when the whole run names one entry: "+200 Trader jobs".
@@ -96,7 +62,7 @@
       }
       return html + escape(text.slice(start));
     }
-    return {link, rich, exact, names};
+    return {link, exact, names};
   }
 
   function install(preview) {

@@ -853,6 +853,9 @@ class Entries:
                     continue
                 identifier = f"concept:{key.removeprefix('concept_')}"
                 term(identifier, name, desc, self.icons.concept(key, block))
+                # Effect text can name a district by its script name: Farming for the Agriculture District.
+                if identifier.endswith("_district"):
+                    alias(identifier, humanize_identifier(identifier.partition(":")[2]))
             for label in labels:
                 alias(identifier, self.text(label))
             alias(identifier, self.text(f"{key}_plural"))
@@ -883,6 +886,9 @@ class Entries:
                     for name in (v for k, _, v in block if k == "name" and isinstance(v, str)):
                         if label := self.text(f"{name}_name", name):
                             options.setdefault(label.casefold(), set()).add((identifier, label))
+            # Effect text can name a policy by its script name: Border Policy for Initial Border Status.
+            label = humanize_identifier(identifier.removeprefix("policy_"))
+            options.setdefault(label.casefold(), set()).add((identifier, label))
         names = {e["name"].casefold() for e in [*self.entries.values(), *terms.values()]}
         for folded, owners in options.items():
             if len({owner for owner, _ in owners}) == 1 and folded not in names and " " in folded:
