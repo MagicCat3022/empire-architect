@@ -115,7 +115,7 @@
   const referenced = new Set(['pop_job_amenities_mult', 'job_soldier_stability_add', 'job_researcher_naval_cap_add']);
   const economyKey = /^(.*)_(produces|upkeep)_(add|mult)$/;
   const workforceKey = /^pop_(?:\w+_)?workforce_mult$/;
-  const scaleKey = /^value:scripted_modifier_mult\|MODIFIER\|(\w+)\|$/;
+  const scaleKey = /^value:scripted_modifier_(?:job_weight_)?mult\|MODIFIER\|(\w+)\|{1,2}$/;
   const directKey = /^(?:colony\.|planet\.|owner\.)?modifier:(\w+)$/;
 
   function selectEffects(source, ctx) {
@@ -166,7 +166,7 @@
           continue;
         }
         // A job's own modifiers outside the economy are its planet and empire effects.
-        const local = !group && !economyKey.test(key) && !workforceKey.test(key) && !referenced.has(key);
+        const local = !group && !economyMatch(key) && !workforceKey.test(key) && !referenced.has(key);
         if (local && (!source.row || !Number.isFinite(number(raw)))) continue;
         if (applies === null) {
           skip(source, effectName(key), describe(trigger, ctx.build));
@@ -254,20 +254,20 @@
     return id;
   }
 
+  function economyMatch(key) {
+    const match = economyKey.exec(key);
+    if (!match) return null;
+    const category = categoryOf(match[1]);
+    return category ? { category, side: match[2], type: match[3], resource: match[1].slice(category.length + 1) } : null;
+  }
+
   function indexModifiers(ctx) {
     for (const [key, effects] of ctx.modifiers) {
-      const match = economyKey.exec(key);
+      const match = economyMatch(key);
       if (match) {
-        const [, stem, side, type] = match;
-        const category = categoryOf(stem);
-        if (!category) {
-          for (const { source } of effects) skip(source, label(key), 'unknown economic category');
-          continue;
-        }
-        const resource = stem.slice(category.length + 1);
         for (const effect of effects) {
           const value = amount(effect, ctx);
-          if (value) append(ctx.accounts, category, { side, type, resource, value, name: effect.cause, id: effect.source.entry.id, trigger: effect.trigger });
+          if (value) append(ctx.accounts, match.category, { side: match.side, type: match.type, resource: match.resource, value, name: effect.cause, id: effect.source.entry.id, trigger: effect.trigger });
         }
       } else if (!workforceKey.test(key) && !referenced.has(key)) {
         for (const effect of effects) addLocal(key, effect, ctx);

@@ -241,3 +241,37 @@ test('summarize adds identical keys from different picks and keeps unresolved tr
   assert.equal(result.rows.find(row => row.stat === 'planet_stability_add').total, 12);
   assert.deepEqual(result.conditional.map(item => [item.value, item.applies]), [[-3, false], [0.01, null]]);
 });
+
+entry('job', 'ark_harvester', 'Astro-Harvester', eq('category', 'specialist'),
+  block('resources', eq('category', 'planet_miners'), block('produces', eq('minerals', '1.5'))),
+  block('planet_modifier', eq('arkship_harvest_resources_produces_mult', '0.025')));
+entry('job', 'underground_railroad_conductor', 'Underground Railroad Conductor', eq('category', 'criminal'),
+  block('resources', eq('category', 'planet_jobs'), block('produces', eq('trade', '-5')), block('upkeep', eq('consumer_goods', '1'))),
+  block('planet_modifier', eq('pop_category_slave_upkeep_mult', '0.1')));
+
+test('harvest and pop-category modifiers outside economic categories stay job-local stats', () => {
+  const { jobs, net } = calculate({ jobs: { ark_harvester: 100, underground_railroad_conductor: 100 } });
+  const harvester = jobs.find(job => job.id === 'ark_harvester');
+  const conductor = jobs.find(job => job.id === 'underground_railroad_conductor');
+  assert.deepEqual(harvester.local.map(({ key, value }) => [key, value]), [['arkship_harvest_resources_produces_mult', 0.025]]);
+  assert.deepEqual(conductor.local.map(({ key, value }) => [key, value]), [['pop_category_slave_upkeep_mult', 0.1]]);
+  assert.doesNotMatch(harvester.notes.join(' '), /unknown economic category/);
+  assert.doesNotMatch(conductor.notes.join(' '), /unknown economic category/);
+  assert.deepEqual(net, { minerals: 1.5, trade: -5, consumer_goods: -1 });
+});
+
+entry('job', 'fe_sky_cardinal', 'Sky Cardinal', eq('category', 'precursor'),
+  block('triggered_planet_modifier', block('potential', eq('always', 'yes')),
+    eq('planet_amenities_add', '1000'),
+    eq('mult', 'value:scripted_modifier_job_weight_mult|MODIFIER|pop_job_amenities_mult|')));
+entry('job', 'stratovent_researcher', 'Vent Researcher', eq('category', 'specialist'),
+  block('triggered_planet_modifier', eq('planet_amenities_add', '300'),
+    eq('mult', 'value:scripted_modifier_mult|MODIFIER|pop_job_amenities_mult||')));
+
+test('amenity scripted modifier multipliers resolve to their job-local values', () => {
+  const { jobs } = calculate({ jobs: { fe_sky_cardinal: 100, stratovent_researcher: 100 } });
+  const cardinal = jobs.find(job => job.id === 'fe_sky_cardinal');
+  const researcher = jobs.find(job => job.id === 'stratovent_researcher');
+  assert.deepEqual(cardinal.local.map(({ key, value }) => [key, value]), [['planet_amenities_add', 1000]]);
+  assert.deepEqual(researcher.local.map(({ key, value }) => [key, value]), [['planet_amenities_add', 300]]);
+});
