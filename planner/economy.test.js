@@ -113,6 +113,16 @@ test('flat mining bonuses precede additive output percentages and bonus workforc
   assert.match(jobs[0].notes.join(' '), /Mining Guilds/);
 });
 
+test('a disabled civic or origin is excluded from the calculation and the build keeps it', () => {
+  const build = { jobs: { miner: 100 }, civics: ['civic_mining_guilds'], origin: 'origin_nomadic_purger', ethics: [], authority: '', buildings: {}, technologies: [], traditions: [] };
+  const on = calculate(build), off = calculate({ ...build, disabled: ['civic_mining_guilds'] });
+  assert.ok(Math.abs(on.net.minerals - 5) < 1e-9);
+  assert.deepEqual(off.net, calculate({ ...build, civics: [] }).net);
+  assert.deepEqual(off.net, { minerals: 4 });
+  assert.deepEqual(build.civics, ['civic_mining_guilds']);
+  assert.deepEqual(calculate({ ...build, disabled: ['origin_nomadic_purger'] }).net, calculate({ ...build, origin: '' }).net);
+});
+
 test('an unknown planet class skips volcanic mining output and explains the omission', () => {
   const { jobs } = calculate({ jobs: { miner: 100 } });
   assert.deepEqual(jobs[0].net, { minerals: 4 });

@@ -77,7 +77,7 @@
   }
 
 
-  const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false});
+  const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false, disabled:[]});
   const speciesName = b => Rules.speciesTypes.find(s=>s.id===b.species)?.name || 'Automatic';
   const escape = str => String(str ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const pretty = key => key.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
@@ -195,6 +195,7 @@
     b.species ??= '';
     b.climate ??= 'wet';
     b.resort ??= false;
+    b.disabled ??= [];
     for (const id of Object.keys(b.jobs)) {
       const base = baseJob(id);
       if (base === id) continue;
@@ -256,6 +257,7 @@
   }
 
   function toggle(b, id) {
+    if (b.disabled?.includes(id)) b.disabled = b.disabled.filter(x => x !== id);
     if (!entries[id]) {
       for (const field of Object.values(fields)) {
         if (Array.isArray(b[field])) b[field] = b[field].filter(x => x !== id);
@@ -289,8 +291,34 @@
   let page = 'Empire', kind = 'civic', focus = '', filter = '', jobFilter = '', limit = 50, compareIndex = 0;
   const government = () => page === 'Empire' && kind === 'civic';
   let check, shared, economy, valid, creation;
-  let sharedOnly = false, availableFirst = true;
-  const checks = new Map(), possible = new Map(), search = new Map();
+  let sharedOnly = false, availableFirst = true, showAll = false, pendingPreset = '';
+  const checks = new Map(), possible = new Map(), search = new Map(), usable = new Map();
+
+  // Base job ids with pops per job. Jobs that fail the build are skipped when a preset applies.
+  const PRESETS = [
+    {id:'tech', name:'Tech World', jobs:{physicist:100, biologist:100, engineer:100, clerk:100, entertainer:100}},
+    {id:'forge', name:'Forge World', jobs:{foundry:100, miner:200, technician:100}},
+    {id:'industrial', name:'Industrial World', jobs:{artisan:100, miner:200, technician:100}},
+    {id:'unity', name:'Unity World', jobs:{bureaucrat:200, artisan:100, miner:100}},
+    {id:'trade', name:'Trade World', jobs:{clerk:200, artisan:100, miner:100}},
+    {id:'mining', name:'Mining World', jobs:{miner:200, technician:100}},
+    {id:'agri', name:'Agri World', jobs:{farmer:200, technician:100}},
+    {id:'generator', name:'Generator World', jobs:{technician:200, entertainer:100}}
+  ];
+
+  function applyPreset(id) {
+    const preset = PRESETS.find(p => p.id === id);
+    if (!preset) return false;
+    const next = Object.entries(preset.jobs).map(([job,pops]) => [baseJob(job), pops]).filter(([job]) => entries[job] && eligible(job, valid));
+    if (!next.length) { notify(`${preset.name} has no jobs this empire can staff.`); return false; }
+    for (const job of Object.keys(build.jobs)) toggle(build, job);
+    for (const [job,pops] of next) {
+      toggle(build, job);
+      build.jobs[job] = pops;
+    }
+    return true;
+  }
+
 
   function candidate(id) {
     if (!checks.has(id)) {
@@ -432,6 +460,34 @@
     </div>`;
   }
 
+  function presetControl() {
+    const pending = PRESETS.find(p => p.id === pendingPreset);
+    return `<div class="preset-box">
+      <label class="preset-pick">Preset
+        <select id="preset" aria-label="Planet preset"><option value="">Choose a preset</option>${PRESETS.map(p =>
+          `<option value="${p.id}" ${pending?.id===p.id?'selected':''}>${escape(p.name)}</option>`).join('')}</select>
+      </label>
+      ${pending ? `<div class="preset-confirm" role="alert"><span>Replace your jobs with ${escape(pending.name)}?</span>
+        ${button('preset-apply','Replace',pending.id,'primary')}${button('preset-cancel','Keep jobs')}</div>` : ''}
+    </div>`;
+  }
+
+  function empireToggles() {
+    const ids = [build.origin, ...build.civics].filter(id => id && entries[id]);
+    if (!ids.length) return '';
+    return `<div class="build-section empire-toggles">
+      <div class="build-section-head"><h3>Empire</h3></div>
+      ${ids.map(id => {
+        const off = build.disabled.includes(id);
+        return `<div class="slot-card power-card ${off?'is-disabled':''}">
+          ${socket(id, entries[id].kind==='civic' ? 'is-round' : '')}
+          ${button('inspect', name(id), id, 'slot-name')}
+          <button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="${!off}" title="${off?'Enable':'Disable'} ${escape(entries[id].name)} for this planet">${off?'Off':'On'}</button>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
   function sidebar() {
     const isPlanet = page === 'Planet';
     const section = (k, title, count='') => {
@@ -447,7 +503,7 @@
       </div>`;
     };
     const contents = isPlanet
-      ? planetSettings() + section('job','Jobs',Object.values(build.jobs).reduce((a,b)=>a+b,0))
+      ? planetSettings() + presetControl() + empireToggles() + section('job','Jobs',Object.values(build.jobs).reduce((a,b)=>a+b,0))
         + section('building','Buildings') + section('technology','Technologies') + section('tradition','Traditions')
       : section('origin','Origin') + section('authority','Authority') + section('ethic','Ethics') + section('civic','Civics');
     $('build').innerHTML = `
@@ -894,7 +950,10 @@
       const matchingCivics = sources.get(job) || new Set();
       rows = rows.filter(e => matchingCivics.has(e.id) || (civicRelations.get(e.id) || []).some(r => baseJob(r.job) === job));
     }
-    const available = e => !active.has(e.id) && !candidate(e.id).blocking.length;
+    // Errors the build already has are not the candidate's fault.
+    const known = new Set(check.errors);
+    const blockers = result => result.blocking.filter(text => !known.has(text));
+    const available = e => !active.has(e.id) && !blockers(candidate(e.id)).length;
     const pinned = kind === 'civic';
     if (sharedOnly) {
       rows = rows.filter(e => shared.has(e.id));
@@ -914,19 +973,24 @@
       rows.sort((a,b) => Number(available(b)) - Number(available(a)));
     }
     if (pinned) rows.sort((a,b) => Number(active.has(b.id)) - Number(active.has(a.id)));
+    let duplicateNotes = new Map();
+    if (page === 'Planet' && (kind === 'job' || kind === 'building')) {
+      if (!showAll) rows = rows.filter(e => active.has(e.id) || fits(e));
+      ({rows, notes:duplicateNotes} = planetRows(rows, active));
+    }
     const hasDetail = !government() && page !== 'Planet';
     if (hasDetail && !rows.some(e => e.id === focus)) focus = rows[0]?.id;
     $('results').innerHTML = rows.slice(0, limit).map(e => {
       const chosen = active.has(e.id);
       const result = empire.includes(e.kind) && !chosen ? candidate(e.id) : null;
-      const conflict = pinned ? result?.blocking.length : result?.errors.length;
-      const slotsFull = pinned && result && !result.blocking.length && result.slotsFull;
+      const conflict = pinned ? result && blockers(result).length : result?.errors.length;
+      const slotsFull = pinned && result && !blockers(result).length && result.slotsFull;
       const reason = pinned && conflict ? blockReason(e, result) : '';
       const jobNote = kind === 'civic' && jobFilter ? civicJobMatchReason(e.id, baseJob(jobFilter)) : '';
-      const swap = page==='Planet' && e.variants?.length ? Economy.activeVariant(e,valid) : '';
+      const swap = swapOf(e);
       const display = swap || e.id;
       const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
-      const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || (page==='Wiki' && !kind ? labels[e.kind] : '');
+      const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id) || (page==='Wiki' && !kind ? labels[e.kind] : '');
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
       return `<div class="entry ${hasDetail && e.id===focus?'current':''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
         ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
@@ -991,6 +1055,63 @@
     const category = e.script.find(([k]) => k === 'category')?.[2];
     if (['simple_drone','complex_drone'].includes(category) && Rules.test([['is_gestalt','=','yes']], b) === false) return false;
     return e.script.every(([k,,rule]) => k !== 'possible' || Rules.test(rule, b) !== false);
+  }
+
+  // Technology and tradition gates stay visible: the Planet page lets the build pick them.
+  function failingLeaves(node, out) {
+    if (node.ok !== false) return out;
+    if (node.type === 'leaf') out.push(node);
+    else if (node.op === 'if') node.branches.forEach(({then}) => failingLeaves(then, out));
+    else node.items.forEach(item => failingLeaves(item, out));
+    return out;
+  }
+  const softKinds = new Set(['technology','tradition']);
+  // 0 fails the build, 1 has unconfirmed conditions, 2 meets every known condition.
+  function fit(e) {
+    if (!usable.has(e.id)) {
+      const sections = eligible(e.id, valid) ? Rules.requirements(e, valid) : null;
+      let rank = sections ? 2 : 0;
+      for (const {ok, tree} of sections || []) {
+        if (ok === false) {
+          const leaves = failingLeaves(tree, []);
+          if (!leaves.length || leaves.some(n => !softKinds.has(entries[n.value]?.kind))) { rank = 0; break; }
+          rank = Math.min(rank, 1);
+        } else if (ok === null) rank = Math.min(rank, 1);
+      }
+      usable.set(e.id, rank);
+    }
+    return usable.get(e.id);
+  }
+  const fits = e => fit(e) > 0;
+
+  const swapOf = e => page==='Planet' && e.variants?.length ? Economy.activeVariant(e,valid) : '';
+  const sourceLabel = e => {
+    const file = e.source.replace(/^\w+:(?=common)/, '').split(/[\\/]/).at(-1).replace(/\.txt.*$/, '').replace(/^(?:\d+|\w+_\d+)_/, '');
+    return pretty(file);
+  };
+
+  // Entries that resolve to one visible name collapse into the entry that fits the build.
+  // Several fitting entries stay, each labelled with its source file.
+  function planetRows(rows, active) {
+    const groups = new Map();
+    for (const e of rows) {
+      const key = entries[swapOf(e) || e.id].name;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(e);
+    }
+    const keep = new Set(), notes = new Map();
+    for (const group of groups.values()) {
+      const rank = e => active.has(e.id) ? 3 : fit(e);
+      const best = Math.max(...group.map(rank));
+      const fitting = best ? group.filter(e => rank(e) === best) : [];
+      if (fitting.length < 2) { keep.add((fitting[0] || group[0]).id); continue; }
+      const labels = fitting.map(sourceLabel);
+      for (const [i,e] of fitting.entries()) {
+        keep.add(e.id);
+        notes.set(e.id, new Set(labels).size === fitting.length ? labels[i] : pretty(e.id));
+      }
+    }
+    return {rows: rows.filter(e => keep.has(e.id)), notes};
   }
 
   function preview(id) {
@@ -1140,6 +1261,7 @@
 
   function contributions() {
     return valid.civics.map(id => {
+      if (build.disabled.includes(id)) return `<p>${ref(id)}: Disabled.</p>`;
       const without = Economy.calculate({...valid, civics:valid.civics.filter(other => other !== id)});
       const diff = changes(economy.net, without.net);
       return `<p>${ref(id)}: ${diff || 'No modeled net change at this staffing level.'}</p>`;
@@ -1246,6 +1368,7 @@
 
   function render() {
     checks.clear();
+    usable.clear();
     const missing = unavailable(build);
     valid = missing.length ? structuredClone(build) : build;
     for (const id of missing) toggle(valid, id);
@@ -1312,7 +1435,8 @@
           <label><input type="checkbox" id="available-first" ${availableFirst?'checked':''}> Available first</label>
           ${build.civics.length ? `<label><input type="checkbox" id="shared-only" ${sharedOnly?'checked':''}> Shared effects</label>` : ''}
         </div>` : '')
-      : '';
+      : page === 'Planet' && (kind === 'job' || kind === 'building')
+        ? `<div class="civic-options"><label><input type="checkbox" id="show-all" ${showAll?'checked':''}> Show all</label></div>` : '';
     results();
     if (page === 'Planet') projection();
   }
@@ -1449,6 +1573,20 @@
         else toggle(build, id);
         if (dialog.open) dialog.close();
         break;
+      case 'power': {
+        const off = build.disabled.includes(id);
+        build.disabled = off ? build.disabled.filter(x => x !== id) : [...build.disabled, id];
+        break;
+      }
+      case 'preset-apply':
+        pendingPreset = '';
+        if (!applyPreset(id)) break;
+        notify(`Applied ${PRESETS.find(p => p.id === id).name}`);
+        break;
+      case 'preset-cancel':
+        pendingPreset = '';
+        sidebar();
+        return;
       case 'synergies': return explore();
       case 'partners': dialog.close(); return browse('Empire', 'civic', 'shared');
       case 'simulate':
@@ -1522,6 +1660,24 @@
       persist();
       render();
       return;
+    }
+    if (t.id === 'preset') {
+      pendingPreset = '';
+      if (t.value && Object.keys(build.jobs).length) {
+        pendingPreset = t.value;
+        sidebar();
+      } else if (t.value && applyPreset(t.value)) {
+        notify(`Applied ${PRESETS.find(p => p.id === t.value).name}`);
+        persist();
+        render();
+      } else sidebar();
+      return;
+    }
+    if (t.id === 'show-all') {
+      showAll = t.checked;
+      limit = 50;
+      $('results').scrollTop = 0;
+      return results();
     }
     if (t.id === 'job-filter' || t.id === 'available-first' || t.id === 'shared-only') {
       if (t.id === 'job-filter') jobFilter = t.value;

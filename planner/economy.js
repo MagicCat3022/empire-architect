@@ -408,7 +408,14 @@
     }
   }
 
-  function calculate(build) {
+  // Civics and the origin named in build.disabled stay in the build but count as absent.
+  function calculate(selected) {
+    const off = new Set(selected.disabled);
+    const build = !off.size ? selected : {
+      ...selected,
+      civics: selected.civics.filter(id => !off.has(id)),
+      origin: off.has(selected.origin) ? '' : selected.origin,
+    };
     const notes = [
       `One job runs at full output and upkeep with ${DATA.limits.popUnit} workforce. The plan assumes enough slots and treats selected civics, traditions and buildings as active.`,
       'One colony, settled unless a choice requires a nomadic start. It has no zones, carrier flags or branch office. Trigger checks include starting technologies. Only selected technologies grant modifiers.',
