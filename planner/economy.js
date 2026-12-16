@@ -4,6 +4,7 @@
   const field = (script, key) => script.find(([k]) => k === key)?.[2];
   const listHas = (list, value) => list.some(([, , item]) => item === value);
   const label = key => key.replaceAll('_', ' ');
+  const effectName = key => DATA.modifierNames?.[key] ?? label(key);
   const number = raw => Array.isArray(raw) ? NaN : Number(raw);
   const fmt = value => String(Number(value.toFixed(6)));
   const pct = value => `${fmt(value * 100)}%`;
@@ -110,12 +111,8 @@
     'modifier', 'country_modifier', 'planet_modifier', 'triggered_modifier',
     'triggered_country_modifier', 'triggered_planet_modifier',
   ]);
-  const localEffects = {
-    planet_amenities_add: 'amenities', planet_amenities_no_happiness_add: 'amenities (gestalt)',
-    planet_stability_add: 'stability', planet_crime_add: 'crime', planet_defense_armies_add: 'defense armies',
-    country_naval_cap_add: 'naval capacity', country_edict_fund_add: 'edict fund',
-    planet_housing_add: 'housing', planet_pop_assembly_add: 'pop assembly',
-  };
+  // Read by the economy itself, through a modifier:<key> multiplier.
+  const referenced = new Set(['pop_job_amenities_mult', 'job_soldier_stability_add', 'job_researcher_naval_cap_add']);
   const economyKey = /^(.*)_(produces|upkeep)_(add|mult)$/;
   const workforceKey = /^pop_(?:\w+_)?workforce_mult$/;
   const scaleKey = /^value:scripted_modifier_mult\|MODIFIER\|(\w+)\|$/;
@@ -163,20 +160,20 @@
       const effects = field(block, 'modifier') ?? block;
       let cause;
       for (const [key, , raw] of effects) {
-        if (localEffects[key] && !source.row) continue;
         const group = DATA.modifierGroups[key];
         if (!group && /^(?:organic|robotic|cyborg|psionic)_.*workforce_mult$/.test(key)) {
           if (applies) skip(source, label(key), 'requires a species profile');
           continue;
         }
-        if (!group && !economyKey.test(key) && !workforceKey.test(key) && !localEffects[key] &&
-            key !== 'pop_job_amenities_mult' && key !== 'job_soldier_stability_add' && key !== 'job_researcher_naval_cap_add') continue;
+        // A job's own modifiers outside the economy are its planet and empire effects.
+        const local = !group && !economyKey.test(key) && !workforceKey.test(key) && !referenced.has(key);
+        if (local && (!source.row || !Number.isFinite(number(raw)))) continue;
         if (applies === null) {
-          skip(source, localEffects[key] || label(key), describe(trigger, ctx.build));
+          skip(source, effectName(key), describe(trigger, ctx.build));
           continue;
         }
         if (!Number.isFinite(number(raw)) || !(Number.isFinite(number(mult)) || scaleKey.test(mult) || directKey.test(mult))) {
-          skip(source, localEffects[key] || label(key), `unresolved ${Number.isFinite(number(raw)) ? mult : raw}`);
+          skip(source, effectName(key), `unresolved ${Number.isFinite(number(raw)) ? mult : raw}`);
           continue;
         }
         cause ??= trigger ? `${source.name} (${describe(trigger, ctx.build)})` : source.name;
@@ -272,12 +269,12 @@
           const value = amount(effect, ctx);
           if (value) append(ctx.accounts, category, { side, type, resource, value, name: effect.cause, id: effect.source.entry.id, trigger: effect.trigger });
         }
-      } else if (localEffects[key]) {
+      } else if (!workforceKey.test(key) && !referenced.has(key)) {
         for (const effect of effects) {
           const value = amount(effect, ctx);
           if (value && effect.source.row) {
-            effect.source.row.local.push({ effect: localEffects[key], trigger: effect.trigger, value });
-            effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${fmt(value)} ${localEffects[key]}.`);
+            effect.source.row.local.push({ key, trigger: effect.trigger, value });
+            effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${fmt(value)} ${effectName(key)}.`);
           }
         }
       }

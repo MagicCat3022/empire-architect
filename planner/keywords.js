@@ -47,9 +47,9 @@
         const from = words[i].index, to = words[end].index + words[end][0].length;
         const label = text.slice(from,to);
         i = end;
-        if (best.has(context)) continue;
         let id, score = -1;
         for (const key of best) {
+          if (key === context) continue;
           const entry = entries[key];
           if (entry.kind==='concept' && /[:_]trait_/.test(key) && label===label.toLowerCase()) continue;
           const canonical = key === normalize(entry.name).replaceAll(' ','_');

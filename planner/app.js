@@ -997,7 +997,7 @@
       `<section class="output-side"><h4>${side === 'produces' ? 'Produces' : 'Upkeep'}</h4>
         ${groups.size ? [...groups.values()].map(rows=>resourceLedger(rows,job)).join('') : '<small>None</small>'}
       </section>`).join('');
-    const local = job.local.map(({effect,trigger,value}) => {
+    const local = job.local.map(({key,trigger,value}) => {
       // Multiple variant triggers can grant effects even though only one sets the job title.
       const variant = trigger && entries[job.id].variants.find(id => {
         const rule = entries[id].script.find(([key])=>key==='trigger')?.[2];
@@ -1005,8 +1005,8 @@
           trigger.some(([key,op,v])=>key===rule[0][0] && op==='=' && v==='yes');
       });
       return `<div class="local-effect">
-        <div>${rich(pretty(effect))} <small>on ${ref(variant || job.id)}</small></div>
-        ${amount(value,lowerIsBetter.test(effect))}
+        <div>${rich(modifierLabel(key))} <small>on ${ref(variant || job.id)}</small></div>
+        ${statAmount(key, value)}
         ${effectConditions(trigger,job.id)}
       </div>`;
     }).join('');
@@ -1734,7 +1734,9 @@
     if (e.kind==='job' || e.kind==='variant') {
       const row = sampleJob(id);
       const amounts = Object.entries(row.net).map(([key,value])=>`<span>${amount(value)} ${resource(key)}</span>`);
-      for (const {effect, value} of row.local) amounts.push(`<span>${amount(value, lowerIsBetter.test(effect))} ${rich(pretty(effect))}</span>`);
+      const local = new Map();
+      for (const {key, value} of row.local) local.set(key, (local.get(key) || 0) + value);
+      for (const [key, value] of local) amounts.push(`<span>${statAmount(key, value)} ${rich(modifierLabel(key))}</span>`);
       if (amounts.length) facts = `<div class="tip-stats">Monthly output
         <div class="tip-facts">${amounts.join('')}</div></div>`;
       if (e.base) facts += `<p>Base job: ${ref(e.base)}</p>`;
@@ -1816,13 +1818,13 @@
   function planetChanges(rows, baseRows) {
     const sum = list => {
       const total = {};
-      for (const row of list) for (const {effect, value} of row.local) total[effect] = (total[effect] || 0) + value;
+      for (const row of list) for (const {key, value} of row.local) total[key] = (total[key] || 0) + value;
       return total;
     };
     const after = sum(rows), before = sum(baseRows);
-    return [...new Set([...Object.keys(after), ...Object.keys(before)])].flatMap(effect => {
-      const delta = (after[effect] || 0) - (before[effect] || 0);
-      return Math.abs(delta) > 1e-8 ? [`${rich(pretty(effect))} ${amount(delta, lowerIsBetter.test(effect))}`] : [];
+    return [...new Set([...Object.keys(after), ...Object.keys(before)])].flatMap(key => {
+      const delta = (after[key] || 0) - (before[key] || 0);
+      return Math.abs(delta) > 1e-8 ? [`${rich(modifierLabel(key))} ${statAmount(key, delta)}`] : [];
     }).join(', ');
   }
 
