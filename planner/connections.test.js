@@ -1,0 +1,42 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+
+const eq = (key, value) => [key, '=', value];
+const entries = {};
+const job = (id, category, resource) => entries[id] = {
+  kind: 'job', id, name: id, variants: [],
+  script: [eq('category', 'specialist'), eq('resources', [eq('category', category), eq('produces', [eq(resource, '1')])])],
+};
+const civic = (id, stat) => entries[id] = { kind: 'civic', id, name: id, variants: [], script: [eq('modifier', [eq(stat, '0.1')])] };
+
+// Sixty farm jobs make planet_jobs a stat that reaches every job, like the game's all-jobs modifiers.
+for (let i = 0; i < 60; i++) job(`farmer_${i}`, 'planet_farmers', 'food');
+job('researcher', 'planet_researchers', 'unity');
+civic('civic_lab', 'planet_researchers_produces_mult');
+civic('civic_grant', 'planet_researchers_upkeep_mult');
+civic('civic_all_jobs', 'planet_jobs_produces_mult');
+civic('civic_unity', 'country_unity_produces_mult');
+civic('civic_unity_jobs', 'planet_jobs_unity_produces_mult');
+
+const categories = {
+  planet_jobs: [],
+  planet_farmers: [eq('parent', 'planet_jobs')],
+  planet_researchers: [eq('parent', 'planet_jobs')],
+};
+globalThis.DATA = { entries, relations: [], categories, modifierGroups: {}, limits: { popUnit: 100 } };
+require('./rules.js');
+require('./economy.js');
+require('./connections.js');
+const { matches } = Connections(DATA);
+
+test('a civic that boosts every job is no synergy partner', () => {
+  const found = matches(['civic_lab']);
+  assert.deepEqual([...found.get('civic_grant')], ['researcher']);
+  assert.equal(found.has('civic_all_jobs'), false);
+});
+
+test('empire-wide resource modifiers match on the resource', () => {
+  assert.deepEqual([...matches(['civic_unity']).get('civic_unity_jobs')], ['resource:unity']);
+});
