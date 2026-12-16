@@ -718,7 +718,7 @@
   function statValue(stat, value) {
     const n = Number(value);
     if (!Number.isFinite(n)) return value;
-    const shown = stat.endsWith('_mult') || /_(?:attraction|political_power)$/.test(stat) && Math.abs(n) < 5 ? `${+(n * 100).toFixed(2)}%` : `${+n.toFixed(2)}`;
+    const shown = percentStat(stat) ? `${+(n * 100).toFixed(2)}%` : `${+n.toFixed(2)}`;
     return n > 0 ? `+${shown}` : shown.replace('-', '−');
   }
 
@@ -1497,11 +1497,16 @@
       .replace(/^empire_size_/, 'empire_size_from_').replace(/_produces$/, '_output'));
   }
 
+  // The game shows these stats as percentages although their keys do not end in _mult:
+  // experience gain, happiness, attraction, research speed, chances, combat ratings.
+  const PERCENT_STAT = /_mult$|_exp_gain$|happiness$|_attraction$|research_speed$|weapon_damage$|survey_speed$|army_(?:health|morale)$|habitability|_chance(?:_add)?$|_perc$|environment_tolerance$|trade_(?:attractiveness|fee)$|purge_speed$|insult_efficiency$|progress_speed$|action_speed$|integration_speed_add$|faction_approval$|_(?:hardening|penetration)_add$|trust_growth$|delve_(?:cost|cooldown)$|relocate_cost$/;
+  const percentStat = stat => PERCENT_STAT.test(stat);
+
   function statAmount(stat, value, key) {
     if (!Number.isFinite(+value)) return escape(value);
     const inverse = key === 'upkeep' || key === 'cost' ||
       (!/_(?:workforce|produces)_(?:add|mult)$/.test(stat) && lowerIsBetter.test(stat.replaceAll('_',' ')));
-    return stat.endsWith('_mult') ? percent(+value,inverse) : amount(+value,inverse);
+    return percentStat(stat) ? percent(+value,inverse) : amount(+value,inverse);
   }
 
   function effects(e) {
@@ -1660,7 +1665,7 @@
     // Harmony Between Classes' Empire Size reduction "from Nobles".
     const wide = [...modifiers.get(id) || []].map(({stat, value}) => `${rich(modifierLabel(stat))} ${statAmount(stat, value)}`);
     return `<div class="overlap-card">
-      ${wide.length ? `<p><small>Empire-wide, whatever the jobs: ${wide.join(', ')}</small></p>` : ''}
+      ${wide.length ? `<p><small>The civic also gives, empire-wide: ${wide.join(', ')}</small></p>` : ''}
       <h3>Monthly change per ${limits.popUnit} pops</h3>
       <div class="source-breakdown">${items.join('')}</div>
       ${drawer('More affected jobs', jobList.slice(6).map(ref).join(', '))}
