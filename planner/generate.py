@@ -37,6 +37,7 @@ FOLDERS = {
     "policy": "policies",
     "decision": "decisions",
     "edict": "edicts",
+    "government": "governments",
 }
 DEFINES = {
     "ETHOS_MAX_POINTS": "ethics",
@@ -59,6 +60,78 @@ SCRIPTED_TEXT = re.compile(r"\[(?:\w+\.)*(Get\w+)\]")
 BARE_ICON = re.compile(
     r"£(\w+)£(?=(?:§.|\s)*(?:\$(?:produced_|upkeep_|@)|Collection Efficiency|due to\b|[0-9+,:;.)]|$))"
 )
+ASCENSION_FLAGS = {
+    "cyber_individualist": {
+        "path": "Cybernetic", "choice": "Individualist",
+        "source": "Cybernetic Traditions (tr_cybernetics_finish) → event cyber.1505 "
+                  "(events/machine_age_situation_events_1.txt:5663)",
+    },
+    "cyber_collectivist": {
+        "path": "Cybernetic", "choice": "Collectivist",
+        "source": "Cybernetic Traditions (tr_cybernetics_finish) → event cyber.1505 "
+                  "(events/machine_age_situation_events_1.txt:5687)",
+    },
+    "cyber_hive_volitional": {
+        "path": "Cybernetic", "choice": "Volitional",
+        "source": "Cybernetic Traditions (tr_cybernetics_finish) → hive cyberization → event cyber.2004 "
+                  "(events/machine_age_situation_events_1.txt:7101)",
+    },
+    "cyber_hive_integrated": {
+        "path": "Cybernetic", "choice": "Integrated",
+        "source": "Cybernetic Traditions (tr_cybernetics_finish) → hive cyberization → event cyber.2004 "
+                  "(events/machine_age_situation_events_1.txt:7121)",
+    },
+    "cyber_creed_advanced_government": {
+        "path": "Cybernetic", "choice": "Cybernetic Creed",
+        "source": "Cybernetic Creed origin situation (situation_cybernetic_creed_cyberization, "
+                  "common/situations/08_machine_age_situations.txt:32)",
+    },
+    "driven_memory_aggregator": {
+        "path": "Cybernetic", "choice": "Memory Aggregator",
+        "source": "Cybernetic Traditions (tr_cybernetics_assimilator_finish) → event cyber.2015 "
+                  "(events/machine_age_situation_events_1.txt:7203)",
+    },
+    "driven_neural_chorus": {
+        "path": "Cybernetic", "choice": "Neural Chorus",
+        "source": "Cybernetic Traditions (tr_cybernetics_assimilator_finish) → event cyber.2015 "
+                  "(events/machine_age_situation_events_1.txt:7214)",
+    },
+    "synth_physical": {
+        "path": "Synthetic", "choice": "Physical",
+        "source": "Synthetic Traditions (tr_synthetics_finish) → event synth.1505 "
+                  "(events/machine_age_situation_events_2.txt:2502)",
+    },
+    "synth_virtual": {
+        "path": "Synthetic", "choice": "Virtual",
+        "source": "Synthetic Traditions (tr_synthetics_finish) → event synth.1505 "
+                  "(events/machine_age_situation_events_2.txt:2520)",
+    },
+    "bio_purity": {
+        "path": "Genetic", "choice": "Purity",
+        "source": "Purity Traditions (tr_purity_finish) → event bio.170 "
+                  "(events/biogenesis_events.txt:3156)",
+    },
+    "bio_cloning": {
+        "path": "Genetic", "choice": "Cloning",
+        "source": "Cloning Traditions (tr_cloning_finish) → event bio.175 "
+                  "(events/biogenesis_events.txt:3351)",
+    },
+    "bio_mutation": {
+        "path": "Genetic", "choice": "Mutation",
+        "source": "Mutation Traditions (tr_mutation_finish) → event bio.180 "
+                  "(events/biogenesis_events.txt:3394)",
+    },
+    "transcendent_government": {
+        "path": "Psionic", "choice": "Transcendent",
+        "source": "Psionic Traditions → Shroud song chain (shroud.20 → shroud.7099) → event shroud.7120 "
+                  "(events/shroud_events.txt:16110)",
+    },
+    "corporeal_government": {
+        "path": "Psionic", "choice": "Corporeal",
+        "source": "Psionic Traditions → Shroud song chain (shroud.20 → shroud.7099) → event shroud.7121 "
+                  "(events/shroud_events.txt:16150)",
+    },
+}
 
 
 def triples(block: Block, stat_keys: set[str] | None = None) -> list:
@@ -81,6 +154,17 @@ def source(entry: Entry) -> SourceRef:
 
 def variables(doc: Block) -> dict[str, str]:
     return {e.key: e.value.value for e in doc.assignments() if e.key.startswith("@") and isinstance(e.value, Scalar)}
+
+
+def trigger_flags(rows: list, triggers: dict[str, list], seen: tuple[str, ...] = ()):
+    # Follow scripted triggers so a government gated through is_purity_authority still records bio_purity.
+    for key, _, value in rows:
+        if key == "has_country_flag" and isinstance(value, str):
+            yield value
+        if isinstance(value, list):
+            yield from trigger_flags(value, triggers, seen)
+        if key in triggers and key not in seen:
+            yield from trigger_flags(triggers[key], triggers, (*seen, key))
 
 
 class Scripts:
@@ -424,10 +508,11 @@ def label_reference(raw: str) -> str:
 
 
 class Entries:
-    def __init__(self, catalog: LocalizationCatalog, icons: Icons, scripts: Scripts):
+    def __init__(self, catalog: LocalizationCatalog, icons: Icons, scripts: Scripts, triggers: dict[str, list]):
         self.catalog = catalog
         self.icons = icons
         self.scripts = scripts
+        self.triggers = triggers
         self.missing = []
         self.entries = {}
         self.loc_ids = {}
@@ -520,6 +605,27 @@ class Entries:
         if custom and kind in ("job", "variant"):
             stem = custom.removeprefix("job_").removesuffix("_desc")
             custom = f"job_{stem}_desc"
+        if kind == "government":
+            possible = block.first_block("possible")
+            weight = block.first_block("weight")
+            possible_rows = triples(possible) if possible else []
+            weight_rows = triples(weight) if weight else []
+            flags = dict.fromkeys(flag for flag in trigger_flags(possible_rows, self.triggers)
+                                  if flag in ASCENSION_FLAGS)
+            extra["possible"] = possible_rows
+            extra["weight"] = weight_rows
+            extra["titles"] = {
+                "ruler": self.text(block.first_scalar("ruler_title", "") or ""),
+                "rulerFemale": self.text(block.first_scalar("ruler_title_female", "") or ""),
+                "heir": self.text(block.first_scalar("heir_title", "") or ""),
+                "heirFemale": self.text(block.first_scalar("heir_title_female", "") or ""),
+            }
+            if flags:
+                flag = next(iter(flags))
+                meta = ASCENSION_FLAGS[flag]
+                extra["ascension"] = {
+                    "path": meta["path"], "choice": meta["choice"], "flag": flag, "source": meta["source"],
+                }
         effects = [self.text(e.value.value) for e in block.entries
                    if e.key in ("description", "negative_description", "custom_tooltip_with_modifiers", "custom_tooltip")
                    and isinstance(e.value, Scalar)]
@@ -547,7 +653,7 @@ class Entries:
                 if isinstance(option.value, Block) and (option_key := option.value.first_scalar("name")):
                     title = self.text(option_key) or humanize_identifier(option_key)
                     effects.append(": ".join(filter(None, [title, self.text(f"{option_key}_desc")])))
-        icon = self.icons.get(kind, key, display, inherited)
+        icon = "" if kind == "government" else self.icons.get(kind, key, display, inherited)
         if kind == "job" and not icon:
             # Some specializations share the base job's art or name it in their tooltip.
             if match := re.match(r"£job_(\w+)£", self.catalog.get(f"{loc}_effect_desc", "")):
@@ -726,6 +832,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     limits = scripts.limits()
     groups = {kind: scripts.definitions(folder, kind) for kind, folder in FOLDERS.items()}
     triggers = scripts.definitions("scripted_triggers", "trigger")
+    trigger_rows = {k: triples(d.block) for k, d in triggers.items()}
     extraction = ExtractionResult(
         jobs=groups["job"], civics={k: v for k, v in groups["civic"].items() if v.kind == "civic"},
         scripted_triggers=triggers, variants={v.uid: v for v in variants(groups["job"])},
@@ -734,7 +841,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     catalog.add_tree(wiki.game_root, wiki.language, "vanilla", "vanilla")
     catalog.add_mod_tree(ROOT, wiki.language)
     icons = Icons(wiki.game_root, scripts.warnings)
-    entries = Entries(catalog, icons, scripts)
+    entries = Entries(catalog, icons, scripts, trigger_rows)
     for group in groups.values():
         for item in group.values():
             entries.add(item)
@@ -770,7 +877,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         warnings.append("Missing names: " + ", ".join(sorted(entries.missing)))
     return {
         "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
-        "triggers": {k: triples(d.block) for k, d in triggers.items()}, "relations": links,
+        "triggers": trigger_rows, "relations": links,
         "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "warnings": sorted(set(warnings)),

@@ -209,7 +209,10 @@
       case 'has_climate': return atom(ctx, ctx.build.climate ? ctx.build.climate === value : null, invert, key, value);
       case 'has_modifier': return atom(ctx, value === 'resort_colony' ? Boolean(ctx.build.resort) : null, invert, key, value);
       case 'has_carrier_flag': return atom(ctx, false, invert, key, value);
-      case 'has_country_flag': return atom(ctx, profile(ctx).flags.has(value) || null, invert, key, value);
+      case 'has_country_flag': {
+        const known = ctx.flags && Object.hasOwn(ctx.flags, value);
+        return atom(ctx, known ? ctx.flags[value] : profile(ctx).flags.has(value) || null, invert, key, value);
+      }
       case 'has_trait': return atom(ctx, field === 'founder' ? matches(ctx, 'traits', value) : null, invert, 'traits', value);
       case 'exists': {
         const target = value.toLowerCase();
@@ -608,6 +611,6 @@
       typesOf = DATA.speciesClasses;
       return types;
     },
-    check, conditions, requirements, test: (script, build) => group({ build }, script).ok,
+    check, conditions, requirements, test: (script, build, flags) => group({ build, flags }, script).ok,
   };
 })();
