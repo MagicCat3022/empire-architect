@@ -46,7 +46,7 @@ globalThis.DATA = {
     civic_corporate_only: entry('civic', 'Corporate Only', needs('possible', eq('authority', [value('auth_corporate')]))),
     civic_hidden: entry('civic', 'Hidden', eq('pickable_at_start', 'no')),
     civic_any_materialist: entry('civic', 'Any Materialist', needs('possible',
-      eq('ethics', [eq('OR', [value('ethic_materialist'), value('ethic_fanatic_materialist')])]))),
+      eq('ethics', [eq('OR', [value('ethic_fanatic_materialist'), value('ethic_materialist')])]))),
   },
   triggers: {},
 };

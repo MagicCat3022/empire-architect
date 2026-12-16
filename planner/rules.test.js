@@ -267,6 +267,12 @@ test('resort colony modifier follows the planet and other modifiers stay unknown
   assert.equal(Rules.conditions([eq('has_modifier', 'other')], build).ok, null);
 });
 
+test('a Fallen Empire flag is absent without an Elder Race origin', () => {
+  const flag = [eq('has_country_flag', 'fallen_empire_1')];
+  assert.equal(Rules.test(flag, build), false);
+  assert.equal(Rules.test(flag, { ...build, origin: 'origin_fallen_empire' }), null);
+});
+
 test('an OR with an unknown member is unknown unless another member holds', () => {
   const unknownMember = eq('has_modifier', 'other');
   const either = member => Rules.conditions([eq('OR', [unknownMember, member])], build);
