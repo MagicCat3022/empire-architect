@@ -963,7 +963,7 @@ START_BUILDING = re.compile(r"add_building(?:_if_not_present|_to_starting_\w+_zo
 def start_buildings(scripts: Scripts) -> list[dict]:
     """Buildings the game-start scripts place, each with the if limits that guard it.
 
-    An else or else_if branch also depends on the earlier branches failing, so its buildings are left out.
+    An else or else_if branch carries the negated limits of the earlier branches in its chain.
     A limit inside a scope iterator describes that scope, not the empire, so only if limits count.
     """
     folder = "common/inline_scripts/game_start"
@@ -971,18 +971,24 @@ def start_buildings(scripts: Scripts) -> list[dict]:
     found = {}
 
     def visit(block: Block, limits: list, path: str):
+        earlier = []  # Negated limits of the if and else_if branches before this one in the chain.
         for e in block.entries:
+            if e.key not in ("else", "else_if"):
+                earlier = []
             if not isinstance(e.value, Block):
                 if e.key and START_BUILDING.fullmatch(e.key):
                     found.setdefault((e.value.value, json.dumps(limits)), {"building": e.value.value, "trigger": limits, "source": path})
-            elif e.key == "if":
+            elif e.key in ("if", "else_if", "else"):
                 limit = e.value.first_block("limit")
-                visit(e.value, limits + (triples(limit) if limit else []), path)
+                own = triples(limit) if limit and e.key != "else" else []
+                visit(e.value, limits + earlier + own, path)
+                # NOT over several conditions reads as NOR in the game, so a limit negates as one AND.
+                earlier = earlier + [["NOT", "=", [["AND", "=", own]]]] if own else earlier
             elif e.key and START_BUILDING.fullmatch(e.key):
                 building = e.value.first_scalar("BUILDING") or e.value.first_scalar("building")
                 if building:
                     found.setdefault((building, json.dumps(limits)), {"building": building, "trigger": limits, "source": path})
-            elif e.key not in ("else", "else_if", "limit"):
+            elif e.key != "limit":
                 visit(e.value, limits, path)
 
     for name in names:
