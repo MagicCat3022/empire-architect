@@ -92,8 +92,10 @@
   // First build that holds `id` and passes Rules.check, reached by only adding
   // choices, or null. Selected ethics stay, except a normal ethic may be raised
   // to fanatic for the point difference. Free ethic points, civic slots,
-  // authority and origin are the only room. Rules.check is the final judge.
-  function complete(build, id) {
+  // authority and origin are the only room. Rules.check is the final judge;
+  // errors listed in `known` do not count.
+  function complete(build, id, known = new Set()) {
+    const passes = b => Rules.check(b).errors.every(error => known.has(error));
     const field = FIELDS[DATA.entries[id]?.kind];
     if (!field) return null;
     const held = field === 'authority' || field === 'origin' ? build[field] === id : build[field].includes(id);
@@ -107,7 +109,7 @@
       if (seen.has(key)) continue;
       seen.add(key);
       const result = Rules.check(state);
-      if (!result.errors.length) return trim(build, state, id);
+      if (result.errors.every(error => known.has(error))) return trim(build, state, id, passes);
       if (result.civicPoints > result.civicLimit) continue;
       const next = moves(state);
       if (next) stack.push(...next);
@@ -117,8 +119,7 @@
 
   // Drops each choice the search added beyond `id`, and lowers each fanatic ethic it raised,
   // while the build still passes Rules.check.
-  function trim(build, state, id) {
-    const valid = b => !Rules.check(b).errors.length;
+  function trim(build, state, id, valid) {
     for (const field of ['civics', 'ethics']) {
       for (const pick of state[field]) {
         if (pick === id || build[field].includes(pick)) continue;

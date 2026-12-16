@@ -1738,30 +1738,34 @@
   }
   function adopt(b, id) {
     if (selected(b, entries[id].kind).includes(id)) return b;
+    // Problems the saved build already has are the player's to fix, not part of what the entry needs.
+    const known = new Set(Rules.check(b).errors);
     const cleared = {...b, ethics:[], authority:'', origin:'', civics:[]};
-    return Possible.complete(b, id) || Possible.complete(cleared, id) || Possible.complete({...cleared, species:''}, id);
+    return Possible.complete(b, id, known) || Possible.complete(cleared, id) || Possible.complete({...cleared, species:''}, id);
   }
   function scoutWith(b, id) {
     const e = entries[id];
     if (empire.includes(e?.kind)) return adopt(b, id) || b;
     if (e?.kind !== 'building') return b;
-    // Prefer a build that surely meets the building's requirements over one the rules cannot settle.
+    // Prefer a build that surely meets the building's requirements over one the rules cannot
+    // settle, then the build that adds the fewest choices.
     const blocked = (x, strict) => Rules.requirements(e, x).some(s => !s.granted && (s.ok === false || strict && s.ok === null));
     if (!blocked(b, false)) return b;
-    const unlocks = [...links.get(id) || []].filter(x => empire.includes(entries[x]?.kind));
-    const fallback = [];
-    for (const unlock of unlocks) {
+    let best = b, rank = Infinity;
+    for (const unlock of links.get(id) || []) {
+      if (!empire.includes(entries[unlock]?.kind)) continue;
       const next = adopt(b, unlock);
       if (!next || blocked(next, false)) continue;
-      if (!blocked(next, true)) return next;
-      fallback.push(next);
+      const score = (blocked(next, true) ? 1000 : 0) + addedChoices(next).length;
+      if (score < rank) { best = next; rank = score; }
     }
-    return fallback[0] || b;
+    return best;
   }
+  const addedChoices = b => empire.flatMap(kind => selected(b, kind).filter(id => !selected(valid, kind).includes(id)));
   // Names the choices a context build adds to the saved build.
   function contextNote(b) {
     if (b === valid) return '';
-    const added = empire.flatMap(kind => selected(b, kind).filter(id => !selected(valid, kind).includes(id)));
+    const added = addedChoices(b);
     return added.length ? `<small class="context-note">Shown for an empire with ${added.map(ref).join(', ')}</small>` : '';
   }
   const contextOf = anchor => anchor?.closest('[data-context]')?.dataset.context.split(' ').filter(id => entries[id]) || [];
