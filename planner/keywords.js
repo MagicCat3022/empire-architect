@@ -48,8 +48,10 @@
         const label = text.slice(from,to);
         i = end;
         let id, score = -1;
+        const own = best.has(context);
         for (const key of best) {
-          if (key === context) continue;
+          // A same-named entry of the open entry's kind is a twin of it, such as an overlord job.
+          if (own && entries[key].kind === entries[context].kind) continue;
           const entry = entries[key];
           if (entry.kind==='concept' && /[:_]trait_/.test(key) && label===label.toLowerCase()) continue;
           const canonical = key === normalize(entry.name).replaceAll(' ','_');
