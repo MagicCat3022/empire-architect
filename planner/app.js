@@ -1524,29 +1524,51 @@
         return [`<div class="stat-row"><span>${label}</span>${statAmount(stat,v,key)}</div>`];
       });
     });
+    const {jobs, other} = conditionalEffects(e);
+    rows.push(...jobs);
     const stats = rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
-    return {stats: stats + conditionalEffects(e), attunement:drawer('Attunement',attunement.join(''))};
+    return {stats: stats + other, attunement:drawer('Attunement',attunement.join(''))};
   }
 
-  // Triggered modifier blocks: a building's jobs often sit here, behind a condition such as
-  // "the owner is not a gestalt". Jobs and variants show these in their output breakdown.
+  // Triggered modifier blocks. A building's jobs often sit here, one block per kind of owner:
+  // the blocks the build can meet sum to one "+X Job jobs" row, named as the build's variant.
+  // The other stats, and jobs that scale with a councilor, fold into a drawer with their conditions.
+  // Jobs and variants show these in their output breakdown instead.
   const TRIGGER_META = new Set(['potential', 'trigger', 'mult', 'fix_key', 'should_mult_desc', 'show_if_trigger_false',
     'show_trigger_if_false', 'trigger_false_key_override', 'trigger_true_key_override', 'custom_tooltip', 'description']);
   function conditionalEffects(e) {
-    if (e.kind === 'job' || e.kind === 'variant') return '';
-    const groups = e.script.flatMap(([key,,block]) => {
-      if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) return [];
+    if (e.kind === 'job' || e.kind === 'variant') return {jobs: [], other: ''};
+    const jobs = new Map(), other = [];
+    for (const [key,,block] of e.script) {
+      if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) continue;
       const get = name => block.find(([k]) => k === name)?.[2];
-      const rows = (get('modifier') || block).filter(([stat,,v]) => !TRIGGER_META.has(stat) && !Array.isArray(v) && Number.isFinite(+v))
-        .map(([stat,,v]) => `<div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}</span>${statAmount(stat,v)}</div>`);
-      if (!rows.length) return [];
-      const scale = /^value:(\w+)/.exec(get('mult') || '')?.[1];
-      return [`<div class="conditional-effect"><div class="stat-grid">${rows.join('')}</div>
-        ${scale ? `<small>Scales with ${escape(pretty(scale))}</small>` : ''}
-        ${effectConditions(get('potential') ?? get('trigger'), e.id)}</div>`];
+      const trigger = get('potential') ?? get('trigger');
+      const ok = trigger ? Rules.test(trigger, valid) : true;
+      const mult = get('mult');
+      // value:<name>|MULT|n| passes n into a script value; the game's per-level values multiply by it.
+      const scaled = /^value:(\w+)\|MULT\|([\d.]+)\|/.exec(mult || '');
+      const factor = mult === undefined ? 1 : Number.isFinite(+mult) ? +mult : scaled ? +scaled[2] : 1;
+      const per = scaled ? ` per ${pretty(scaled[1].replace(/_skill$/, ''))} level` : mult !== undefined && !Number.isFinite(+mult) ? ` × ${pretty(String(mult).replace(/^value:/, '').split('|')[0])}` : '';
+      for (const [stat,,v] of get('modifier') || block) {
+        if (TRIGGER_META.has(stat) || Array.isArray(v) || !Number.isFinite(+v)) continue;
+        const job = stat.match(/^job_(\w+)_add$/)?.[1];
+        if (job && entries[job]?.kind === 'job' && !per) {
+          if (ok === false) continue;
+          const row = jobs.get(job) || {count: 0, certain: true};
+          row.count += +v * factor;
+          row.certain &&= ok === true;
+          jobs.set(job, row);
+          continue;
+        }
+        other.push(`<div class="conditional-effect"><div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>
+          ${effectConditions(trigger, e.id)}</div>`);
+      }
+    }
+    const rows = [...jobs].map(([job, {count, certain}]) => {
+      const shown = Economy.activeVariant(entries[job], valid) || job;
+      return `<div class="stat-row"><span>${ref(shown)} jobs${certain ? '' : ' <small>(depends on your empire)</small>'}</span>${amount(count)}</div>`;
     });
-    if (!groups.length) return '';
-    return groups.length > 4 ? drawer(`Conditional effects (${groups.length})`, groups.join('')) : groups.join('');
+    return {jobs: rows, other: other.length ? drawer(`Conditional effects (${other.length})`, other.join('')) : ''};
   }
 
   function evidence(id) {
@@ -1651,7 +1673,7 @@
     return `<div class="overlap-card">
       <h3>Shared effects</h3>
       ${other.length ? `<p>${other.map(ref).join(', ')}</p>` : ''}
-      ${rows.length ? `<small>Monthly change per ${limits.popUnit} pops</small>${rows.join('')}` : ''}
+      ${rows.length ? `<small>Monthly change</small>${rows.join('')}` : ''}
       ${drawer('Other shared jobs', jobs.slice(5).map(ref).join(', '))}
     </div>`;
   }
@@ -1676,7 +1698,7 @@
       if (!diff && !swap) return '';
       return `<div class="source-row" style="--res-color:var(--gold)">
         <div class="source-row-head">${swap || ref(j.id)}</div>
-        ${diff ? `<div style="font-size:.82rem">${diff}</div>` : '<small>Job swap (base output unchanged at 100 pops)</small>'}
+        ${diff ? `<div style="font-size:.82rem">${diff}</div>` : '<small>Job swap, same output</small>'}
       </div>`;
     }).filter(Boolean);
 
@@ -1686,7 +1708,7 @@
     const wide = [...modifiers.get(id) || []].map(({stat, value}) => `${rich(modifierLabel(stat))} ${statAmount(stat, value)}`);
     return `<div class="overlap-card">
       ${wide.length ? `<p><small>The civic also gives, empire-wide: ${wide.join(', ')}</small></p>` : ''}
-      <h3>Monthly change per ${limits.popUnit} pops</h3>
+      <h3>Monthly change</h3>
       <div class="source-breakdown">${items.join('')}</div>
       ${drawer('More affected jobs', jobList.slice(6).map(ref).join(', '))}
     </div>`;
@@ -1711,7 +1733,8 @@
     if (e.kind==='job' || e.kind==='variant') {
       const row = sampleJob(id);
       const amounts = Object.entries(row.net).map(([key,value])=>`<span>${amount(value)} ${resource(key)}</span>`);
-      if (amounts.length) facts = `<div class="tip-stats">Monthly output for ${limits.popUnit} pops
+      for (const {effect, value} of row.local) amounts.push(`<span>${amount(value, lowerIsBetter.test(effect))} ${rich(pretty(effect))}</span>`);
+      if (amounts.length) facts = `<div class="tip-stats">Monthly output
         <div class="tip-facts">${amounts.join('')}</div></div>`;
       if (e.base) facts += `<p>Base job: ${ref(e.base)}</p>`;
       if (row.variant && row.variant!==e.id) facts += `<p>Works as ${ref(row.variant)}</p>`;
@@ -1749,7 +1772,7 @@
         ${job && view !== 'planet' ? button('simulate', 'Test on Planet', pick, 'wide') : ''}
       </div>
 
-      ${job ? `<section class="dossier-section"><h3>Monthly output for ${job.pops} pops</h3>
+      ${job ? `<section class="dossier-section"><h3>Monthly output</h3>
         ${e.base ? `<small>Base job: ${ref(e.base)}</small>` : ''}
         ${(job.variant || job.id) !== id ? `<small>Works as ${ref(job.variant || job.id)}</small>` : ''}
         ${renderSourceBreakdown(job)}</section>` : ''}
