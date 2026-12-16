@@ -1731,17 +1731,26 @@
   // scouting it, so each entry along the way (the pages and tips that led here, then the entry
   // itself) joins the build when it can: a building opened from a Machine Intelligence civic
   // shows the jobs a Machine Intelligence gets from it.
+  const contexts = new Map();
   function contextBuild(chain) {
-    let b = valid;
-    for (const id of chain) b = scoutWith(b, id);
-    return b;
+    const key = chain.join(' ');
+    if (!contexts.has(key)) {
+      let b = valid;
+      for (const id of chain) b = scoutWith(b, id);
+      contexts.set(key, b);
+    }
+    return contexts.get(key);
   }
+  // Searches on the empire choices alone: planned technologies, traditions and buildings make
+  // every Rules.check slower and cannot make a choice possible.
   function adopt(b, id) {
     if (selected(b, entries[id].kind).includes(id)) return b;
+    const choices = {...b, technologies:[], traditions:[], buildings:{}};
     // Problems the saved build already has are the player's to fix, not part of what the entry needs.
-    const known = new Set(Rules.check(b).errors);
-    const cleared = {...b, ethics:[], authority:'', origin:'', civics:[]};
-    return Possible.complete(b, id, known) || Possible.complete(cleared, id) || Possible.complete({...cleared, species:''}, id);
+    const known = new Set(Rules.check(choices).errors);
+    const cleared = {...choices, ethics:[], authority:'', origin:'', civics:[]};
+    const found = Possible.complete(choices, id, known) || Possible.complete(cleared, id, known) || Possible.complete({...cleared, species:''}, id, known);
+    return found && {...found, technologies:b.technologies, traditions:b.traditions, buildings:b.buildings};
   }
   function scoutWith(b, id) {
     const e = entries[id];
@@ -1756,12 +1765,13 @@
       if (!empire.includes(entries[unlock]?.kind)) continue;
       const next = adopt(b, unlock);
       if (!next || blocked(next, false)) continue;
-      const score = (blocked(next, true) ? 1000 : 0) + addedChoices(next).length;
+      // Choices the candidate adds or drops, counted against the build the trail has reached.
+      const score = (blocked(next, true) ? 1000 : 0) + addedChoices(next, b).length + addedChoices(b, next).length;
       if (score < rank) { best = next; rank = score; }
     }
     return best;
   }
-  const addedChoices = b => empire.flatMap(kind => selected(b, kind).filter(id => !selected(valid, kind).includes(id)));
+  const addedChoices = (b, from = valid) => empire.flatMap(kind => selected(b, kind).filter(id => !selected(from, kind).includes(id)));
   // Names the choices a context build adds to the saved build.
   function contextNote(b) {
     if (b === valid) return '';
@@ -2079,6 +2089,7 @@
   function render() {
     checks.clear();
     usable.clear();
+    contexts.clear();
     effectRows = undefined;
     const missing = unavailable(build);
     valid = missing.length ? structuredClone(build) : build;
@@ -2154,6 +2165,14 @@
     const {action, value:id, delta} = el.dataset;
     const within = !!el.closest('#inspector');
     if (el.closest('#menu')) closeMenu();
+    // A link in a tooltip opens with the tooltip's trail, so the page keeps its context and a way back.
+    const tipTrail = !within && el.closest('.game-tip [data-context]')?.dataset.context.split(' ');
+    if (action === 'inspect' && tipTrail) {
+      inspect(id);
+      inspectTrail.push(...tipTrail.filter(x => x !== id));
+      renderInspector();
+      return;
+    }
 
     switch (action) {
       case 'close-modal': dialog.close(); return;

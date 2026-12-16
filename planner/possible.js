@@ -101,10 +101,11 @@
     const held = field === 'authority' || field === 'origin' ? build[field] === id : build[field].includes(id);
     const start = held ? build : add(build, field, id);
     if (!start) return null;
+    // Breadth first: each move adds one choice, so the first passing build adds the fewest.
     const seen = new Set();
-    const stack = [start];
-    while (stack.length) {
-      const state = stack.pop();
+    const queue = [start];
+    for (let i = 0; i < queue.length; i++) {
+      const state = queue[i];
       const key = stateKey(state);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -112,7 +113,7 @@
       if (result.errors.every(error => known.has(error))) return trim(build, state, id, passes);
       if (result.civicPoints > result.civicLimit) continue;
       const next = moves(state);
-      if (next) stack.push(...next);
+      if (next) queue.push(...next);
     }
     return null;
   }
