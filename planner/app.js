@@ -1495,6 +1495,7 @@
     $('stage-body').innerHTML = rows.slice(0, limit).map(e => entryRow(e)).join('') + (rows.length > limit ? '<div class="more-rows" aria-hidden="true"></div>'
       : rows.length ? '' : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>');
     pageRows = rows.length > limit ? {rows, entryRow} : null;
+    rowObserver?.disconnect();
     if (pageRows) watchRows($('stage-body').querySelector('.more-rows'));
   }
 
