@@ -17,16 +17,19 @@ const relation = (civic, job, kind, effects = [], via = '') => ({civic, job, var
 job('politician', 'ruler');
 job('slave_master', 'ruler', [eq('planet_modifier', [eq('pop_slave_bonus_workforce_mult', '0.05')])]);
 job('clerk', 'worker');
+job('slave_overseer', 'worker');
 civic('civic_estates');
 civic('civic_orators');
 civic('civic_caste');
 civic('civic_levy');
+civic('civic_wardens');
 civic('civic_unity', [['country_unity_produces_mult', '0.1']]);
 const relations = [
   relation('civic_estates', 'politician', 'adds'),
   relation('civic_orators', 'politician', 'modifies-output', [['produces', 'unity', '2']]),
   relation('civic_caste', 'slave_master', 'adds'),
   relation('civic_levy', 'clerk', 'modifies-output', [['upkeep', 'unity', '1']]),
+  relation('civic_wardens', 'slave_overseer', 'modifies-output', [['produces', 'unity', '1']]),
 ];
 
 globalThis.DATA = { entries, relations, categories: { planet_jobs: [] }, modifierGroups: {}, limits: { popUnit: 100 } };
@@ -46,8 +49,13 @@ test('a civic reaches a topic through the effects of a job it grants', () => {
   assert.deepEqual(civics(['topic:slaves'], ['via']), ['civic_caste']);
 });
 
+test('more output from a slave job is no effect on slaves', () => {
+  assert.deepEqual(civics(['job:slave_overseer'], ['boost']), ['civic_wardens']);
+  assert.deepEqual(civics(['topic:slaves'], ['boost']), []);
+});
+
 test('a civic must affect every chosen subject', () => {
-  assert.deepEqual(civics(['resource:unity'], ['boost']), ['civic_orators', 'civic_unity']);
+  assert.deepEqual(civics(['resource:unity'], ['boost']), ['civic_orators', 'civic_unity', 'civic_wardens']);
   assert.deepEqual(civics(['resource:unity', 'job:politician'], ['boost']), ['civic_orators']);
 });
 

@@ -35,9 +35,11 @@ globalThis.Finder = function ({entries, relations}, {reach, modifiers, condition
     return key;
   }
   const topics = text => TOPICS.filter(([, , pattern]) => pattern.test(text)).map(([id, label]) => subject(`topic:${id}`, 'topic', id, label));
-  function jobSubjects(job) {
+  // A job's own topic (Slave Overseer is about slaves) applies when the civic adds or changes
+  // the job. A boost takes its topic from the stat: more Overseer Unity is not about slaves.
+  function jobSubjects(job, withTopics = true) {
     const stratum = stratumOf(job);
-    const keys = [subject(`job:${job}`, 'job', job), ...topics(`${job} ${stratum}`)];
+    const keys = [subject(`job:${job}`, 'job', job), ...withTopics ? topics(`${job} ${stratum}`) : []];
     if (STRATA[stratum]) keys.push(subject(`stratum:${stratum}`, 'stratum', stratum, STRATA[stratum]));
     return keys;
   }
@@ -100,7 +102,8 @@ globalThis.Finder = function ({entries, relations}, {reach, modifiers, condition
   for (const r of relations) {
     if (r.relation === 'mentions' || r.confidence === 'textual' || !entries[r.job] || entries[r.civic]?.kind !== 'civic') continue;
     const job = canonical(r.job), base = {job, via: entries[r.via] ? r.via : '', conditional: !!r.condition};
-    const seen = seenOf(r.civic), keys = jobSubjects(job);
+    const seen = seenOf(r.civic), output = !['adds', 'provides-via', 'removes', 'converts', 'gates', 'changes-weight'].includes(r.relation);
+    const keys = jobSubjects(job, !output);
     if (r.relation === 'adds' || r.relation === 'provides-via') {
       record(r.civic, {...base, effect: 'jobs'}, keys, seen);
       grant(r.civic, job, base.via);
