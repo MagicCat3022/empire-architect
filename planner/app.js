@@ -443,8 +443,8 @@
         seen.add(key);
         const entry = typeof node.value==='string' && entries[node.value];
         body = entry && entry.id!==context && label.endsWith(entry.name)
-          ? escape(label.slice(0,-entry.name.length)) + ref(entry.id) : rich(label,context);
-        if (node.conflict) body += ` (conflicts with ${rich(node.conflict,context)})`;
+          ? escape(label.slice(0,-entry.name.length)) + ref(entry.id) : names(label,context);
+        if (node.conflict) body += ` (conflicts with ${names(node.conflict,context)})`;
       } else if (node.op==='if') {
         body = node.branches.map(({when,then},i) =>
           (when ? `${i?'Else if':'If'}${conditionRows(when.items,context)}Then` : 'Otherwise') +
