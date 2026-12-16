@@ -134,15 +134,37 @@
   const TOKEN = /⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g;
   const unmark = text => String(text ?? '').replace(TOKEN, (m, guess, a, b) => guess ? a : (b ?? a));
   const plainText = text => escape(unmark(text));
+  // A run of capitalised words outside the tokens links when the whole run names one entry:
+  // "+200 Trader jobs". The first word of a sentence may stand outside the name ("Replaces
+  // Science Directors"). Part of a run never links, so "Corporate Building" stays plain.
+  function names(text, context) {
+    let html = '', start = 0;
+    for (const run of text.matchAll(/(?<![\p{L}'’-])\p{Lu}[\p{L}'’-]*(?:[ ]+\p{Lu}[\p{L}'’-]*)*/gu)) {
+      let label = run[0], from = run.index, id = exact(label, context);
+      const rest = /^\S+ +(.+)$/.exec(label);
+      if (!id && rest && /(?:^|[.:!?]\s+|^- )$/.test(text.slice(0, from)) && (id = exact(rest[1], context))) {
+        from += label.length - rest[1].length;
+        label = rest[1];
+      }
+      if (!id) continue;
+      html += escape(text.slice(start, from)) + link(id, label);
+      start = from + label.length;
+    }
+    return html + escape(text.slice(start));
+  }
   function marked(text, context) {
     let html = '', start = 0;
     for (const match of String(text).matchAll(TOKEN)) {
       const [all, guess, a, b] = match;
-      html += escape(text.slice(start, match.index));
-      html += guess ? whole(a, context) : entries[a] && a !== context ? link(a, b) : escape(b ?? a);
+      html += names(text.slice(start, match.index), context);
       start = match.index + all.length;
+      if (!guess) { html += entries[a] && a !== context ? link(a, b) : escape(b ?? a); continue; }
+      // A highlighted list can share the noun after it: "Mining, Farming and Industrial Districts".
+      const noun = /^(?:(?:,\s*|\s+(?:and|or)\s+)⟦\?[^⟧]*⟧)*\s+(\p{L}+)/u.exec(text.slice(start))?.[1];
+      const id = exact(a, context) || noun && exact(`${a} ${noun}`, context);
+      html += id ? link(id, a) : escape(a);
     }
-    return html + escape(text.slice(start));
+    return html + names(text.slice(start), context);
   }
   // Read the surrounding words before colouring numbers. Counts in "per 100 Pops" are not changes.
   function effectText(text, context, render=marked) {
@@ -357,6 +379,8 @@
   const openGroups = new Set();
   const finderEffects = new Set(['jobs', 'boost', 'via', 'change']);
   let inspected = '', inspectTrail = [];
+  // Job tooltips show base output and upkeep instead of the values with the build applied.
+  let baseOutput = false;
   let check, planetCheck, shared, economy, valid, creation, effectRows;
   const shows = {origin:'all', civics:'all', planet:'fit', wiki:'all'};
   let pendingPreset = '';
@@ -1791,10 +1815,14 @@
     return Economy.rowFor(Economy.calculate({...b,jobs}),job);
   }
 
-  function description(e, b = valid) {
-    const flavor = e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,plainText)}</div>` : '';
+  // Flavor text and the given extra sections sit in one closed reveal under the effects.
+  // An entry without effect text, such as a game concept, shows its description openly.
+  function description(e, b = valid, extra = '') {
+    const flavor = e.effects && e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,plainText)}</div>` : '';
     const {stats,attunement} = effects(e, b);
-    return stats + startBuildings(e, b) + paragraphs(e.effects,e.id) + flavor + attunement;
+    const more = flavor + extra;
+    return stats + startBuildings(e, b) + paragraphs(e.effects || e.desc,e.id) + attunement
+      + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');
   }
 
   // Buildings the game places at the start because the build holds this choice.
@@ -1877,12 +1905,20 @@
     let facts = '';
     if (e.kind==='job' || e.kind==='variant') {
       const row = sampleJob(id, b);
-      const amounts = Object.entries(row.net).map(([key,value])=>`<span>${amount(value)} ${resource(key)}</span>`);
+      // The job's own output and upkeep, before civics, technologies and other modifiers.
+      const base = {};
+      for (const {resource, lines} of row.breakdown)
+        for (const line of lines) if (line.kind === 'base') base[resource] = (base[resource] || 0) + line.delta;
       const local = new Map();
       for (const {key, value} of row.local) local.set(key, (local.get(key) || 0) + value);
-      for (const [key, value] of local) amounts.push(`<span>${statAmount(key, value)} ${whole(modifierLabel(key))}</span>`);
-      if (amounts.length) facts = `<div class="tip-stats">Monthly output
-        <div class="tip-facts">${amounts.join('')}</div></div>`;
+      const planet = [...local].map(([key, value]) => `<span>${statAmount(key, value)} ${whole(modifierLabel(key))}</span>`);
+      const factList = net => [...Object.entries(net).map(([key,value])=>`<span>${amount(value)} ${resource(key)}</span>`), ...planet].join('');
+      const changed = Object.keys({...base, ...row.net}).some(key => Math.abs((base[key] || 0) - (row.net[key] || 0)) > 1e-8);
+      const toggle = changed ? `<button type="button" class="tip-toggle" data-action="base-output" aria-pressed="${baseOutput}">Base values</button>` : '';
+      if (row.breakdown.length || planet.length) facts = `<div class="tip-stats${changed && baseOutput ? ' show-base' : ''}">
+        <div class="tip-stats-head"><span class="tip-build">Monthly output</span><span class="tip-base">Base monthly output</span>${toggle}</div>
+        <div class="tip-facts tip-build">${factList(row.net)}</div>
+        ${changed ? `<div class="tip-facts tip-base">${factList(base)}</div>` : ''}</div>`;
       if (e.base) facts += `<p>Base job: ${ref(e.base)}</p>`;
       if (row.variant && row.variant!==e.id) facts += `<p>Works as ${ref(row.variant)}</p>`;
       if (e.base && !row.variant) facts += `<p>Current output: ${ref(e.base)}</p>`;
@@ -1926,17 +1962,16 @@
         ${(job.variant || job.id) !== id ? `<small>Works as ${ref(job.variant || job.id)}</small>` : ''}
         ${renderSourceBreakdown(job)}</section>` : ''}
       ${e.kind === 'authority_variant' ? authorityVariantFacts(e) : ''}
-      ${description(e, b)}
-      ${e.variants?.length ? drawer(e.kind === 'authority' ? `Authority variants (${e.variants.length})` : 'Job replacements',
-        e.variants.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v])}</div>`).join('')) : ''}
-      ${drawer('Job effects',civicJobPreview(id))}
-      ${drawer('Overlap with your civics',preview(id))}
-
-
-      ${drawer('Shared targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join(''))}
-      ${drawer('Job interactions', evidence(pick))}
-      ${drawer('Related entries', related.map(x => `<div class="row" style="padding:.15rem 0">${ref(x)}<small>${labels[entries[x].kind]}</small></div>`).join(''))}
-      ${drawer('Game script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`)}`;
+      ${description(e, b, [
+        e.variants?.length ? drawer(e.kind === 'authority' ? `Authority variants (${e.variants.length})` : 'Job replacements',
+          e.variants.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v])}</div>`).join('')) : '',
+        drawer('Job effects',civicJobPreview(id)),
+        drawer('Overlap with your civics',preview(id)),
+        drawer('Shared targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join('')),
+        drawer('Job interactions', evidence(pick)),
+        drawer('Related entries', related.map(x => `<div class="row" style="padding:.15rem 0">${ref(x)}<small>${labels[entries[x].kind]}</small></div>`).join('')),
+        drawer('Game script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`),
+      ].join(''))}`;
   }
 
   function authorityVariantFacts(e) {
@@ -2264,6 +2299,11 @@
     }
 
     switch (action) {
+      case 'base-output':
+        baseOutput = !baseOutput;
+        for (const tip of document.querySelectorAll('.tip-stats')) tip.classList.toggle('show-base', baseOutput && !!tip.querySelector('.tip-toggle'));
+        for (const toggle of document.querySelectorAll('.tip-toggle')) toggle.setAttribute('aria-pressed', baseOutput);
+        return;
       case 'close-modal': dialog.close(); return;
       case 'back': return goBack();
       case 'confirm-no': return trail.length ? goBack() : dialog.close();

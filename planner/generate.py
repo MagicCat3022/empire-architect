@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "tools/wiki_generator"))
 
 from eac_wiki.clausewitz import Block, Entry, Scalar, as_number, parse_text
 from eac_wiki.generator import WikiGenerator, _game_version
-from eac_wiki.localization import LocOccurrence, LocalizationCatalog, humanize_identifier
+from eac_wiki.localization import _REFERENCE_RE, LocOccurrence, LocalizationCatalog, humanize_identifier
 from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
 from eac_wiki.relationships import infer_relationships
 from eac_wiki import render
@@ -493,6 +493,15 @@ class PlannerCatalog(LocalizationCatalog):
             text = SCRIPTED_TEXT.sub(self.scripted_text, text)
         if "£" in text:
             text = BARE_ICON.sub(self.bare_icon, text)
+        if link_for and "$" in text:
+            # The base catalog renders every reference as a plain label. A reference to a whole
+            # tooltip keeps the links and highlights its own text marks.
+            def nested(match: re.Match[str]) -> str:
+                raw = self.get(match[1])
+                if raw is None or match[1] in stack or not ("\\n" in raw or "\n" in raw or len(raw) > 60):
+                    return match[0]
+                return self._render_key(match[1], link_for=link_for, stack=stack, fallback=None)
+            text = _REFERENCE_RE.sub(nested, text)
         # The wiki strips whitespace from every fragment. A nested tooltip can
         # supply the line breaks between two paragraphs of its parent.
         if len(stack) > 1:
@@ -864,6 +873,18 @@ class Entries:
             alias(identifier, self.text(f"{key}_plural"))
             if key == "POP_ASSEMBLY":
                 alias(identifier, humanize_identifier(stem))
+        # Living standards and factions are named in civic effects but have no planner entry.
+        for key in self.scripts.definitions("species_rights/living_standards", "living_standard"):
+            name = self.text(key)
+            desc = self.text(f"{key}_tooltip", f"{key}_desc", f"{key}_tooltip_delayed")
+            if name and desc and f"concept:{key}" not in terms:
+                term(f"concept:{key}", name, desc, "")
+        for key in self.scripts.definitions("pop_faction_types", "faction"):
+            name = self.text(f"pft_{key}")
+            desc = self.text(f"pft_{key}_desc")
+            if name and desc and f"concept:faction_{key}" not in terms:
+                term(f"concept:faction_{key}", name, desc, "")
+                alias(f"concept:faction_{key}", re.sub(r"\s+Faction$", "", name))
         return {"terms": terms, "aliases": aliases}
 
 

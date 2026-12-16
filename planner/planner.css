@@ -491,7 +491,7 @@ li > .condition-mark { margin-top: .13em; }
   font-weight: 500;
 }
 summary::-webkit-details-marker { display: none; }
-.report-box summary::after, .drawer > summary::after, .requirements > summary::after, .summary-row > summary::after {
+.report-box summary::after, .drawer > summary::after, .more-details > summary::after, .requirements > summary::after, .summary-row > summary::after {
   content: '';
   flex: none;
   width: .48rem;
@@ -804,3 +804,7 @@ button.wide:not(.btn-danger), .menu-btn {
   .ethic-node.is-dimmed:not(:hover, :focus-visible) { filter: none; }
   .authority-tile.is-conflict:not(:hover, :focus-visible) img { opacity: .82; }
 }
+.more-details { margin-top: .8rem; border-top: 1px solid var(--border); }
+.more-details > summary { display: flex; align-items: center; justify-content: space-between; list-style: none; padding: .6rem 0; color: var(--muted); cursor: pointer; font-size: .9rem; }
+.more-details > summary:hover, .more-details[open] > summary { color: var(--ice); }
+.more-details > .flavor-quote { margin-bottom: .6rem; }

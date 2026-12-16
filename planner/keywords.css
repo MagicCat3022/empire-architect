@@ -104,3 +104,17 @@ button.term > img.resource-icon {
 .game-tip .stat-grid { margin-top: .5rem; }
 .game-tip .stat-row { gap: .45rem; padding-block: .15rem; }
 .game-tip .bad { color: var(--danger); }
+.game-tip .tip-stats-head { display: flex; align-items: center; gap: .6rem; }
+.game-tip .tip-toggle {
+  margin-left: auto;
+  padding: .05rem .5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.game-tip .tip-toggle[aria-pressed="true"] { border-color: var(--ice); color: var(--ice); }
+.game-tip .tip-stats:not(.show-base) .tip-base, .game-tip .tip-stats.show-base .tip-build { display: none; }

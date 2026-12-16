@@ -38,3 +38,29 @@ test('a direct relationship disambiguates entries with the same display name',()
 test('a job description does not link back to itself',()=>{
   assert.deepEqual(targets('Farmers produce Food','farmer'),['food']);
 });
+
+const names = KeywordGuide.index({
+  low_tech_researcher: {id:'low_tech_researcher', name:'Scientist', kind:'job'},
+  'concept:scientist': {id:'concept:scientist', name:'Scientist', kind:'concept'},
+  district_mining: {id:'district_mining', name:'Mining', kind:'district'},
+  'concept:mining': {id:'concept:mining', name:'Mining', kind:'concept'},
+  'concept:building': {id:'concept:building', name:'Buildings', kind:'concept'},
+  labour_hero: {id:'labour_hero', name:'Labor Hero', kind:'job'},
+}, {}, new Map(), s=>s);
+
+test('a whole highlighted name resolves to its one entry, a plural included',()=>{
+  assert.equal(names.exact('Labor Hero'), 'labour_hero');
+  assert.equal(names.exact('Scientists'), 'concept:scientist');
+});
+
+test('a name shared by two usable entries resolves to none',()=>{
+  assert.equal(names.exact('Mining'), undefined);
+});
+
+test('a phrase that only ends in a known name resolves to none',()=>{
+  assert.equal(names.exact('Capital Buildings'), undefined);
+});
+
+test('British and American spellings name the same entry',()=>{
+  assert.equal(names.exact('Labour Hero'), 'labour_hero');
+});
