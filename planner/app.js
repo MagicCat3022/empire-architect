@@ -1009,9 +1009,9 @@
         ${effectConditions(trigger,job.id)}
       </div>`;
     }).join('');
+    const planet = local ? `<section class="output-side"><h4>Planet and empire</h4>${local}</section>` : '';
     return `<div class="job-output">
-      ${job.breakdown.length ? `<div class="output-summary">${summary}</div>` : '<small>No modeled resource output or upkeep.</small>'}
-      ${drawer('Planet and empire effects',local)}
+      ${job.breakdown.length || local ? `<div class="output-summary">${job.breakdown.length ? summary : ''}${planet}</div>` : '<small>No modeled resource output, upkeep or planet effects.</small>'}
       ${drawer('Calculation notes',list(job.notes,undefined,effectText))}
     </div>`;
   }
@@ -1586,7 +1586,7 @@
       const after = Economy.calculate({...sample, civics:[...sample.civics, id]});
       for (const j of after.jobs) {
         const previous = Economy.rowFor(before,j.id);
-        const diff = changes(j.net, previous.net);
+        const diff = jobChanges(j, previous);
         const swap = previous.variant === j.variant ? '' : ` ${ref(previous.variant||j.id)} → ${ref(j.variant||j.id)}`;
         rows.push(`<p>${ref(j.id)}: ${diff || 'No net change.'}${swap}</p>`);
       }
@@ -1614,7 +1614,7 @@
 
     const items = after.jobs.map(j => {
       const prev = Economy.rowFor(before,j.id);
-      const diff = changes(j.net, prev?.net || {});
+      const diff = jobChanges(j, prev);
       const swap = prev?.variant !== j.variant && j.variant ? `<span class="swap-badge">${ref(j.id)} → ${ref(j.variant)}</span>` : '';
       if (!diff && !swap) return '';
       return `<div class="source-row" style="--res-color:var(--gold)">
@@ -1720,11 +1720,27 @@
     }).join(', ');
   }
 
+  // Planet and empire effects of jobs, such as amenities and stability, between two sets of job rows.
+  function planetChanges(rows, baseRows) {
+    const sum = list => {
+      const total = {};
+      for (const row of list) for (const {effect, value} of row.local) total[effect] = (total[effect] || 0) + value;
+      return total;
+    };
+    const after = sum(rows), before = sum(baseRows);
+    return [...new Set([...Object.keys(after), ...Object.keys(before)])].flatMap(effect => {
+      const delta = (after[effect] || 0) - (before[effect] || 0);
+      return Math.abs(delta) > 1e-8 ? [`${rich(pretty(effect))} ${amount(delta, lowerIsBetter.test(effect))}`] : [];
+    }).join(', ');
+  }
+
+  const jobChanges = (row, base) => [changes(row.net, base?.net || {}), planetChanges([row], base ? [base] : [])].filter(Boolean).join(', ');
+
   function contributions() {
     return valid.civics.map(id => {
       if (build.disabled.includes(id)) return `<p>${ref(id)}: Disabled.</p>`;
       const without = Economy.calculate({...valid, civics:valid.civics.filter(other => other !== id)});
-      const diff = changes(economy.net, without.net);
+      const diff = [changes(economy.net, without.net), planetChanges(economy.jobs, without.jobs)].filter(Boolean).join(', ');
       return `<p>${ref(id)}: ${diff || 'No modeled net change at this staffing level.'}</p>`;
     }).join('');
   }
