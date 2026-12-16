@@ -270,16 +270,23 @@
           if (value) append(ctx.accounts, category, { side, type, resource, value, name: effect.cause, id: effect.source.entry.id, trigger: effect.trigger });
         }
       } else if (!workforceKey.test(key) && !referenced.has(key)) {
-        for (const effect of effects) {
-          const value = amount(effect, ctx);
-          if (value && effect.source.row) {
-            effect.source.row.local.push({ key, trigger: effect.trigger, value });
-            const shown = key.endsWith('_mult') || DATA.percentStats?.includes(key) ? pct(value) : fmt(value);
-            effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${shown} ${effectName(key)}.`);
-          }
-        }
+        for (const effect of effects) addLocal(key, effect, ctx);
       }
     }
+    // A job's workforce bonuses change other jobs; reading them last keeps the workforce
+    // calculation in its usual order.
+    for (const [key, effects] of ctx.modifiers) {
+      if (workforceKey.test(key)) for (const effect of effects) addLocal(key, effect, ctx);
+    }
+  }
+
+  function addLocal(key, effect, ctx) {
+    if (!effect.source.row) return;
+    const value = amount(effect, ctx);
+    if (!value) return;
+    effect.source.row.local.push({ key, trigger: effect.trigger, value });
+    const shown = key.endsWith('_mult') || DATA.percentStats?.includes(key) ? pct(value) : fmt(value);
+    effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${shown} ${effectName(key)}.`);
   }
 
   function applicable(category, side, source, ctx) {

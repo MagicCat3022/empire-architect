@@ -633,6 +633,7 @@ class Entries:
         effects = [self.text(e.value.value) for e in block.entries
                    if e.key in ("description", "negative_description", "custom_tooltip_with_modifiers", "custom_tooltip")
                    and isinstance(e.value, Scalar)]
+        effects += self.nested_tooltips(block)
         if kind == "tradition":
             tree = key.removeprefix("tr_").rsplit("_", 1)[0]
             desc = self.text(f"{loc}_delayed", f"tradition_{tree}_desc" if key.endswith(("_adopt", "_finish")) else "")
@@ -677,6 +678,18 @@ class Entries:
             "source": f"{item.source.path}:{item.source.line}", "script": triples(block, self.stat_keys), **extra,
         }
 
+    def nested_tooltips(self, block: Block) -> list[str]:
+        """Tooltip text inside a modifier block, and the text of an unconditional triggered_desc."""
+        texts = []
+        for e in block.entries:
+            if not isinstance(e.value, Block):
+                continue
+            if e.key in ("modifier", "country_modifier", "planet_modifier"):
+                texts += [self.text(t.value.value) for t in e.value.all("custom_tooltip") if isinstance(t.value, Scalar)]
+            elif e.key == "triggered_desc" and not e.value.first_block("trigger"):
+                texts.append(self.text(e.value.first_scalar("text", "")))
+        return texts
+
     def add_authority_variant(self, base: str, block: Block, where: SourceRef):
         """An advanced_authority_swap: an authority that replaces its base when the trigger holds."""
         key = block.first_scalar("name", "")
@@ -694,8 +707,9 @@ class Entries:
         if flags:
             meta = ASCENSION_FLAGS[flags[0]]
             extra["ascension"] = {"path": meta["path"], "choice": meta["choice"], "flag": flags[0], "source": meta["source"]}
+        effects = "\n".join(dict.fromkeys(t for t in self.nested_tooltips(block) if t))
         self.entries[identifier] = {
-            "id": identifier, "kind": "authority_variant", "name": name, "desc": desc, "effects": "",
+            "id": identifier, "kind": "authority_variant", "name": name, "desc": desc, "effects": effects,
             "icon": icon, "source": f"{where.path}:{where.line}", "script": triples(block, self.stat_keys),
             "base": base, **extra,
         }
@@ -834,6 +848,46 @@ def relationship(r: Relation, extraction: ExtractionResult, linker: EntityLinker
 SPECIES_ARCHETYPES = {"BIOLOGICAL", "LITHOID", "MACHINE"}
 
 
+START_BUILDING = re.compile(r"add_building(?:_if_not_present|_to_starting_\w+_zone)?")
+
+
+def start_buildings(scripts: Scripts) -> list[dict]:
+    """Buildings the game-start scripts place, each with the if limits that guard it.
+
+    An else or else_if branch also depends on the earlier branches failing, so its buildings are left out.
+    A limit inside a scope iterator describes that scope, not the empire, so only if limits count.
+    """
+    folder = "common/inline_scripts/game_start"
+    names = sorted({p.stem for root in (scripts.game, ROOT) for p in (root / folder).glob("*.txt")})
+    found = {}
+
+    def visit(block: Block, limits: list, path: str):
+        for e in block.entries:
+            if not isinstance(e.value, Block):
+                if e.key and START_BUILDING.fullmatch(e.key):
+                    found.setdefault((e.value.value, json.dumps(limits)), {"building": e.value.value, "trigger": limits, "source": path})
+            elif e.key == "if":
+                limit = e.value.first_block("limit")
+                visit(e.value, limits + (triples(limit) if limit else []), path)
+            elif e.key and START_BUILDING.fullmatch(e.key):
+                building = e.value.first_scalar("BUILDING") or e.value.first_scalar("building")
+                if building:
+                    found.setdefault((building, json.dumps(limits)), {"building": building, "trigger": limits, "source": path})
+            elif e.key not in ("else", "else_if", "limit"):
+                visit(e.value, limits, path)
+
+    for name in names:
+        try:
+            text, path = scripts.template(f"game_start/{name}")
+            doc = parse_text(text, path)
+            scripts.expand(doc, {})
+        except (OSError, ValueError) as exc:
+            scripts.warnings.append(f"Could not read game start script {name}: {exc}")
+            continue
+        visit(doc, [], path)
+    return list(found.values())
+
+
 def species_classes(scripts: Scripts, entries: Entries) -> list[dict]:
     """Founder species classes the empire creator offers, in game order."""
     result = []
@@ -903,6 +957,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
             link["via"] = f"policy_{relation.via_id}"
         links.append(link)
 
+    starts = [s for s in start_buildings(scripts) if s["building"] in entries.entries]
     categories = {k: triples(d.block) for k, d in scripts.definitions("economic_categories", "category").items()}
     modifiers = {k: triples(d.block, entries.stat_keys) for k, d in scripts.definitions("static_modifiers", "modifier").items()
                  if k.endswith(("_add", "_mult"))}
@@ -918,7 +973,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         warnings.append("Missing names: " + ", ".join(sorted(entries.missing)))
     return {
         "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
-        "triggers": trigger_rows, "relations": links,
+        "triggers": trigger_rows, "relations": links, "startBuildings": starts,
         "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "percentStats": sorted(key for key in entries.stat_keys | render.percentage_flags.keys() if is_percentage(key)),

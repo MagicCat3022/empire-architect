@@ -1726,7 +1726,24 @@
   function description(e, b = valid) {
     const flavor = e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id)}</div>` : '';
     const {stats,attunement} = effects(e, b);
-    return stats + paragraphs(e.effects,e.id) + flavor + attunement;
+    return stats + startBuildings(e, b) + paragraphs(e.effects,e.id) + flavor + attunement;
+  }
+
+  // Buildings the game places at the start because the build holds this choice.
+  function startBuildings(e, b) {
+    if (!empire.includes(e.kind) || !selected(b, e.kind).includes(e.id)) return '';
+    const field = fields[e.kind];
+    const without = {...b, [field]: Array.isArray(b[field]) ? b[field].filter(id => id !== e.id) : ''};
+    const sure = new Set(), maybe = new Set();
+    for (const s of DATA.startBuildings) {
+      if (Rules.test(s.trigger, without) !== false) continue;
+      const holds = Rules.test(s.trigger, b);
+      if (holds) sure.add(s.building);
+      else if (holds === null) maybe.add(s.building);
+    }
+    // When the rules cannot settle which building the empire gets, the alternatives are listed.
+    if (sure.size) return `<p>Starts with ${[...sure].map(ref).join(', ')}</p>`;
+    return maybe.size ? `<p>Starts with ${[...maybe].map(ref).join(' or ')}</p>` : '';
   }
 
   // The build an entry is read in. A player who looks at an entry the build cannot hold is
