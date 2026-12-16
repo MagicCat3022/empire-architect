@@ -1589,8 +1589,10 @@
       if (ok) texts += paragraphs(text, e.id);
       else if (ok === null) fold(trigger, ok, paragraphs(text, e.id));
     }
+    // A civic or origin swap adds its modifier block when its trigger holds, as the economy reads it.
     for (const [key,,block] of e.script) {
-      if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) continue;
+      if (!/^(?:triggered_(?:planet_|country_)?modifier|swap_type)$/.test(key) || !Array.isArray(block)) continue;
+      if (key === 'swap_type' && !block.some(([k]) => k === 'modifier')) continue;
       const get = name => block.find(([k]) => k === name)?.[2];
       const trigger = get('potential') ?? get('trigger');
       const ok = trigger ? Rules.test(trigger, b) : true;
@@ -1611,7 +1613,10 @@
           continue;
         }
         if (job && entries[job]?.kind === 'job' && !per) unsettled.set(job, (unsettled.get(job) || 0) + +v * factor);
-        fold(trigger, ok, `<div class="stat-row"><span>${whole(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>`);
+        const perPop = stat.match(/^job_(\w+)_per_pop$/)?.[1];
+        const label = perPop && entries[perPop]?.kind === 'job'
+          ? `${ref(Economy.activeVariant(entries[perPop], b) || perPop)} jobs per pop` : whole(modifierLabel(stat),e.id);
+        fold(trigger, ok, `<div class="stat-row"><span>${label}${escape(per)}</span>${perPop ? amount(+v * factor) : statAmount(stat, +v * factor)}</div>`);
       }
       for (const [job, count] of unsettled) possible.set(job, Math.max(possible.get(job) || 0, count));
     }
@@ -1758,18 +1763,30 @@
     </div>`;
   }
 
-  function civicJobPreview(id) {
-    if (entries[id]?.kind !== 'civic') return '';
+  function civicJobPreview(id, ctx = valid) {
+    const kind = entries[id]?.kind;
+    if (kind !== 'civic' && kind !== 'origin') return '';
     const jobSet = new Set();
-    for (const k of targets.get(id) || []) if (entries[k]?.kind === 'job' && eligible(k, valid)) jobSet.add(k);
-    for (const r of civicRelations.get(id) || []) if (r.job && entries[r.job]?.kind === 'job' && eligible(r.job, valid)) jobSet.add(r.job);
+    for (const k of targets.get(id) || []) if (entries[k]?.kind === 'job' && eligible(k, ctx)) jobSet.add(k);
+    for (const r of civicRelations.get(id) || []) if (r.job && entries[r.job]?.kind === 'job' && eligible(r.job, ctx)) jobSet.add(r.job);
+    // An origin swaps jobs through variant triggers, often by way of scripted triggers, so the
+    // active variant of every job is compared with and without the origin.
+    if (kind === 'origin') {
+      const plain = {...ctx, origin: ''}, chosen = {...ctx, origin: id};
+      for (const e of Object.values(entries)) {
+        if (e.kind !== 'job' || !e.variants?.length || !eligible(e.id, chosen)) continue;
+        if (Economy.activeVariant(e, chosen) !== Economy.activeVariant(e, plain)) jobSet.add(e.id);
+      }
+    }
     if (!jobSet.size) return '';
 
-    const jobList = [...jobSet].sort((a, b) => (valid.jobs[b]||0) - (valid.jobs[a]||0) || (entries[a]?.name||a).localeCompare(entries[b]?.name||b));
-    const sample = {...valid, jobs: Object.fromEntries(jobList.slice(0, 6).map(k => [k, limits.popUnit]))};
-    const isChosen = valid.civics.includes(id);
-    const before = isChosen ? Economy.calculate({...sample, civics: sample.civics.filter(c => c !== id)}) : Economy.calculate(sample);
-    const after = isChosen ? Economy.calculate(sample) : Economy.calculate({...sample, civics: [...sample.civics, id]});
+    const jobList = [...jobSet].sort((a, b) => (ctx.jobs[b]||0) - (ctx.jobs[a]||0) || (entries[a]?.name||a).localeCompare(entries[b]?.name||b));
+    const sample = {...ctx, jobs: Object.fromEntries(jobList.slice(0, 6).map(k => [k, limits.popUnit]))};
+    const isChosen = kind === 'origin' ? ctx.origin === id : ctx.civics.includes(id);
+    const without = kind === 'origin' ? {...sample, origin: ''} : {...sample, civics: sample.civics.filter(c => c !== id)};
+    const withIt = kind === 'origin' ? {...sample, origin: id} : {...sample, civics: [...sample.civics, id]};
+    const before = Economy.calculate(isChosen ? without : sample);
+    const after = Economy.calculate(isChosen ? sample : withIt);
 
     const items = after.jobs.map(j => {
       const prev = Economy.rowFor(before,j.id);
@@ -1951,7 +1968,7 @@
       ${description(e, b, [
         e.variants?.length ? drawer(e.kind === 'authority' ? `Authority variants (${e.variants.length})` : 'Job replacements',
           e.variants.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v])}</div>`).join('')) : '',
-        drawer('Job effects',civicJobPreview(id)),
+        drawer('Job effects',civicJobPreview(id, b)),
         drawer('Overlap with your civics',preview(id)),
         drawer('Shared targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join('')),
         drawer('Job interactions', evidence(pick)),
