@@ -87,6 +87,24 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
   const GENERIC_REACH = 50;
   const empireResource = /^(?:country|planet_jobs)_(\w+)_produces_mult$/;
   const jobResource = stat => [...resourceKeys].find(r => new RegExp(`_${r}_produces_(?:mult|add)$`).test(stat));
+  // The jobs a modifier stat changes: workforce stats name a job or a stratum, and output
+  // stats name an economic category and every category below it.
+  const reaches = new Map();
+  function reach(stat) {
+    if (reaches.has(stat)) return reaches.get(stat);
+    const reached = new Set();
+    for (const [key] of modifierGroups[stat] || [[stat]]) {
+      for (const job of workforce.get(key) || []) reached.add(job);
+    }
+    if (/_(produces|upkeep)_(mult|add)$/.test(stat)) {
+      let scope = stat;
+      while (scope.includes('_') && !scopeJobs.has(scope)) scope = scope.slice(0, scope.lastIndexOf('_'));
+      const jobs = stat.endsWith('_add') ? directJobs : scopeJobs;
+      for (const job of jobs.get(scope) || []) reached.add(job);
+    }
+    reaches.set(stat, reached);
+    return reached;
+  }
   for (const {id, kind, script} of Object.values(entries)) {
     if (kind !== 'civic') continue;
     for (const [key, , block] of script) {
@@ -97,16 +115,7 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
           target(id, `resource:${resource}`);
           continue;
         }
-        const reached = new Set();
-        for (const [key] of modifierGroups[stat] || [[stat]]) {
-          for (const job of workforce.get(key) || []) reached.add(job);
-        }
-        if (/_(produces|upkeep)_(mult|add)$/.test(stat)) {
-          let scope = stat;
-          while (scope.includes('_') && !scopeJobs.has(scope)) scope = scope.slice(0, scope.lastIndexOf('_'));
-          const jobs = stat.endsWith('_add') ? directJobs : scopeJobs;
-          for (const job of jobs.get(scope) || []) reached.add(job);
-        }
+        const reached = reach(stat);
         if (!reached.size || reached.size >= GENERIC_REACH) continue;
         target(id, stat);
         const produced = jobResource(stat);
@@ -134,5 +143,5 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
     }
     return found;
   }
-  return {links, targets, sources, modifiers, conditional, matches};
+  return {links, targets, sources, modifiers, conditional, matches, reach, resourceKeys, GENERIC_REACH};
 };

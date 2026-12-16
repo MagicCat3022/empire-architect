@@ -10,7 +10,9 @@
   const entries = {...DATA.entries};
   const {terms, aliases} = globalThis.GLOSSARY || {terms:{},aliases:{}};
   for (const [id, term] of Object.entries(terms)) entries[id] = {...term,id,script:[]};
-  const {links, targets, sources, modifiers, conditional, matches} = Connections(DATA);
+  const connections = Connections(DATA);
+  const {links, targets, modifiers, conditional, matches} = connections;
+  const finder = Finder(DATA, connections);
   const jobAliases = Economy.aliases();
   const baseJob = id => jobAliases.get(id)?.job || entries[id]?.base || id;
   const catalog = Object.values(entries).filter(e=>!jobAliases.has(e.id)).sort((a,b) => a.name.localeCompare(b.name));
@@ -37,10 +39,24 @@
     if (!civicRelations.has(r.civic)) civicRelations.set(r.civic, []);
     civicRelations.get(r.civic).push(r);
   }
-  const jobsWithCivics = [...sources.entries()]
-    .filter(([id, set]) => entries[id]?.kind === 'job' && set.size > 0)
-    .map(([id, set]) => ({ id, name: entries[id].name, count: set.size }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const playableCivics = new Set(creationOptions.filter(e => e.kind === 'civic').map(e => e.id));
+  const SUBJECT_KINDS = {job: 'Job', stratum: 'Pop group', resource: 'Resource', topic: 'Topic'};
+  const FINDER_EFFECTS = [['jobs', 'Adds jobs'], ['boost', 'Boosts'], ['via', 'Through granted jobs'], ['change', 'Changes jobs'], ['penalty', 'Drawbacks']];
+  const EFFECT_WEIGHT = {jobs: 3, boost: 2, via: 2, change: 1, penalty: 0};
+  function subjectLabel(key) {
+    const {kind, id, label} = finder.subjects.get(key);
+    if (label) return label;
+    return entries[kind === 'resource' ? `resource:${id}` : id]?.name || pretty(id);
+  }
+  // Other names a player may type for a job subject: Angler finds Farmer, Noble finds Politician.
+  const subjectAliases = new Map();
+  for (const e of Object.values(entries)) {
+    if (e.kind !== 'variant' && !jobAliases.has(e.id)) continue;
+    const key = `job:${baseJob(e.id)}`;
+    if (!finder.subjects.has(key) || e.name === subjectLabel(key)) continue;
+    if (!subjectAliases.has(key)) subjectAliases.set(key, new Set());
+    subjectAliases.get(key).add(e.name);
+  }
   const labels = {
     civic:'Civics', ethic:'Ethics', authority:'Authorities', origin:'Origins',
     job:'Jobs', variant:'Job variants', building:'Buildings', tradition:'Traditions',
@@ -308,7 +324,9 @@
     catch { /* The build's own save reports storage problems. */ }
   }
 
-  let query = '', jobFilter = '', limit = 50, compareIndex = 0;
+  let query = '', limit = 50, compareIndex = 0;
+  let finderKeys = [];
+  const finderEffects = new Set(['jobs', 'boost', 'via', 'change']);
   let inspected = '', inspectTrail = [];
   let check, planetCheck, shared, economy, valid, creation, effectRows;
   const shows = {origin:'all', civics:'all', planet:'fit', wiki:'all'};
@@ -614,6 +632,11 @@
       `<option value="${escape(v)}" ${v === value ? 'selected' : ''}>${escape(text)}</option>`).join('')}</select></label>`;
   }
 
+  function pills(action, label, options, value) {
+    return `<div class="field"><span>${label}</span><div class="pills" role="group" aria-label="${label}">${options.map(([v, text]) =>
+      `<button class="${v === value ? 'active' : ''}" data-action="${action}" data-value="${escape(v)}" aria-pressed="${v === value}">${escape(text)}</button>`).join('')}</div></div>`;
+  }
+
   function filterRow() {
     const kind = listKind();
     const noun = view === 'wiki' ? 'entries' : (labels[kind] || 'entries').toLowerCase();
@@ -624,19 +647,119 @@
     </div>`];
     if (view === 'origin' || view === 'civics') {
       const options = [['fit', 'Fits my build'], ['possible', 'Could fit'], ['all', 'All']];
-      if (view === 'civics' && build.civics.length) options.push(['shared', 'Shares effects with my civics']);
-      fieldsHtml.push(selectField('show', 'Show', options, shows[view]));
+      if (view === 'civics' && build.civics.length) options.push(['shared', 'Shares with my civics']);
+      fieldsHtml.push(pills('show', 'Show', options, shows[view]));
     } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
-      fieldsHtml.push(selectField('show', 'Show', [['fit', 'Fits this empire'], ['all', 'All']], shows.planet));
-    }
-    if (view === 'civics') {
-      fieldsHtml.push(selectField('job-filter', 'Jobs', [['', 'Any job'], ...jobsWithCivics.map(j => [j.id, `${j.name} (${j.count})`])], jobFilter));
+      fieldsHtml.push(pills('show', 'Show', [['fit', 'Fits this empire'], ['all', 'All']], shows.planet));
     }
     if (view === 'wiki' && wikiKind === 'government') {
-      fieldsHtml.push(selectField('show', 'Show', [['all', 'All'], ['ascension', 'From ascension'], ['fit', 'Fits my build']], shows.wiki));
+      fieldsHtml.push(pills('show', 'Show', [['all', 'All'], ['ascension', 'From ascension'], ['fit', 'Fits my build']], shows.wiki));
     }
-    if (view === 'wiki') fieldsHtml.push(selectField('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels)], wikiKind));
-    return `<div class="filter-row">${fieldsHtml.join('')}</div>`;
+    const row = `<div class="filter-row">${fieldsHtml.join('')}</div>`;
+    if (view === 'wiki') return row + `<div class="filter-row">${pills('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels)], wikiKind)}</div>`;
+    return row + (view === 'civics' ? '<div id="finder" class="finder"></div>' : '');
+  }
+
+  // Subjects whose name or other job name contains the search text, best first.
+  function subjectSuggestions(q) {
+    if (!q) return [];
+    const hit = text => { text = text.toLowerCase(); return text.includes(q) || (q.length > 3 && q.includes(text)); };
+    const found = [];
+    for (const {key, civics} of finder.subjects.values()) {
+      if (finderKeys.includes(key)) continue;
+      const count = [...civics].filter(id => playableCivics.has(id)).length;
+      if (!count) continue;
+      const label = subjectLabel(key);
+      const alias = hit(label) ? '' : [...subjectAliases.get(key) || []].find(hit);
+      if (!hit(label) && !alias) continue;
+      found.push({key, label, alias, count, starts: label.toLowerCase().startsWith(q)});
+    }
+    return found.sort((a, b) => b.starts - a.starts || b.count - a.count).slice(0, 8);
+  }
+
+  function finderHtml(q) {
+    const lines = [];
+    const suggestions = subjectSuggestions(q);
+    if (suggestions.length) {
+      lines.push(['Filter by', suggestions.map(s => button('finder-add',
+        `${escape(s.label)}${s.alias ? ` <small>(${escape(s.alias)})</small>` : ''} <small>${SUBJECT_KINDS[finder.subjects.get(s.key).kind]} · ${s.count}</small>`,
+        s.key, '', `Show civics that affect ${s.label}`)).join('')]);
+    }
+    if (finderKeys.length) {
+      lines.push(['Civics that affect', finderKeys.map(key => button('finder-remove', `${escape(subjectLabel(key))} <span aria-hidden="true">×</span>`,
+        key, 'active', `Remove ${subjectLabel(key)}`)).join('')]);
+      lines.push(['By', FINDER_EFFECTS.map(([effect, label]) =>
+        `<button class="${finderEffects.has(effect) ? 'active' : ''}" data-action="finder-effect" data-value="${effect}" aria-pressed="${finderEffects.has(effect)}">${label}</button>`).join('')]);
+    } else if (!q && build.civics.length) {
+      const counts = finder.touched(build.civics);
+      const order = {job: 0, topic: 1, resource: 2, stratum: 3};
+      const top = [...counts].sort(([a, x], [b, y]) => order[finder.subjects.get(a).kind] - order[finder.subjects.get(b).kind] || y - x).slice(0, 6);
+      if (top.length) lines.push(['Your civics affect', top.map(([key]) => button('finder-add', escape(subjectLabel(key)), key, '', `Show civics that also affect ${subjectLabel(key)}`)).join('')]);
+    } else if (!q) {
+      lines.push(['', '<small class="finder-hint">Type a job, pop group, resource or topic, such as Politician, Slaves or Unity, to filter civics by what they do.</small>']);
+    }
+    return lines.map(([label, html]) => `<div class="finder-line">${label ? `<span>${label}</span>` : ''}<div class="pills">${html}</div></div>`).join('');
+  }
+
+  function statValue(stat, value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return value;
+    const shown = stat.endsWith('_mult') || /_(?:attraction|political_power)$/.test(stat) && Math.abs(n) < 5 ? `${+(n * 100).toFixed(2)}%` : `${+n.toFixed(2)}`;
+    return n > 0 ? `+${shown}` : shown.replace('-', '−');
+  }
+
+  // One line of plain text per fact; effectText colours the numbers and links the names.
+  function factText(f) {
+    const job = f.job ? entries[f.job]?.name || pretty(f.job) : '';
+    const via = f.via ? ` through ${entries[f.via]?.name || pretty(f.via)}` : '';
+    const conditions = f.conditional ? ' (with conditions)' : '';
+    const resource = key => entries[`resource:${key}`]?.name || pretty(key);
+    if (f.effect === 'jobs') return `Adds ${job} jobs${via}${conditions}`;
+    if (f.removes) return `Removes ${job} jobs${conditions}`;
+    if (f.effect === 'change') {
+      if (f.variant) return `Turns ${job} into ${entries[f.variant].name}${conditions}`;
+      return (f.relation === 'gates' ? `Changes who can work ${job}` : `Changes which pops take ${job}`) + conditions;
+    }
+    const change = f.resource ? `${f.side === 'upkeep' ? 'upkeep' : 'produces'} ${statValue('', f.value)} ${resource(f.resource)}`
+      : `${modifierLabel(f.stat)} ${statValue(f.stat, f.value)}`;
+    if (f.effect === 'via') return `Grants ${job}${via}: ${change}${conditions}`;
+    if (job && f.resource) return `${job} ${change}${conditions}`;
+    return `${job ? `${job}: ` : ''}${change}${conditions}`;
+  }
+
+  const factScore = list => list.reduce((sum, f) => sum + EFFECT_WEIGHT[f.effect], 0);
+  // Grants of one job merge into one line: "Adds Politician jobs, also through Noble Estates".
+  function factLines(list) {
+    const hits = f => finderKeys.filter(key => f.subjects.has(key)).length;
+    const ranked = [...list].sort((a, b) => hits(b) - hits(a) || EFFECT_WEIGHT[b.effect] - EFFECT_WEIGHT[a.effect]);
+    // Facts that name a chosen subject no earlier fact named come first, so the visible
+    // lines show why the civic matches each subject.
+    const covered = new Set(), first = [], rest = [];
+    for (const f of ranked) {
+      const fresh = finderKeys.filter(key => f.subjects.has(key) && !covered.has(key));
+      (fresh.length ? first : rest).push(f);
+      for (const key of fresh) covered.add(key);
+    }
+    const sorted = [...first, ...rest];
+    const grants = new Map(), texts = [];
+    for (const f of sorted) {
+      if (f.effect !== 'jobs') { texts.push(factText(f)); continue; }
+      if (!grants.has(f.job)) {
+        grants.set(f.job, {direct: false, vias: new Set(), conditional: true});
+        texts.push(f.job);
+      }
+      const grant = grants.get(f.job);
+      if (f.via) grant.vias.add(entries[f.via]?.name || pretty(f.via));
+      else grant.direct = true;
+      grant.conditional &&= f.conditional;
+    }
+    return [...new Set(texts.map(text => {
+      const grant = grants.get(text);
+      if (!grant) return text;
+      const vias = [...grant.vias];
+      const through = vias.length > 2 ? `${vias.slice(0, 2).join(', ')} and others` : vias.join(' and ');
+      return `Adds ${entries[text]?.name || pretty(text)} jobs${through ? `${grant.direct ? ', also' : ''} through ${through}` : ''}${grant.conditional ? ' (with conditions)' : ''}`;
+    }))];
   }
 
   const planetTabs = () => `<div class="subtabs" role="tablist" aria-label="Planet sections">${PLANET_TABS.map(([id, label]) =>
@@ -785,14 +908,6 @@
       search.set(e.id, text.join(' ').replaceAll('_',' ').toLowerCase());
     }
     return search.get(e.id);
-  }
-
-  function civicJobMatchReason(civicId, jobId) {
-    const rels = (civicRelations.get(civicId) || []).filter(r => r.job === jobId);
-    const swap = rels.find(r => r.variant && entries[r.variant]);
-    if (swap) return `Swaps ${entries[jobId]?.name || pretty(jobId)} → ${entries[swap.variant].name}`;
-    if (rels.length && rels[0].detail) return rels[0].detail;
-    return `Affects ${entries[jobId]?.name || pretty(jobId)}`;
   }
 
   function getAffectedJobs(b) {
@@ -1257,11 +1372,12 @@
     const creating = view === 'origin' || view === 'civics';
     const active = new Set(kind && fields[kind] ? selected(build, kind) : []);
     const options = creating ? creationOptions : catalog;
+    if ($('finder')) $('finder').innerHTML = finderHtml(q);
     let rows = options.filter(e => (!kind || e.kind === kind) && (!q || searchable(e).includes(q)));
-    if (kind === 'civic' && jobFilter) {
-      const job = baseJob(jobFilter);
-      const matchingCivics = sources.get(job) || new Set();
-      rows = rows.filter(e => matchingCivics.has(e.id) || (civicRelations.get(e.id) || []).some(r => baseJob(r.job) === job));
+    const found = kind === 'civic' && finderKeys.length ? finder.search(finderKeys, finderEffects) : null;
+    if (found) {
+      rows = rows.filter(e => found.has(e.id));
+      rows.sort((a, b) => factScore(found.get(b.id)) - factScore(found.get(a.id)));
     }
     // Errors the build already has are not the candidate's fault.
     const known = new Set(check.errors);
@@ -1309,7 +1425,8 @@
       const conflict = pinned ? result && blockers(result).length : result?.errors.length;
       const slotsFull = pinned && result && !blockers(result).length && result.slotsFull;
       const reason = pinned && conflict ? blockReason(e, result) : '';
-      const jobNote = kind === 'civic' && jobFilter ? civicJobMatchReason(e.id, baseJob(jobFilter))
+      const lines = found ? factLines(found.get(e.id)) : [];
+      const jobNote = found ? lines.slice(0, 2).join('; ')
         : kind === 'civic' && mode === 'shared' && shared.has(e.id) ? sharedNote(shared.get(e.id)) : '';
       const swap = swapOf(e);
       const display = swap || e.id;
@@ -1317,7 +1434,7 @@
       const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id) || (view === 'wiki' && !kind ? labels[e.kind] : '');
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
       return `<div class="entry ${e.id === inspected ? 'current' : ''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
-        ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
+        ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}${lines.length > 2 && note === jobNote ? `; and ${lines.length - 2} more` : ''}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
         ${fields[e.kind] ? button('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${e.name}`) : ''}
         ${reason ? `<div class="block-reason">${rich(reason,e.id)}</div>` : ''}
       </div>`;
@@ -1826,7 +1943,6 @@
     if (options.kind !== undefined) wikiKind = options.kind;
     query = '';
     limit = 50;
-    if (view !== 'civics') jobFilter = '';
     inspected = '';
     inspectTrail = [];
     document.body.classList.remove('show-inspector', 'show-build');
@@ -1923,6 +2039,40 @@
         $('query').value = '';
         results();
         $('query').focus();
+        return;
+      case 'finder-add':
+        finderKeys.push(id);
+        query = '';
+        limit = 50;
+        renderStage();
+        $('stage-body').scrollTop = 0;
+        return;
+      case 'finder-remove':
+        finderKeys = finderKeys.filter(key => key !== id);
+        limit = 50;
+        renderStage();
+        return;
+      case 'finder-effect':
+        if (finderEffects.has(id)) finderEffects.delete(id);
+        else finderEffects.add(id);
+        limit = 50;
+        renderStage();
+        return;
+      case 'show':
+        shows[view] = id;
+        limit = 50;
+        renderStage();
+        $('stage-body').scrollTop = 0;
+        return;
+      case 'wiki-kind':
+        wikiKind = id;
+        inspected = '';
+        inspectTrail = [];
+        limit = 50;
+        saveUi();
+        renderStage();
+        $('stage-body').scrollTop = 0;
+        renderInspector();
         return;
       case 'wheel-ethic':
         pickWheelEthic(build, id);
@@ -2023,6 +2173,11 @@
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
   document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.id === 'query') {
+      const first = document.querySelector('#finder [data-action="finder-add"]');
+      if (first && query) first.click();
+      return;
+    }
     if (event.key !== 'Escape' || $('menu').hidden) return;
     closeMenu();
     $('menu-btn').focus();
@@ -2057,24 +2212,6 @@
         persist();
         render();
       } else renderStage();
-      return;
-    }
-    if (t.id === 'show' || t.id === 'job-filter') {
-      if (t.id === 'show') shows[view] = t.value;
-      else jobFilter = t.value;
-      limit = 50;
-      $('stage-body').scrollTop = 0;
-      return results();
-    }
-    if (t.id === 'wiki-kind') {
-      wikiKind = t.value;
-      inspected = '';
-      inspectTrail = [];
-      limit = 50;
-      saveUi();
-      renderStage();
-      $('stage-body').scrollTop = 0;
-      renderInspector();
       return;
     }
     if (t.id === 'against') { compareIndex = +t.value; return renderStage(); }

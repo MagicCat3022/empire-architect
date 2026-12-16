@@ -800,6 +800,7 @@ def relationship(r: Relation, extraction: ExtractionResult, linker: EntityLinker
         "triggers": [triples(block) for block in r.triggers],
         "detail": entries.plain(detail),
         "via": r.via_id or "", "confidence": r.confidence,
+        "effects": [[e.kind, e.key, e.value] for e in r.effects],
     }
 
 

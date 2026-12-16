@@ -627,10 +627,17 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 .source-row-head { justify-content: space-between; }
 .source-chips { color: var(--muted); font-size: .9rem; }
 .source-chip.is-civic { color: var(--gold); }
-.horizon-bar, .horizon-pills, .horizon-input { display: flex; align-items: center; flex-wrap: wrap; }
+.horizon-bar, .horizon-pills, .horizon-input, .pills { display: flex; align-items: center; flex-wrap: wrap; }
 .horizon-bar { gap: .7rem; justify-content: space-between; }
-.horizon-pills button { padding: .37rem .58rem; font-size: .92rem; color: var(--text-soft); }
-.horizon-pills .active { color: var(--gold-bright); background: #383422; border-color: #8f7d4f; }
+:is(.horizon-pills, .pills) button { padding: .37rem .58rem; font-size: .92rem; color: var(--text-soft); }
+:is(.horizon-pills, .pills) .active { color: var(--gold-bright); background: #383422; border-color: #8f7d4f; }
+.pills { gap: .3rem; }
+.pills small { color: var(--muted); font-size: .8rem; }
+.finder { display: grid; gap: .45rem; }
+.finder:empty { display: none; }
+.finder-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.finder-line > span { flex: none; min-width: 7.5rem; font-size: .82rem; color: var(--muted); }
+.finder-hint { color: var(--muted); font-size: .86rem; }
 .horizon-input { gap: .5rem; font-size: .9rem; color: var(--text-soft); }
 .horizon-input input { width: 5rem; padding: .3rem; }
 
@@ -665,7 +672,7 @@ dialog {
   box-shadow: 0 1.5rem 5rem #0008;
 }
 dialog::backdrop { background: #04060acc; }
-:is(.stage-foot, .horizon-pills, .saved-actions, .qty-stepper, .mobile-bar) button:not(.btn-danger),
+:is(.stage-foot, .horizon-pills, .pills, .saved-actions, .qty-stepper, .mobile-bar) button:not(.btn-danger),
 button.wide:not(.btn-danger), .menu-btn {
   background: var(--space);
   box-shadow: none;
@@ -773,8 +780,7 @@ button.wide:not(.btn-danger), .menu-btn {
   .wheel-card { flex-basis: 100cqw; }
   .horizon-pills button { padding-inline: .5rem; }
   .modal-body { padding-inline: 1rem; }
-  .field select { max-width: 100%; }
-  .field { flex: 1 1 8rem; }
+  .finder-line > span { min-width: 100%; }
 }
 @media (max-width: 22rem) {
   :root { --gutter: .7rem; }
