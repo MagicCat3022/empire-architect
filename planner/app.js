@@ -1525,7 +1525,28 @@
       });
     });
     const stats = rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
-    return {stats, attunement:drawer('Attunement',attunement.join(''))};
+    return {stats: stats + conditionalEffects(e), attunement:drawer('Attunement',attunement.join(''))};
+  }
+
+  // Triggered modifier blocks: a building's jobs often sit here, behind a condition such as
+  // "the owner is not a gestalt". Jobs and variants show these in their output breakdown.
+  const TRIGGER_META = new Set(['potential', 'trigger', 'mult', 'fix_key', 'should_mult_desc', 'show_if_trigger_false',
+    'show_trigger_if_false', 'trigger_false_key_override', 'trigger_true_key_override', 'custom_tooltip', 'description']);
+  function conditionalEffects(e) {
+    if (e.kind === 'job' || e.kind === 'variant') return '';
+    const groups = e.script.flatMap(([key,,block]) => {
+      if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) return [];
+      const get = name => block.find(([k]) => k === name)?.[2];
+      const rows = (get('modifier') || block).filter(([stat,,v]) => !TRIGGER_META.has(stat) && !Array.isArray(v) && Number.isFinite(+v))
+        .map(([stat,,v]) => `<div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}</span>${statAmount(stat,v)}</div>`);
+      if (!rows.length) return [];
+      const scale = /^value:(\w+)/.exec(get('mult') || '')?.[1];
+      return [`<div class="conditional-effect"><div class="stat-grid">${rows.join('')}</div>
+        ${scale ? `<small>Scales with ${escape(pretty(scale))}</small>` : ''}
+        ${effectConditions(get('potential') ?? get('trigger'), e.id)}</div>`];
+    });
+    if (!groups.length) return '';
+    return groups.length > 4 ? drawer(`Conditional effects (${groups.length})`, groups.join('')) : groups.join('');
   }
 
   function evidence(id) {

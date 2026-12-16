@@ -17,7 +17,22 @@ from eac_wiki.render import (
     _render_modifier_groups,
     _relation_sentence,
     _requirements_summary,
+    is_percentage,
+    percentage_flags,
 )
+
+
+class PercentageTests(unittest.TestCase):
+    def test_scripted_flag_beats_the_name_pattern(self) -> None:
+        percentage_flags["sample_happiness"] = False
+        self.addCleanup(percentage_flags.pop, "sample_happiness")
+        self.assertFalse(is_percentage("sample_happiness"))
+
+    def test_built_in_experience_gain_is_a_percentage(self) -> None:
+        self.assertTrue(is_percentage("official_exp_gain"))
+
+    def test_naval_capacity_is_flat(self) -> None:
+        self.assertFalse(is_percentage("country_naval_cap_add"))
 
 
 class ReadableRenderingTests(unittest.TestCase):
