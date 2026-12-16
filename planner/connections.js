@@ -1,7 +1,7 @@
 // A shared target is evidence for investigation, not proof that both effects fire.
 globalThis.Connections = function ({entries, relations, categories, modifierGroups}) {
   const links = new Map(), targets = new Map(), sources = new Map();
-  const modifiers = new Map(), scopeJobs = new Map(), directJobs = new Map();
+  const modifiers = new Map(), conditional = new Map(), scopeJobs = new Map(), directJobs = new Map();
   const workforce = new Map();
   function add(map, key, value) {
     if (!map.has(key)) map.set(key, new Set());
@@ -55,14 +55,33 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
     if (r.confidence !== 'textual' && entries[r.job]) target(r.civic, r.job);
     if (entries[r.via]) target(r.civic, r.via);
   }
+  // Empire modifiers of every pick kind. A triggered block carries its own condition and
+  // sometimes a scale ("mult") that only the game can evaluate.
+  const modifierBlocks = new Set(['modifier', 'country_modifier', 'planet_modifier']);
+  const triggeredBlocks = new Set(['triggered_country_modifier', 'triggered_planet_modifier']);
+  const triggerMeta = new Set(['potential', 'trigger', 'mult', 'fix_key', 'should_mult_desc', 'show_if_trigger_false',
+    'show_trigger_if_false', 'trigger_false_key_override', 'trigger_true_key_override', 'custom_tooltip', 'description']);
+  const stats = (block, skip = new Set()) => block.filter(([stat, , value]) =>
+    !Array.isArray(value) && !stat.includes('attunement') && !skip.has(stat));
+  for (const {id, kind, script} of Object.values(entries)) {
+    if (!['civic', 'origin', 'authority', 'ethic'].includes(kind)) continue;
+    for (const [key, , block] of script) {
+      if (!Array.isArray(block)) continue;
+      if (modifierBlocks.has(key)) {
+        for (const [stat, , value] of stats(block)) add(modifiers, id, {stat, value});
+      } else if (triggeredBlocks.has(key)) {
+        const get = name => block.find(([k]) => k === name)?.[2];
+        const trigger = get('potential') ?? get('trigger'), scale = get('mult');
+        for (const [stat, , value] of stats(block, triggerMeta)) add(conditional, id, {stat, value, trigger, scale});
+      }
+    }
+  }
   for (const {id, kind, script} of Object.values(entries)) {
     if (kind !== 'civic') continue;
     for (const [key, , block] of script) {
       if (key !== 'modifier' || !Array.isArray(block)) continue;
-      for (const [stat, , value] of block) {
-        if (Array.isArray(value) || stat.includes('attunement')) continue;
+      for (const [stat] of stats(block)) {
         target(id, stat);
-        add(modifiers, id, {stat, value});
         for (const [key] of modifierGroups[stat] || [[stat]]) {
           for (const job of workforce.get(key) || []) {
             target(id,job);
@@ -96,5 +115,5 @@ globalThis.Connections = function ({entries, relations, categories, modifierGrou
     }
     return found;
   }
-  return {links, targets, sources, modifiers, matches};
+  return {links, targets, sources, modifiers, conditional, matches};
 };

@@ -208,3 +208,26 @@ test('a triggered output is credited to the one selected entry its trigger names
   assert.deepEqual([line.kind, line.id, line.name], ['base', 'civic_eco_warfare', 'Eco Warfare']);
   close(line.delta, 0.6);
 });
+
+test('summarize adds identical keys from different picks and keeps unresolved triggers apart', () => {
+  const stat = (stat, value) => ({ stat, value });
+  const maps = {
+    modifiers: new Map([
+      ['ethic_spiritualist', [stat('country_unity_produces_mult', '0.10'), stat('planet_stability_add', '2')]],
+      ['civic_a', [stat('country_unity_produces_mult', '0.05')]],
+    ]),
+    conditional: new Map([
+      ['civic_a', [
+        { stat: 'planet_stability_add', value: '10', trigger: [civic('civic_a')] },
+        { stat: 'planet_stability_add', value: '-3', trigger: [civic('civic_missing')] },
+        { stat: 'country_unity_produces_mult', value: '0.01', scale: 'value:species_in_empire' },
+      ]],
+    ]),
+  };
+  const result = Economy.summarize(['ethic_spiritualist', 'civic_a'], maps, { civics: ['civic_a'], ethics: [], jobs: {}, buildings: {} });
+  const unity = result.rows.find(row => row.stat === 'country_unity_produces_mult');
+  assert.equal(unity.total, 0.15);
+  assert.deepEqual(unity.sources.map(source => source.id), ['ethic_spiritualist', 'civic_a']);
+  assert.equal(result.rows.find(row => row.stat === 'planet_stability_add').total, 12);
+  assert.deepEqual(result.conditional.map(item => [item.value, item.applies]), [[-3, false], [0.01, null]]);
+});

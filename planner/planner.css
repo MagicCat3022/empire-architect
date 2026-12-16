@@ -498,7 +498,7 @@ li > .condition-mark { margin-top: .13em; }
 .planet-settings { justify-content: space-between; font-size: .93rem; color: var(--text-soft); }
 .planet-settings input { margin: 0; }
 .wheel-stage > .planet-settings, .wheel-stage > h3 { padding: .85rem var(--gutter) 0; }
-.report-box summary, .drawer > summary {
+.report-box summary, .drawer > summary, .summary-row > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -507,7 +507,7 @@ li > .condition-mark { margin-top: .13em; }
   font-weight: 500;
 }
 summary::-webkit-details-marker { display: none; }
-.report-box summary::after, .drawer > summary::after, .requirements > summary::after {
+.report-box summary::after, .drawer > summary::after, .requirements > summary::after, .summary-row > summary::after {
   content: '';
   flex: none;
   width: .48rem;
@@ -611,6 +611,21 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
   .ledger-line > :nth-child(2) { grid-column: 1; grid-row: 2; text-align: left; }
   .ledger-line > strong { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
 }
+
+/* Empire summary */
+.summary-view { display: flex; flex-direction: column; gap: .6rem; padding: .85rem var(--gutter) 1.5rem; min-width: 0; }
+.summary-rows { display: flex; flex-direction: column; }
+.summary-row { border-top: 1px solid var(--border); }
+.summary-row > summary { padding: .6rem 0; color: var(--text-soft); }
+.summary-row > summary > span { flex: 1; min-width: 0; }
+.summary-row > summary > b { white-space: nowrap; }
+.summary-row[open] > summary { color: var(--ice); }
+.summary-sources { padding: 0 0 .6rem .9rem; font-size: .93rem; }
+.summary-conditional { display: flex; flex-direction: column; gap: .2rem; }
+.summary-conditional small { color: var(--muted); }
+.unlock-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .5rem; }
+.unlock-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem .8rem; min-width: 0; }
+.unlock-list small { color: var(--muted); }
 
 /* Job effects and production */
 .wheel-stage > .row, .job-impact-card { padding: 1rem var(--gutter); }

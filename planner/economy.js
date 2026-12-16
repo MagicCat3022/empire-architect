@@ -481,5 +481,28 @@
     return { net: ctx.net, jobs, notes };
   }
 
-  globalThis.Economy = { calculate, aliases, rowFor, activeVariant };
+  // Sums the empire modifiers of the picked entries. `modifiers` and `conditional` map a pick id
+  // to its flat and triggered stats (see Connections). A triggered stat counts once its trigger
+  // holds and it has no scale; otherwise it is listed apart with the reason it is not summed.
+  function summarize(picks, { modifiers, conditional }, build) {
+    const rows = new Map(), apart = [];
+    const add = (id, stat, value) => append(rows, stat, { id, value });
+    for (const id of picks) {
+      for (const { stat, value } of modifiers.get(id) ?? []) {
+        if (Number.isFinite(number(value))) add(id, stat, number(value));
+      }
+      for (const { stat, value, trigger, scale } of conditional.get(id) ?? []) {
+        if (!Number.isFinite(number(value))) continue;
+        const applies = scale === undefined ? matches(trigger, build) : null;
+        if (applies === true) add(id, stat, number(value));
+        else apart.push({ id, stat, value: number(value), trigger, scale, applies });
+      }
+    }
+    return {
+      rows: [...rows].map(([stat, sources]) => ({ stat, total: Number(sum(sources).toFixed(6)), sources })),
+      conditional: apart,
+    };
+  }
+
+  globalThis.Economy = { calculate, aliases, rowFor, activeVariant, summarize };
 })();

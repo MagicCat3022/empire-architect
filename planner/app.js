@@ -10,7 +10,7 @@
   const entries = {...DATA.entries};
   const {terms, aliases} = globalThis.GLOSSARY || {terms:{},aliases:{}};
   for (const [id, term] of Object.entries(terms)) entries[id] = {...term,id,script:[]};
-  const {links, targets, sources, modifiers, matches} = Connections(DATA);
+  const {links, targets, sources, modifiers, conditional, matches} = Connections(DATA);
   const jobAliases = Economy.aliases();
   const baseJob = id => jobAliases.get(id)?.job || entries[id]?.base || id;
   const catalog = Object.values(entries).filter(e=>!jobAliases.has(e.id)).sort((a,b) => a.name.localeCompare(b.name));
@@ -395,7 +395,8 @@
       tabs = [
         { id:'civic', label:'Government' },
         { id:'origin', label:'Origins' },
-        { id:'effects', label:'Job effects' }
+        { id:'effects', label:'Job effects' },
+        { id:'summary', label:'Summary' }
       ];
     } else if (page === 'Planet') {
       tabs = planet.map(id=>({id,label:labels[id]}));
@@ -681,6 +682,66 @@
 
     const activeRow = rows.find(r => r.j.id === focus)?.j;
     $('detail').innerHTML = activeRow ? jobEffectsDossier(activeRow) : '';
+  }
+
+  const unlockKinds = ['variant','building','policy','edict','decision','tradition','technology'];
+  // Linked entries whose own requirements the build already fails stay hidden. Traditions and
+  // technologies are research gated, so their requirements say nothing about the picks.
+  const gated = new Set(['variant','building','policy','edict','decision']);
+
+  function unlocksOf(picks) {
+    const byKind = new Map(unlockKinds.map(k => [k, new Map()]));
+    for (const pick of picks) {
+      for (const id of links.get(pick) || []) {
+        const group = byKind.get(entries[id]?.kind);
+        if (!group || picks.includes(id)) continue;
+        if (!group.has(id)) group.set(id, new Set());
+        group.get(id).add(pick);
+      }
+    }
+    for (const [k, group] of byKind) {
+      if (!gated.has(k)) continue;
+      for (const id of group.keys()) {
+        if (Rules.requirements(entries[id], valid).some(s => !s.granted && s.ok === false)) group.delete(id);
+      }
+    }
+    return byKind;
+  }
+
+  const scaleLabel = scale => pretty(String(scale).replace(/^value:/, '').split('|')[0]);
+
+  function renderSummaryStage() {
+    const picks = [valid.origin, valid.authority, ...valid.ethics, ...valid.civics].filter(id => entries[id]);
+    if (!picks.length) {
+      $('detail').innerHTML = '';
+      $('wheel-stage').innerHTML = '<div class="empty-state"><p>Pick an origin, ethics and civics to see what they do together.</p></div>';
+      return;
+    }
+    const {rows, conditional:apart} = Economy.summarize(picks, {modifiers, conditional}, valid);
+    rows.sort((a, b) => modifierLabel(a.stat).localeCompare(modifierLabel(b.stat)));
+    const modifierRows = rows.map(({stat, total, sources}) => `<details class="summary-row">
+      <summary><span>${rich(modifierLabel(stat))}</span>${statAmount(stat, total)}</summary>
+      <div class="summary-sources">${sources.map(s => `<div class="stat-row"><span>${ref(s.id)}</span>${statAmount(stat, s.value)}</div>`).join('')}</div>
+    </details>`).join('');
+    const conditionalRows = apart.map(({id, stat, value, trigger, scale, applies}) => `<div class="summary-conditional">
+      <div class="stat-row"><span>${ref(id)}: ${rich(modifierLabel(stat))}</span>${statAmount(stat, value)}</div>
+      ${scale === undefined ? effectConditions(trigger, id) : `<small>Scaled by ${escape(scaleLabel(scale).toLowerCase())} in game. Not included above.</small>`}
+      ${scale === undefined && applies === false ? '<small>Condition not met.</small>' : ''}
+    </div>`).join('');
+    const unlocks = [...unlocksOf(picks)].flatMap(([k, group]) => {
+      if (!group.size) return [];
+      const items = [...group].sort((a, b) => entries[a[0]].name.localeCompare(entries[b[0]].name)).map(([id, from]) =>
+        `<li>${ref(id)}<small>${[...from].map(ref).join(', ')}</small></li>`).join('');
+      return [drawer(`${labels[k]} (${group.size})`, `<ul class="unlock-list">${items}</ul>`)];
+    });
+    $('wheel-stage').innerHTML = `<div class="summary-view">
+      <h3>Empire modifiers</h3>
+      ${modifierRows ? `<div class="summary-rows">${modifierRows}</div>` : '<p>These picks add no flat modifiers.</p>'}
+      ${drawer(`Conditional effects (${apart.length})`, conditionalRows)}
+    </div>`;
+    $('detail').innerHTML = `<div class="dossier-section"><h3>Unlocks</h3>
+      ${unlocks.join('') || '<p>No linked buildings, policies or edicts.</p>'}
+    </div>`;
   }
 
   function jobEffectsDossier(jobRow) {
@@ -1134,13 +1195,18 @@
 
     renderStageTabs();
 
-    $('wheel-stage').hidden = !gov && kind !== 'effects';
+    const stageOnly = page === 'Empire' && (kind === 'effects' || kind === 'summary');
+    $('wheel-stage').hidden = !gov && !stageOnly;
     if ($('wheel-stage').hidden) $('wheel-stage').replaceChildren();
-    stage.hidden = kind === 'effects';
+    stage.hidden = stageOnly;
     $('heading').hidden = !gov;
 
     if (page === 'Empire' && kind === 'effects') {
       renderJobEffectsStage();
+      return;
+    }
+    if (page === 'Empire' && kind === 'summary') {
+      renderSummaryStage();
       return;
     }
 
