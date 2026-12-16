@@ -428,6 +428,8 @@ input::placeholder { color: var(--muted); }
 .pick:hover { background: var(--surface-3); }
 .pick.is-remove { color: var(--gold-bright); }
 .results-list > .wide { width: calc(100% - var(--gutter) * 2); margin: 1rem var(--gutter); }
+.wiki-group > h3 { padding: .9rem var(--gutter) .15rem; font-size: 1.1rem; }
+.wiki-group > h4 { padding: .25rem var(--gutter) .1rem; color: var(--text-soft); font-size: .95rem; }
 
 /* Inspector and validation */
 .inspector-panel, .modal-body, .empty-state {
@@ -593,6 +595,14 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 
 /* Review */
 .summary-view { display: flex; flex-direction: column; gap: .6rem; padding: .35rem var(--gutter) 1.5rem; min-width: 0; }
+.gov-summary { display: flex; flex-direction: column; gap: .4rem; }
+.gov-summary h4 { color: var(--text-soft); font-size: 1rem; margin-top: .3rem; }
+.gov-current { display: flex; flex-direction: column; gap: .15rem; }
+.ascension-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .35rem; }
+.ascension-list li { margin: 0; }
+.ascension-list .link { text-align: left; }
+.gov-titles p { color: var(--text-soft); }
+.weight-modifier p { color: var(--muted); }
 .summary-rows { display: flex; flex-direction: column; }
 .summary-row > summary { padding: .5rem 0; color: var(--text-soft); }
 .summary-row > summary > span { flex: 1; min-width: 0; }

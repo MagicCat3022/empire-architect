@@ -292,6 +292,11 @@
       return [...new Set(alternatives)].join(issue.any ? ' or ' : ' and ');
     }
     const not = invert ? 'not ' : '';
+    if (key === 'has_country_flag') {
+      ascensionFlags ??= new Map(Object.values(DATA.entries).filter(e => e.ascension).map(e => [e.ascension.flag, e.ascension]));
+      const choice = ascensionFlags.get(value);
+      if (choice) return `${invert ? 'did not choose' : 'chose'} ${choice.choice} on the ${choice.path} path`;
+    }
     switch (key) {
       case 'country_type': return `${not}country type ${name(value)}`;
       case 'species_archetype': return `a ${invert ? 'non-' : ''}${archetypeName(value)} species`;
@@ -311,10 +316,15 @@
       }
       default: {
         const detail = typeof value === 'string' && value !== 'yes' && value !== 'no' ? `: ${name(value)}` : '';
-        return not + (key || 'an unavailable condition').replaceAll('_', ' ') + detail;
+        const words = (key || 'an unavailable condition').replaceAll('_', ' ');
+        if (invert && words.startsWith('is ')) return `is not ${words.slice(3)}${detail}`;
+        if (invert && words.startsWith('has ')) return `does not have ${words.slice(4)}${detail}`;
+        return not + words + detail;
       }
     }
   }
+
+  let ascensionFlags;
 
   // A species class `possible` block may hold AND blocks gated by a `limit`.
   // They are alternatives, so they become an if chain; two limits that are

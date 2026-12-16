@@ -45,7 +45,7 @@
     civic:'Civics', ethic:'Ethics', authority:'Authorities', origin:'Origins',
     job:'Jobs', variant:'Job variants', building:'Buildings', tradition:'Traditions',
     technology:'Technologies', policy:'Policies', decision:'Decisions', edict:'Edicts',
-    resource:'Resources', concept:'Concepts'
+    resource:'Resources', concept:'Concepts', government:'Governments'
   };
   const fields = {
     civic:'civics', ethic:'ethics', authority:'authority', origin:'origin',
@@ -311,7 +311,7 @@
   let query = '', jobFilter = '', limit = 50, compareIndex = 0;
   let inspected = '', inspectTrail = [];
   let check, planetCheck, shared, economy, valid, creation, effectRows;
-  const shows = {origin:'all', civics:'all', planet:'fit'};
+  const shows = {origin:'all', civics:'all', planet:'fit', wiki:'all'};
   let pendingPreset = '';
   const checks = new Map(), possible = new Map(), search = new Map(), usable = new Map();
 
@@ -441,8 +441,10 @@
   // One-line verdict for the Compare table; the requirement trees stay folded.
   function verdict(result) {
     const {errors, unknown} = result;
-    if (!errors.length && !unknown.length) return `<span class="verdict">${mark(true)} Valid</span>`;
+    const unspent = limits.ethics - result.points;
+    if (!errors.length && !unknown.length && unspent <= 0) return `<span class="verdict">${mark(true)} Valid</span>`;
     const badges = [];
+    if (unspent > 0) badges.push(`<span class="verdict is-bad">${mark(false)} ${unspent} ethic point${unspent===1?'':'s'} unspent</span>`);
     if (errors.length) badges.push(`<span class="verdict is-bad">${mark(false)} ${errors.length} conflict${errors.length===1?'':'s'}</span>`);
     if (unknown.length) badges.push(`<span class="verdict is-warn">${mark(null)} ${unknown.length} to check in game</span>`);
     return `<div class="verdicts">${badges.join('')}</div><details class="report-box"><summary>Details</summary>${reportBody(result)}</details>`;
@@ -543,12 +545,14 @@
     const state = {
       species: tick(true, speciesName(build)),
       origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : tick(false, 'Not picked'),
-      ethics: remaining < 0 ? tick(false, `${-remaining} over`) : !build.authority ? count('No authority')
-        : remaining > 0 ? count(`${remaining} points left`) : tick(true, 'Done'),
+      // The game refuses to start an empire with unspent ethic points.
+      ethics: remaining < 0 ? tick(false, `${-remaining} over`) : remaining > 0 ? tick(false, `${remaining} points left`)
+        : build.authority ? tick(true, 'Done') : count('No authority'),
       civics: check.slotsFull ? tick(false, `${check.civicPoints} of ${check.civicLimit} slots`)
         : check.civicPoints === check.civicLimit ? tick(true, `${check.civicPoints} of ${check.civicLimit} slots`)
         : count(`${check.civicPoints} of ${check.civicLimit} slots`),
       review: conflicts ? tick(false, `${conflicts} conflict${conflicts === 1 ? '' : 's'}`)
+        : remaining > 0 ? tick(false, 'Ethics unfinished')
         : check.unknown.length ? `${mark(null)}<span>Check in game</span>` : tick(true, 'No conflicts')
     };
     for (const b of $('nav').querySelectorAll('button')) {
@@ -628,6 +632,9 @@
     if (view === 'civics') {
       fieldsHtml.push(selectField('job-filter', 'Jobs', [['', 'Any job'], ...jobsWithCivics.map(j => [j.id, `${j.name} (${j.count})`])], jobFilter));
     }
+    if (view === 'wiki' && wikiKind === 'government') {
+      fieldsHtml.push(selectField('show', 'Show', [['all', 'All'], ['ascension', 'From ascension'], ['fit', 'Fits my build']], shows.wiki));
+    }
     if (view === 'wiki') fieldsHtml.push(selectField('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels)], wikiKind));
     return `<div class="filter-row">${fieldsHtml.join('')}</div>`;
   }
@@ -639,7 +646,7 @@
     switch (view) {
       case 'species': return stageTitle('Species type', 'Choose a species type, or keep Automatic to leave it open.');
       case 'origin': return stageTitle('Origin', 'Choose how your empire begins.') + filterRow();
-      case 'ethics': return stageTitle('Ethics &amp; authority', `You have ${limits.ethics} ethic points to spend on the wheel. Then choose an authority.`);
+      case 'ethics': return stageTitle('Ethics &amp; authority', `Spend all ${limits.ethics} ethic points on the wheel. Then choose an authority.`);
       case 'civics': return stageTitle('Civics', `Choose up to ${check.civicLimit} civics.`, `<span class="slot-counter">${check.civicPoints} of ${check.civicLimit} slots</span>`) + filterRow();
       case 'review': return stageTitle('Review', 'What your picks add up to.');
       case 'planet': return stageTitle('Planet', 'Test your empire on one planet.')
@@ -957,12 +964,53 @@
 
   const pickList = () => [valid.origin, valid.authority, ...valid.ethics, ...valid.civics].filter(id => entries[id]);
 
+  function sameGovernment(a, b) {
+    if (a.id) return a.id === b.id;
+    return !b.id && a.ties.length === b.ties.length && a.ties.every(id => b.ties.includes(id));
+  }
+
+  function governmentSummaryHTML() {
+    const result = Governments.current(valid);
+    const label = id => entries[id] ? ref(id) : escape(pretty(id));
+    let current;
+    if (result.id) {
+      const titles = entries[result.id] ? governmentTitles(entries[result.id]) : { ruler: '' };
+      current = `<div class="gov-current">
+        <p>${ref(result.id)}</p>
+        ${titles.ruler ? `<small>Ruler title: ${escape(titles.ruler)}</small>` : ''}
+        ${result.unknown.length ? `<p>May also depend on ${result.unknown.map(label).join(', ')}.</p>` : ''}
+      </div>`;
+    } else if (result.ties.length) {
+      const parts = [`<p>Depends on ${result.ties.map(label).join(', ')}${result.unknown.length ? ` or on ${result.unknown.map(label).join(', ')}` : ''}.</p>`];
+      current = parts.join('');
+    } else {
+      current = `<p>Depends on ${result.unknown.length ? result.unknown.map(label).join(', ') : 'unknown conditions'}.</p>`;
+    }
+    const rows = Governments.forAscension(valid).flatMap(r => {
+      if (sameGovernment(r, result)) return [];
+      if (r.id) {
+        return [`<li>${button('focus', `${escape(r.path)}: ${escape(r.choice)} → ${escape(entries[r.id]?.name || r.name)}`, r.id, 'link')}</li>`];
+      }
+      if (r.ties.length) {
+        const names = r.ties.map(id => button('focus', entries[id]?.name || pretty(id), id, 'link')).join(' or ');
+        return [`<li>${escape(r.path)}: ${escape(r.choice)} → ${names}</li>`];
+      }
+      return [];
+    });
+    return `<section class="gov-summary">
+      <h3>Government</h3>
+      ${current}
+      <h4>After ascension</h4>
+      ${rows.length ? `<ul class="ascension-list">${rows.join('')}</ul>` : '<p>No ascension choice changes this government.</p>'}
+    </section>`;
+  }
+
   function summaryHTML() {
     const picks = pickList();
-    if (!picks.length) return `<div class="empty-state">
+    if (!picks.length) return `<div class="summary-view">${governmentSummaryHTML()}<div class="empty-state">
       <p>Pick an origin, ethics and civics to see what they add up to.</p>
       ${button('go', 'Choose an origin', 'origin', 'primary')}
-    </div>`;
+    </div></div>`;
     const {rows, conditional:apart} = Economy.summarize(picks, {modifiers, conditional}, valid);
     rows.sort((a, b) => modifierLabel(a.stat).localeCompare(modifierLabel(b.stat)));
     const modifierRows = rows.map(({stat, total, sources}) => `<details class="summary-row">
@@ -975,6 +1023,7 @@
       ${scale === undefined && applies === false ? '<small>Condition not met.</small>' : ''}
     </div>`).join('');
     return `<div class="summary-view">
+      ${governmentSummaryHTML()}
       <h3>Empire modifiers</h3>
       ${modifierRows ? `<div class="summary-rows">${modifierRows}</div>` : '<p>These picks add no flat modifiers.</p>'}
       ${drawer(`Conditional effects (${apart.length})`, conditionalRows)}
@@ -1069,6 +1118,136 @@
     return result.blocking.find(text => !known.has(text)) || result.blocking[0] || '';
   }
 
+  const authorityLabels = {
+    is_democratic_authority: 'Democracy',
+    is_oligarchic_authority: 'Oligarchic',
+    is_dictatorial_authority: 'Dictatorial',
+    is_imperial_authority: 'Imperial',
+    is_megacorp: 'Corporate',
+    is_hive_empire: 'Hive Mind',
+    is_machine_empire: 'Machine Intelligence',
+  };
+
+  // All ascension flags absent unless an ascension is active.
+  function governmentFlags(active = null) {
+    const flags = {};
+    for (const e of Governments.list()) if (e.ascension) flags[e.ascension.flag] = e.ascension.flag === active;
+    return flags;
+  }
+
+  function governmentAuthority(e) {
+    for (const [key, op, value] of e.possible || []) {
+      if (op === '=' && value === 'yes' && authorityLabels[key]) return authorityLabels[key];
+    }
+    return '';
+  }
+
+  function governmentFits(e, ascensionResults) {
+    if (Rules.test(e.possible || [], valid, governmentFlags(null)) === true) return true;
+    return ascensionResults.some(r => r.id === e.id || (r.id === null && r.ties.includes(e.id)));
+  }
+
+  function governmentTitles(e) {
+    const t = e.titles || {};
+    const pair = (male, female) => {
+      if (!male && !female) return '';
+      return female && female !== male ? `${male} / ${female}` : (male || female);
+    };
+    return { ruler: pair(t.ruler, t.rulerFemale), heir: pair(t.heir, t.heirFemale) };
+  }
+
+  function ascensionHow(e) {
+    const { path, choice, source } = e.ascension;
+    const tradition = source.match(/^(.+?) \((tr_[a-z0-9_]+)\)/);
+    let how;
+    if (tradition && entries[tradition[2]]) {
+      const step = source.includes('hive cyberization') ? ' during hive cyberization' : '';
+      how = `Finish ${link(tradition[2], tradition[1])}, then choose ${escape(choice)} in the event that follows${step}.`;
+    } else if (path === 'Psionic') {
+      // shroud.20 rolls on Shroud delves and starts the Shroud Songs chain that offers the choice.
+      how = `Delve into the Shroud until the Shroud Songs begin, then choose ${escape(choice)}.`;
+    } else {
+      const situation = source.split(' (')[0];
+      how = `Progress the ${escape(situation)}, then choose ${escape(choice)}.`;
+    }
+    return `${escape(path)} path. ${how}`;
+  }
+
+  function governmentWeight(e) {
+    const flags = governmentFlags(null);
+    return (e.weight || []).map(([key, , value]) => {
+      if (key === 'base' || key === 'add') return `<p>${key === 'base' ? 'Base' : 'Add'} ${escape(String(value))}</p>`;
+      if (key !== 'modifier' || !Array.isArray(value)) return '';
+      let factor = '', add = '', trigger = [];
+      for (const row of value) {
+        if (row[0] === 'factor') factor = row[2];
+        else if (row[0] === 'add') add = row[2];
+        else trigger.push(row);
+      }
+      const op = [add ? `+${add}` : '', factor ? `×${factor}` : ''].filter(Boolean).join(' ');
+      const tree = trigger.length ? Rules.conditions(trigger, valid, '', { flags }) : null;
+      return `<div class="weight-modifier"><p>${escape(op)}${trigger.length ? ' when' : ''}</p>${tree ? conditionRows(tree.items, e.id) : ''}</div>`;
+    }).join('');
+  }
+
+  function governmentDossier(e) {
+    const titles = governmentTitles(e);
+    const titleRows = [
+      titles.ruler ? `<p>Ruler: <b>${escape(titles.ruler)}</b></p>` : '',
+      titles.heir ? `<p>Heir: <b>${escape(titles.heir)}</b></p>` : '',
+    ].join('');
+    const flags = governmentFlags(null);
+    const tree = Rules.conditions(e.possible || [], valid, '', { flags });
+    const conditions = tree.items.length ? `<div class="dossier-section"><h3>Conditions</h3>${conditionRows(tree.items, e.id)}</div>` : '';
+    return `
+      <div class="dossier-header"><h2>${name(e.id)}</h2></div>
+      ${titleRows ? `<div class="gov-titles">${titleRows}</div>` : ''}
+      ${e.ascension ? `<p>${ascensionHow(e)}</p>` : ''}
+      ${conditions}
+      ${description(e)}
+      ${drawer('Selection weight', governmentWeight(e))}
+      ${drawer('Game script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`)}`;
+  }
+
+  function governmentListHTML(rows, ascensionResults) {
+    const groups = new Map();
+    for (const r of ascensionResults) groups.set(`${r.path}\u0000${r.choice}`, { path: r.path, choice: r.choice, rows: [] });
+    const standard = [];
+    for (const e of rows) {
+      if (e.ascension) {
+        const group = groups.get(`${e.ascension.path}\u0000${e.ascension.choice}`);
+        if (group) group.rows.push(e);
+      } else standard.push(e);
+    }
+    const paths = [];
+    for (const group of groups.values()) {
+      if (!group.rows.length) continue;
+      let path = paths.find(p => p.path === group.path);
+      if (!path) { path = { path: group.path, choices: [] }; paths.push(path); }
+      path.choices.push(group);
+    }
+    let html = '';
+    const rowHtml = e => {
+      const note = e.ascension ? governmentAuthority(e) : '';
+      return `<div class="entry ${e.id === inspected ? 'current' : ''}">
+        ${button('focus', `${socket(e.id, 'is-lg')}<span class="item-meta"><b>${name(e.id)}</b>${note ? `<small>${escape(note)}</small>` : ''}</span>`, e.id, 'item')}
+      </div>`;
+    };
+    for (const path of paths) {
+      let body = '';
+      for (const group of path.choices) {
+        const sub = group.rows.map(rowHtml).join('');
+        if (sub) body += `<h4>${escape(group.choice)}</h4>${sub}`;
+      }
+      if (body) html += `<section class="wiki-group"><h3>${escape(path.path)}</h3>${body}</section>`;
+    }
+    if (standard.length) {
+      html += `<section class="wiki-group"><h3>Standard governments</h3>${standard.map(rowHtml).join('')}</section>`;
+    }
+    if (!rows.length) html += '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
+    return html;
+  }
+
   function results() {
     const kind = listKind();
     const clear = $('clear-query');
@@ -1112,7 +1291,18 @@
       if (mode !== 'all') rows = rows.filter(e => active.has(e.id) || fits(e));
       ({rows, notes:duplicateNotes} = planetRows(rows, active));
     }
+    if (view === 'wiki' && kind === 'government') {
+      if (mode === 'ascension') rows = rows.filter(e => e.ascension);
+      if (mode === 'fit') {
+        const ascensionResults = Governments.forAscension(valid);
+        rows = rows.filter(e => governmentFits(e, ascensionResults));
+      }
+    }
     if (view === 'wiki' && !inspectTrail.length && !rows.some(e => e.id === inspected)) inspected = rows[0]?.id || '';
+    if (kind === 'government') {
+      $('stage-body').innerHTML = governmentListHTML(rows, Governments.forAscension(valid));
+      return;
+    }
     $('stage-body').innerHTML = rows.slice(0, limit).map(e => {
       const chosen = active.has(e.id);
       const result = empire.includes(e.kind) && !chosen ? candidate(e.id) : null;
@@ -1340,6 +1530,7 @@
     id = jobAliases.get(id)?.variant || id;
     const e = entries[id];
     if (!e) return '';
+    if (e.kind === 'government') return governmentDossier(e);
     const title = `<div class="dossier-header">${e.icon ? socket(id,'is-hero',true) : ''}<h2>${name(id)}</h2></div>`;
     if (terms[id]) {
       const net = e.kind==='resource' ? (view==='planet' || view==='compare' ? economy : Economy.calculate(valid)).net[id.slice('resource:'.length)] : undefined;
@@ -1873,8 +2064,8 @@
       inspectTrail = [];
       limit = 50;
       saveUi();
+      renderStage();
       $('stage-body').scrollTop = 0;
-      results();
       renderInspector();
       return;
     }
