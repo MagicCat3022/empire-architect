@@ -1592,13 +1592,12 @@
       for (const {trigger, lines} of list) {
         const open = [...new Set(trigger ? openLeaves(Rules.conditions(trigger, b).items) : [])];
         const summary = open.length ? open.slice(0, 3).join(', ') + (open.length > 3 ? ` and ${open.length - 3} more` : '') : 'Met by this empire';
-        if (!merged.has(summary)) merged.set(summary, {lines: [], conditions: ''});
+        if (!merged.has(summary)) merged.set(summary, {count: 0, blocks: ''});
         const group = merged.get(summary);
-        group.lines.push(...lines);
-        group.conditions += effectConditions(trigger, e.id);
+        group.count += lines.length;
+        group.blocks += `<div class="conditional-effect">${lines.join('')}${effectConditions(trigger, e.id)}</div>`;
       }
-      return [...merged].map(([summary, {lines, conditions}]) => `<details class="conditional-group"><summary>${rich(summary, e.id)} <small>· ${lines.length}</small></summary>
-        <div class="conditional-effect">${lines.join('')}${conditions}</div></details>`).join('');
+      return [...merged].map(([summary, {count, blocks}]) => `<details class="conditional-group"><summary>${rich(summary, e.id)} <small>· ${count}</small></summary>${blocks}</details>`).join('');
     };
     const all = [...groups.values()];
     const unmet = all.filter(g => g.ok === false);
