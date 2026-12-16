@@ -39,9 +39,13 @@
           if (p.species.has(field)) continue;
           const required = get(rule, 'value');
           const choices = get(rule, 'OR');
+          const banned = get(rule, 'NOT') ?? get(rule, 'NOR');
+          const values = list => list.filter(([k]) => k === 'value').map(row => row[2]);
           if (required) p.species.set(field, { id, values: [required] });
           else if (choices?.every(([k]) => k === 'value' || k === 'text')) {
-            p.species.set(field, { id, values: choices.filter(([k]) => k === 'value').map(row => row[2]) });
+            p.species.set(field, { id, values: values(choices) });
+          } else if (rule.length === 1 && Array.isArray(banned) && banned.every(([k]) => k === 'value' || k === 'text')) {
+            p.species.set(field, { id, excluded: values(banned) });
           }
         }
       }
@@ -61,6 +65,7 @@
     }
     const rule = profile(ctx).species.get(field);
     if (!rule || ctx.design === rule.id) return null;
+    if (rule.excluded) return rule.excluded.includes(value) ? false : null;
     if (!rule.values.includes(value)) return false;
     return rule.values.length === 1 ? true : null;
   }

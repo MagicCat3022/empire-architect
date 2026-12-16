@@ -634,6 +634,13 @@ class Entries:
                    if e.key in ("description", "negative_description", "custom_tooltip_with_modifiers", "custom_tooltip")
                    and isinstance(e.value, Scalar)]
         effects += self.nested_tooltips(block)
+        # A triggered_desc with a trigger applies only to some owners; the planner tests it per build.
+        conditional = [{"text": text, "trigger": triples(trigger)}
+                       for e in block.all("triggered_desc") if isinstance(e.value, Block)
+                       and (trigger := e.value.first_block("trigger"))
+                       and (text := self.text(e.value.first_scalar("text", "")))]
+        if conditional:
+            extra["triggeredDescs"] = conditional
         if kind == "tradition":
             tree = key.removeprefix("tr_").rsplit("_", 1)[0]
             desc = self.text(f"{loc}_delayed", f"tradition_{tree}_desc" if key.endswith(("_adopt", "_finish")) else "")

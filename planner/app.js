@@ -1524,10 +1524,10 @@
         return [`<div class="stat-row"><span>${label}</span>${statAmount(stat,v,key)}</div>`];
       });
     });
-    const {jobs, other} = conditionalEffects(e, b);
+    const {jobs, other, texts} = conditionalEffects(e, b);
     rows.push(...jobs);
     const stats = rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
-    return {stats: stats + other, attunement:drawer('Attunement',attunement.join(''))};
+    return {stats: stats + texts + other, attunement:drawer('Attunement',attunement.join(''))};
   }
 
   // Triggered modifier blocks. A building's jobs often sit here, one block per kind of owner:
@@ -1537,8 +1537,15 @@
   const TRIGGER_META = new Set(['potential', 'trigger', 'mult', 'fix_key', 'should_mult_desc', 'show_if_trigger_false',
     'show_trigger_if_false', 'trigger_false_key_override', 'trigger_true_key_override', 'custom_tooltip', 'description']);
   function conditionalEffects(e, b = valid) {
-    if (e.kind === 'job' || e.kind === 'variant') return {jobs: [], other: ''};
+    if (e.kind === 'job' || e.kind === 'variant') return {jobs: [], other: '', texts: ''};
     const jobs = new Map(), possible = new Map(), other = [];
+    // Tooltip texts with a trigger: shown when the build meets it, folded with their conditions when unsettled.
+    let texts = '';
+    for (const {text, trigger} of e.triggeredDescs || []) {
+      const ok = Rules.test(trigger, b);
+      if (ok) texts += paragraphs(text, e.id);
+      else if (ok === null) other.push(`<div class="conditional-effect">${paragraphs(text, e.id)}${effectConditions(trigger, e.id)}</div>`);
+    }
     for (const [key,,block] of e.script) {
       if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) continue;
       const get = name => block.find(([k]) => k === name)?.[2];
@@ -1571,7 +1578,7 @@
     const row = (job, label, value) => `<div class="stat-row"><span>${label}${ref(Economy.activeVariant(entries[job], b) || job)} jobs</span>${value}</div>`;
     const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
     for (const [job, most] of possible) if (!jobs.has(job) && most > 0 && eligible(job, b)) rows.push(row(job, 'Up to ', amount(most)));
-    return {jobs: rows, other: other.length ? drawer(`Conditional effects (${other.length})`, other.join('')) : ''};
+    return {jobs: rows, texts, other: other.length ? drawer(`Conditional effects (${other.length})`, other.join('')) : ''};
   }
 
   function evidence(id) {
@@ -1735,9 +1742,11 @@
     const field = fields[e.kind];
     const without = {...b, [field]: Array.isArray(b[field]) ? b[field].filter(id => id !== e.id) : ''};
     const sure = new Set(), maybe = new Set();
+    // Only events set synthetic_empire, and none has run at game start.
+    const start = {synthetic_empire: false};
     for (const s of DATA.startBuildings) {
-      if (Rules.test(s.trigger, without) !== false) continue;
-      const holds = Rules.test(s.trigger, b);
+      if (Rules.test(s.trigger, without, start) !== false) continue;
+      const holds = Rules.test(s.trigger, b, start);
       if (holds) sure.add(s.building);
       else if (holds === null) maybe.add(s.building);
     }

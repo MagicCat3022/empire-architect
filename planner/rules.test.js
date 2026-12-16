@@ -297,6 +297,12 @@ test('a chosen species settles archetype and class requirements that inference l
   }
 });
 
+test('a civic that forbids an archetype rules it out for an automatic species', () => {
+  const empire = { ...build, civics: ['civic_anglers'] };
+  assert.equal(Rules.test([eq('species_archetype', [value('MACHINE')])], empire), false);
+  assert.equal(Rules.test([eq('species_archetype', [value('BIOLOGICAL')])], empire), null);
+});
+
 test('a chosen species that breaks a civic requirement names the conflict', () => {
   const empire = { ...build, civics: ['civic_anglers'] };
   assert.match(Rules.check({ ...empire, species: 'MACHINE' }).errors.join(' '), /Anglers requires a non-Machine species, which conflicts with Machine/);
