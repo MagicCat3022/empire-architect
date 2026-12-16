@@ -45,6 +45,8 @@ globalThis.DATA = {
       eq('civics', [eq('NOR', [value('civic_merchant_guilds'), value('civic_military_junta')])]))),
     civic_corporate_only: entry('civic', 'Corporate Only', needs('possible', eq('authority', [value('auth_corporate')]))),
     civic_hidden: entry('civic', 'Hidden', eq('pickable_at_start', 'no')),
+    civic_any_materialist: entry('civic', 'Any Materialist', needs('possible',
+      eq('ethics', [eq('OR', [value('ethic_materialist'), value('ethic_fanatic_materialist')])]))),
   },
   triggers: {},
 };
@@ -53,6 +55,17 @@ require('./possible.js');
 
 const build = patch => ({ ...empire, ...patch });
 const can = (patch, id) => Possible.canTake(build(patch), id);
+
+test('a completed build takes the normal ethic when the fanatic one is not needed', () => {
+  assert.deepEqual(Possible.complete(build({}), 'civic_any_materialist').ethics, ['ethic_materialist']);
+});
+
+test('a completed build leaves the known errors of the starting build unfixed', () => {
+  const start = build({ civics: ['civic_technocracy'] });
+  const known = new Set(Rules.check(start).errors);
+  const result = Possible.complete(start, 'civic_filler_a', known);
+  assert.deepEqual([result.ethics, result.civics], [[], ['civic_technocracy', 'civic_filler_a']]);
+});
 
 test('a civic with no requirement is available on an empty build', () => {
   assert.equal(can({}, 'civic_filler_a'), true);
