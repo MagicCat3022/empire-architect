@@ -1538,7 +1538,7 @@
     'show_trigger_if_false', 'trigger_false_key_override', 'trigger_true_key_override', 'custom_tooltip', 'description']);
   function conditionalEffects(e) {
     if (e.kind === 'job' || e.kind === 'variant') return {jobs: [], other: ''};
-    const jobs = new Map(), other = [];
+    const jobs = new Map(), possible = new Map(), other = [];
     for (const [key,,block] of e.script) {
       if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) continue;
       const get = name => block.find(([k]) => k === name)?.[2];
@@ -1559,12 +1559,16 @@
           jobs.set(job, (jobs.get(job) || 0) + +v * factor);
           continue;
         }
+        if (job && entries[job]?.kind === 'job' && !per) possible.set(job, Math.max(possible.get(job) || 0, +v * factor));
         other.push(`<div class="conditional-effect"><div class="stat-row"><span>${rich(modifierLabel(stat),e.id)}${escape(per)}</span>${statAmount(stat, +v * factor)}</div>
           ${effectConditions(trigger, e.id)}</div>`);
       }
     }
-    const rows = [...jobs].filter(([, count]) => count).map(([job, count]) =>
-      `<div class="stat-row"><span>${ref(Economy.activeVariant(entries[job], valid) || job)} jobs</span>${amount(count)}</div>`);
+    // A job with only unsettled blocks shows its largest single block, so a new empire still
+    // sees that the building adds jobs.
+    const row = (job, label, value) => `<div class="stat-row"><span>${label}${ref(Economy.activeVariant(entries[job], valid) || job)} jobs</span>${value}</div>`;
+    const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
+    for (const [job, most] of possible) if (!jobs.has(job) && most > 0) rows.push(row(job, 'Up to ', amount(most)));
     return {jobs: rows, other: other.length ? drawer(`Conditional effects (${other.length})`, other.join('')) : ''};
   }
 
