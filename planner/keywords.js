@@ -42,6 +42,8 @@
         return node.ids;
       };
       const ids = find(label) || (/s$/i.test(label) ? find(label.replace(/(?:es|s)$/i, '')) || find(label.slice(0, -1)) : null);
+      // A name the open entry carries means that entry, even when another entry shares it.
+      if (ids?.has(context)) return undefined;
       const usable = [...ids || []].filter(id => id !== context && !/variant$/.test(entries[id].kind) && !/^(?:low_tech_|primitive_|PrimPlayer_)/.test(id));
       if (usable.length === 1) return usable[0];
       const own = usable.filter(id => links.get(context)?.has(id));

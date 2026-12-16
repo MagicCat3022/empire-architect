@@ -11,6 +11,8 @@ const names = KeywordGuide.index({
   'concept:mining': {id:'concept:mining', name:'Mining', kind:'concept'},
   'concept:building': {id:'concept:building', name:'Buildings', kind:'concept'},
   labour_hero: {id:'labour_hero', name:'Labor Hero', kind:'job'},
+  building_offspring_nest: {id:'building_offspring_nest', name:'Offspring Nest', kind:'building'},
+  holding_offspring_nest: {id:'holding_offspring_nest', name:'Offspring Nest', kind:'building'},
   civic_capitalism: {id:'civic_capitalism', name:'Capitalism', kind:'civic'},
   PrimPlayer_civic_capitalism: {id:'PrimPlayer_civic_capitalism', name:'Capitalism', kind:'civic'},
 }, {}, new Map([['civic_mining_guilds', new Set(['district_mining'])]]), s=>s);
@@ -29,6 +31,10 @@ test('a singular building name resolves to its plural catalog entry',()=>{
 
 test('a name does not resolve to the entry that shows it',()=>{
   assert.equal(names.exact('Labor Hero', 'labour_hero'), undefined);
+});
+
+test('a name the open entry shares with another entry stays plain on that page',()=>{
+  assert.equal(names.exact('Offspring Nest', 'building_offspring_nest'), undefined);
 });
 
 test('a whole highlighted name resolves to its one entry, a plural included',()=>{
