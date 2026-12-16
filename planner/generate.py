@@ -873,6 +873,22 @@ class Entries:
             alias(identifier, self.text(f"{key}_plural"))
             if key == "POP_ASSEMBLY":
                 alias(identifier, humanize_identifier(stem))
+        # Effect text names a policy by one of its options: "Public Healthcare policy".
+        options = {}
+        for identifier, entry in self.entries.items():
+            if entry["kind"] != "policy":
+                continue
+            for key, _, block in entry["script"]:
+                if key == "option" and isinstance(block, list):
+                    for name in (v for k, _, v in block if k == "name" and isinstance(v, str)):
+                        if label := self.text(f"{name}_name", name):
+                            options.setdefault(label.casefold(), set()).add((identifier, label))
+        names = {e["name"].casefold() for e in [*self.entries.values(), *terms.values()]}
+        for folded, owners in options.items():
+            if len({owner for owner, _ in owners}) == 1 and folded not in names and " " in folded:
+                identifier, label = next(iter(owners))
+                alias(identifier, label)
+
         # Living standards and factions are named in civic effects but have no planner entry.
         for key in self.scripts.definitions("species_rights/living_standards", "living_standard"):
             name = self.text(key)

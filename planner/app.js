@@ -161,7 +161,10 @@
       if (!guess) { html += entries[a] && a !== context ? link(a, b) : escape(b ?? a); continue; }
       // A highlighted list can share the noun after it: "Mining, Farming and Industrial Districts".
       const noun = /^(?:(?:,\s*|\s+(?:and|or)\s+)⟦\?[^⟧]*⟧)*\s+(\p{L}+)/u.exec(text.slice(start))?.[1];
-      const id = exact(a, context) || noun && exact(`${a} ${noun}`, context);
+      // "Enslavement policy" names no policy or option, but one policy's script names the civic.
+      const kind = {policy:'policy', policies:'policy'}[noun?.toLowerCase()];
+      const own = kind && [...links.get(context) || []].filter(x => entries[x].kind === kind && JSON.stringify(entries[x].script).includes(`"${context}"`));
+      const id = exact(a, context) || noun && exact(`${a} ${noun}`, context) || (own?.length === 1 ? own[0] : undefined);
       html += id ? link(id, a) : escape(a);
     }
     return html + names(text.slice(start), context);
