@@ -77,6 +77,7 @@ globalThis.GLOSSARY = {
     'concept:habitat': { name: 'Habitat' },
     'concept:farming_district': { name: 'Agriculture District' },
     'concept:zone_ark_food': { name: 'Ark Hydroponics' },
+    'concept:d_ship_debris_lost_colony_blocker': { name: 'Salvageable Ship Wreckage' },
   },
   aliases: {},
 };
@@ -386,6 +387,47 @@ test('a zone condition names the zone', () => {
 test('a resolution condition names the resolution', () => {
   const [leaf] = Rules.conditions([eq('is_active_resolution', 'resolution_ecology_paradise_initiative')], build).items;
   assert.equal(leaf.text, 'is active resolution: Ecology Paradise Initiative');
+});
+
+test('a deposit condition names the deposit, using a glossary name when one exists', () => {
+  const tree = Rules.conditions([
+    eq('has_deposit', 'd_dangerous_wildlife_blocker'),
+    eq('has_deposit', 'd_alien_pets_deposit'),
+    eq('has_deposit', 'd_ship_debris_lost_colony_blocker'),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), [
+    'has deposit: Dangerous Wildlife (blocker)',
+    'has deposit: Alien Pets Deposit',
+    'has deposit: Salvageable Ship Wreckage',
+  ]);
+});
+
+test('tradition, civic and tenet conditions drop their id prefixes', () => {
+  const tree = Rules.conditions([
+    eq('has_tradition', 'tr_domination_modular_depot'),
+    eq('has_civic', 'civic_xeno_militarist'),
+    eq('has_active_tenet', 'tenet_peacekeeping'),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), [
+    'Domination Modular Depot',
+    'Xeno Militarist',
+    'has active tenet: Peacekeeping',
+  ]);
+});
+
+test('designation, relic, menace perk and planet modifier conditions drop their id prefixes', () => {
+  const tree = Rules.conditions([
+    eq('has_designation', 'col_resort'),
+    eq('has_relic', 'r_zro_crystal'),
+    eq('has_menace_perk', 'menp_behemoth_ever_hungry'),
+    eq('has_modifier', 'pm_wenkwort_custodian'),
+  ], build);
+  assert.deepEqual(tree.items.map(item => item.text), [
+    'has designation: Resort',
+    'has relic: Zro Crystal',
+    'has menace perk: Behemoth Ever Hungry',
+    'with the Wenkwort Custodian modifier',
+  ]);
 });
 
 test('country type conditions use readable names', () => {

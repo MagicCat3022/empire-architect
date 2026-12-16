@@ -71,6 +71,14 @@
     }
     if (id.startsWith('ap_')) return titleWords(id.slice(3));
     if (id.startsWith('resolution_')) return titleWords(id.slice('resolution_'.length));
+    if (id.startsWith('d_')) return conceptName(id) || titleWords(id.slice(2)).replace(/ Blocker$/, ' (blocker)');
+    if (id.startsWith('tr_')) return titleWords(id.slice(3));
+    if (id.startsWith('civic_')) return titleWords(id.slice(6));
+    if (id.startsWith('tenet_')) return titleWords(id.slice(6));
+    if (id.startsWith('col_')) return titleWords(id.slice(4));
+    if (id.startsWith('pm_')) return titleWords(id.slice(3));
+    if (id.startsWith('menp_')) return titleWords(id.slice(5));
+    if (id.startsWith('r_')) return titleWords(id.slice(2));
     if (id.includes(':')) return displayIdentifier(id);
     if (id.includes('.')) return unscope(id).replaceAll('_', ' ').replaceAll('.', ' ');
     return id.replaceAll('_', ' ');
