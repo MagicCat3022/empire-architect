@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Ethics and Civics Classic · Stellaris Empire Planner</title>
-  <link rel="stylesheet" href="planner.css?v=13">
+  <link rel="stylesheet" href="planner.css?v=14">
   <link rel="stylesheet" href="keywords.css?v=7">
   <script defer src="data.js?v=11"></script>
   <script defer src="glossary.js?v=7"></script>
-  <script defer src="keywords.js?v=13"></script>
+  <script defer src="keywords.js?v=14"></script>
   <script defer src="rules.js?v=13"></script>
   <script defer src="possible.js?v=11"></script>
   <script defer src="economy.js?v=13"></script>
   <script defer src="connections.js?v=13"></script>
   <script defer src="saves.js?v=1"></script>
-  <script defer src="app.js?v=13"></script>
+  <script defer src="app.js?v=14"></script>
 </head>
 <body>
 <div class="starfield" aria-hidden="true"></div>
@@ -28,43 +28,47 @@
         <path fill="currentColor" stroke="none" d="M26 3l3.6 18.2L41 26l-11.4 4.8L26 49l-3.6-18.2L11 26l11.4-4.8z"/>
       </svg>
     </span>
-    <div class="brand-text">
-      <span class="brand-title">Ethics &amp; Civics Classic</span>
-    </div>
+    <span class="brand-title">Ethics &amp; Civics Classic</span>
   </div>
-  <nav class="workspace-nav" aria-label="Workspace">
-    <button data-page="Empire" aria-pressed="true"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l8-2 8 2v7q0 6-8 11-8-5-8-11zM12 6v11m-4-7 4 3 4-3"/></svg>Empire</button>
-    <button data-page="Planet"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M5 12c-9 10 1 8 10 2S26 3 18 6"/></svg>Planet</button>
-    <button data-page="Compare"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3 6h5v12H3zM16 6h5v12h-5z"/></svg>Compare</button>
-    <button data-page="Wiki"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/></svg>Encyclopedia</button>
+  <nav id="nav" class="workspace-nav" aria-label="Planner">
+    <button class="nav-step" data-action="go" data-value="species"><span class="nav-label"><i>1</i> Species</span><span class="nav-state"></span></button>
+    <button class="nav-step" data-action="go" data-value="origin"><span class="nav-label"><i>2</i> Origin</span><span class="nav-state"></span></button>
+    <button class="nav-step" data-action="go" data-value="ethics"><span class="nav-label"><i>3</i> Ethics &amp; authority</span><span class="nav-state"></span></button>
+    <button class="nav-step" data-action="go" data-value="civics"><span class="nav-label"><i>4</i> Civics</span><span class="nav-state"></span></button>
+    <button class="nav-step" data-action="go" data-value="review"><span class="nav-label"><i>5</i> Review</span><span class="nav-state"></span></button>
+    <span class="nav-gap" aria-hidden="true"></span>
+    <button class="nav-page" data-action="go" data-value="planet"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M5 12c-9 10 1 8 10 2S26 3 18 6"/></svg>Planet</button>
+    <button class="nav-page" data-action="go" data-value="compare"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3 6h5v12H3zM16 6h5v12h-5z"/></svg>Compare</button>
+    <button class="nav-page" data-action="go" data-value="wiki"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/></svg>Encyclopedia</button>
   </nav>
-  <div class="topbar-meta">
-    <button id="version" class="version-btn" data-action="about">Data sources</button>
+  <div class="menu-wrap">
+    <button id="menu-btn" class="menu-btn" data-action="menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu">Empire <span aria-hidden="true">▾</span></button>
+    <div id="menu" class="menu" hidden>
+      <button data-action="save" id="menu-save">Save</button>
+      <button data-action="save-copy" title="Add a new saved empire">Save as copy</button>
+      <button data-action="saved">Load</button>
+      <button data-action="new">New</button>
+      <button data-action="copy-build" title="Copy a text summary">Copy build</button>
+      <button data-action="copy-link" title="Copy a link that opens this build">Copy link</button>
+    </div>
   </div>
 </header>
 
-<main id="workspace">
-  <aside id="build" class="panel sidebar-panel" aria-label="Active build"></aside>
+<div class="mobile-bar">
+  <button data-action="toggle-sheet" aria-expanded="false" aria-controls="build">Your empire</button>
+  <button data-action="open-inspector" aria-controls="inspector">Details</button>
+</div>
 
-  <section id="library" class="panel stage-panel" aria-label="Selection stage">
-    <div id="stage-tabs" class="stage-tabs" role="tablist"></div>
-    <div id="wheel-stage" class="wheel-stage" hidden></div>
-    <div id="catalog-stage" class="catalog-stage">
-      <div class="stage-head">
-        <h3 class="catalog-title" id="heading" hidden>Civics <span id="count" class="slot-counter"></span></h3>
-        <div class="search-bar">
-          <svg class="search-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-          <input type="search" id="query" aria-label="Search catalog" placeholder="Search">
-          <button id="clear-query" class="clear-btn" data-action="clear-query" aria-label="Clear search" hidden>×</button>
-        </div>
-        <div id="filters" class="filter-bar"></div>
-      </div>
-      <div id="results" class="results-list"></div>
-    </div>
+<main id="workspace">
+  <aside id="build" class="panel build-panel" aria-label="Your empire"></aside>
+
+  <section id="stage" class="panel stage-panel" aria-label="Current view">
+    <div id="stage-head" class="stage-head"></div>
+    <div id="stage-body" class="stage-body"></div>
+    <div id="stage-foot" class="stage-foot"></div>
   </section>
 
-  <article id="detail" class="panel detail-panel" aria-label="Details"></article>
-  <section id="compare" class="panel compare-panel" hidden aria-label="Build comparison"></section>
+  <aside id="inspector" class="panel inspector-panel" aria-label="Details"></aside>
 </main>
 
 <dialog id="modal">

@@ -29,7 +29,7 @@
       const e = entries[id];
       if (!e) return escape(label);
       const icon = e.icon ? `<img class="resource-icon" alt="" src="${escape(e.icon)}">` : '';
-      return `<button type="button" class="term term-${e.kind}" data-action="inspect" data-value="${escape(id)}" aria-haspopup="dialog">${icon}${escape(label || e.name)}</button>`;
+      return `<button type="button" class="term term-${e.kind}" data-action="inspect" data-value="${escape(id)}">${icon}${escape(label || e.name)}</button>`;
     }
     function rich(text, context) {
       if (!text) return '';
@@ -66,7 +66,7 @@
   }
 
   function install(preview) {
-    const selector = '[data-action="inspect"], [data-action="focus"], .ethic-node, .authority-tile, [data-job-focus]';
+    const selector = '[data-action="inspect"], [data-action="focus"], [data-action="jump"], .ethic-node, .authority-tile, [data-job-focus]';
     const lockDelay = 600, crossingDelay = 320, intentDelay = 350;
     const stack = [];
     let pending, timer;

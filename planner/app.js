@@ -2,7 +2,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   if (!globalThis.DATA) {
-    $('library').innerHTML = '<div class="empty-state"><h2>Catalog Not Generated</h2><p>Run <code>python planner/generate.py</code> from the mod folder, then reload this page.</p></div>';
+    $('stage-body').innerHTML = '<div class="empty-state"><h2>Catalog not generated</h2><p>Run <code>python planner/generate.py</code> from the mod folder, then reload this page.</p></div>';
     return;
   }
 
@@ -288,10 +288,31 @@
     b.ethics.push(id);
   }
 
-  let page = 'Empire', kind = 'civic', focus = '', filter = '', jobFilter = '', limit = 50, compareIndex = 0;
-  const government = () => page === 'Empire' && kind === 'civic';
-  let check, shared, economy, valid, creation;
-  let sharedOnly = false, availableFirst = true, showAll = false, pendingPreset = '';
+  const STEPS = [
+    {id:'species', label:'Species'}, {id:'origin', label:'Origin'}, {id:'ethics', label:'Ethics & authority'},
+    {id:'civics', label:'Civics'}, {id:'review', label:'Review'}
+  ];
+  const VIEWS = [...STEPS.map(s => s.id), 'planet', 'compare', 'wiki'];
+  const PLANET_TABS = [['job','Jobs'], ['building','Buildings'], ['technology','Technologies'], ['tradition','Traditions'], ['effects','Job effects']];
+  const stepOf = {origin:'origin', ethic:'ethics', authority:'ethics', civic:'civics'};
+  const uiKey = 'eac.planner.ui';
+  let view = 'species', tab = 'job', wikiKind = '';
+  try {
+    const ui = JSON.parse(localStorage.getItem(uiKey));
+    if (VIEWS.includes(ui?.view)) view = ui.view;
+    if (PLANET_TABS.some(([id]) => id === ui?.tab)) tab = ui.tab;
+    if (ui?.wikiKind === '' || labels[ui?.wikiKind]) wikiKind = ui.wikiKind;
+  } catch { /* A missing or unreadable record starts on Species. */ }
+  function saveUi() {
+    try { localStorage.setItem(uiKey, JSON.stringify({view, tab, wikiKind})); }
+    catch { /* The build's own save reports storage problems. */ }
+  }
+
+  let query = '', jobFilter = '', limit = 50, compareIndex = 0;
+  let inspected = '', inspectTrail = [];
+  let check, planetCheck, shared, economy, valid, creation, effectRows;
+  const shows = {origin:'all', civics:'all', planet:'fit'};
+  let pendingPreset = '';
   const checks = new Map(), possible = new Map(), search = new Map(), usable = new Map();
 
   // Base job ids with pops per job. Jobs that fail the build are skipped when a preset applies.
@@ -323,7 +344,7 @@
   function candidate(id) {
     if (!checks.has(id)) {
       const next = {...creation};
-      if (government() && entries[id].kind==='ethic') pickWheelEthic(next,id);
+      if (entries[id].kind==='ethic') pickWheelEthic(next,id);
       else toggle(next, id);
       checks.set(id, Rules.check(next));
     }
@@ -439,24 +460,31 @@
     return `<span class="pips" title="${used} of ${total} ethic points used">${Array.from({length:count}, (_,i) => `<span class="pip ${i < used ? (i >= total ? 'over' : 'filled') : ''}"></span>`).join('')}</span>`;
   }
 
-  function selectedCard(id, b = build) {
+  function homeOf(id) {
     const k = entries[id]?.kind;
-    const display = k==='job' ? Economy.rowFor(economy,id)?.variant || id : id;
-    const isRound = k === 'ethic' || k === 'civic';
+    return planet.includes(k) ? {view:'planet', tab:k} : stepOf[k] ? {view:stepOf[k]} : {view:'wiki', kind:k};
+  }
+
+  function sheetRow(id) {
+    const k = entries[id]?.kind;
+    if (!k) return `<div class="slot-card"><span class="slot-name bad">${name(id)} (unavailable)</span>${button('toggle', '×', id, 'slot-remove', `Remove ${id}`)}</div>`;
+    const display = k === 'job' ? Economy.rowFor(economy,id)?.variant || id : id;
+    const off = build.disabled.includes(id);
     let qty = '';
     if (k === 'job' || k === 'building') {
       const step = k === 'job' ? 100 : 1;
       qty = `<span class="qty-stepper">
         <button data-action="step" data-value="${escape(id)}" data-delta="${-step}" aria-label="Decrease ${name(id)}">−</button>
-        <input type="number" min="1" step="1" data-id="${escape(id)}" value="${b[fields[k]][id]}" aria-label="${name(id)} ${k==='job'?'pops':'count'}">
+        <input type="number" min="1" step="1" data-id="${escape(id)}" value="${build[fields[k]][id]}" aria-label="${name(id)} ${k==='job'?'pops':'count'}">
         <button data-action="step" data-value="${escape(id)}" data-delta="${step}" aria-label="Increase ${name(id)}">+</button>
       </span>`;
     }
-    return `<div class="slot-card">
-      ${socket(display, isRound ? 'is-round' : '', true)}
-      ${k ? button('inspect', name(display), display, 'slot-name') : `<span class="slot-name bad">${name(id)} (unavailable)</span>`}
-      ${qty}
-      ${button('toggle', '×', id, 'slot-remove', `Remove ${entries[id]?.name || id}`)}
+    const power = view === 'planet' && (k === 'origin' || k === 'civic')
+      ? `<button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="${!off}" title="${off?'Enable':'Disable'} ${escape(entries[id].name)} for this planet">${off?'Off':'On'}</button>` : '';
+    return `<div class="slot-card ${off?'is-disabled':''}">
+      ${button('jump', `${socket(display, k === 'ethic' || k === 'civic' ? 'is-round' : '', true)}<span>${name(display)}</span>`, id, 'slot-name')}
+      ${qty}${power}
+      ${button('toggle', '×', id, 'slot-remove', `Remove ${entries[id].name}`)}
     </div>`;
   }
 
@@ -472,84 +500,164 @@
     </div>`;
   }
 
-  function empireToggles() {
-    const ids = [build.origin, ...build.civics].filter(id => id && entries[id]);
-    if (!ids.length) return '';
-    return `<div class="build-section empire-toggles">
-      <div class="build-section-head"><h3>Empire</h3></div>
-      ${ids.map(id => {
-        const off = build.disabled.includes(id);
-        return `<div class="slot-card power-card ${off?'is-disabled':''}">
-          ${socket(id, entries[id].kind==='civic' ? 'is-round' : '')}
-          ${button('inspect', name(id), id, 'slot-name')}
-          <button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="${!off}" title="${off?'Enable':'Disable'} ${escape(entries[id].name)} for this planet">${off?'Off':'On'}</button>
-        </div>`;
-      }).join('')}
-    </div>`;
-  }
-
-  function sidebar() {
-    const isPlanet = page === 'Planet';
-    const section = (k, title, count='') => {
-      const ids = selected(build,k);
-      if (!ids.length) return button('category', `+ ${title}`, k, 'slot-card empty-slot');
-      const counter = count ? `<span class="slot-counter">${count}</span>` : '';
-      return `<div class="build-section">
-        <div class="build-section-head">
-          <h3>${title} ${counter}</h3>
-          ${government() && k!=='origin' ? '' : button('category', planet.includes(k) ? 'Add' : 'Change', k, 'link')}
-        </div>
-        ${ids.map(id=>selectedCard(id)).join('')}
-      </div>`;
-    };
-    const contents = isPlanet
-      ? planetSettings() + presetControl() + empireToggles() + section('job','Jobs',Object.values(build.jobs).reduce((a,b)=>a+b,0))
-        + section('building','Buildings') + section('technology','Technologies') + section('tradition','Traditions')
-      : section('origin','Origin') + section('authority','Authority') + section('ethic','Ethics') + section('civic','Civics');
+  function renderSheet() {
+    const picks = k => selected(build, k);
+    const block = (title, ids, empty, counter = '') => `<section class="sheet-block">
+      <h3>${title}${counter ? `<span class="slot-counter ${/over/.test(counter) ? 'is-over' : ''}">${counter}</span>` : ''}</h3>
+      ${ids.length ? ids.map(sheetRow).join('') : empty}
+    </section>`;
+    const toStep = (text, step) => button('go', text, step, 'empty-slot');
+    const toTab = (text, id) => button('planet-tab', text, id, 'empty-slot');
+    const remaining = limits.ethics - check.points;
+    const pops = Object.values(build.jobs).reduce((a, b) => a + b, 0);
+    const species = `<section class="sheet-block"><h3>Species type</h3>
+      <div class="slot-card ${build.species ? '' : 'is-auto'}">
+        ${button('go', escape(speciesName(build)), 'species', 'slot-name')}
+        ${build.species ? button('pick-species', '×', '', 'slot-remove', 'Use automatic species type') : ''}
+      </div></section>`;
     $('build').innerHTML = `
+      <button class="sheet-close" data-action="toggle-sheet" aria-label="Close your empire">×</button>
       <div class="capital-hero">
         <input id="name" maxlength="80" value="${escape(build.name)}" aria-label="Empire name" placeholder="Name your empire">
       </div>
-      <div class="sidebar-body">
-        <div class="tools-bar">
-          ${button('save', 'Save', '', 'primary', build.savedId && saved.some(b => b.savedId === build.savedId) ? 'Update the saved empire' : 'Add to saved empires')}
-          ${button('save-copy', 'Save as copy', '', '', 'Add a new saved empire')}
-          ${button('saved', 'Load')}
-          ${button('new', 'New')}
-          ${button('copy-build', 'Copy build', '', '', 'Copy a text summary')}
-          ${button('copy-link', 'Copy link', '', '', 'Copy a link that opens this build')}
-        </div>
-        ${isPlanet ? '' : `<label class="species-choice">Species type
-          <select id="species"><option value="">Automatic</option>${Rules.speciesTypes.map(s=>
-            `<option value="${escape(s.id)}" ${build.species===s.id?'selected':''}>${escape(s.name)}</option>`).join('')}
-          </select>
-        </label>`}
-        ${contents}
-        ${page==='Empire' || page==='Wiki' ? report(check) : ''}
-        ${!isPlanet && build.civics.length ? button('synergies','Shared effects','','synergy-cta') : ''}
+      <div class="sheet-body">
+        ${species}
+        ${block('Origin', picks('origin'), toStep('Choose an origin', 'origin'))}
+        ${block('Ethics', picks('ethic'), toStep('Choose ethics', 'ethics'), remaining < 0 ? `${-remaining} points over` : `${check.points} of ${limits.ethics} points`)}
+        ${block('Authority', picks('authority'), toStep('Choose an authority', 'ethics'))}
+        ${block('Civics', picks('civic'), toStep('Choose civics', 'civics'), `${check.civicPoints} of ${check.civicLimit} slots`)}
+        ${report(view === 'planet' ? planetCheck : check)}
+        ${view === 'planet' ? block('Jobs', picks('job'), toTab('Add jobs', 'job'), pops ? `${pops} pops` : '')
+          + block('Buildings', picks('building'), toTab('Add buildings', 'building'))
+          + block('Technologies', picks('technology'), toTab('Add technologies', 'technology'))
+          + block('Traditions', picks('tradition'), toTab('Add traditions', 'tradition')) : ''}
+        <button class="link about-link" data-action="about">Data from Stellaris ${escape(DATA.version)}</button>
       </div>`;
   }
 
-  function renderStageTabs() {
-    let tabs = [];
-    if (page === 'Empire') {
-      tabs = [
-        { id:'civic', label:'Government' },
-        { id:'origin', label:'Origins' },
-        { id:'effects', label:'Job effects' },
-        { id:'summary', label:'Summary' }
-      ];
-    } else if (page === 'Planet') {
-      tabs = planet.map(id=>({id,label:labels[id]}));
-    } else if (page === 'Wiki') {
-      tabs = [{ id:'', label:'All' }, ...Object.keys(labels).map(k => ({ id:k, label:labels[k] }))];
+  function renderNav() {
+    const remaining = limits.ethics - check.points;
+    const conflicts = check.errors.length;
+    const tick = (ok, text) => `<img class="condition-mark" src="icons/text_icons/trigger_${ok ? 'yes' : 'no'}.png" alt=""><span>${escape(text)}</span>`;
+    const count = text => `<span>${escape(text)}</span>`;
+    const state = {
+      species: tick(true, speciesName(build)),
+      origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : tick(false, 'Not picked'),
+      ethics: remaining < 0 ? tick(false, `${-remaining} over`) : !build.authority ? count('No authority')
+        : remaining > 0 ? count(`${remaining} points left`) : tick(true, 'Done'),
+      civics: check.slotsFull ? tick(false, `${check.civicPoints} of ${check.civicLimit} slots`)
+        : check.civicPoints === check.civicLimit ? tick(true, `${check.civicPoints} of ${check.civicLimit} slots`)
+        : count(`${check.civicPoints} of ${check.civicLimit} slots`),
+      review: conflicts ? tick(false, `${conflicts} conflict${conflicts === 1 ? '' : 's'}`)
+        : check.unknown.length ? `${mark(null)}<span>Check in game</span>` : tick(true, 'No conflicts')
+    };
+    for (const b of $('nav').querySelectorAll('button')) {
+      b.setAttribute('aria-current', b.dataset.value === view ? 'page' : 'false');
+      const slot = b.querySelector('.nav-state');
+      if (slot) slot.innerHTML = state[b.dataset.value];
     }
-    $('stage-tabs').innerHTML = tabs.map(t =>
-      `<button class="stage-tab" role="tab" aria-selected="${kind === t.id}" data-action="tab" data-value="${escape(t.id)}">${t.label}</button>`
-    ).join('');
+    $('menu-save').title = build.savedId && saved.some(b => b.savedId === build.savedId) ? 'Update the saved empire' : 'Add to saved empires';
+    const toggle = document.querySelector('[data-action="toggle-sheet"][aria-expanded]');
+    toggle.setAttribute('aria-expanded', document.body.classList.contains('show-build'));
   }
 
-  function renderWheelStage() {
+  const archetypeName = a => pretty(String(a).toLowerCase());
+  function speciesCandidate(id) {
+    const key = `species:${id}`;
+    if (!checks.has(key)) checks.set(key, Rules.check({...creation, species:id}));
+    return checks.get(key);
+  }
+
+  function speciesPicker() {
+    const known = new Set(check.errors);
+    const option = (id, label) => {
+      const chosen = build.species === id;
+      const result = id && !chosen ? speciesCandidate(id) : null;
+      const note = result?.blocking.find(text => !known.has(text)) || '';
+      return `<button class="choice ${chosen ? 'is-chosen' : ''} ${note ? 'is-conflict' : ''} ${inspected === `species:${id}` ? 'current' : ''}"
+        data-action="pick-species" data-value="${escape(id)}" aria-pressed="${chosen}">
+        <b>${escape(label)}</b>${note ? `<small>${escape(note)}</small>` : ''}</button>`;
+    };
+    const groups = new Map();
+    for (const c of DATA.speciesClasses || []) {
+      if (!groups.has(c.archetype)) groups.set(c.archetype, []);
+      groups.get(c.archetype).push(c);
+    }
+    return `<div class="choice-grid">${option('', 'Automatic')}</div>
+      ${[...groups].map(([archetype, list]) => `<h3 class="choice-title">${archetypeName(archetype)}</h3>
+        <div class="choice-grid">${list.map(c => option(c.id, c.name)).join('')}</div>`).join('')}`;
+  }
+
+  function speciesDossier(id) {
+    const cls = DATA.speciesClasses?.find(c => c.id === id);
+    if (id && !cls) return '';
+    const chosen = build.species === id;
+    const result = chosen ? check : id ? speciesCandidate(id) : null;
+    return `<div class="dossier-header"><h2>${escape(cls?.name || 'Automatic')}</h2></div>
+      <p>${cls ? `${archetypeName(cls.archetype)} species type.` : 'The planner assumes no species type. Requirements that depend on it appear as checks to confirm in game.'}</p>
+      ${chosen ? '' : button('pick-species', 'Choose', id, 'wide primary')}
+      ${result ? report(result) : ''}`;
+  }
+
+  function stageTitle(title, hint, aside = '') {
+    return `<div class="stage-title"><h2>${title}</h2>${aside}</div>${hint ? `<p class="stage-hint">${hint}</p>` : ''}`;
+  }
+
+  const listKind = () => view === 'origin' ? 'origin' : view === 'civics' ? 'civic' : view === 'planet' ? tab : view === 'wiki' ? wikiKind : '';
+
+  function selectField(id, label, options, value) {
+    return `<label class="field"><span>${label}</span><select id="${id}">${options.map(([v, text]) =>
+      `<option value="${escape(v)}" ${v === value ? 'selected' : ''}>${escape(text)}</option>`).join('')}</select></label>`;
+  }
+
+  function filterRow() {
+    const kind = listKind();
+    const noun = view === 'wiki' ? 'entries' : (labels[kind] || 'entries').toLowerCase();
+    const fieldsHtml = [`<div class="search-bar">
+      <svg class="search-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="search" id="query" aria-label="Search ${noun}" placeholder="Search ${noun}" value="${escape(query)}">
+      <button id="clear-query" class="clear-btn" data-action="clear-query" aria-label="Clear search" ${query ? '' : 'hidden'}>×</button>
+    </div>`];
+    if (view === 'origin' || view === 'civics') {
+      const options = [['fit', 'Fits my build'], ['possible', 'Could fit'], ['all', 'All']];
+      if (view === 'civics' && build.civics.length) options.push(['shared', 'Shares effects with my civics']);
+      fieldsHtml.push(selectField('show', 'Show', options, shows[view]));
+    } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
+      fieldsHtml.push(selectField('show', 'Show', [['fit', 'Fits this empire'], ['all', 'All']], shows.planet));
+    }
+    if (view === 'civics') {
+      fieldsHtml.push(selectField('job-filter', 'Jobs', [['', 'Any job'], ...jobsWithCivics.map(j => [j.id, `${j.name} (${j.count})`])], jobFilter));
+    }
+    if (view === 'wiki') fieldsHtml.push(selectField('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels)], wikiKind));
+    return `<div class="filter-row">${fieldsHtml.join('')}</div>`;
+  }
+
+  const planetTabs = () => `<div class="subtabs" role="tablist" aria-label="Planet sections">${PLANET_TABS.map(([id, label]) =>
+    `<button role="tab" aria-selected="${tab === id}" data-action="planet-tab" data-value="${id}">${label}</button>`).join('')}</div>`;
+
+  function stageHead() {
+    switch (view) {
+      case 'species': return stageTitle('Species type', 'Choose a species type, or keep Automatic to leave it open.');
+      case 'origin': return stageTitle('Origin', 'Choose how your empire begins.') + filterRow();
+      case 'ethics': return stageTitle('Ethics &amp; authority', `You have ${limits.ethics} ethic points to spend on the wheel. Then choose an authority.`);
+      case 'civics': return stageTitle('Civics', `Choose up to ${check.civicLimit} civics.`, `<span class="slot-counter">${check.civicPoints} of ${check.civicLimit} slots</span>`) + filterRow();
+      case 'review': return stageTitle('Review', 'What your picks add up to.');
+      case 'planet': return stageTitle('Planet', 'Test your empire on one planet.')
+        + `<div class="planet-controls">${planetSettings()}${presetControl()}</div>` + planetTabs()
+        + (tab === 'effects' ? '' : filterRow());
+      case 'compare': return stageTitle('Compare', '') ;
+      case 'wiki': return stageTitle('Encyclopedia', 'Browse every entry in the data.') + filterRow();
+    }
+  }
+
+  function stageFoot() {
+    const i = STEPS.findIndex(s => s.id === view);
+    if (i < 0) return '';
+    const back = STEPS[i - 1], next = STEPS[i + 1] || {id:'planet', label:'Planet'};
+    return `${back ? button('go', 'Back', back.id, '', `Back to ${back.label}`) : '<span></span>'}${button('go', `Next: ${next.label}`, next.id, 'primary')}`;
+  }
+
+  function wheelHTML() {
     const selectedSet = new Set(build.ethics);
     const remaining = limits.ethics - check.points;
     const isGestalt = selectedSet.has(GESTALT_ID);
@@ -615,7 +723,7 @@
     }).join('');
 
 
-    $('wheel-stage').innerHTML = `
+    return `
       <div class="wheel-card">
         <div class="wheel-header">
           <h3>Ethics</h3>
@@ -761,7 +869,7 @@
           trigger.some(([key,op,v])=>key===rule[0][0] && op==='=' && v==='yes');
       });
       return `<div class="local-effect">
-        <div>${rich(pretty(effect))} <small>· ${ref(variant || job.id)}</small></div>
+        <div>${rich(pretty(effect))} <small>on ${ref(variant || job.id)}</small></div>
         ${amount(value,lowerIsBetter.test(effect))}
         ${effectConditions(trigger,job.id)}
       </div>`;
@@ -773,38 +881,36 @@
     </div>`;
   }
 
-  function renderJobEffectsStage() {
+  // Each job with the civics' effect on its monthly output, for the Planet page.
+  function jobEffectRows() {
+    if (effectRows) return effectRows;
     const jobIds = getAffectedJobs(valid);
-    if (!jobIds.length) {
-      $('wheel-stage').innerHTML = `<div class="empty-state">
-        <p>Choose a civic or add jobs to your planet.</p>
-        ${button('category', 'Browse civics', 'civic', 'primary')}
-      </div>`;
-      $('detail').innerHTML = '';
-      return;
-    }
-
+    if (!jobIds.length) return effectRows = [];
     const sampleJobs = Object.fromEntries(jobIds.map(id => [id, valid.jobs[id] || limits.popUnit]));
     const withBuild = Economy.calculate({...valid, jobs: sampleJobs});
     const withoutCivics = Economy.calculate({...valid, civics: [], jobs: sampleJobs});
     const baseById = new Map(withoutCivics.jobs.map(j => [j.id, j]));
 
     // Sort: swapped jobs first, then jobs with resource deltas, then alphabetical
-    const rows = withBuild.jobs.map(j => {
+    return effectRows = withBuild.jobs.map(j => {
       const base = baseById.get(j.id);
       const swapped = j.variant && j.variant !== base?.variant;
       const deltaKeys = [...new Set([...Object.keys(j.net), ...Object.keys(base?.net || {})])];
       const deltas = deltaKeys.map(k => ({ key: k, delta: (j.net[k] || 0) - (base?.net?.[k] || 0) })).filter(d => Math.abs(d.delta) > 1e-8);
       return { j, base, swapped, deltas };
     }).sort((a, b) => Number(!!b.swapped) - Number(!!a.swapped) || b.deltas.length - a.deltas.length || (entries[a.j.id]?.name || a.j.id).localeCompare(entries[b.j.id]?.name || b.j.id));
+  }
 
-    if (!rows.some(r => r.j.id === focus)) focus = rows[0]?.j.id;
-
-    $('wheel-stage').innerHTML = `
-      ${planetSettings()}
+  function jobEffectsHTML() {
+    const rows = jobEffectRows();
+    if (!rows.length) return `<div class="empty-state">
+      <p>Choose a civic or add jobs to your planet.</p>
+      ${button('go', 'Choose civics', 'civics', 'primary')}
+    </div>`;
+    return `<div class="effects-list">
       <h3>Monthly change from civics</h3>
       ${rows.map(({j, deltas}) => `
-        <div class="job-impact-card ${j.id===focus?'current':''}" data-job-focus="${escape(j.id)}">
+        <div class="job-impact-card ${`#effects:${j.id}` === inspected ? 'current' : ''}" data-job-focus="${escape(j.id)}">
           <div class="row">
             <div class="row" style="justify-content:flex-start;gap:.65rem;min-width:0">
               <div style="min-width:0">
@@ -819,10 +925,8 @@
           </div>
           ${deltas.length ? `<div class="delta-strip">${deltas.map(d => `<span class="delta-pill">${resource(d.key)} ${amount(d.delta)}</span>`).join('')}</div>`
             : '<small>No change in output</small>'}
-        </div>`).join('')}`;
-
-    const activeRow = rows.find(r => r.j.id === focus)?.j;
-    $('detail').innerHTML = activeRow ? jobEffectsDossier(activeRow) : '';
+        </div>`).join('')}
+    </div>`;
   }
 
   const unlockKinds = ['variant','building','policy','edict','decision','tradition','technology'];
@@ -851,13 +955,14 @@
 
   const scaleLabel = scale => pretty(String(scale).replace(/^value:/, '').split('|')[0]);
 
-  function renderSummaryStage() {
-    const picks = [valid.origin, valid.authority, ...valid.ethics, ...valid.civics].filter(id => entries[id]);
-    if (!picks.length) {
-      $('detail').innerHTML = '';
-      $('wheel-stage').innerHTML = '<div class="empty-state"><p>Pick an origin, ethics and civics to see what they do together.</p></div>';
-      return;
-    }
+  const pickList = () => [valid.origin, valid.authority, ...valid.ethics, ...valid.civics].filter(id => entries[id]);
+
+  function summaryHTML() {
+    const picks = pickList();
+    if (!picks.length) return `<div class="empty-state">
+      <p>Pick an origin, ethics and civics to see what they add up to.</p>
+      ${button('go', 'Choose an origin', 'origin', 'primary')}
+    </div>`;
     const {rows, conditional:apart} = Economy.summarize(picks, {modifiers, conditional}, valid);
     rows.sort((a, b) => modifierLabel(a.stat).localeCompare(modifierLabel(b.stat)));
     const modifierRows = rows.map(({stat, total, sources}) => `<details class="summary-row">
@@ -869,20 +974,46 @@
       ${scale === undefined ? effectConditions(trigger, id) : `<small>Scaled by ${escape(scaleLabel(scale).toLowerCase())} in game. Not included above.</small>`}
       ${scale === undefined && applies === false ? '<small>Condition not met.</small>' : ''}
     </div>`).join('');
+    return `<div class="summary-view">
+      <h3>Empire modifiers</h3>
+      ${modifierRows ? `<div class="summary-rows">${modifierRows}</div>` : '<p>These picks add no flat modifiers.</p>'}
+      ${drawer(`Conditional effects (${apart.length})`, conditionalRows)}
+      ${sharedEffects()}
+    </div>`;
+  }
+
+  function unlocksHTML() {
+    const picks = pickList();
+    if (!picks.length) return '<p class="inspector-hint">Pick an origin, ethics or civics to see what they unlock.</p>';
     const unlocks = [...unlocksOf(picks)].flatMap(([k, group]) => {
       if (!group.size) return [];
       const items = [...group].sort((a, b) => entries[a[0]].name.localeCompare(entries[b[0]].name)).map(([id, from]) =>
         `<li>${ref(id)}<small>${[...from].map(ref).join(', ')}</small></li>`).join('');
       return [drawer(`${labels[k]} (${group.size})`, `<ul class="unlock-list">${items}</ul>`)];
     });
-    $('wheel-stage').innerHTML = `<div class="summary-view">
-      <h3>Empire modifiers</h3>
-      ${modifierRows ? `<div class="summary-rows">${modifierRows}</div>` : '<p>These picks add no flat modifiers.</p>'}
-      ${drawer(`Conditional effects (${apart.length})`, conditionalRows)}
-    </div>`;
-    $('detail').innerHTML = `<div class="dossier-section"><h3>Unlocks</h3>
+    return `<div class="dossier-section"><h2>Unlocks</h2>
       ${unlocks.join('') || '<p>No linked buildings, policies or edicts.</p>'}
     </div>`;
+  }
+
+  // Jobs and modifiers that two or more of the build's civics both change.
+  function sharedEffects() {
+    if (!build.civics.length) return '';
+    const overlaps = new Map();
+    for (const id of build.civics) {
+      for (const t of targets.get(id) || []) {
+        if (!overlaps.has(t)) overlaps.set(t, []);
+        overlaps.get(t).push(id);
+      }
+    }
+    const pairs = [...overlaps].filter(([key, ids]) => ids.length > 1 && eligible(key, valid));
+    return drawer(`Shared effects between your civics (${pairs.length})`,
+      (pairs.map(([key, ids]) => `<div class="shared-item">
+        <b>${ref(key)}</b>
+        <span>${ids.map(ref).join(', ')}</span>
+        ${entries[key]?.kind === 'job' ? button('simulate', 'Test on Planet', key, 'link') : ''}
+      </div>`).join('') || '<p>Your civics share no jobs or modifiers.</p>') +
+      (shared.size ? button('partners', `Browse matching civics (${shared.size})`, '', 'wide primary') : ''));
   }
 
   function jobEffectsDossier(jobRow) {
@@ -908,8 +1039,8 @@
         <h3>Active civics</h3>
         <div class="source-chips">${affectingCivics.map(cid => `<span class="source-chip is-civic">${ref(cid)}</span>`).join('')}</div>
       </div>` : ''}
-      ${button('simulate', 'Open in Planet Simulator', jobRow.id, 'wide primary')}
-      ${drawer('All Civic Interactions for This Job', evidence(jobRow.id))}`;
+      ${view === 'planet' ? '' : button('simulate', 'Test on Planet', jobRow.id, 'wide primary')}
+      ${drawer('All civic interactions for this job', evidence(jobRow.id))}`;
   }
 
   // First unmet requirement of a civic as a short sentence, or an error from the candidate build.
@@ -939,11 +1070,14 @@
   }
 
   function results() {
-    const rawQ = $('query').value;
-    $('clear-query').hidden = !rawQ;
-    const q = rawQ.trim().toLowerCase().replaceAll('_',' ');
+    const kind = listKind();
+    const clear = $('clear-query');
+    if (clear) clear.hidden = !query;
+    const q = query.trim().toLowerCase().replaceAll('_',' ');
+    const mode = shows[view];
+    const creating = view === 'origin' || view === 'civics';
     const active = new Set(kind && fields[kind] ? selected(build, kind) : []);
-    const options = page==='Empire' ? creationOptions : catalog;
+    const options = creating ? creationOptions : catalog;
     let rows = options.filter(e => (!kind || e.kind === kind) && (!q || searchable(e).includes(q)));
     if (kind === 'civic' && jobFilter) {
       const job = baseJob(jobFilter);
@@ -955,12 +1089,12 @@
     const blockers = result => result.blocking.filter(text => !known.has(text));
     const available = e => !active.has(e.id) && !blockers(candidate(e.id)).length;
     const pinned = kind === 'civic';
-    if (sharedOnly) {
+    if (kind === 'civic' && mode === 'shared') {
       rows = rows.filter(e => shared.has(e.id));
       rows.sort((a,b) => shared.get(b.id).size - shared.get(a.id).size);
     }
-    if (filter === 'fit') rows = rows.filter(e => active.has(e.id) || available(e));
-    if (filter === 'possible') rows = rows.filter(e => {
+    if (creating && mode === 'fit') rows = rows.filter(e => active.has(e.id) || available(e));
+    if (creating && mode === 'possible') rows = rows.filter(e => {
       if (active.has(e.id) || available(e)) return true;
       if (!possible.has(e.id)) possible.set(e.id, Possible.canTake(creation,e.id));
       return possible.get(e.id);
@@ -969,18 +1103,17 @@
       const rank = e => e.name.toLowerCase() === q ? 4 : e.variants?.some(id=>entries[id].name.toLowerCase()===q) ? 3 : e.name.toLowerCase().includes(q) ? 2 : e.id.toLowerCase().replaceAll('_',' ').includes(q) ? 1 : 0;
       rows.sort((a,b) => rank(b) - rank(a));
     }
-    if (kind === 'civic' && availableFirst) {
+    if (pinned) {
       rows.sort((a,b) => Number(available(b)) - Number(available(a)));
+      rows.sort((a,b) => Number(active.has(b.id)) - Number(active.has(a.id)));
     }
-    if (pinned) rows.sort((a,b) => Number(active.has(b.id)) - Number(active.has(a.id)));
     let duplicateNotes = new Map();
-    if (page === 'Planet' && (kind === 'job' || kind === 'building')) {
-      if (!showAll) rows = rows.filter(e => active.has(e.id) || fits(e));
+    if (view === 'planet' && (kind === 'job' || kind === 'building')) {
+      if (mode !== 'all') rows = rows.filter(e => active.has(e.id) || fits(e));
       ({rows, notes:duplicateNotes} = planetRows(rows, active));
     }
-    const hasDetail = !government() && page !== 'Planet';
-    if (hasDetail && !rows.some(e => e.id === focus)) focus = rows[0]?.id;
-    $('results').innerHTML = rows.slice(0, limit).map(e => {
+    if (view === 'wiki' && !inspectTrail.length && !rows.some(e => e.id === inspected)) inspected = rows[0]?.id || '';
+    $('stage-body').innerHTML = rows.slice(0, limit).map(e => {
       const chosen = active.has(e.id);
       const result = empire.includes(e.kind) && !chosen ? candidate(e.id) : null;
       const conflict = pinned ? result && blockers(result).length : result?.errors.length;
@@ -990,16 +1123,15 @@
       const swap = swapOf(e);
       const display = swap || e.id;
       const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
-      const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id) || (page==='Wiki' && !kind ? labels[e.kind] : '');
+      const note = swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id) || (view === 'wiki' && !kind ? labels[e.kind] : '');
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
-      return `<div class="entry ${hasDetail && e.id===focus?'current':''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
+      return `<div class="entry ${e.id === inspected ? 'current' : ''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
         ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
         ${fields[e.kind] ? button('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${e.name}`) : ''}
         ${reason ? `<div class="block-reason">${rich(reason,e.id)}</div>` : ''}
       </div>`;
-    }).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide') : rows.length ? '' : '<p class="empty-state">No matches</p>');
-
-    if (hasDetail) $('detail').innerHTML = focus ? dossier(focus) : '';
+    }).join('') + (rows.length > limit ? button('more', `Show more (${rows.length - limit} remaining)`, '', 'wide')
+      : rows.length ? '' : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>');
   }
 
   function scriptText(block, pad='') {
@@ -1045,7 +1177,7 @@
       const script = r.triggers.length>1 ? [['OR','=',r.triggers.map(block=>['AND','=',block])]] : r.triggers[0];
       const conditions = script ? conditionRows(Rules.conditions(script,valid).items,id) : rich(r.condition,id);
       const refs = [r.civic, r.job, r.variant, r.via].filter(x=>x && x!==id && entries[x]).map(ref);
-      return `<div class="interaction">${refs.join(' · ')}<p>${effectText(r.detail || r.relation,id)}</p>${conditions}</div>`;
+      return `<div class="interaction">${refs.join(', ')}<p>${effectText(r.detail || r.relation,id)}</p>${conditions}</div>`;
     }).join('');
   }
 
@@ -1084,7 +1216,7 @@
   }
   const fits = e => fit(e) > 0;
 
-  const swapOf = e => page==='Planet' && e.variants?.length ? Economy.activeVariant(e,valid) : '';
+  const swapOf = e => view === 'planet' && e.variants?.length ? Economy.activeVariant(e,valid) : '';
   const sourceLabel = e => {
     const file = e.source.replace(/^\w+:(?=common)/, '').split(/[\\/]/).at(-1).replace(/\.txt.*$/, '').replace(/^(?:\d+|\w+_\d+)_/, '');
     return pretty(file);
@@ -1210,7 +1342,7 @@
     if (!e) return '';
     const title = `<div class="dossier-header">${e.icon ? socket(id,'is-hero',true) : ''}<h2>${name(id)}</h2></div>`;
     if (terms[id]) {
-      const net = e.kind==='resource' ? (page==='Planet' || page==='Compare' ? economy : Economy.calculate(valid)).net[id.slice('resource:'.length)] : undefined;
+      const net = e.kind==='resource' ? (view==='planet' || view==='compare' ? economy : Economy.calculate(valid)).net[id.slice('resource:'.length)] : undefined;
       return title + description(e) + (net===undefined ? '' : `<div class="stat-row">Your planet per month ${amount(net)}</div>`);
     }
     const pick = baseJob(id);
@@ -1224,7 +1356,7 @@
 
       <div class="row" style="gap:.5rem">
         ${fields[entries[pick].kind] ? button('toggle', chosen ? 'Remove' : 'Add', pick, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
-        ${job ? button('simulate', 'Test on Planet', pick, 'wide') : ''}
+        ${job && view !== 'planet' ? button('simulate', 'Test on Planet', pick, 'wide') : ''}
       </div>
 
       ${job ? `<section class="dossier-section"><h3>Monthly output for ${job.pops} pops</h3>
@@ -1237,10 +1369,10 @@
       ${drawer('Overlap with your civics',preview(id))}
 
 
-      ${drawer('Shared Targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join(''))}
+      ${drawer('Shared targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join(''))}
       ${drawer('Job interactions', evidence(pick))}
-      ${drawer('Related Entries', related.map(x => `<div class="row" style="padding:.15rem 0">${ref(x)}<small>${labels[entries[x].kind]}</small></div>`).join(''))}
-      ${drawer('Game Script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`)}`;
+      ${drawer('Related entries', related.map(x => `<div class="row" style="padding:.15rem 0">${ref(x)}<small>${labels[entries[x].kind]}</small></div>`).join(''))}
+      ${drawer('Game script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`)}`;
   }
 
   function balance(net, months = 1) {
@@ -1249,7 +1381,7 @@
     ).join('');
     return rows
       ? `<table><thead><tr><th>Resource</th><th>${months === 1 ? 'Monthly' : `${months} mo.`}</th></tr></thead><tbody>${rows}</tbody></table>`
-      : '<p class="empty-state">Add jobs or buildings to see monthly output.</p>';
+      : '<p class="inspector-hint">Add jobs or buildings to see monthly output.</p>';
   }
 
   function changes(net, baseline) {
@@ -1268,12 +1400,11 @@
     }).join('');
   }
 
-  function projection() {
+  function projectionHTML() {
     const presets = [12, 60, 120];
-    const expanded = $('detail').querySelector('.projection')?.open;
-    $('detail').innerHTML = `
+    const expanded = $('inspector').querySelector('.projection')?.open;
+    return `
       <h2>Colony balance</h2>
-      ${report(check)}
       ${balance(economy.net)}
       <details class="drawer projection"${expanded ? ' open' : ''}>
         <summary>Projected totals</summary>
@@ -1289,27 +1420,30 @@
       </details>
       ${drawer('Monthly change by civic', contributions())}
       ${economy.jobs.map(j => drawer(
-        `<span>${name(j.id)}${j.variant ? ` → ${name(j.variant)}` : ''} · ${j.pops} pops</span>`,
+        `<span>${name(j.id)}${j.variant ? ` → ${name(j.variant)}` : ''} (${j.pops} pops)</span>`,
         renderSourceBreakdown(j)
       )).join('')}
-      ${drawer('Calculation Notes', list(economy.notes,undefined,effectText), false)}`;
+      ${drawer('Calculation notes', list(economy.notes,undefined,effectText), false)}`;
   }
 
-  function compare() {
+  // Fills the stage head and body; returns nothing.
+  function renderCompare() {
+    const head = $('stage-head'), body = $('stage-body');
     const other = saved[compareIndex];
+    head.innerHTML = stageTitle('Compare', other ? '' : 'Compare your draft with a saved empire.');
     if (!other) {
-      $('compare').innerHTML = `<div class="empty-state">
-        <p>Save an empire to compare it with your draft.</p>
+      body.innerHTML = `<div class="empty-state">
+        <p>Save this empire from the Empire menu, then compare it with another.</p>
         ${button('save', 'Save empire', '', 'primary')}
       </div>`;
       return;
     }
     const missing = [...unavailable(other), ...unavailable(build)];
     if (missing.length) {
-      $('compare').innerHTML = `<div class="empty-state">
-        <h3>Unavailable Entries</h3>
+      body.innerHTML = `<div class="empty-state">
+        <h3>Unavailable entries</h3>
         <p>Remove unavailable entries before comparing: ${missing.map(name).join(', ')}.</p>
-        ${button('saved', 'Open Saved Builds', '', 'primary')}
+        ${button('saved', 'Open saved empires', '', 'primary')}
       </div>`;
       return;
     }
@@ -1318,15 +1452,11 @@
     function picks(b, k) {
       return selected(b, k).map(id => `${['job','building'].includes(k) ? `${b[fields[k]][id]} × ` : ''}${ref(id)}`).join(', ') || '—';
     }
-    $('compare').innerHTML = `
-      <div class="compare-head">
-        <h1>Compare with</h1>
-        <div class="row">
-          <select id="against" aria-label="Compare with">${saved.map((b, i) => `<option value="${i}" ${compareIndex===i?'selected':''}>${escape(b.name)}</option>`).join('')}</select>
-        </div>
-      </div>
+    head.innerHTML = stageTitle('Compare', '') + `<div class="filter-row">${selectField('against', 'With', saved.map((b, i) => [String(i), b.name]), String(compareIndex))}</div>`;
+    body.innerHTML = `
+      <div class="compare-view">
       <div class="dossier-section">
-        <h3>Empire &amp; Colony Setup</h3>
+        <h3>Empire and colony setup</h3>
         <table>
           <thead><tr><th>Category</th><th>${escape(build.name)} (Current)</th><th>${escape(other.name)} (Saved)</th></tr></thead>
           <tbody>
@@ -1337,16 +1467,17 @@
         </table>
       </div>
       <div class="dossier-section">
-        <h3>Monthly Resource Balance</h3>
+        <h3>Monthly resource balance</h3>
         ${resources.length ? `<table><thead><tr><th>Resource</th><th>Current</th><th>Saved</th><th>Difference</th></tr></thead><tbody>
           ${resources.map(k => `<tr><td>${resource(k)}</td><td>${amount(economy.net[k]||0)}</td><td>${amount(net[k]||0)}</td><td>${amount((economy.net[k]||0)-(net[k]||0))}</td></tr>`).join('')}
-        </tbody></table>` : '<p>Add jobs or buildings on the Planet tab to compare resource production.</p>'}
+        </tbody></table>` : '<p>Add jobs or buildings on the Planet page to compare resource production.</p>'}
       </div>
       <div class="dossier-section">
-        <h3>Civic Modifiers</h3>
+        <h3>Civic modifiers</h3>
         <table><thead><tr><th>Modifier</th><th>Current</th><th>Saved</th></tr></thead><tbody>
           ${modifierTable(build, other) || '<tr><td colspan="3" style="text-align:center;color:var(--muted)">No civic modifiers to compare.</td></tr>'}
         </tbody></table>
+      </div>
       </div>`;
   }
 
@@ -1366,99 +1497,152 @@
     ).join('');
   }
 
+  // Describes what the inspector shows when nothing is picked.
+  const inspectorHint = {
+    species: 'Select a species type to read about it.',
+    origin: 'Select an origin to read what it does.',
+    ethics: 'Select an ethic or authority to read what it does.',
+    civics: 'Select a civic to read what it does and what it needs.',
+    compare: 'Select a name to read about it.',
+    wiki: 'No entries match.'
+  };
+  const hasDefault = () => view === 'planet' || view === 'review';
+
+  function inspectLabel(id) {
+    if (!id) return view === 'planet' ? 'Colony balance' : 'Unlocks';
+    if (id.startsWith('species:')) return DATA.speciesClasses?.find(c => c.id === id.slice(8))?.name || 'Automatic';
+    if (id.startsWith('#effects:')) return 'Job effects';
+    if (id === '#about') return 'Data sources';
+    return entries[id]?.name || pretty(id);
+  }
+
+  function inspectorBody() {
+    if (!inspected) {
+      if (view === 'planet') return projectionHTML();
+      if (view === 'review') return unlocksHTML();
+      return `<p class="inspector-hint">${inspectorHint[view]}</p>`;
+    }
+    if (inspected.startsWith('species:')) return speciesDossier(inspected.slice(8));
+    if (inspected.startsWith('#effects:')) {
+      const row = jobEffectRows().find(r => r.j.id === inspected.slice(9));
+      return row ? jobEffectsDossier(row.j) : '';
+    }
+    if (inspected === '#about') return `<h2>Stellaris ${escape(DATA.version)}</h2>
+      <p>The catalog combines your local Stellaris base game and Ethics &amp; Civics Classic mod scripts. Known requirements are validated live; unresolved in-game conditions are flagged for manual verification.</p>
+      ${drawer('Generation warnings', list(DATA.warnings))}`;
+    return dossier(inspected);
+  }
+
+  function renderInspector() {
+    const previous = inspectTrail.at(-1);
+    const back = inspectTrail.length ? button('inspect-back', `← Back to ${escape(inspectLabel(previous))}`, '', 'link back-link') : '';
+    $('inspector').innerHTML = `<button class="inspector-close" data-action="close-inspector" aria-label="Close details">×</button>${back}${inspectorBody()}`;
+  }
+
+  // Compare spans the centre and right columns until the player picks an item.
+  function renderLayout() {
+    document.body.dataset.view = view;
+    const spans = view === 'compare' && !inspected;
+    $('workspace').classList.toggle('spans', spans);
+    $('inspector').hidden = spans;
+    $('inspector').classList.toggle('closable', view === 'compare');
+  }
+
+  // Shows an item in the inspector. A click inside the inspector keeps a way back.
+  function select(id, within = false) {
+    if (within) { if (id !== inspected) inspectTrail.push(inspected); }
+    else inspectTrail = hasDefault() ? [''] : [];
+    inspected = id;
+    document.body.classList.add('show-inspector');
+  }
+
+  function markCurrent() {
+    const id = inspected.replace(/^#effects:/, '');
+    for (const el of document.querySelectorAll('#stage-body .current')) el.classList.remove('current');
+    for (const el of document.querySelectorAll('#stage-body [data-value], #stage-body [data-job-focus]')) {
+      if ((el.dataset.value || el.dataset.jobFocus) === id) (el.closest('.entry, .job-impact-card') || el).classList.add('current');
+    }
+  }
+
+  function inspect(id, within = false) {
+    if (dialog.open) dialog.close();
+    select(id, within);
+    renderLayout();
+    renderInspector();
+    $('inspector').scrollTop = 0;
+    markCurrent();
+  }
+
+  function renderStage() {
+    const body = $('stage-body');
+    body.className = 'stage-body';
+    $('stage-head').innerHTML = stageHead();
+    $('stage-foot').innerHTML = stageFoot();
+    $('stage-foot').hidden = !$('stage-foot').innerHTML;
+    switch (view) {
+      case 'species': body.innerHTML = speciesPicker(); break;
+      case 'ethics': body.className = 'stage-body wheel-stage'; body.innerHTML = wheelHTML(); break;
+      case 'review': body.innerHTML = summaryHTML(); break;
+      case 'compare': renderCompare(); break;
+      case 'planet':
+        if (tab === 'effects') { body.innerHTML = jobEffectsHTML(); break; }
+      default: body.classList.add('results-list'); results();
+    }
+  }
+
   function render() {
     checks.clear();
     usable.clear();
+    effectRows = undefined;
     const missing = unavailable(build);
     valid = missing.length ? structuredClone(build) : build;
     for (const id of missing) toggle(valid, id);
     creation = {...valid, technologies:[], buildings:{}, traditions:[]};
     possible.clear();
-    if (!build.civics.length) sharedOnly = false;
-    check = Rules.check(page === 'Empire' || page === 'Wiki' ? creation : valid,true);
-    if (missing.length) check.errors.push(`Remove unavailable entries: ${missing.join(', ')}`);
+    if (!build.civics.length && shows.civics === 'shared') shows.civics = 'all';
+    check = Rules.check(creation, true);
+    const unavailableError = `Remove unavailable entries: ${missing.join(', ')}`;
+    if (missing.length) check.errors.push(unavailableError);
     shared = matches(build.civics);
     for (const [id, keys] of shared) {
       const next = {...valid, civics:[...valid.civics, id]};
       for (const key of keys) if (!eligible(key, next)) keys.delete(key);
       if (!keys.size) shared.delete(id);
     }
-    if (page === 'Planet' || page === 'Compare') economy = Economy.calculate(valid);
-
-    document.querySelectorAll('.workspace-nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.page === page));
-    sidebar();
-
-    const comparing = page === 'Compare';
-    const gov = government();
-    $('workspace').classList.toggle('government', gov);
-    const host = gov ? $('detail') : $('library');
-    const stage = $('catalog-stage');
-    if (stage.parentElement !== host) {
-      if (gov) host.replaceChildren(stage);
-      else host.append(stage);
+    if (view === 'planet' || view === 'compare') {
+      economy = Economy.calculate(valid);
+      planetCheck = Rules.check(valid, true);
+      if (missing.length) planetCheck.errors.push(unavailableError);
     }
-    $('compare').hidden = !comparing;
-    $('library').hidden = $('detail').hidden = comparing;
-    if (comparing) return compare();
-
-    renderStageTabs();
-
-    const stageOnly = page === 'Empire' && (kind === 'effects' || kind === 'summary');
-    $('wheel-stage').hidden = !gov && !stageOnly;
-    if ($('wheel-stage').hidden) $('wheel-stage').replaceChildren();
-    stage.hidden = stageOnly;
-    $('heading').hidden = !gov;
-
-    if (page === 'Empire' && kind === 'effects') {
-      renderJobEffectsStage();
-      return;
-    }
-    if (page === 'Empire' && kind === 'summary') {
-      renderSummaryStage();
-      return;
-    }
-
-    if (gov) {
-      renderWheelStage();
-      $('count').textContent = `${check.civicPoints} / ${check.civicLimit}`;
-    }
-    $('query').placeholder = `Search ${(labels[kind] || 'entries').toLowerCase()}`;
-    const jobSelect = kind === 'civic'
-      ? `<select id="job-filter" class="job-filter-select" aria-label="Filter civics by affected job"><option value="">All jobs</option>${jobsWithCivics.map(j => `<option value="${escape(j.id)}" ${jobFilter===j.id?'selected':''}>${escape(j.name)} (${j.count})</option>`).join('')}</select>`
-      : '';
-    const modes = kind === 'civic'
-      ? [['','All','Show all matching civics'], ['fit','Available','Can be added now'], ['possible','Possible','Can be added now or by spending remaining points and filling open slots']]
-      : [['','All'], ['fit','Compatible']];
-    $('filters').innerHTML = empire.includes(kind)
-      ? modes.map(([id,text,hint]) => `<button data-action="filter" data-value="${id}" aria-pressed="${filter===id}" class="${filter===id?'active':''}" title="${hint || text}">${text}</button>`).join('') + jobSelect
-        + (kind === 'civic' ? `<div class="civic-options">
-          <label><input type="checkbox" id="available-first" ${availableFirst?'checked':''}> Available first</label>
-          ${build.civics.length ? `<label><input type="checkbox" id="shared-only" ${sharedOnly?'checked':''}> Shared effects</label>` : ''}
-        </div>` : '')
-      : page === 'Planet' && (kind === 'job' || kind === 'building')
-        ? `<div class="civic-options"><label><input type="checkbox" id="show-all" ${showAll?'checked':''}> Show all</label></div>` : '';
-    results();
-    if (page === 'Planet') projection();
+    renderNav();
+    renderSheet();
+    renderLayout();
+    renderStage();
+    renderInspector();
   }
 
-  function browse(next, k, mode='') {
-    page = next;
-    kind = k;
-    if (mode !== 'shared') filter = '';
-    sharedOnly = mode === 'shared';
-    if (k !== 'civic') jobFilter = '';
-    $('query').value = '';
-    $('results').scrollTop = 0;
+  function go(next, options = {}) {
+    view = next;
+    if (options.tab) tab = options.tab;
+    if (options.kind !== undefined) wikiKind = options.kind;
+    query = '';
     limit = 50;
+    if (view !== 'civics') jobFilter = '';
+    inspected = '';
+    inspectTrail = [];
+    document.body.classList.remove('show-inspector', 'show-build');
+    saveUi();
     render();
+    $('stage-body').scrollTop = 0;
+    $('inspector').scrollTop = 0;
     if (matchMedia('(max-width: 960px)').matches) window.scrollTo(0, 0);
   }
 
   function stored() {
     sheet(`<h2>Saved empires</h2>` +
       (saved.length ? saved.map((b, i) => `<div class="saved-card">
-        <div class="row"><h3>${escape(b.name)}</h3><small>${b.savedId === build.savedId ? 'Open now · ' : ''}${b.ethics.length} ethics · ${b.civics.length} civics</small></div>
-        <small>${[b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(ref)].filter(Boolean).join(' · ') || 'Blank draft'}</small>
+        <div class="row"><h3>${escape(b.name)}</h3><small>${b.savedId === build.savedId ? 'Open now. ' : ''}${b.ethics.length} ethics, ${b.civics.length} civics</small></div>
+        <small>${[b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(ref)].filter(Boolean).join(', ') || 'Blank draft'}</small>
         <div class="saved-actions">
           ${button('load', 'Open', i, 'primary')}
           ${button('against', 'Compare', i)}
@@ -1468,36 +1652,23 @@
       </div>`).join('') : '<p>No saved empires in this browser.</p>'));
   }
 
-  function explore() {
-    if (!build.civics.length) return notify('Add at least one civic to find shared effects and synergies.');
-    const overlaps = new Map();
-    for (const id of build.civics) {
-      for (const t of targets.get(id) || []) {
-        if (!overlaps.has(t)) overlaps.set(t, []);
-        overlaps.get(t).push(id);
-      }
-    }
-    const pairs = [...overlaps].filter(([key, ids]) => ids.length > 1 && eligible(key, valid));
-    sheet(`<h2>Shared effects</h2>` +
-      (pairs.map(([key, ids]) => `<div class="saved-card">
-        <h3>${ref(key)}</h3>
-        <p>${ids.map(ref).join(' · ')}</p>
-        ${entries[key]?.kind === 'job' ? button('simulate', 'Test on Planet', key) : ''}
-      </div>`).join('') || '<p>Your civics share no jobs or modifiers.</p>') +
-      (shared.size ? button('partners', `Browse matching civics (${shared.size})`, '', 'wide primary') : ''));
+  function closeMenu() {
+    $('menu').hidden = true;
+    $('menu-btn').setAttribute('aria-expanded', 'false');
   }
 
   document.addEventListener('click', event => {
+    if (!event.target.closest('.menu-wrap')) closeMenu();
     const jobCard = event.target.closest('[data-job-focus]');
     if (jobCard && !event.target.closest('button')) {
-      focus = jobCard.dataset.jobFocus;
-      renderJobEffectsStage();
+      inspect(`#effects:${jobCard.dataset.jobFocus}`);
       return;
     }
     const el = event.target.closest('button');
     if (!el) return;
-    const {action, value:id, page:next, delta} = el.dataset;
-    if (next) return browse(next, {Empire:'civic', Planet:'job', Wiki:'', Compare:''}[next]);
+    const {action, value:id, delta} = el.dataset;
+    const within = !!el.closest('#inspector');
+    if (el.closest('#menu')) closeMenu();
 
     switch (action) {
       case 'close-modal': dialog.close(); return;
@@ -1508,34 +1679,62 @@
         confirmed = null;
         return run?.();
       }
-      case 'about':
-        return sheet(`<h2>Stellaris ${escape(DATA.version)}</h2>
-          <p>The catalog combines your local Stellaris base game and Ethics &amp; Civics Classic mod scripts. Known requirements are validated live; unresolved in-game conditions are flagged for manual verification.</p>
-          ${drawer('Generation Warnings', list(DATA.warnings))}`);
-      case 'tab': return browse(page, id);
-      case 'category': {
-        const wheel = id === 'ethic' || id === 'authority';
-        browse(planet.includes(id) ? 'Planet' : 'Empire', wheel ? 'civic' : id);
-        if (wheel) document.querySelector(id==='ethic' ? '.ethic-node' : '.authority-tile').focus();
-        else $('query').focus();
+      case 'menu': {
+        const open = $('menu').hidden;
+        $('menu').hidden = !open;
+        el.setAttribute('aria-expanded', open);
         return;
       }
+      case 'about': return inspect('#about', within);
+      case 'go': return go(id);
+      case 'planet-tab': return go('planet', {tab:id});
+      case 'jump': {
+        const {view:next, ...options} = homeOf(id);
+        go(next, options);
+        return inspect(id);
+      }
+      case 'toggle-sheet': {
+        const open = document.body.classList.toggle('show-build');
+        document.querySelector('[data-action="toggle-sheet"][aria-expanded]').setAttribute('aria-expanded', open);
+        return;
+      }
+      case 'open-inspector': document.body.classList.add('show-inspector'); return;
+      case 'close-inspector':
+        inspected = '';
+        inspectTrail = [];
+        document.body.classList.remove('show-inspector');
+        renderLayout();
+        renderInspector();
+        return;
+      case 'inspect-back':
+        inspected = inspectTrail.pop();
+        renderLayout();
+        renderInspector();
+        $('inspector').scrollTop = 0;
+        return;
+      case 'inspect': return inspect(id, within);
+      case 'focus': return inspect(id);
+      case 'pick-species':
+        build.species = id;
+        select(`species:${id}`);
+        break;
       case 'clear-query':
-        $('query').value = '';
+        query = '';
         limit = 50;
+        $('query').value = '';
         results();
         $('query').focus();
         return;
       case 'wheel-ethic':
         pickWheelEthic(build, id);
-        focus = id;
+        select(id);
         break;
       case 'clear-ethics':
         build.ethics = [];
         break;
       case 'wheel-authority':
         toggle(build, id);
-        focus = id;
+        select(id);
         break;
       case 'step': {
         const k = entries[id]?.kind;
@@ -1547,31 +1746,12 @@
       case 'months':
         build.months = Math.max(1, Number(id) || 12);
         persist();
-        projection();
+        renderInspector();
         return;
-      case 'filter':
-        filter = id;
-        limit = 50;
-        $('results').scrollTop = 0;
-        for (const b of $('filters').querySelectorAll('button')) {
-          b.classList.toggle('active',b === el);
-          b.setAttribute('aria-pressed',b === el);
-        }
-        return results();
       case 'more': limit += 50; return results();
-      case 'focus':
-        focus = id;
-        if (government() || page === 'Planet' || matchMedia('(max-width: 960px)').matches) return sheet(dossier(id));
-        document.querySelector('.current')?.classList.remove('current');
-        el.closest('.entry')?.classList.add('current');
-        $('detail').innerHTML = dossier(id);
-        $('detail').scrollTop = 0;
-        return;
-      case 'inspect': return sheet(dossier(id),true);
       case 'toggle':
-        if (government() && entries[id]?.kind==='ethic') pickWheelEthic(build,id);
+        if (entries[id]?.kind==='ethic') pickWheelEthic(build,id);
         else toggle(build, id);
-        if (dialog.open) dialog.close();
         break;
       case 'power': {
         const off = build.disabled.includes(id);
@@ -1585,14 +1765,16 @@
         break;
       case 'preset-cancel':
         pendingPreset = '';
-        sidebar();
+        renderStage();
         return;
-      case 'synergies': return explore();
-      case 'partners': dialog.close(); return browse('Empire', 'civic', 'shared');
+      case 'partners':
+        shows.civics = 'shared';
+        return go('civics');
       case 'simulate':
         build.jobs[baseJob(id)] ||= limits.popUnit;
-        dialog.close(); persist(); focus = id;
-        return browse('Planet', 'job');
+        dialog.close(); persist();
+        go('planet', {tab:'job'});
+        return inspect(id);
       case 'save': case 'save-copy': {
         const {outcome} = Saves.save(saved, build, action === 'save-copy');
         if (outcome !== 'updated') compareIndex = 0;
@@ -1618,12 +1800,12 @@
       case 'copy-link':
         return copyText(location.href.split('#')[0] + Saves.encode(build), 'Copied a link that opens this build.');
       case 'against':
-        dialog.close(); compareIndex = +id; return browse('Compare', '');
+        dialog.close(); compareIndex = +id; return go('compare');
       case 'load': case 'new': {
         const next = action === 'load' ? structuredClone(saved[id]) : blank();
         return discardable(() => {
           build = next;
-          dialog.close(); persist(); browse('Empire', 'civic');
+          dialog.close(); persist(); go(action === 'load' ? 'review' : 'species');
         });
       }
       default: return;
@@ -1635,27 +1817,32 @@
   window.addEventListener('hashchange', () => {
     if (!openShared()) return;
     dialog.close();
-    browse('Empire', 'civic');
+    go('review');
   });
 
   // Close modal when clicking backdrop
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
-  $('query').addEventListener('input', () => {
-    limit = 50;
-    focus = '';
-    $('results').scrollTop = 0;
-    if (page !== 'Planet') $('detail').scrollTop = 0;
-    results();
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || $('menu').hidden) return;
+    closeMenu();
+    $('menu-btn').focus();
   });
 
   document.addEventListener('input', ({target:t}) => {
     if (t.id === 'name') { build.name = t.value; persist(); }
+    if (t.id === 'query') {
+      query = t.value;
+      limit = 50;
+      $('stage-body').scrollTop = 0;
+      if (view === 'wiki') inspected = '';
+      results();
+      if (view === 'wiki') { renderInspector(); renderLayout(); }
+    }
   });
 
   document.addEventListener('change', ({target:t}) => {
-    if (t.id==='species' || t.id==='climate' || t.id==='resort') {
-      if (t.id==='species') { limit = 50; $('results').scrollTop = 0; }
+    if (t.id==='climate' || t.id==='resort') {
       build[t.id] = t.id==='resort' ? t.checked : t.value;
       persist();
       render();
@@ -1665,34 +1852,38 @@
       pendingPreset = '';
       if (t.value && Object.keys(build.jobs).length) {
         pendingPreset = t.value;
-        sidebar();
+        renderStage();
       } else if (t.value && applyPreset(t.value)) {
         notify(`Applied ${PRESETS.find(p => p.id === t.value).name}`);
         persist();
         render();
-      } else sidebar();
+      } else renderStage();
       return;
     }
-    if (t.id === 'show-all') {
-      showAll = t.checked;
+    if (t.id === 'show' || t.id === 'job-filter') {
+      if (t.id === 'show') shows[view] = t.value;
+      else jobFilter = t.value;
       limit = 50;
-      $('results').scrollTop = 0;
+      $('stage-body').scrollTop = 0;
       return results();
     }
-    if (t.id === 'job-filter' || t.id === 'available-first' || t.id === 'shared-only') {
-      if (t.id === 'job-filter') jobFilter = t.value;
-      if (t.id === 'available-first') availableFirst = t.checked;
-      if (t.id === 'shared-only') sharedOnly = t.checked;
+    if (t.id === 'wiki-kind') {
+      wikiKind = t.value;
+      inspected = '';
+      inspectTrail = [];
       limit = 50;
-      $('results').scrollTop = 0;
-      return results();
+      saveUi();
+      $('stage-body').scrollTop = 0;
+      results();
+      renderInspector();
+      return;
     }
-    if (t.id === 'against') { compareIndex = +t.value; return compare(); }
+    if (t.id === 'against') { compareIndex = +t.value; return renderStage(); }
     if (t.id === 'name') {
       build.name = t.value.trim() || 'New Empire';
       t.value = build.name;
       persist();
-      if (page === 'Compare') compare();
+      if (view === 'compare') renderStage();
       return;
     }
     if (t.type !== 'number') return;
@@ -1704,14 +1895,10 @@
     if (!field) build.months = t.valueAsNumber;
     else build[field][t.dataset.id] = t.valueAsNumber;
     persist();
-    check = Rules.check(build,true);
-    economy = Economy.calculate(build);
-    sidebar();
-    projection();
+    render();
   });
 
   KeywordGuide.install(tooltip);
-  $('version').textContent = `Stellaris ${DATA.version}`;
-  openShared();
+  if (openShared()) view = 'review';
   render();
 })();
