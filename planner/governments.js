@@ -121,6 +121,83 @@
     return potentials.some(potential => Rules.test(potential, build, flagContext(null)) !== false);
   }
 
+  function governmentRulerTitle(id) {
+    const entry = DATA.entries[id];
+    if (!entry) return '';
+    const t = entry.titles || {};
+    const pair = (male, female) => {
+      if (!male && !female) return '';
+      return female && female !== male ? `${male} / ${female}` : (male || female);
+    };
+    return pair(t.ruler, t.rulerFemale);
+  }
+
+  // The authority variant an ascension flag swaps in for the build's authority.
+  function ascensionAuthority(build, flag) {
+    const variants = Object.values(DATA.entries).filter(e =>
+      e.kind === 'authority_variant' && e.base === build.authority && e.ascension?.flag === flag);
+    const flags = flagContext(flag);
+    return variants.find(variant => {
+      const trigger = variant.script.find(([key]) => key === 'trigger')?.[2];
+      return !trigger || Rules.test(trigger, build, flags) !== false;
+    }) || variants[0] || null;
+  }
+
+  // The modifier chips an authority variant shows, as the variant's modifier block lists them.
+  function variantModifiers(variant) {
+    const rows = [];
+    if (variant.script.some(([key, , value]) => key === 'hide_modifiers' && value === 'yes')) return rows;
+    for (const [key, , block] of variant.script) {
+      if (!['modifier', 'planet_modifier', 'country_modifier', 'produces', 'upkeep', 'cost'].includes(key) || !Array.isArray(block)) continue;
+      if (block.some(([stat]) => stat === 'custom_tooltip') &&
+          block.some(([stat, , value]) => stat === 'show_only_custom_tooltip' && value === 'yes')) continue;
+      for (const [stat, , value] of block) {
+        if (Array.isArray(value) || !Number.isFinite(+value)) continue;
+        const entity = stat.match(/^add_attunement_(.+)$/)?.[1] ||
+          (stat.startsWith('the_') && stat.endsWith('_attunement_mult') ? stat.slice(0, -'_attunement_mult'.length) : '');
+        if (entity) continue;
+        rows.push({ stat, value: +value });
+      }
+    }
+    return rows;
+  }
+
+  function sameGovernment(a, b) {
+    if (a.id) return a.id === b.id;
+    return !b.id && a.ties.length === b.ties.length && a.ties.every(id => b.ties.includes(id));
+  }
+
+  // After-ascension cards: each available path that changes the government, with its resulting
+  // governments, ruler title change and authority-variant modifier chips.
+  function ascensionCards(build) {
+    const result = current(build);
+    const cards = [];
+    for (const r of availableAscensions(build)) {
+      if (sameGovernment(r, result)) continue;
+      const governments = r.id ? [r.id] : r.ties;
+      if (!governments.length) continue;
+      const currentIds = new Set(result.id ? [result.id] : result.ties);
+      const changed = r.id ? [r.id] : r.ties.filter(id => !currentIds.has(id));
+      const changedGovernments = changed.length ? changed : governments;
+      const variant = ascensionAuthority(build, r.flag);
+      const titles = [...new Set(changedGovernments.map(governmentRulerTitle).filter(Boolean))];
+      const oldTitle = result.id ? governmentRulerTitle(result.id) : '';
+      cards.push({
+        flag: r.flag,
+        path: r.path,
+        choice: r.choice,
+        governments: governments.map(id => ({ id, name: DATA.entries[id]?.name || '' })),
+        rulerTitle: titles.length ? {
+          from: titles.length === 1 && oldTitle && titles[0] !== oldTitle ? oldTitle : '',
+          to: titles.join(' or '),
+        } : null,
+        variantId: variant?.id || null,
+        modifiers: variant ? variantModifiers(variant) : [],
+      });
+    }
+    return cards;
+  }
+
   function evaluateAscensions(build, groups) {
     return groups.map(group => ({
       ...group,
@@ -136,5 +213,5 @@
     return evaluateAscensions(build, ascensions().filter(group => ascensionAvailable(build, group.flag)));
   }
 
-  globalThis.Governments = { list, current, forAscension, availableAscensions };
+  globalThis.Governments = { list, current, forAscension, availableAscensions, ascensionCards };
 })();

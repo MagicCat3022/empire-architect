@@ -131,3 +131,63 @@ test('availableAscensions keeps a path the build origin grants', () => {
   }));
   assert.deepEqual(results.map(r => r.flag), ['synth_physical', 'synth_virtual']);
 });
+
+const machineBuild = build({
+  species: 'MACHINE',
+  ethics: ['ethic_fanatic_spiritualist', 'ethic_authoritarian', 'ethic_socialism'],
+  authority: 'auth_oligarchic',
+  origin: 'origin_great_mosaic',
+  civics: ['civic_superstitious_beliefs', 'civic_divine_council', 'civic_harmonious_hierarchy', 'civic_machine_cult_machine'],
+});
+
+test('ascensionCards gives the machine build only its machine-valid paths with their governments', () => {
+  const cards = Governments.ascensionCards(machineBuild);
+  assert.deepEqual(cards.map(card => [card.path, card.choice, card.flag]), [
+    ['Synthetic', 'Physical', 'synth_physical'],
+    ['Synthetic', 'Virtual', 'synth_virtual'],
+    ['Psionic', 'Transcendent', 'transcendent_government'],
+    ['Psionic', 'Corporeal', 'corporeal_government'],
+  ]);
+  assert.deepEqual(cards.map(card => card.governments.map(gov => gov.id)), [
+    ['gov_synth_oligarchy_physical', 'gov_great_houses'],
+    ['gov_synth_oligarchy_virtual', 'gov_great_houses'],
+    ['gov_shroud_transcendent_oligarchy', 'gov_great_houses'],
+    ['gov_shroud_corporeal_oligarchy', 'gov_great_houses'],
+  ]);
+});
+
+test('ascensionCards gives an organic democracy all nine ascension paths and their governments', () => {
+  const cards = Governments.ascensionCards(build({
+    species: 'MAM',
+    ethics: ['ethic_materialist', 'ethic_libertarian'],
+    authority: 'auth_democratic',
+    origin: 'origin_prosperous_unification',
+    civics: ['civic_technocracy', 'civic_agrarian_idyll', 'civic_civil_education'],
+  }));
+  assert.deepEqual(cards.map(card => [card.flag, card.governments.map(gov => gov.id)]), [
+    ['cyber_individualist', ['gov_cyber_democracy_individualist']],
+    ['cyber_collectivist', ['gov_cyber_democracy_collectivist']],
+    ['synth_physical', ['gov_synth_democracy_physical']],
+    ['synth_virtual', ['gov_synth_democracy_virtual']],
+    ['bio_purity', ['gov_bio_democratic_phenotypical_autonomy']],
+    ['bio_cloning', ['gov_bio_democratic_cordant_multiplicity']],
+    ['bio_mutation', ['gov_bio_democratic_biodiverse_liberty']],
+    ['transcendent_government', ['gov_shroud_transcendent_democracy']],
+    ['corporeal_government', ['gov_shroud_corporeal_democracy']],
+  ]);
+});
+
+test('ascensionCards reports the ruler title change', () => {
+  const card = Governments.ascensionCards(machineBuild).find(item => item.flag === 'synth_physical');
+  assert.deepEqual(card.rulerTitle, { from: 'Warden', to: 'Chief Precentor' });
+});
+
+test('ascensionCards carries the authority variant modifier chips', () => {
+  const card = Governments.ascensionCards(machineBuild).find(item => item.flag === 'synth_physical');
+  assert.equal(card.variantId, 'auth_oligarchic--auth_synth_oligarchic_physical');
+  assert.deepEqual(card.modifiers, [
+    { stat: 'pop_category_rulers_upkeep_mult', value: 0.15 },
+    { stat: 'planet_bureaucrats_unity_produces_mult', value: 0.25 },
+    { stat: 'planet_bureaucrats_upkeep_mult', value: -0.1 },
+  ]);
+});
