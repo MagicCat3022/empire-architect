@@ -550,6 +550,11 @@ class PlannerCatalog(LocalizationCatalog):
         if link_for and "§" in text:
             # Sentinels survive the colour stripping; highlight_tokens turns them into tokens.
             text = HIGHLIGHT.sub(lambda m: f"\x0e{m[1]}\x0f", text)
+        if "$" in text and "[" in text:
+            # Game text sometimes wraps a dynamic name in a loc reference: $[scope.GetName]$.
+            text = re.sub(r"\$(\[[^\]\n]+\])\$", r"\1", text)
+            text = re.sub(r"\bthe\s+\[solar_system\.GetName\]\s+system\b",
+                          "[solar_system.GetName]", text, flags=re.I)
         if "[" in text:
             text = text.replace("[Ruler.GetTitle]", "$RULER$")
             text = re.sub(r"\[\s*(?:[\w]+\s*\.\s*)*ideology\s*\.\s*Get(?:Name|EthicNoun)\s*\]",
@@ -594,15 +599,17 @@ class PlannerCatalog(LocalizationCatalog):
             preserve = False
             if simple:
                 object_id, getter = simple.groups()
-                loc_key = f"job_{object_id}{'_plural' if getter == 'GetNamePlural' else ''}"
-                if self.get(loc_key) or (
-                        loc_key.startswith("job_pop_cat_") and self.get(loc_key.removeprefix("job_"))):
-                    preserve = True
-                elif object_id.lower() not in ("this", "root", "owner", "from", "fromfrom"):
-                    preserve = True
+                if object_id.lower() == "solar_system":
+                    replacement = "the system"
+                else:
+                    loc_key = f"job_{object_id}{'_plural' if getter == 'GetNamePlural' else ''}"
+                    if self.get(loc_key) or (
+                            loc_key.startswith("job_pop_cat_") and self.get(loc_key.removeprefix("job_"))):
+                        preserve = True
             if preserve:
                 return match[0]
-            replacement = "this planet"
+            if not replacement:
+                replacement = "this planet"
         elif last == "GetIcon":
             return match[0]
         elif last.endswith("_timer") or last.endswith("Timer"):
@@ -775,19 +782,88 @@ def modifier_names(catalog: LocalizationCatalog, stat_keys: set[str], text=None)
     return names
 
 
-def _readable_scale_name(base: str) -> str:
+SCALE_ABBREVIATION_LOCS = {
+    "dsc": "dsc_name",
+    "evopred": "origin_evolutionary_predators",
+    "shroud_forged": "origin_shroud_forged",
+}
+SCALE_NAME_LOCS = {
+    "paragon_memory_vault": "paragon_leader_trait",
+    "value:num_chip_slave": "job_neural_chip_plural",
+    "value:num_chip_slave_halved": "job_neural_chip_plural",
+    "value:num_chip_slave_raw": "job_neural_chip_plural",
+    "value:storm_building_production_multiplier": "output_from_storm_protection_buildings",
+}
+
+
+def _scale_loc_text(catalog: LocalizationCatalog, key: str) -> str:
+    if not catalog.get(key):
+        return ""
+    text = re.sub(r"\s+", " ", catalog.resolve_plain(key)).strip()
+    return "" if re.search(r"[$\[\]£§]", text) else text
+
+
+def _scale_concept_label(catalog: LocalizationCatalog, base: str) -> str:
+    key = SCALE_NAME_LOCS.get(base)
+    if not key:
+        return ""
+    text = _scale_loc_text(catalog, key)
+    if key == "output_from_storm_protection_buildings":
+        match = re.search(r"Output from (.+?):?$", text)
+        if match:
+            text = match.group(1).removesuffix(" Buildings")
+    return text
+
+
+def _readable_scale_name(base: str, catalog: LocalizationCatalog | None = None) -> str:
+    if catalog and (concept := _scale_concept_label(catalog, base)):
+        return concept
     text = re.sub(r"^(?:value|modifier|trigger):", "", base)
     if base.startswith("trigger:"):
         text = text.removeprefix("has_")
     if base.startswith("value:"):
         text = re.sub(r"^percent_", "", text)
+    if text.endswith("_index"):
+        text = text[: -len("_index")] + ("_tier" if "tenet" in text else "")
     text = re.sub(r"\bnon_gestalt\b", "non-gestalt", text)
-    text = re.sub(r"_(?:value|mult|multiplier|modifier|percentage|count|factor|add|raw|halved|mod)$", "", text)
+    text = re.sub(r"_(?:as_)?(?:value|mult|multiplier|modifier|percentage|count|factor|add|raw|halved|mod)$", "", text)
+    text = re.sub(r"^scripted_", "", text)
     text = re.sub(r"^(?:count|num)_", "", text)
+    words = text.split("_") if text else []
+    chunks: list[tuple[str, bool]] = []
+    index = 0
+    while index < len(words):
+        for token, loc_key in SCALE_ABBREVIATION_LOCS.items():
+            parts = token.split("_")
+            if words[index:index + len(parts)] == parts:
+                label = _scale_loc_text(catalog, loc_key) if catalog else ""
+                if label:
+                    chunks.append((label, True))
+                    index += len(parts)
+                    break
+        else:
+            chunks.append((words[index], False))
+            index += 1
     small = {"a", "an", "and", "for", "from", "in", "of", "on", "or", "the", "to"}
-    words = text.replace("_", " ").split()
-    return " ".join(word.lower() if index and word.lower() in small else word[:1].upper() + word[1:]
-                    for index, word in enumerate(words)) or base
+    rendered = []
+    for position, (chunk, literal) in enumerate(chunks):
+        if literal:
+            rendered.append(f"({chunk})")
+        else:
+            rendered.append(chunk.lower() if position and chunk.lower() in small else chunk[:1].upper() + chunk[1:])
+    return " ".join(rendered) or base
+
+
+def _scale_params(raw: str) -> dict[str, str]:
+    parts = raw.split("|")
+    return {parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}
+
+
+def _scale_modifier_param_label(catalog: LocalizationCatalog, raw: str) -> str:
+    modifier = _scale_params(raw).get("MODIFIER")
+    if not modifier:
+        return ""
+    return _modifier_scale_name(catalog, modifier) or _readable_scale_name(f"modifier:{modifier}", catalog)
 
 
 def _modifier_scale_name(catalog: LocalizationCatalog, key: str) -> str:
@@ -824,7 +900,7 @@ def _scale_value_loc(catalog: LocalizationCatalog, scripts: Scripts, loc: str) -
 
 
 def scale_labels(entries: dict, catalog: LocalizationCatalog, scripts: Scripts) -> dict[str, dict]:
-    bases, fixes = set(), {}
+    bases, fixes, values = set(), {}, {}
 
     def visit(block) -> None:
         if not isinstance(block, (list, tuple)):
@@ -837,9 +913,11 @@ def scale_labels(entries: dict, catalog: LocalizationCatalog, scripts: Scripts) 
                 continue
             key, _, value = item
             if key == "mult" and isinstance(value, str) and not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", value):
-                base = re.sub(r"^(?:\w+\.)*", "", value).split("|")[0]
+                raw = re.sub(r"^(?:\w+\.)*", "", value)
+                base = raw.split("|")[0]
                 if base:
                     bases.add(base)
+                    values.setdefault(base, set()).add(re.sub(r"\|+$", "", raw))
                     if fix:
                         fixes.setdefault(base, []).append(fix)
             if isinstance(value, (list, tuple)):
@@ -852,22 +930,49 @@ def scale_labels(entries: dict, catalog: LocalizationCatalog, scripts: Scripts) 
     for base in sorted(bases):
         if base.startswith("modifier:"):
             name = _modifier_scale_name(catalog, base[len("modifier:"):])
-            labels[base] = {"name": name} if name else {"name": _readable_scale_name(base)}
+            labels[base] = {"name": name} if name else {"name": _readable_scale_name(base, catalog)}
             continue
+        if base.startswith("value:scripted_modifier_"):
+            specific = {}
+            for raw in sorted(values.get(base, [])):
+                if name := _scale_modifier_param_label(catalog, raw):
+                    specific[raw] = {"name": name}
+            if specific:
+                if len({tuple(sorted(label.items())) for label in specific.values()}) == 1:
+                    labels[base] = next(iter(specific.values()))
+                else:
+                    labels.update(specific)
+                continue
         candidates = []
         if base.startswith("value:"):
             name = base[len("value:"):]
             fixes_for = list(dict.fromkeys(fixes.get(base, [])))
-            stems = [name]
-            for suffix in ("_value", "_mult", "_multiplier", "_modifier", "_percentage", "_count", "_factor"):
-                if name.endswith(suffix):
-                    stems.append(name[:-len(suffix)])
-            candidates = [*fixes_for, name, *(f"per_{stem}" for stem in stems), *stems]
+            roots = [name]
+            for root in list(roots):
+                stripped = re.sub(r"^(?:count|num)_", "", root)
+                if stripped != root:
+                    roots.append(stripped)
+                without_any = re.sub(r"^any_", "", stripped)
+                if without_any != stripped:
+                    roots.append(without_any)
+            stems = []
+            for root in dict.fromkeys(roots):
+                stems.append(root)
+                for suffix in ("_value", "_mult", "_multiplier", "_modifier", "_percentage", "_count", "_factor"):
+                    if root.endswith(suffix) and root[:-len(suffix)]:
+                        stems.append(root[:-len(suffix)])
+            stems = list(dict.fromkeys(stems))
+            candidates = [*fixes_for]
+            for stem in stems:
+                candidates += [stem, f"per_{stem}"]
+            for stem in stems:
+                if stem.endswith("s") and not stem.endswith("ss"):
+                    candidates.append(f"per_{stem[:-1]}")
         else:
             candidates = [*fixes.get(base, []), base, f"per_{base}"]
         info = next((found for loc in dict.fromkeys(candidates)
                      if (found := _scale_value_loc(catalog, scripts, loc))), None)
-        labels[base] = info or {"name": _readable_scale_name(base)}
+        labels[base] = info or {"name": _readable_scale_name(base, catalog)}
     return labels
 
 
@@ -1520,6 +1625,7 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
         "traits", "staticModifiers", "countryTypes", "citizenshipTypes", "slaveryTypes", "holdings",
         "federationPerks", "leaderClasses", "graphicalCultures", "starbaseBuildings", "policyFlags",
         "failTexts", "modifiers", "purgeTypes", "militaryServiceTypes", "livingStandards", "situationTypes",
+        "agreementPresets", "situationApproaches", "shipCategories", "zones", "districts", "deposits",
     )}
     block_keys = set()
 
@@ -1572,6 +1678,27 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
                     refs["policyFlags"].add(value)
                 elif key == "fail_text" and isinstance(value, str):
                     refs["failTexts"].add(value)
+                elif key == "custom_tooltip_fail" and isinstance(value, (list, tuple)):
+                    field = _block_field(value, "text")
+                    if field:
+                        refs["failTexts"].add(field)
+                elif key == "agreement_preset" and isinstance(value, str):
+                    refs["agreementPresets"].add(value)
+                elif key == "current_situation_approach" and isinstance(value, str):
+                    refs["situationApproaches"].add(value)
+                elif key == "uses_ship_category" and isinstance(value, str):
+                    refs["shipCategories"].add(value)
+                elif key in ("zone", "has_district", "district", "has_deposit", "deposit") and isinstance(value, str):
+                    kind = {"zone": "zones", "has_district": "districts", "district": "districts",
+                            "has_deposit": "deposits", "deposit": "deposits"}[key]
+                    refs[kind].add(value)
+                elif key in ("num_zones", "num_districts", "num_free_districts", "count_deposits") and isinstance(value, (list, tuple)):
+                    field = _block_field(value, "type")
+                    if field:
+                        kind = {"num_zones": "zones", "num_districts": "districts",
+                                "num_free_districts": "districts", "count_deposits": "deposits"}[key]
+                        if field != "any":
+                            refs[kind].add(field)
                 elif key == "check_modifier_value" and isinstance(value, (list, tuple)):
                     field = _block_field(value, "modifier")
                     if field:
@@ -1596,6 +1723,7 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
         "traits", "staticModifiers", "countryTypes", "citizenshipTypes", "slaveryTypes", "holdings",
         "federationPerks", "leaderClasses", "graphicalCultures", "starbaseBuildings", "policyFlags",
         "failTexts", "modifiers", "purgeTypes", "militaryServiceTypes", "livingStandards", "situationTypes",
+        "agreementPresets", "situationApproaches", "shipCategories", "zones", "districts", "deposits",
         "triggerTooltips", "scriptedTriggers",
     )}
     for key in sorted(refs["traits"]):
@@ -1679,6 +1807,13 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
         text = _planner_loc_name(catalog, key)
         if text:
             names["failTexts"][key] = text
+    for kind in ("agreementPresets", "situationApproaches", "shipCategories", "zones", "districts", "deposits"):
+        for key in sorted(refs[kind]):
+            if any(char in key for char in "$[]"):
+                continue
+            text = _planner_loc_name(catalog, key)
+            if text:
+                names[kind][key] = text
     for kind in ("purgeTypes", "militaryServiceTypes", "livingStandards", "situationTypes"):
         for key in sorted(refs[kind]):
             if any(char in key for char in "$[]"):

@@ -43,7 +43,14 @@ globalThis.DATA = {
     miner_is_thermoforger_trigger: [eq('is_planet_class', 'pc_volcanic')],
     soldier_is_mercenary: [civic('civic_private_militaries')],
     soldier_is_templar: [civic('civic_defenders_faith')],
+    sentence_trigger: [eq('always', 'yes')],
   },
+  names: {
+    scriptedTriggers: {
+      sentence_trigger: { yes: 'Traders are converted into Subterranean Liaisons.' },
+    },
+  },
+  modifierNames: { planet_amenities_add: 'Amenities' },
 };
 require('./rules.js');
 require('./economy.js');
@@ -331,6 +338,68 @@ entry('job', 'conditional_label', 'Conditional Label', eq('category', 'specialis
 test('condition notes use readable Rules labels', () => {
   const { jobs } = calculate({ jobs: { conditional_label: 100 } });
   const notes = jobs.find(job => job.id === 'conditional_label').notes.join(' ');
-  assert.match(notes, /any country that has a game event flag and has migration access with the prior scope/);
+  assert.match(notes, /any country that has a game event flag and has migration access with the owner/);
   assert.doesNotMatch(notes, /has migration access = PREV|ethic_fanatic_authoritarian_nation@PREV|has country flag =/);
+});
+
+entry('job', 'display_resource', 'Display Resource', eq('category', 'planet_soldiers'),
+  block('resources', eq('category', 'planet_soldiers'),
+    block('produces', eq('energy', '8'), eq('sr_dark_matter', '1'), eq('sr_living_metal', '1')),
+    block('produces', eq('sr_zro', '2'), eq('mult', 'value:missing_scale')),
+    block('upkeep', eq('primitive_uranium', '1'))));
+
+test('calculation notes use resource display names', () => {
+  const previous = globalThis.GLOSSARY;
+  globalThis.GLOSSARY = { terms: {
+    'resource:energy': { name: 'Energy Credits' },
+    'resource:sr_zro': { name: 'Zro' },
+    'resource:sr_dark_matter': { name: 'Dark Matter' },
+    'resource:sr_living_metal': { name: 'Living Metal' },
+    'resource:primitive_uranium': { name: 'Uranium' },
+  } };
+  try {
+    const { jobs } = calculate({ jobs: { display_resource: 100 } });
+    const notes = jobs.find(job => job.id === 'display_resource').notes.join(' ');
+    assert.match(notes, /Energy Credits output: 8 base\./);
+    assert.match(notes, /Dark Matter output: 1 base\./);
+    assert.match(notes, /Living Metal output: 1 base\./);
+    assert.match(notes, /Uranium upkeep: 1 base\./);
+    assert.match(notes, /Skipped 2 Zro output: unresolved X\./);
+    assert.doesNotMatch(notes, /sr zro|sr dark matter|sr living metal|primitive uranium|energy output/i);
+  } finally {
+    if (previous === undefined) delete globalThis.GLOSSARY;
+    else globalThis.GLOSSARY = previous;
+  }
+});
+
+entry('job', 'punctuated', 'Punctuated', eq('category', 'planet_soldiers'),
+  block('resources', eq('category', 'planet_soldiers'),
+    block('produces', eq('unity', '1')),
+    block('produces', block('trigger', eq('sentence_trigger', 'yes')), eq('energy', '1'))),
+  block('triggered_planet_modifier',
+    block('potential', eq('sentence_trigger', 'yes'), civic('civic_state_monopoly')),
+    eq('planet_amenities_add', '1')));
+
+test('condition labels ending in a period join without doubling punctuation', () => {
+  const { jobs } = calculate({ jobs: { punctuated: 100 }, civics: ['civic_state_monopoly'] });
+  const notes = jobs.find(job => job.id === 'punctuated').notes.join(' ');
+  assert.match(notes, /1 Traders are converted into Subterranean Liaisons\. 1 × 1 × 1 = 1\/month\./);
+  assert.match(notes, /Subterranean Liaisons and /);
+  assert.doesNotMatch(notes, /Liaisons\.\.|Liaisons\. and/);
+});
+
+entry('job', 'always_and_or', 'Always And Or', eq('category', 'planet_soldiers'),
+  block('resources', eq('category', 'planet_soldiers'), block('produces', eq('unity', '1'))),
+  block('triggered_planet_modifier', block('potential', eq('always', 'yes')), eq('planet_amenities_add', '300')),
+  block('triggered_planet_modifier',
+    block('potential', owner(block('OR', eq('has_valid_civic', 'civic_state_monopoly'), eq('has_valid_civic', 'civic_mining_guilds')))),
+    eq('planet_amenities_add', '2')));
+
+test('always potentials drop the condition and an or group gets one pair of parentheses', () => {
+  const { jobs } = calculate({ jobs: { always_and_or: 100 }, civics: ['civic_mining_guilds'] });
+  const notes = jobs.find(job => job.id === 'always_and_or').notes.join(' ');
+  assert.match(notes, /Always And Or: \+300 Amenities\./);
+  assert.doesNotMatch(notes, /\(always\)/);
+  assert.doesNotMatch(notes, /\(\(/);
+  assert.match(notes, /Always And Or \(State Monopoly or Mining Guilds\): \+2 Amenities\./);
 });

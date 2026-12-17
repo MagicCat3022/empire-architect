@@ -4,6 +4,7 @@
   const field = (script, key) => script.find(([k]) => k === key)?.[2];
   const listHas = (list, value) => list.some(([, , item]) => item === value);
   const label = key => key.replaceAll('_', ' ');
+  const resourceName = key => globalThis.GLOSSARY?.terms?.[`resource:${key}`]?.name || label(key);
   const foldedNames = new WeakMap();
   function effectName(key) {
     const names = DATA.modifierNames || {};
@@ -25,7 +26,7 @@
 
   function describe(script, build) {
     const render = (node, parentOp) => {
-      if (node.type === 'leaf') return node.text || '';
+      if (node.type === 'leaf') return (node.text || '').replace(/\.+$/, '');
       if (node.branches) {
         return node.branches.map(({ when, then }) => {
           const gate = when ? render(when) : '';
@@ -39,7 +40,19 @@
       if (node.op === 'nor' || node.op === 'nand') return parts.length > 1 ? `not (${text})` : `not ${text}`;
       return parts.length > 1 && parentOp && parentOp !== node.op ? `(${text})` : text;
     };
-    return render(Rules.conditions(script, build)) || 'colony';
+    const text = render(Rules.conditions(script, build));
+    return text === 'always' ? '' : text || 'colony';
+  }
+
+  // Wrap a condition in one pair of parentheses unless it is already one group.
+  function inParens(text) {
+    if (!text.startsWith('(') || !text.endsWith(')')) return `(${text})`;
+    let depth = 0;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '(') depth++;
+      else if (text[i] === ')' && --depth === 0 && i < text.length - 1) return `(${text})`;
+    }
+    return text;
   }
 
   // A swap_type can name a job that exists only as a stub (Angler, Pearl Diver). The stub has
@@ -91,11 +104,14 @@
     if (!best) return '';
     if (active.length > 1) {
       job.notes.push(`Matching variants: ${active.join(', ')}. ${best.entry.name} wins by weight, then script order. All matching resource effects still apply.`);
-      job.variantReason = `${describe(best.trigger, build)} (wins by weight over ${active.length - 1} other${active.length > 2 ? 's' : ''})`;
+      const reason = describe(best.trigger, build);
+      job.variantReason = `${reason ? `${reason} ` : ''}(wins by weight over ${active.length - 1} other${active.length > 2 ? 's' : ''})`;
     } else if (best.trigger) {
       const reason = describe(best.trigger, build);
-      job.notes.push(`${best.entry.name}: ${reason}.`);
-      job.variantReason = reason;
+      if (reason) {
+        job.notes.push(`${best.entry.name}: ${reason}.`);
+        job.variantReason = reason;
+      }
     }
     return best.entry.id;
   }
@@ -173,7 +189,8 @@
           skip(source, effectName(key), 'unresolved X');
           continue;
         }
-        cause ??= trigger ? `${source.name} (${describe(trigger, ctx.build)})` : source.name;
+        const condition = trigger ? describe(trigger, ctx.build) : '';
+        cause ??= condition ? `${source.name} ${inParens(condition)}` : source.name;
         const add = (id, rate) => append(ctx.modifiers, id, { source, cause, rate, mult, trigger });
         if (group) {
           for (const [id, , factor] of group) {
@@ -347,14 +364,15 @@
       if (applies === false) continue;
       const rawMult = field(block, 'mult') ?? field(block, 'multiplier') ?? '1';
       const mult = number(rawMult);
-      const name = trigger ? describe(trigger, ctx.build) : 'base';
+      const condition = trigger ? describe(trigger, ctx.build) : '';
+      const name = condition || 'base';
       const credit = trigger && source.row && applies ? selectedIn(trigger, ctx) : undefined;
       for (const [resource, , raw] of block) {
         if (resource === 'trigger' || resource === 'mult' || resource === 'multiplier') continue;
         const value = number(raw) * mult;
         if (applies === null || !Number.isFinite(value)) {
           const why = applies === null ? name : 'unresolved X';
-          skip(source, `${raw} ${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, why);
+          skip(source, `${raw} ${resourceName(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, why);
         } else if (value) append(base, resource, { name, value, trigger, id: source.entry.id, credit });
       }
     }
@@ -410,7 +428,7 @@
           source.row.breakdown.push({ resource, side, net, lines: ledger(source, side, amounts, bonuses, total, capped, net) });
         }
         const percent = bonuses.length ? `; ${details(bonuses, pct)}${total < capped ? ` (limit ${pct(capped)})` : ''}` : '';
-        const title = `${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`;
+        const title = `${resourceName(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`;
         source.notes.push(`${source.prefix}${title}: ${details(amounts)}${percent}. ${fmt(sum(amounts))} × ${fmt(1 + capped)} × ${fmt(source.scale)} = ${fmt(value)}/month.`);
       }
     }

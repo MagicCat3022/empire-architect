@@ -204,6 +204,8 @@ PLACEHOLDER_LOCALISATION = """l_english:
  placeholders_numbers:0 "Neural Chips +[num_neural_chips]%; Progress +[root.GetMinerVar1]; Pops: [num_tranferred_pops]; Identities [Owner.GetTotalIdentities]."
  placeholders_ideology:0 "System Effects:\\n§H[root.planet.owner.overlord.ideology.GetName]§! Ideological Reach Resistance: -20%"
  placeholders_objects:0 "The [agri_drone.GetName] Jobs and [agri_drone.GetIcon] [pop_cat_ruler.GetNamePlural]."
+ placeholders_scoped_system:0 "Tour the $[solar_system.GetName]$ system."
+ placeholders_scoped_planet:0 "Return to $[root.GetName]$ and $[unknown_thing.GetName]$."
  job_agri_drone:0 "Agri-Drone"
  pop_cat_ruler_plural:0 "Elites"
 """
@@ -262,6 +264,10 @@ class PlaceholderTests(unittest.TestCase):
     def test_existing_object_name_placeholders_keep_their_localization_labels(self) -> None:
         self.assertEqual(self.rendered("placeholders_objects"),
                          "The Agri-Drone Jobs and Elites.")
+
+    def test_wrapped_scope_name_placeholders_read_as_neutral_words(self) -> None:
+        self.assertEqual(self.rendered("placeholders_scoped_system"), "Tour the system.")
+        self.assertEqual(self.rendered("placeholders_scoped_planet"), "Return to this planet and this planet.")
 
 
 class ScriptedVariableTests(unittest.TestCase):
@@ -435,10 +441,17 @@ class AttunementLabelTests(unittest.TestCase):
 
 SCALE_LOCALISATION = """l_english:
  mod_job_soldier_or_warrior_add:0 "Soldier Jobs"
+ mod_branch_office_holding_crime_mult:0 "Crime from Branch Office Holdings"
+ mod_pop_job_amenities_mult:0 "Amenities from Jobs"
  species_in_empire:0 "$NAME$ per Species in Empire: $VALUE$"
  open_stars_species_on_planet_capped:0 "$NAME$ per Species on Colony: $VALUE$ (Max: §G+$@cap|0%$§!)"
  per_natural_blocker:0 "$NAME$ per Natural Blockers: $VALUE$"
-"""
+ per_district:0 "$NAME$ per District: $VALUE$"
+ dsc_name:0 "Deep Space Citadel"
+ origin_evolutionary_predators:0 "Evolutionary Predators"
+ output_from_storm_protection_buildings:0 "Farmers Output from Cosmic Storm Resistant Production Buildings:"
+ paragon_leader_trait:0 "§dDestiny Trait§!"
+ """
 
 
 class ScaleLabelTests(unittest.TestCase):
@@ -490,6 +503,61 @@ class ScaleLabelTests(unittest.TestCase):
             "value:species_on_planet_capped": {"phrase": "per Species on Colony", "suffix": "(Max: +30%)"},
             "value:natural_blocker_count": {"phrase": "per Natural Blockers"},
             "value:imperious_architecture_scaling_value": {"name": "Imperious Architecture Scaling"},
+        })
+
+    def test_scale_labels_resolve_parameterized_modifiers_and_game_names(self) -> None:
+        entries = {
+            "building_test": {
+                "script": [
+                    ("triggered_planet_modifier", "=", [
+                        ("planet_crime_add", "=", "25"),
+                        ("mult", "=", "branch_office_owner.value:scripted_modifier_mult|MODIFIER|branch_office_holding_crime_mult|"),
+                    ]),
+                    ("triggered_planet_modifier", "=", [
+                        ("planet_amenities_add", "=", "100"),
+                        ("mult", "=", "owner.value:scripted_modifier_mult|MODIFIER|pop_job_amenities_mult||"),
+                    ]),
+                    ("triggered_country_modifier", "=", [
+                        ("planet_districts_upkeep_mult", "=", "0.01"),
+                        ("mult", "=", "value:count_any_districts"),
+                    ]),
+                    ("triggered_country_modifier", "=", [
+                        ("commercial_pact_mult", "=", "0.01"),
+                        ("mult", "=", "owner.species.species_traits_evopred_count"),
+                    ]),
+                    ("triggered_planet_modifier", "=", [
+                        ("job_skywatcher_add", "=", "200"),
+                        ("mult", "=", "solar_system.value:skywatcher_dsc_mult"),
+                    ]),
+                    ("triggered_country_modifier", "=", [
+                        ("country_naval_cap_mult", "=", "-0.1"),
+                        ("mult", "=", "value:tenet_tier_as_factor|VALUE|1|TENET_KEY|tenet_peaceful_prosperity|"),
+                    ]),
+                    ("triggered_country_modifier", "=", [
+                        ("country_naval_cap_mult", "=", "-0.1"),
+                        ("mult", "=", "value:next_active_tenet_index"),
+                    ]),
+                    ("triggered_planet_modifier", "=", [
+                        ("planet_miners_produces_mult", "=", "1"),
+                        ("mult", "=", "value:storm_building_production_multiplier"),
+                    ]),
+                    ("triggered_country_modifier", "=", [
+                        ("species_leader_exp_gain", "=", "0.01"),
+                        ("mult", "=", "owner.paragon_memory_vault"),
+                    ]),
+                ],
+            },
+        }
+        self.assertEqual(generate.scale_labels(entries, self.catalog, self.scripts), {
+            "value:scripted_modifier_mult|MODIFIER|branch_office_holding_crime_mult": {"name": "Crime from Branch Office Holdings"},
+            "value:scripted_modifier_mult|MODIFIER|pop_job_amenities_mult": {"name": "Amenities from Jobs"},
+            "value:count_any_districts": {"phrase": "per District"},
+            "species_traits_evopred_count": {"name": "Species Traits (Evolutionary Predators)"},
+            "value:skywatcher_dsc_mult": {"name": "Skywatcher (Deep Space Citadel)"},
+            "value:tenet_tier_as_factor": {"name": "Tenet Tier"},
+            "value:next_active_tenet_index": {"name": "Next Active Tenet Tier"},
+            "value:storm_building_production_multiplier": {"name": "Cosmic Storm Resistant Production"},
+            "paragon_memory_vault": {"name": "Destiny Trait"},
         })
 
 
