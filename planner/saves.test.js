@@ -45,6 +45,19 @@ test('saves without ids get unique ids', () => {
   assert.notEqual(saved[0].savedId, saved[1].savedId);
 });
 
+test('a saved empire reports the time it was first saved', () => {
+  const now = Date.now;
+  Date.now = () => Date.UTC(2026, 11, 17, 14, 3);
+  try {
+    const saved = [];
+    Saves.save(saved, blank());
+    Date.now = () => Date.UTC(2027, 0, 2, 9, 30);
+    Saves.save(saved, {...blank(), name:'Later'});
+    assert.equal(Saves.savedAt(saved[1]), Date.UTC(2026, 11, 17, 14, 3));
+    assert.equal(Saves.savedAt(saved[0]), Date.UTC(2027, 0, 2, 9, 30));
+  } finally { Date.now = now; }
+});
+
 test('a share link restores the build without the saved id', () => {
   const build = {...blank(), name:'Zażółć ☆', ethics:['a'], civics:['b'], jobs:{miner:300}, savedId:'x1'};
   const hash = Saves.encode(build);

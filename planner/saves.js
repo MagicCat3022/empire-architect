@@ -10,6 +10,9 @@
   };
   const idsOf = list => new Set(list.map(b => b.savedId));
 
+  // A saved id starts with the time it was made, as eight base 36 digits of milliseconds.
+  const savedAt = build => parseInt(build.savedId.slice(0, 8), 36);
+
   // Builds saved before ids existed receive one on load.
   function ensureIds(list) {
     const used = idsOf(list);
@@ -92,5 +95,5 @@
     return lines.join('\n');
   }
 
-  globalThis.Saves = {ensureIds, save, duplicate, isLink, encode, decode, summary};
+  globalThis.Saves = {ensureIds, save, duplicate, savedAt, isLink, encode, decode, summary};
 })();

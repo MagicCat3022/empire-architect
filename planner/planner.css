@@ -167,6 +167,20 @@ input::placeholder { color: var(--muted); }
 }
 .menu button { padding: .55rem .8rem; text-align: left; }
 .menu button:hover { background: var(--surface-3); }
+.skip-link {
+  position: absolute;
+  top: .5rem;
+  left: .5rem;
+  z-index: 60;
+  padding: .5rem .9rem;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--surface-2);
+  border: 1px solid var(--ice);
+  translate: 0 -200%;
+}
+.skip-link:focus { translate: 0; }
+#stage:focus-visible { outline-offset: -2px; }
 .mobile-bar { display: none; }
 
 /* One grid on every view */
@@ -434,7 +448,7 @@ input::placeholder { color: var(--muted); }
 .item-meta small { font-weight: 400; }
 .entry:has(.block-reason) { flex-wrap: wrap; }
 .block-reason { flex: 1 0 100%; margin: -.25rem 0 .5rem; padding-left: calc(2.25rem + .7rem); color: var(--muted); font-size: .88rem; }
-.slots-note { color: var(--gold-bright); }
+.off-tag { color: var(--warn); }
 .entry.is-conflict:not(:hover, :focus-within) { color: var(--muted); }
 .entry.is-conflict:not(:hover, :focus-within) img { opacity: .65; }
 .pick { color: var(--ice); width: 2.25rem; height: 2.25rem; font-size: 1.45rem; }
@@ -464,6 +478,7 @@ input::placeholder { color: var(--muted); }
 .verdicts { display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
 .verdict { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; }
 .verdict:not(.is-bad, .is-warn) { color: var(--good); }
+.report-owner { display: block; margin-top: .4rem; color: var(--text-soft); }
 .in-game-checks { margin-top: .4rem; }
 .in-game-checks > summary { color: var(--warn); cursor: pointer; }
 .in-game-checks > p { margin: .3rem 0; color: var(--muted); font-size: .9rem; }
@@ -608,6 +623,7 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 
 /* Review */
 .summary-view { display: flex; flex-direction: column; gap: .6rem; padding: .35rem var(--gutter) 1.5rem; min-width: 0; }
+.off-notice { display: grid; gap: .15rem; padding: .5rem .8rem; background: var(--surface); border-left: 2px solid var(--warn); }
 .gov-summary { display: flex; flex-direction: column; gap: .4rem; }
 .gov-summary h4 { color: var(--text-soft); font-size: 1rem; margin-top: .3rem; }
 .gov-current { display: flex; flex-direction: column; gap: .15rem; }
@@ -761,6 +777,8 @@ button.wide:not(.btn-danger), .menu-btn {
   box-shadow: 0 1rem 3rem #0006;
   overflow-wrap: anywhere;
 }
+/* A toast sits above the Back and Next buttons and never takes a click. */
+#notice:not(:empty) { bottom: 5rem; max-width: min(28rem, 90vw); pointer-events: none; }
 
 @container (max-width: 37rem) {
   .authority-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .15rem .5rem; }

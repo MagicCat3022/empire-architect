@@ -5,21 +5,22 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Ethics and Civics Classic · Stellaris Empire Planner</title>
-  <link rel="stylesheet" href="planner.css?v=23">
+  <link rel="stylesheet" href="planner.css?v=24">
   <link rel="stylesheet" href="keywords.css?v=8">
-  <script defer src="data.js?v=30"></script>
-  <script defer src="glossary.js?v=23"></script>
+  <script defer src="data.js?v=31"></script>
+  <script defer src="glossary.js?v=24"></script>
   <script defer src="keywords.js?v=25"></script>
-  <script defer src="rules.js?v=22"></script>
+  <script defer src="rules.js?v=23"></script>
   <script defer src="possible.js?v=15"></script>
-  <script defer src="economy.js?v=18"></script>
+  <script defer src="economy.js?v=19"></script>
   <script defer src="connections.js?v=18"></script>
   <script defer src="finder.js?v=2"></script>
-  <script defer src="saves.js?v=1"></script>
+  <script defer src="saves.js?v=2"></script>
   <script defer src="governments.js?v=15"></script>
-  <script defer src="app.js?v=65"></script>
+  <script defer src="app.js?v=66"></script>
 </head>
 <body>
+<a class="skip-link" href="#stage">Skip to content</a>
 <div class="starfield" aria-hidden="true"></div>
 <header class="topbar">
   <div class="brand">
@@ -30,7 +31,7 @@
         <path fill="currentColor" stroke="none" d="M26 3l3.6 18.2L41 26l-11.4 4.8L26 49l-3.6-18.2L11 26l11.4-4.8z"/>
       </svg>
     </span>
-    <span class="brand-title">Ethics &amp; Civics Classic</span>
+    <h1 class="brand-title">Ethics &amp; Civics Classic</h1>
   </div>
   <nav id="nav" class="workspace-nav" aria-label="Planner">
     <button class="nav-step" data-action="go" data-value="species"><span class="nav-label"><i>1</i> Species</span><span class="nav-state"></span></button>
@@ -44,14 +45,14 @@
     <button class="nav-page" data-action="go" data-value="wiki"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/></svg>Encyclopedia</button>
   </nav>
   <div class="menu-wrap">
-    <button id="menu-btn" class="menu-btn" data-action="menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu">Empire <span aria-hidden="true">▾</span></button>
-    <div id="menu" class="menu" hidden>
-      <button data-action="save" id="menu-save">Save</button>
-      <button data-action="save-copy" title="Add a new saved empire">Save as copy</button>
-      <button data-action="saved">Load</button>
-      <button data-action="new">New</button>
-      <button data-action="copy-build" title="Copy a text summary">Copy build</button>
-      <button data-action="copy-link" title="Copy a link that opens this build">Copy link</button>
+    <button id="menu-btn" class="menu-btn" data-action="menu" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">Empire <span aria-hidden="true">▾</span></button>
+    <div id="menu" class="menu" role="menu" aria-labelledby="menu-btn" hidden>
+      <button role="menuitem" data-action="save" id="menu-save">Save</button>
+      <button role="menuitem" data-action="save-copy" title="Add a new saved empire">Save as copy</button>
+      <button role="menuitem" data-action="saved">Load</button>
+      <button role="menuitem" data-action="new">New</button>
+      <button role="menuitem" data-action="copy-build" title="Copy a text summary">Copy build</button>
+      <button role="menuitem" data-action="copy-link" title="Copy a link that opens this build">Copy link</button>
     </div>
   </div>
 </header>
@@ -64,7 +65,7 @@
 <main id="workspace">
   <aside id="build" class="panel build-panel" aria-label="Your empire"></aside>
 
-  <section id="stage" class="panel stage-panel" aria-label="Current view">
+  <section id="stage" class="panel stage-panel" aria-label="Current view" tabindex="-1">
     <div id="stage-head" class="stage-head"></div>
     <div id="stage-body" class="stage-body"></div>
     <div id="stage-foot" class="stage-foot"></div>
