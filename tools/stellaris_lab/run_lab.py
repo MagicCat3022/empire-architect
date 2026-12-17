@@ -26,6 +26,8 @@ DEFAULT_LAB_USERDIR = Path(r"C:\Users\Magic\AppData\Local\eac-stellaris-lab\user
 LAB_MOD_SRC = HERE / "mod"
 LAB_MOD_ID = "eac_stellaris_lab"
 OUT_DIR = HERE / "out"
+# Files the game writes in whichever user folder it uses; a change in the real folder means --userdir was ignored.
+USER_WATCH = ["settings.txt", "dlc_load.json", "continue_game.json", "logs/game.log", "logs/error.log", "logs/system.log"]
 
 REFERENCE_ETHICS = ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"]
 REFERENCE_CIVICS = [
@@ -43,6 +45,7 @@ def parse_args():
     ap.add_argument("--user-dir", type=Path, default=DEFAULT_USER_DIR, help="the real Stellaris user folder (read only)")
     ap.add_argument("--game-dir", type=Path, default=DEFAULT_GAME_DIR, help="Stellaris install folder")
     ap.add_argument("--save", type=Path, default=None, help="save to copy (default: newest single-player save with a MACHINE player portrait)")
+    ap.add_argument("--isolation-timeout", type=int, default=60, help="seconds to wait for the lab logs folder to prove --userdir works")
     ap.add_argument("--timeout", type=int, default=420, help="seconds to wait for LAB_DONE in the lab game.log")
     return ap.parse_args()
 
@@ -442,6 +445,9 @@ def main():
         print("Command line:", subprocess.list2cmdline(cmd))
         print("Launch: cwd=" + str(args.game_dir) + ", STARTUPINFO wShowWindow=SW_SHOWMINNOACTIVE (7)")
         print("Window: SetWindowPos(own PID only, x=1960, y=40, 960x540, SWP_NOACTIVATE|SWP_NOZORDER); ShowWindow(SW_SHOWMINNOACTIVE); no SetForegroundWindow")
+        print(f"Guard: back up the user's settings.txt, dlc_load.json, continue_game.json to {args.lab_userdir.parent / 'backups'}; "
+              f"kill own PID if any of {', '.join(USER_WATCH)} changes in the user's folder before a fresh lab log appears, "
+              f"or if no fresh lab log appears within {args.isolation_timeout}s")
         print(f"Wait: poll {args.lab_userdir / 'logs' / 'game.log'} for LAB_DONE up to {args.timeout}s; terminate only own PID")
         print(f"Output: copy log to {OUT_DIR / 'game.log'}")
         if running:
@@ -454,6 +460,15 @@ def main():
             + "). Close it yourself before running the lab."
         )
     lab, game_log = prepare_lab(args, save_info, planner_data, args.game_dir)
+    # Copies of the user's config, in case the game ignores --userdir and writes to the real folder.
+    backup = lab.parent / "backups" / time.strftime("%Y%m%d-%H%M%S")
+    backup.mkdir(parents=True, exist_ok=True)
+    for name in ("settings.txt", "dlc_load.json", "continue_game.json"):
+        if (args.user_dir / name).is_file():
+            shutil.copy2(args.user_dir / name, backup / name)
+    print(f"Backed up the user's settings.txt, dlc_load.json and continue_game.json to {backup}")
+    mtime = lambda p: p.stat().st_mtime if p.is_file() else None
+    user_before = {rel: mtime(args.user_dir / rel) for rel in USER_WATCH}
     cmd = [str(exe), f"--userdir={lab}", "-continuelastsave"]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print("Command line:", subprocess.list2cmdline(cmd))
@@ -465,9 +480,19 @@ def main():
     mover = WindowMover(proc.pid)
     status = "timeout"
     started = time.time()
+    isolated = False
     try:
         while True:
             mover.tick()
+            if not isolated:
+                changed = [rel for rel in USER_WATCH if mtime(args.user_dir / rel) != user_before[rel]]
+                if changed:
+                    status = "userdir ignored: the game wrote " + ", ".join(changed) + " in the user's folder"
+                    break
+                isolated = any(f.is_file() and f.stat().st_mtime >= started for f in (lab / "logs").iterdir())
+                if not isolated and time.time() - started > args.isolation_timeout:
+                    status = "isolation unconfirmed: no fresh file in the lab logs folder"
+                    break
             if game_log.is_file():
                 try:
                     if "LAB_DONE" in game_log.read_text(encoding="utf-8", errors="replace"):
