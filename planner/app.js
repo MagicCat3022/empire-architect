@@ -231,28 +231,65 @@
       return html + (bullets ? '</ul>' : '');
     }).join('');
   }
-  // Effect lines every one, including lines the game text leaves without a bullet.
+  // A line ending in ":" followed by bullet lines is a heading with a nested list.
+  // Plain lines sit at the outer level and stay plain.
   const effectBullet = /^(?:\\t|[ \t])*-[ \t]+/;
   const tightBullet = /^(?:\\t|[ \t])*-(?=[\p{L}⟦])/u;
+  const isBullet = line => effectBullet.test(line) || tightBullet.test(line);
+  const stripBullet = line => {
+    let item = line;
+    while (effectBullet.test(item) || tightBullet.test(item)) item = item.replace(effectBullet, '').replace(tightBullet, '');
+    return item;
+  };
   function effectLines(text,context,render=marked) {
     if (!text) return '';
+    const list = (items, nested) => `<ul class="effect-list${nested ? ' nested' : ''}">${items.map(({item,children}) =>
+      `<li>${effectText(item,context,render)}${children.length ? list(children,true) : ''}</li>`).join('')}</ul>`;
+    const parse = (lines, start) => {
+      const items = [];
+      let i = start;
+      while (i < lines.length && isBullet(lines[i])) {
+        const item = stripBullet(lines[i++]);
+        let children = [];
+        if (item.endsWith(':') && i < lines.length && isBullet(lines[i])) {
+          const parsed = parse(lines, i);
+          children = parsed.items;
+          i = parsed.next;
+        }
+        items.push({item, children});
+      }
+      return {items, next: i};
+    };
     return text.trim().split(/\n\s*\n/).map(block => {
-      let html = '', open = false;
-      for (const raw of block.split('\n')) {
-        const line = raw.trim();
-        if (!line) continue;
-        const bullet = effectBullet.test(line) || tightBullet.test(line);
-        if (!bullet && line.endsWith(':')) {
-          if (open) { html += '</ul>'; open = false; }
-          html += `<p>${effectText(line,context,render)}</p>`;
+      const lines = block.split('\n').map(raw => raw.trim()).filter(Boolean);
+      let html = '', plain = [];
+      const flush = () => {
+        if (!plain.length) return;
+        html += `<p>${plain.map(line => effectText(line,context,render)).join('<br>')}</p>`;
+        plain = [];
+      };
+      for (let i = 0; i < lines.length;) {
+        const line = lines[i];
+        if (isBullet(line)) {
+          flush();
+          const {items, next} = parse(lines, i);
+          html += list(items, false);
+          i = next;
           continue;
         }
-        if (!open) { html += '<ul class="effect-list">'; open = true; }
-        let item = line;
-        while (effectBullet.test(item) || tightBullet.test(item)) item = item.replace(effectBullet, '').replace(tightBullet, '');
-        html += `<li>${effectText(item,context,render)}</li>`;
+        if (line.endsWith(':') && i + 1 < lines.length && isBullet(lines[i+1])) {
+          flush();
+          html += `<p class="effect-heading">${effectText(line,context,render)}</p>`;
+          const {items, next} = parse(lines, i + 1);
+          html += list(items, true);
+          i = next;
+          continue;
+        }
+        plain.push(line);
+        i++;
       }
-      return html + (open ? '</ul>' : '');
+      flush();
+      return html;
     }).join('');
   }
   const drawer = (title, body, open=false) => body ? `<details class="drawer" ${open?'open':''}><summary>${title}</summary><div class="drawer-body">${body}</div></details>` : '';
@@ -1139,6 +1176,263 @@
     </details>`;
   }
 
+  // Stats the game lists with a job's production instead of as planet-wide modifiers.
+  const JOB_OUTPUT_STATS = new Set([
+    'planet_amenities_add', 'planet_amenities_no_happiness_add',
+    'planet_stability_add', 'planet_crime_add', 'planet_crime_no_happiness_add',
+    'planet_defense_armies_add', 'planet_housing_add', 'planet_pop_assembly_add',
+    'fake_pop_growth_mod',
+  ]);
+  const LOCAL_MODIFIER_FIELDS = new Set([
+    'modifier', 'country_modifier', 'planet_modifier',
+    'triggered_modifier', 'triggered_country_modifier', 'triggered_planet_modifier',
+  ]);
+
+  function localLedgerStripParens(text) {
+    let out = String(text).trim();
+    while (out.startsWith('(') && out.endsWith(')')) {
+      let depth = 0, wraps = true;
+      for (let i = 0; i < out.length; i++) {
+        if (out[i] === '(') depth++;
+        else if (out[i] === ')') {
+          depth--;
+          if (depth === 0 && i < out.length - 1) { wraps = false; break; }
+        }
+      }
+      if (!wraps) break;
+      out = out.slice(1, -1).trim();
+    }
+    return out;
+  }
+
+  function localLedgerConjuncts(text) {
+    const source = localLedgerStripParens(text);
+    const parts = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i < source.length; i++) {
+      if (source[i] === '(') depth++;
+      else if (source[i] === ')') depth = Math.max(0, depth - 1);
+      else if (depth === 0 && source.startsWith(' and ', i)) {
+        parts.push(source.slice(start, i).trim());
+        i += 4;
+        start = i + 1;
+      }
+    }
+    parts.push(source.slice(start).trim());
+    return parts.filter(Boolean);
+  }
+
+  function localLedgerAbsorb(parts) {
+    const sets = parts.map(part => new Set(localLedgerConjuncts(part.text)));
+    return parts.filter((part, i) => {
+      const mine = sets[i];
+      if (mine.size < 2) return true;
+      return !parts.some((otherPart, j) => {
+        if (i === j) return false;
+        const other = sets[j];
+        if (other.size >= mine.size) return false;
+        for (const conjunct of other) if (!mine.has(conjunct)) return false;
+        return true;
+      });
+    });
+  }
+
+  function localLedgerSimplify(node) {
+    if (!node) return {text: '', op: null};
+    if (node.type === 'leaf') {
+      const text = String(node.text || '').replace(/\.+$/, '');
+      return {text: text.toLowerCase() === 'always' ? '' : text, op: null};
+    }
+    if (node.branches) {
+      const parts = node.branches.map(({when, then}) => {
+        const gate = when ? localLedgerSimplify(when).text : '';
+        const body = localLedgerSimplify(then).text;
+        return gate && body ? `${gate}: ${body}` : gate || body;
+      }).filter(Boolean);
+      return {text: parts.join('; '), op: null};
+    }
+    const op = node.op || 'and';
+    const joinOp = op === 'nor' ? 'or' : op === 'nand' ? 'and' : op;
+    const seen = new Set();
+    let parts = (node.items || []).map(localLedgerSimplify).filter(part => {
+      if (!part.text || seen.has(part.text)) return false;
+      seen.add(part.text);
+      return true;
+    });
+    if ((op === 'or' || op === 'nor') && parts.length > 1) parts = localLedgerAbsorb(parts);
+    if (!parts.length) return {text: '', op: null};
+    if (op !== 'nor' && op !== 'nand' && parts.length === 1) return parts[0];
+    const wrapped = parts.map(part => part.op && part.op !== joinOp ? `(${part.text})` : part.text).join(` ${joinOp} `);
+    if (op === 'nor' || op === 'nand') {
+      const inner = parts.length > 1 || parts[0].op ? `(${wrapped})` : wrapped;
+      return {text: `not ${inner}`, op: null};
+    }
+    return {text: wrapped, op};
+  }
+
+  function localLedgerSource(tree, chosen) {
+    const direct = new Set(), indirect = new Set();
+    function visit(node, scripted) {
+      if (!node || !node.holds || node.invert || node.op === 'nor' || node.op === 'nand') return;
+      if (node.type === 'leaf') {
+        if (typeof node.value === 'string' && chosen.has(node.value) && entries[node.value]) {
+          (scripted ? indirect : direct).add(node.value);
+        }
+      } else if (node.items) {
+        for (const child of node.items) visit(child, scripted || node.scripted);
+      }
+    }
+    visit(tree, false);
+    const picked = direct.size ? direct : indirect;
+    return picked.size === 1 ? [...picked][0] : undefined;
+  }
+
+  // Every job-local effect for the stats that apply, including the sources whose conditions
+  // do not hold or cannot be decided for this build.
+  function localLedgerRecords(job, b) {
+    const keys = new Set(job.local.map(({key}) => key));
+    if (!keys.size) return [];
+    const off = new Set(b?.disabled || []);
+    const judged = off.size ? {
+      ...b,
+      civics: (b.civics || []).filter(id => !off.has(id)),
+      origin: off.has(b.origin) ? '' : b.origin,
+    } : b;
+    const chosen = new Set([
+      judged.authority, judged.origin,
+      ...(judged.ethics || []), ...(judged.civics || []),
+      ...(judged.traditions || []), ...(judged.technologies || []),
+      ...Object.keys(judged.buildings || {}).filter(id => judged.buildings[id] > 0),
+    ]);
+    const conditionCache = new Map();
+    const conditionOf = trigger => {
+      if (!trigger) return {text: '', source: undefined};
+      const cacheKey = JSON.stringify(trigger);
+      if (conditionCache.has(cacheKey)) return conditionCache.get(cacheKey);
+      const tree = Rules.conditions(trigger, judged);
+      const info = {
+        text: localLedgerSimplify(tree).text,
+        source: tree.holds ? localLedgerSource(tree, chosen) : undefined,
+      };
+      conditionCache.set(cacheKey, info);
+      return info;
+    };
+    const pending = job.local.map(local => ({...local, used: false}));
+    const records = [];
+    const scale = job.workforce?.scale ?? (job.pops / DATA.limits.popUnit);
+    const entry = entries[job.id] || entries[baseJob(job.id)];
+    const numeric = value => Array.isArray(value) ? NaN : Number(value);
+    if (entry) {
+      for (const [fieldName,,block] of entry.script) {
+        if (!LOCAL_MODIFIER_FIELDS.has(fieldName) || !Array.isArray(block)) continue;
+        const fieldOf = name => block.find(row => Array.isArray(row) && row[0] === name)?.[2];
+        const effects = fieldOf('modifier') ?? block;
+        if (!Array.isArray(effects)) continue;
+        if (!effects.some(row => Array.isArray(row) && keys.has(row[0]) && Number.isFinite(numeric(row[2])))) continue;
+        const trigger = fieldOf('potential') ?? fieldOf('trigger');
+        const applied = trigger ? Rules.test(trigger, judged) : true;
+        const status = applied === true ? true : applied === false ? false : null;
+        const condition = conditionOf(trigger);
+        const mult = fieldOf('mult') ?? fieldOf('multiplier') ?? '1';
+        for (const row of effects) {
+          if (!Array.isArray(row)) continue;
+          const [key,,raw] = row;
+          if (!keys.has(key) || !Number.isFinite(numeric(raw))) continue;
+          const rec = {
+            key, trigger, status, raw: numeric(raw), mult,
+            condition: condition.text,
+            source: status === true && condition.text ? condition.source : undefined,
+          };
+          if (status === true) {
+            const match = pending.findIndex(local => !local.used && local.key === key &&
+              JSON.stringify(local.trigger) === JSON.stringify(trigger));
+            if (match < 0) continue;
+            pending[match].used = true;
+            rec.value = pending[match].value;
+          }
+          records.push(rec);
+        }
+      }
+    }
+    for (const local of pending) if (!local.used) {
+      const condition = conditionOf(local.trigger);
+      records.push({
+        key: local.key, trigger: local.trigger, status: true, raw: NaN, mult: '1', value: local.value,
+        condition: condition.text,
+        source: local.trigger && condition.text ? condition.source : undefined,
+      });
+    }
+    const factorFor = new Map();
+    for (const rec of records) {
+      if (rec.status !== true || !Number.isFinite(rec.raw)) continue;
+      if (Number.isFinite(Number(rec.mult))) continue;
+      const scaled = rec.raw * scale;
+      if (Math.abs(scaled) < 1e-12) continue;
+      const factorKey = `${rec.key}|${rec.mult}`;
+      if (!factorFor.has(factorKey)) factorFor.set(factorKey, rec.value / scaled);
+    }
+    const seen = new Set();
+    for (const rec of records) {
+      if (rec.status !== true) {
+        const rate = Number.isFinite(Number(rec.mult)) ? Number(rec.mult) : (factorFor.get(`${rec.key}|${rec.mult}`) ?? 1);
+        rec.value = rec.raw * rate * scale;
+        if (Math.abs(rec.value) < 1e-12) rec.skip = true;
+        const signature = `${rec.key}|${rec.status}|${rec.raw}|${rec.mult}|${JSON.stringify(rec.trigger)}`;
+        if (seen.has(signature)) rec.skip = true;
+        seen.add(signature);
+      }
+      if (rec.status === true && rec.value === undefined) rec.skip = true;
+    }
+    return [...keys].map(key => {
+      const list = records.filter(rec => rec.key === key && !rec.skip && rec.value !== undefined);
+      list.sort((a, b2) => {
+        const rank = rec => rec.status === true ? (rec.condition ? 1 : 0) : 2;
+        return rank(a) - rank(b2);
+      });
+      const combined = new Map();
+      for (const rec of list) {
+        const identity = rec.status === true
+          ? `applied|${rec.source ?? ''}|${rec.condition}`
+          : `${rec.status}|${rec.condition}|${rec.raw}|${rec.mult}`;
+        if (combined.has(identity)) combined.get(identity).value += rec.value;
+        else combined.set(identity, {...rec});
+      }
+      return {key, records: [...combined.values()]};
+    }).filter(group => group.records.some(rec => rec.status === true));
+  }
+
+  function localLedgerRow(key, records) {
+    const label = modifierLabel(key);
+    const total = records.filter(rec => rec.status === true).reduce((sum, rec) => sum + rec.value, 0);
+    const lines = records.map(rec => {
+      let source, detail = '', status = '', cls = '';
+      if (rec.status === true && !rec.condition) {
+        source = 'Base';
+      } else if (rec.status === true) {
+        if (rec.source) {
+          source = ref(rec.source);
+          detail = escape(rec.condition);
+        } else source = escape(rec.condition);
+      } else if (rec.status === false) {
+        source = escape(rec.condition || 'Conditional effect');
+        status = 'Not met';
+        cls = 'is-muted';
+      } else {
+        source = escape(rec.condition || 'Conditional effect');
+        status = 'Unknown condition';
+        cls = 'is-muted';
+      }
+      return `<div class="ledger-line ${cls}"><div><span>${source}</span>${detail ? `<small class="condition-text">${detail}</small>` : ''}${status ? `<small class="condition-status">${status}</small>` : ''}</div><span></span><strong>${statAmount(key, rec.value, undefined, label)}</strong></div>`;
+    });
+    if (records.length > 1) {
+      lines.push(`<div class="ledger-line ledger-total"><div>Total</div><span></span><strong>${statAmount(key, total, undefined, label)}</strong></div>`);
+    }
+    return `<details class="output-resource output-stat">
+      <summary><span class="resource-name">${whole(label)}</span><strong>${statAmount(key, total, undefined, label)}</strong></summary>
+      <div class="output-ledger"><div class="ledger-line ledger-head"><div>Source</div><span></span><strong>Monthly</strong></div>${lines.join('')}</div>
+    </details>`;
+  }
+
   function renderSourceBreakdown(job, b = valid) {
     const sides = {produces:new Map(), upkeep:new Map()};
     for (const row of job.breakdown) {
@@ -1146,26 +1440,20 @@
       if (!groups.has(row.resource)) groups.set(row.resource, []);
       groups.get(row.resource).push(row);
     }
-    const summary = Object.entries(sides).map(([side,groups]) =>
+    const stats = {outputs: [], wide: []};
+    for (const {key, records} of localLedgerRecords(job, b)) {
+      (JOB_OUTPUT_STATS.has(key) ? stats.outputs : stats.wide).push(localLedgerRow(key, records));
+    }
+    const resourceSummary = Object.entries(sides).map(([side,groups]) =>
       `<section class="output-side"><h4>${side === 'produces' ? 'Produces' : 'Upkeep'}</h4>
-        ${groups.size ? [...groups.values()].map(rows=>resourceLedger(rows,job,b)).join('') : '<small>None</small>'}
+        ${groups.size || (side === 'produces' && stats.outputs.length)
+          ? `${[...groups.values()].map(rows=>resourceLedger(rows,job,b)).join('')}${side === 'produces' ? stats.outputs.join('') : ''}`
+          : '<small>None</small>'}
       </section>`).join('');
-    const local = job.local.map(({key,trigger,value}) => {
-      // Multiple variant triggers can grant effects even though only one sets the job title.
-      const variant = trigger && entries[job.id].variants.find(id => {
-        const rule = entries[id].script.find(([key])=>key==='trigger')?.[2];
-        return rule?.length === 1 && rule[0][2] === 'yes' &&
-          trigger.some(([key,op,v])=>key===rule[0][0] && op==='=' && v==='yes');
-      });
-      return `<div class="local-effect">
-        <div>${whole(modifierLabel(key))} <small>on ${ref(variant || job.id)}</small></div>
-        ${statAmount(key, value, undefined, modifierLabel(key))}
-        ${effectConditions(trigger, job.id, b)}
-      </div>`;
-    }).join('');
-    const planet = local ? `<section class="output-side"><h4>Planet and empire</h4>${local}</section>` : '';
+    const planet = stats.wide.length ? `<section class="output-side"><h4>Planet and empire</h4>${stats.wide.join('')}</section>` : '';
+    const hasOutput = job.breakdown.length || stats.outputs.length || stats.wide.length;
     return `<div class="job-output">
-      ${job.breakdown.length || local ? `<div class="output-summary">${job.breakdown.length ? summary : ''}${planet}</div>` : '<small>No modeled resource output, upkeep or planet effects.</small>'}
+      ${hasOutput ? `<div class="output-summary">${resourceSummary}${planet}</div>` : '<small>No modeled resource output, upkeep or planet effects.</small>'}
       ${drawer('Calculation notes',list(job.notes,undefined,effectText))}
     </div>`;
   }
@@ -1233,19 +1521,36 @@
     </div>`;
   }
 
-  const unlockKinds = ['variant','building','policy','edict','decision','tradition','technology'];
+  const unlockKinds = ['variant','job','building','policy','edict','decision','tradition','technology'];
   // Linked entries whose own requirements the build already fails stay hidden. Traditions and
   // technologies are research gated, so their requirements say nothing about the picks.
   const gated = new Set(['variant','building','policy','edict','decision']);
 
   function unlocksOf(picks) {
     const byKind = new Map(unlockKinds.map(k => [k, new Map()]));
+    const add = (kind, id, pick) => {
+      const group = byKind.get(kind);
+      if (!group) return;
+      if (!group.has(id)) group.set(id, new Set());
+      group.get(id).add(pick);
+    };
     for (const pick of picks) {
       for (const id of links.get(pick) || []) {
-        const group = byKind.get(entries[id]?.kind);
-        if (!group || picks.includes(id)) continue;
-        if (!group.has(id)) group.set(id, new Set());
-        group.get(id).add(pick);
+        const kind = entries[id]?.kind;
+        if (!kind || kind === 'job' || picks.includes(id)) continue;
+        add(kind, id, pick);
+      }
+      for (const r of civicRelations.get(pick) || []) {
+        if (r.relation !== 'adds' || entries[r.job]?.kind !== 'job' || picks.includes(r.job)) continue;
+        const without = {
+          ...valid,
+          civics: valid.civics.filter(id => id !== pick),
+          ethics: valid.ethics.filter(id => id !== pick),
+          origin: valid.origin === pick ? '' : valid.origin,
+          authority: valid.authority === pick ? '' : valid.authority,
+        };
+        if (eligible(r.job, without)) continue;
+        add('job', r.job, pick);
       }
     }
     for (const [k, group] of byKind) {
@@ -1284,19 +1589,49 @@
     return !b.id && a.ties.length === b.ties.length && a.ties.every(id => b.ties.includes(id));
   }
 
+  // The authority variant an ascension flag swaps in for the build's authority.
+  function ascensionAuthority(flag) {
+    const variants = Object.values(DATA.entries).filter(e =>
+      e.kind === 'authority_variant' && e.base === valid.authority && e.ascension?.flag === flag);
+    const flags = {...governmentFlags(null), [flag]: true};
+    return variants.find(variant => {
+      const trigger = variant.script.find(([key]) => key === 'trigger')?.[2];
+      return !trigger || Rules.test(trigger, valid, flags) !== false;
+    }) || variants[0] || null;
+  }
+
+  function ascensionCard(r, result) {
+    const govs = r.id ? [r.id] : r.ties;
+    if (!govs.length) return '';
+    const currentIds = new Set(result.id ? [result.id] : result.ties);
+    const changed = r.id ? [r.id] : r.ties.filter(id => !currentIds.has(id));
+    const changedGovs = changed.length ? changed : govs;
+    const variant = ascensionAuthority(r.flag);
+    const names = govs.map(id => button('focus', escape(entries[id]?.name || pretty(id)), id, 'link'))
+      .join('<span class="ascension-or"> or </span>');
+    const titles = [...new Set(changedGovs.map(id => entries[id] && governmentTitles(entries[id]).ruler).filter(Boolean))];
+    const oldTitle = result.id && entries[result.id] ? governmentTitles(entries[result.id]).ruler : '';
+    const ruler = titles.length
+      ? `Ruler title: ${titles.length === 1 && oldTitle && titles[0] !== oldTitle ? `${escape(oldTitle)} → ` : ''}${escape(titles.join(' or '))}`
+      : '';
+    const stats = variant ? effects(variant, valid).stats : '';
+    return `<li class="ascension-card">
+      ${socket(variant?.id || valid.authority, 'is-lg', true)}
+      <div class="ascension-meta">
+        <span class="ascension-path">${escape(r.path)} · ${escape(r.choice)}</span>
+        <div class="ascension-gov">${names}</div>
+        ${ruler ? `<small>${ruler}</small>` : ''}
+        ${stats}
+      </div>
+    </li>`;
+  }
+
   function ascensionSummaryHTML() {
     const result = Governments.current(valid);
-    const rows = Governments.forAscension(valid).flatMap(r => {
-      if (sameGovernment(r, result)) return [];
-      if (r.id) {
-        return [`<li>${button('focus', `${escape(r.path)}: ${escape(r.choice)} → ${escape(entries[r.id]?.name || r.name)}`, r.id, 'link')}</li>`];
-      }
-      if (r.ties.length) {
-        const names = r.ties.map(id => button('focus', entries[id]?.name || pretty(id), id, 'link')).join(' or ');
-        return [`<li>${escape(r.path)}: ${escape(r.choice)} → ${names}</li>`];
-      }
-      return [];
-    });
+    const rows = Governments.availableAscensions(valid)
+      .filter(r => !sameGovernment(r, result))
+      .map(r => ascensionCard(r, result))
+      .filter(Boolean);
     return drawer(`After ascension${rows.length ? ` (${rows.length})` : ''}`,
       rows.length ? `<ul class="ascension-list">${rows.join('')}</ul>` : '<p>No ascension choice changes this government.</p>');
   }
@@ -1365,11 +1700,55 @@
     </div>`;
   }
 
+  // Variants are listed by their base job with the swap the empire works shown first.
+  function variantUnlocks(group) {
+    const bases = new Map();
+    for (const [id, from] of group) {
+      const base = baseJob(id);
+      if (!bases.has(base)) bases.set(base, new Map());
+      bases.get(base).set(id, from);
+    }
+    const contexts = namesakes([...group.keys()].map(id => entries[id]));
+    const note = id => contexts.has(id) ? `<small>${escape(contexts.get(id))}</small>` : '';
+    const credit = from => [...from].map(ref).join(', ');
+    return [...bases].sort(([a], [b]) => (entries[a]?.name || a).localeCompare(entries[b]?.name || b)).map(([base, variants]) => {
+      const entry = entries[base];
+      const resolved = entry ? Economy.resolveVariant(entry, valid) : {active: '', matching: [], uncertain: []};
+      const activeId = resolved.active && entries[resolved.active] ? resolved.active : '';
+      if (!activeId) {
+        const items = [...variants].sort((a, b) => entries[a[0]].name.localeCompare(entries[b[0]].name)).map(([id, from]) =>
+          `<li><span class="unlock-name">${ref(id)}${note(id)}</span><small>${credit(from)}</small></li>`).join('');
+        return `<ul class="unlock-list">${items}</ul>`;
+      }
+      const activeFrom = variants.get(activeId);
+      const matches = new Set(resolved.matching.map(option => option.id));
+      const uncertain = new Set(resolved.uncertain.map(option => option.id));
+      const others = [...variants].filter(([id]) => id !== activeId)
+        .sort((a, b) => entries[a[0]].name.localeCompare(entries[b[0]].name));
+      const active = `<li data-base="${escape(base)}">
+        <span class="unlock-name">${ref(base)} <span class="swap-badge">→ ${ref(activeId)}</span>${note(activeId)}</span>
+        <small>${activeFrom ? credit(activeFrom) : 'Active for this empire'}</small>
+      </li>`;
+      if (!others.length) return `<div class="unlock-variants" data-base="${escape(base)}"><ul class="unlock-list">${active}</ul></div>`;
+      const otherItems = others.map(([id, from]) => {
+        const status = matches.has(id) ? 'Eligible, not active' : uncertain.has(id) ? 'Condition unconfirmed' : 'Not active';
+        return `<li><span class="unlock-name">${ref(id)}${note(id)}</span><small>${status} · ${credit(from)}</small></li>`;
+      }).join('');
+      return `<div class="unlock-variants" data-base="${escape(base)}">
+        <ul class="unlock-list">${active}</ul>
+        <details class="more-details"><summary>Other variants unlocked (${others.length})</summary><ul class="unlock-list">${otherItems}</ul></details>
+      </div>`;
+    }).join('');
+  }
+
   function unlocksHTML() {
     const picks = pickList();
     if (!picks.length) return '<p class="inspector-hint">Pick an origin, ethics or civics to see what they unlock.</p>';
     const unlocks = [...unlocksOf(picks)].flatMap(([k, group]) => {
       if (!group.size) return [];
+      if (k === 'variant') {
+        return [drawer(`Job variants (${new Set([...group.keys()].map(baseJob)).size})`, variantUnlocks(group))];
+      }
       const contexts = namesakes([...group.keys()].map(id => entries[id]));
       const items = [...group].sort((a, b) => entries[a[0]].name.localeCompare(entries[b[0]].name)).map(([id, from]) =>
         `<li><span class="unlock-name">${ref(id)}${contexts.has(id) ? `<small>${escape(contexts.get(id))}</small>` : ''}</span><small>${[...from].map(ref).join(', ')}</small></li>`).join('');
@@ -1378,6 +1757,23 @@
     return `<div class="dossier-section"><h2>Unlocks</h2>
       ${unlocks.join('') || '<p>No linked buildings, policies or edicts.</p>'}
     </div>`;
+  }
+
+  // The effects a relation adds to a shared job, as short stat labels.
+  function relationEffectParts(relation) {
+    const parts = [];
+    for (const [kind, key, value] of relation.effects || []) {
+      const v = Number(value);
+      if (kind === 'produces' && Number.isFinite(v)) parts.push(`Produces ${amount(v)} ${resource(key)}`);
+      else if (kind === 'upkeep' && Number.isFinite(v)) parts.push(`Upkeep ${resource(key)} ${plainNumber(v)}`);
+      else if ((kind === 'planet' || kind === 'empire') && Number.isFinite(v)) {
+        const label = modifierLabel(key);
+        parts.push(`${whole(label)} ${statAmount(key, v, undefined, label)}`);
+      } else if (kind === 'job_modifier' && key === 'per_pop' && Number.isFinite(v)) parts.push(`Jobs per pop ${amount(v)}`);
+      else if ((kind === 'priority' || kind === 'factor') || !relation.detail) continue;
+      else parts.push(names(relation.detail, relation.civic));
+    }
+    return parts;
   }
 
   // Jobs and modifiers that two or more of the build's civics both change.
@@ -1392,10 +1788,28 @@
     }
     const pairs = [...overlaps].filter(([key, ids]) => ids.length > 1 && eligible(key, valid));
     const overlapping = shared.size ? button('partners', `Show overlapping civics (${shared.size})`, '', 'wide primary') : '';
+    const jobEffects = (key, ids) => {
+      if (entries[key]?.kind !== 'job') return '';
+      return ids.flatMap(id => {
+        const parts = [];
+        for (const r of civicRelations.get(id) || []) {
+          if (r.job !== key || !['adds', 'modifies-output'].includes(r.relation) || !r.effects?.length) continue;
+          const trigger = r.triggers?.length > 1
+            ? [['OR', '=', r.triggers.map(block => ['AND', '=', block])]]
+            : r.triggers?.[0];
+          if (trigger && Rules.test(trigger, valid) !== true) continue;
+          parts.push(...relationEffectParts(r));
+        }
+        return parts.length ? [`<div class="source-row">
+          <div class="source-row-head">${ref(id)}</div>
+          <div style="font-size:.82rem">${parts.join(', ')}</div>
+        </div>`] : [];
+      }).join('');
+    };
     return pairs.length ? drawer(`Shared effects between your civics (${pairs.length})`, pairs.map(([key, ids]) => `<div class="shared-item">
-        <b>${ref(key)}</b>
+        <div class="source-row-head"><b>${ref(key)}</b>${entries[key]?.kind === 'job' ? button('simulate', 'Test on Planet', key, 'link') : ''}</div>
         <span>${ids.map(ref).join(', ')}</span>
-        ${entries[key]?.kind === 'job' ? button('simulate', 'Test on Planet', key, 'link') : ''}
+        ${jobEffects(key, ids)}
       </div>`).join('') + overlapping) : overlapping;
   }
 

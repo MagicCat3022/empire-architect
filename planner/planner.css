@@ -872,3 +872,49 @@ button.wide:not(.btn-danger), .menu-btn {
 .term-glue { white-space: nowrap; }
 .requirements[open] > .conditions { max-height: min(45vh, 22rem); overflow-y: auto; overscroll-behavior: contain; padding-right: .35rem; }
 .unlock-list .unlock-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; min-width: 0; }
+/* Job output stat ledger */
+.ledger-line.is-muted { color: var(--muted); }
+.ledger-line.is-muted > strong,
+.ledger-line.is-muted > strong b { color: var(--muted); }
+.ledger-line .condition-text,
+.ledger-line .condition-status { display: block; color: var(--muted); font-size: .86rem; }
+
+/* Effect lines with nested heading lists */
+.effect-heading { margin-bottom: 0; }
+.effect-heading + .effect-list { margin-top: .3rem; }
+.effect-list .effect-list { margin-block: .3rem; }
+.game-tip .effect-heading + .effect-list,
+.game-tip .effect-list .effect-list { margin-top: .15rem; }
+
+/* Ascension choices */
+.ascension-list { gap: .45rem; }
+.ascension-card {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+  padding: .55rem .65rem;
+  background: var(--surface) linear-gradient(#b4d2f00e, #0006101a);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+.ascension-card:hover { border-color: var(--border-strong); }
+.ascension-card > .icon-socket { flex: none; }
+.ascension-meta { display: grid; flex: 1; min-width: 0; gap: .22rem; }
+.ascension-path { color: var(--text-soft); font-size: .86rem; font-weight: 600; }
+.ascension-gov { font-size: 1rem; line-height: 1.3; }
+.ascension-gov .link { color: var(--ice); font-weight: 600; }
+.ascension-or { color: var(--muted); font-weight: 400; }
+.ascension-meta small { color: var(--muted); }
+.ascension-card .stat-grid { display: flex; flex-wrap: wrap; gap: .2rem .35rem; padding-top: .05rem; }
+.ascension-card .stat-row {
+  gap: .3rem;
+  padding: .05rem .4rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--text-soft);
+  font-size: .84rem;
+  line-height: 1.35;
+}
+.ascension-card .stat-row::after { display: none; }
+.ascension-card .stat-row b { order: 0; }
