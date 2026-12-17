@@ -18,8 +18,14 @@ globalThis.DATA = {
       trait_robot_digital_1: 'Virtual',
       trait_aquatic: 'Aquatic',
       trait_infernal: 'Thermophile',
+      trait_last_word: 'The Last Word',
     },
-    staticModifiers: { primitive_arkship_planet_modifier: 'Relic Arkship' },
+    staticModifiers: {
+      primitive_arkship_planet_modifier: 'Relic Arkship',
+      planet_artifact_relays_machine: 'Artifact Relays',
+      planet_artifact_relays_hivemind: 'Artifact Relays',
+      mod_thrall_world: 'Thrall-World',
+    },
     countryTypes: {
       swarm: 'the Prethoryn Scourge',
       ai_empire: 'an AI empire',
@@ -32,7 +38,7 @@ globalThis.DATA = {
     federationPerks: { make_spiritualist_1: 'A Union of Faith' },
     leaderClasses: { official: 'Official' },
     graphicalCultures: { biogenesis_01: 'Spinovore', biogenesis_02: 'Shellcraft' },
-    starbaseBuildings: { arkship_noble_estates: 'Noble Estates' },
+    starbaseBuildings: { arkship_noble_estates: 'Noble Estates', arkship_giga_mall: 'The Giga-Mall' },
     policyFlags: { robots_outlawed: 'Robotic Workers (Outlawed)' },
     purgeTypes: { purge_processing: 'Processing' },
     militaryServiceTypes: { military_service_none: 'Exempt' },
@@ -40,6 +46,12 @@ globalThis.DATA = {
     situationTypes: { PrimPlayer_situation: 'Through the Ages' },
     failTexts: { 'ancrel.10004.failtext': 'Requires schematics acquired from Arcane Deciphering' },
     modifiers: { district_hab_mining_max_add: 'Max Astro-Mining Bays' },
+    agreementPresets: { preset_pirate_enclave: 'Pirate Vassal' },
+    situationApproaches: { planetary_revolt_situation_default_approach: 'Fight the Rebels!' },
+    shipCategories: { bio_ship: 'Biological Ships' },
+    zones: { zone_research_wilderness: 'Thinkstem', zone_ark_research_unity: 'Popular Research Mall' },
+    districts: { district_rw_farming: 'Agricultural Segment', district_hab_mining: 'Astro-Mining Bay' },
+    deposits: { d_shroud_rift_deposit: 'Shroud-Touched Region' },
     triggerTooltips: {
       any_war: 'Any War',
       any_galcom_member: 'Any Galactic Community Member',
@@ -94,6 +106,15 @@ globalThis.DATA = {
         eq('has_upgraded_capital', 'yes'), eq('add', '1')]),
     ])),
     tr_cloning_finish: entry('tradition', 'Cloning'),
+    tenet_sacrifism: entry('tenet', 'Sacrifism'),
+    building_hidden_test: entry('building', 'Hidden Test', eq('potential', [
+      eq('hidden_trigger', [eq('free_amenities', '>', '20')]),
+      eq('OR', [eq('is_ai', 'no'), eq('has_ethic', 'ethic_materialist')]),
+    ])),
+    building_wording_test: entry('building', 'Wording Test', eq('potential', [eq('OR', [
+      eq('NOT', [eq('has_modifier', 'mod_thrall_world')]),
+      eq('AND', [eq('has_modifier', 'mod_thrall_world'), eq('has_ethic', 'ethic_materialist')]),
+    ])])),
   },
   triggers: {
     has_aquatics: [item('optimize_memory'), eq('host_has_dlc', 'Aquatics Species Pack')],
@@ -105,6 +126,7 @@ globalThis.DATA = {
     enough_workers: [eq('colony?', [eq('num_assigned_jobs', [eq('job', '$JOB$'), ['value', '>=', '300']])])],
     indirect: [eq('cycle', 'no')], cycle: [eq('indirect', 'yes')],
     is_lithoid: [eq('species', [eq('is_archetype', 'LITHOID')])],
+    is_tankbound_empire: [eq('OR', [eq('has_valid_civic', 'civic_merchant_guilds'), eq('has_valid_civic', 'civic_military_junta')])],
     is_at_war_with_equivalent_or_stronger_empire: [eq('any_war', [eq('any_war_participant', [
       eq('NOT', [eq('is_same_value', 'root')]),
       eq('relative_power', [eq('who', 'root'), eq('category', 'all'), ['value', '>=', 'equivalent']]),
@@ -125,6 +147,8 @@ globalThis.GLOSSARY = {
     'concept:farming_district': { name: 'Agriculture District' },
     'concept:zone_ark_food': { name: 'Ark Hydroponics' },
     'concept:d_ship_debris_lost_colony_blocker': { name: 'Salvageable Ship Wreckage' },
+    'resource:food': { name: 'Food' },
+    'resource:energy': { name: 'Energy Credits' },
   },
   aliases: {},
 };
@@ -365,8 +389,8 @@ test('scope prefixes are stripped from condition keys and values', () => {
     eq('exists', 'planet.owner'),
   ], build);
   assert.deepEqual(tree.items.map(item => item.text), [
-    'has overlord: branch office owner',
-    'has branch office: overlord',
+    "has overlord: the planet's branch office owner",
+    "has branch office: the owner's overlord",
   ]);
 });
 
@@ -374,11 +398,11 @@ test('a scope block shows its phrase and inner conditions', () => {
   const [positive] = Rules.conditions([
     eq('solar_system', [eq('has_environmental_effects', 'yes'), eq('has_star_flag', 'storm_system')]),
   ], build).items;
-  assert.equal(positive.text, 'its star system: has environmental effects and has star flag: storm system');
+  assert.equal(positive.text, 'its star system: has environmental effects and has a star system flag');
   const [negative] = Rules.conditions([
     eq('NOT', [eq('solar_system', [eq('has_star_flag', 'storm_system')])]),
   ], build).items;
-  assert.equal(negative.text, 'its star system: does not have star flag: storm system');
+  assert.equal(negative.text, 'its star system: does not have a star system flag');
   const [scoped] = Rules.conditions([
     eq('owner.overlord', [eq('has_technology', 'tech_titans')]),
   ], build).items;
@@ -496,7 +520,7 @@ test('country type conditions use readable names', () => {
 
 test('a scope identity condition names its event target', () => {
   const [leaf] = Rules.conditions([eq('is_same_value', 'event_target:custodian_bot')], build).items;
-  assert.equal(leaf.text, 'is the same scope as Custodian Bot');
+  assert.equal(leaf.text, 'is the same as Custodian Bot');
 });
 
 test('resort colony modifier follows the planet and other modifiers stay unknown', () => {
@@ -666,19 +690,19 @@ test('scope-valued operands avoid raw scope tokens', () => {
     eq('is_same_value', 'prevprev.owner'),
   ], build);
   assert.deepEqual(texts(tree), [
-    'comes from the prior scope',
-    'species has happiness with the owner',
-    'is the same species as the owner species',
-    'has migration access with the prior scope',
+    'comes from the planet',
+    "species has happiness with the planet's owner",
+    "is the same species as the planet's owner species",
+    'has migration access with the planet',
   ]);
   for (const text of texts(tree)) assert.doesNotMatch(text, /\b(?:prev|prevprev|fromfrom)\b|@PREV|PREV/);
-  assert.deepEqual(texts(chained), ['is the same scope as the owner']);
+  assert.deepEqual(texts(chained), ["is the same as the earlier country's owner"]);
 });
 
 test('scripted block conditions show their inner conditions', () => {
   const war = Rules.conditions([eq('is_at_war_with_equivalent_or_stronger_empire', 'no')], build);
   assert.deepEqual(texts(war), [
-    'no war in which any war participant that is not the same scope as the root scope and relative power ≥ equivalent',
+    'no war in which any war participant that is not the same as the planet and relative power ≥ equivalent',
   ]);
   const peace = Rules.conditions([eq('are_galcom_members_at_peace', 'yes')], build);
   assert.deepEqual(texts(peace), [
@@ -742,7 +766,6 @@ test('raw flags are masked and AI-only carrier flags are omitted', () => {
     'has policy: Robotic Workers (Outlawed)',
     'has policy: a policy choice',
     'has a game event flag',
-    'has a planet flag',
   ]);
 });
 
@@ -786,4 +809,105 @@ test('full civic slots are reported apart from other blockers', () => {
   const blocked = Rules.check({ ...full, civics: [...full.civics, 'civic_technocracy'] });
   assert.equal(blocked.slotsFull, true);
   assert.match(blocked.blocking.join(' '), /Technocracy/);
+});
+
+test('numeric comparisons keep their operator and decimals keep their point', () => {
+  const tree = Rules.conditions([
+    ['num_owned_planets', '>', '4'],
+    ['num_species', '>=', '85'],
+    ['num_species', '<', '100'],
+    ['planet_stability', '<', '50'],
+    ['sapient_pop_amount', '>=', '2500'],
+    eq('factor', '0.9'),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'owned planets > 4',
+    'species ≥ 85',
+    'species < 100',
+    'planet stability < 50',
+    'sapient pops ≥ 2500',
+    'factor: 0.9',
+  ]);
+});
+
+test('hidden triggers and AI-only checks stay out of requirement trees', () => {
+  const potential = Rules.requirements('building_hidden_test', { ...build, ethics: ['ethic_materialist'] })
+    .find(section => section.key === 'potential');
+  assert.deepEqual(texts(potential.tree), ['Materialist']);
+});
+
+test('a negated scripted trigger becomes an all-must-be-false group', () => {
+  const tree = Rules.conditions([eq('is_tankbound_empire', 'no')], { ...build, civics: ['civic_merchant_guilds'] });
+  const group = tree.items.length === 1 && tree.items[0].op === 'nor' ? tree.items[0] : tree;
+  assert.equal(group.op, 'nor');
+  assert.deepEqual(group.items.map(item => [item.text, item.ok]), [
+    ['Merchant Guilds', false],
+    ['Military Junta', true],
+  ]);
+  assert.equal(group.ok, false);
+});
+
+test('names starting with The keep one article and repeated alternatives merge', () => {
+  const tree = Rules.conditions([
+    eq('has_starbase_building', 'arkship_giga_mall'),
+    eq('traits', 'trait_last_word'),
+    eq('OR', [eq('has_modifier', 'planet_artifact_relays_machine'), eq('has_modifier', 'planet_artifact_relays_hivemind')]),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'has The Giga-Mall starbase building',
+    'The Last Word trait',
+    'with the Artifact Relays modifier',
+  ]);
+});
+
+test('raw trigger names use readable game labels', () => {
+  const tree = Rules.conditions([
+    eq('resource_expenses_compare', [eq('resource', 'food'), ['value', '>', '0']]),
+    eq('has_resource', [eq('type', 'energy'), ['amount', '>', '5000']]),
+    eq('get_tenet_tier', [eq('tenet', 'tenet_sacrifism'), eq('value', '1')]),
+    eq('num_free_districts', [eq('type', 'any'), ['value', '>', '0']]),
+    eq('is_variable_set', 'ice_dumping_happened'),
+    eq('count_deposits', [eq('type', 'd_shroud_rift_deposit'), ['count', '<', '4']]),
+    eq('agreement_preset', 'preset_pirate_enclave'),
+    eq('current_situation_approach', 'planetary_revolt_situation_default_approach'),
+    eq('uses_ship_category', 'bio_ship'),
+    ['uses_ship_category', '!=', 'bio_ship'],
+    eq('has_star_flag', 'storm_system'),
+    eq('num_zones', [eq('type', 'zone_research_wilderness'), ['value', '>', '0']]),
+    eq('num_districts', [eq('type', 'district_rw_farming'), ['value', '>', '0']]),
+    eq('has_district', 'district_hab_mining'),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'Food expenses > 0',
+    'Energy Credits > 5000',
+    'Sacrifism tier 1',
+    'free district slots > 0',
+    'Ice Dumping Happened is set',
+    'Shroud-Touched Region deposits < 4',
+    'has agreement preset: Pirate Vassal',
+    'has current situation approach: Fight the Rebels!',
+    'uses ship category: Biological Ships',
+    'does not use ship category: Biological Ships',
+    'has a star system flag',
+    'Thinkstem > 0',
+    'Agricultural Segment > 0',
+    'Astro-Mining Bay',
+  ]);
+});
+
+test('scope and trigger wording reads as plain sentences with repeats removed', () => {
+  const same = Rules.conditions([eq('is_same_value', 'owner')], build);
+  assert.deepEqual(texts(same), ['is the same as the owner']);
+  const trait = Rules.conditions([eq('any_owned_species', [eq('NOT', [eq('traits', 'trait_aquatic')])])], build);
+  assert.deepEqual(texts(trait), ['any owned species that does not have the Aquatic trait']);
+  const building = Rules.conditions([eq('NOT', [eq('any_owned_planet', [eq('has_building', 'building_wording_test')])])], build);
+  assert.deepEqual(texts(building), ['no owned planet that has the Wording Test building']);
+  const result = Rules.check({ ...build, buildings: { building_wording_test: 1 } });
+  assert.deepEqual(result.unknown, ['Wording Test: check without the Thrall-World modifier or Materialist.']);
+});
+
+test('any_situation is false for an ordinary start and unknown for a primitive start', () => {
+  const rule = [eq('OR', [eq('is_primitive', 'yes'), eq('any_situation', [eq('is_situation_type', 'PrimPlayer_situation')])])];
+  assert.equal(Rules.test(rule, build), false);
+  assert.equal(Rules.test(rule, { ...build, origin: 'origin_broken_shackles' }), null);
 });
