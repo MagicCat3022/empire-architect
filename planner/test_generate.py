@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 import generate
@@ -261,6 +262,235 @@ class PlaceholderTests(unittest.TestCase):
     def test_existing_object_name_placeholders_keep_their_localization_labels(self) -> None:
         self.assertEqual(self.rendered("placeholders_objects"),
                          "The Agri-Drone Jobs and Elites.")
+
+
+class ScriptedVariableTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        path = game / "common/scripted_variables/09_planner_test_variables.txt"
+        path.parent.mkdir(parents=True)
+        path.write_text("@polytechnic_output = 0.05\n", encoding="utf-8")
+        cls.entries = generate.Entries(None, None, generate.Scripts(game), {})
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_a_scripted_variable_without_a_format_keeps_its_value(self) -> None:
+        self.assertEqual(self.entries.plain_text("+$@polytechnic_output$"), "+0.05")
+
+
+MODIFIER_DESCRIPTION_LOCALISATION = """l_english:
+ district_housing_tech_effect:0 "Urban District Housing: §G+100§!"
+"""
+
+
+class ModifierDescriptionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        tech = game / "common/technology/zz_planner_test_tech.txt"
+        tech.parent.mkdir(parents=True)
+        tech.write_text(
+            "tech_housing_1 = {\n"
+            "    modifier = {\n"
+            "        description = district_housing_tech_effect\n"
+            "    }\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        path = game / "test_l_english.yml"
+        path.write_text(MODIFIER_DESCRIPTION_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(path, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        entries.add(scripts.definitions("technology", "technology")["tech_housing_1"])
+        cls.entries = entries
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_a_description_only_modifier_block_becomes_effect_text(self) -> None:
+        self.assertEqual(self.entries.entries["tech_housing_1"]["effects"], "Urban District Housing: +100")
+
+
+RESOURCE_ICON_LOCALISATION = """l_english:
+ primitive_uranium:0 "Uranium"
+ job_miner_plural:0 "Miners"
+ mod_planet_miners_primitive_uranium_produces_add:0 "£primitive_uranium£ produced per 100 £job_miner£ $job_miner_plural$"
+ advanced_logic: "Advanced Logic"
+ produced_per_pop_group_unit: "Produced per 100"
+ advanced_logic_produced_per_pop_group_unit: "£advanced_logic£ $produced_per_pop_group_unit$"
+ physicists: "Physicists"
+ mod_planet_physicists_advanced_logic_produces_add: "$advanced_logic_produced_per_pop_group_unit$ $physicists$"
+ MOD_PLANET_STABILITY_ADD:0 "Stability"
+ stability_produced_per_pop_group_unit: "£mod_planet_stability_add£ $produced_per_pop_group_unit$"
+ mod_planet_bureaucrats_stability_produces_add: "$stability_produced_per_pop_group_unit$ $physicists$"
+"""
+
+
+class ResourceIconTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "test_l_english.yml"
+            path.write_text(RESOURCE_ICON_LOCALISATION, encoding="utf-8")
+            cls.catalog = generate.PlannerCatalog(generate.Scripts(game))
+            cls.catalog.add_file(path, "test_l_english.yml", "mod")
+
+    def test_a_leading_resource_icon_becomes_the_resource_name(self) -> None:
+        self.assertEqual(self.catalog.resolve_plain("mod_planet_miners_primitive_uranium_produces_add"),
+                         "Uranium produced per 100 Miners")
+        self.assertEqual(self.catalog.resolve_plain("mod_planet_physicists_advanced_logic_produces_add"),
+                         "Advanced Logic produced per 100 Physicists")
+
+    def test_a_leading_stat_icon_becomes_the_stat_name(self) -> None:
+        self.assertEqual(self.catalog.resolve_plain("mod_planet_bureaucrats_stability_produces_add"),
+                         "Stability produced per 100 Physicists")
+
+
+MISSING_MODIFIER_LOCALISATION = """l_english:
+ species_trait_points_add: "Species Modification Points"
+ mod_BIOLOGICAL_species_trait_points_add:0 "Organic $species_trait_points_add$"
+ mod_ROBOT_species_trait_points_add:0 "Mechanical Modification Points"
+ ethic_fanatic_authoritarian:0 "Fanatic Authoritarian"
+ ETHICS_ATTRACTION: "Ethics Attraction"
+ pop_cat_slave:0 "Slave"
+"""
+
+
+class MissingModifierNameTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "test_l_english.yml"
+            path.write_text(MISSING_MODIFIER_LOCALISATION, encoding="utf-8")
+            cls.catalog = generate.PlannerCatalog(generate.Scripts(game))
+            cls.catalog.add_file(path, "test_l_english.yml", "mod")
+
+    def test_a_missing_modifier_name_uses_its_localisation_or_vanilla_pattern(self) -> None:
+        self.assertEqual(
+            generate.modifier_names(self.catalog, {
+                "biological_species_trait_points_add",
+                "robot_species_trait_points_add",
+                "pop_ethic_fanatic_authoritarian_attraction_mult",
+                "pop_category_slave_upkeep_mult",
+            }),
+            {
+                "biological_species_trait_points_add": "Organic Species Modification Points",
+                "robot_species_trait_points_add": "Mechanical Modification Points",
+                "pop_ethic_fanatic_authoritarian_attraction_mult": "Fanatic Authoritarian Ethics Attraction",
+                "pop_category_slave_upkeep_mult": "Slave Pop Resource Upkeep",
+            },
+        )
+
+
+ATTUNEMENT_LOCALISATION = """l_english:
+ UNDISCOVERED_PATRON_ARTICLE: "an Unknown Entity"
+ the_eater_of_worlds_color_article_cap: "The §HEater of Worlds§!"
+ mod_add_attunement_the_eater_of_worlds: "£mod_add_attunement_the_eater_of_worlds£ Add Attunement with [This.GetEaterColor]"
+ mod_the_eater_of_worlds_attunement_mult: "Attunement with [This.GetEaterColor]"
+"""
+
+
+class AttunementLabelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            scripted_loc = game / "common/scripted_loc/zz_planner_test_loc.txt"
+            scripted_loc.parent.mkdir(parents=True)
+            scripted_loc.write_text(
+                "defined_text = {\n"
+                "    name = GetEaterColor\n"
+                "    default = UNDISCOVERED_PATRON_ARTICLE\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            path = game / "test_l_english.yml"
+            path.write_text(ATTUNEMENT_LOCALISATION, encoding="utf-8")
+            cls.catalog = generate.PlannerCatalog(generate.Scripts(game))
+            cls.catalog.add_file(path, "test_l_english.yml", "mod")
+
+    def test_an_attunement_modifier_names_its_patron(self) -> None:
+        self.assertEqual(
+            generate.modifier_names(self.catalog, {
+                "add_attunement_the_eater_of_worlds",
+                "the_eater_of_worlds_attunement_mult",
+            }),
+            {
+                "add_attunement_the_eater_of_worlds": "Add Attunement with The Eater of Worlds",
+                "the_eater_of_worlds_attunement_mult": "Attunement with The Eater of Worlds",
+            },
+        )
+
+
+SCALE_LOCALISATION = """l_english:
+ mod_job_soldier_or_warrior_add:0 "Soldier Jobs"
+ species_in_empire:0 "$NAME$ per Species in Empire: $VALUE$"
+ open_stars_species_on_planet_capped:0 "$NAME$ per Species on Colony: $VALUE$ (Max: §G+$@cap|0%$§!)"
+ per_natural_blocker:0 "$NAME$ per Natural Blockers: $VALUE$"
+"""
+
+
+class ScaleLabelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "test_l_english.yml"
+            path.write_text(SCALE_LOCALISATION, encoding="utf-8")
+            variables = game / "common" / "scripted_variables"
+            variables.mkdir(parents=True)
+            (variables / "zz_test_variables.txt").write_text("@cap = 0.3\n", encoding="utf-8")
+            cls.scripts = generate.Scripts(game)
+            cls.catalog = generate.PlannerCatalog(cls.scripts)
+            cls.catalog.add_file(path, "test_l_english.yml", "mod")
+
+    def test_scale_labels_use_modifier_names_script_value_wording_and_readable_fallbacks(self) -> None:
+        entries = {
+            "building_test": {
+                "script": [
+                    ("triggered_planet_modifier", "=", [
+                        ("job_soldier_add", "=", "1"),
+                        ("mult", "=", "owner.modifier:job_soldier_or_warrior_add"),
+                    ]),
+                    ("triggered_country_modifier", "=", [
+                        ("country_unity_produces_mult", "=", "0.1"),
+                        ("mult", "=", "value:species_in_empire"),
+                        ("fix_key", "=", "species_in_empire"),
+                    ]),
+                    ("triggered_country_modifier", "=", [
+                        ("planet_stability_add", "=", "1"),
+                        ("mult", "=", "value:species_on_planet_capped|MAX|@cap|"),
+                        ("fix_key", "=", "open_stars_species_on_planet_capped"),
+                    ]),
+                    ("triggered_planet_modifier", "=", [
+                        ("job_biologist_add", "=", "1"),
+                        ("mult", "=", "value:natural_blocker_count"),
+                    ]),
+                    ("triggered_planet_modifier", "=", [
+                        ("planet_housing_add", "=", "1"),
+                        ("mult", "=", "value:imperious_architecture_scaling_value"),
+                    ]),
+                ],
+            },
+        }
+        self.assertEqual(generate.scale_labels(entries, self.catalog, self.scripts), {
+            "modifier:job_soldier_or_warrior_add": {"name": "Soldier Jobs"},
+            "value:species_in_empire": {"phrase": "per Species in Empire"},
+            "value:species_on_planet_capped": {"phrase": "per Species on Colony", "suffix": "(Max: +30%)"},
+            "value:natural_blocker_count": {"phrase": "per Natural Blockers"},
+            "value:imperious_architecture_scaling_value": {"name": "Imperious Architecture Scaling"},
+        })
 
 
 if __name__ == "__main__":
