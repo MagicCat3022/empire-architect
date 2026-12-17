@@ -125,6 +125,22 @@
     return active;
   }
 
+  // Vanilla common/governments/civics/00_README.txt, "Swap types": a swap applies while its
+  // trigger is true. The first true swap in file order applies and every other true swap logs
+  // an overlapping type_swaps error. With no true swap the base entry applies.
+  function civicSwap(entry, build) {
+    const swaps = [];
+    let active = null;
+    for (const [key, , block] of entry.script) {
+      if (key !== 'swap_type' || !Array.isArray(block)) continue;
+      const trigger = field(block, 'trigger');
+      const ok = matches(trigger, build);
+      swaps.push({ block, trigger, ok });
+      if (!active && ok === true) active = block;
+    }
+    return { active, swaps };
+  }
+
   const swapFields = {
     civic: 'swap_type', origin: 'swap_type', authority: 'advanced_authority_swap',
     technology: 'technology_swap', tradition: 'tradition_swap',
@@ -147,8 +163,16 @@
   function selectEffects(source, ctx) {
     const { kind, script } = source.entry;
     const swapKey = swapFields[kind];
-    let selected, highest = -Infinity, uncertain = false;
-    if (swapKey) {
+    let selected, uncertain = false;
+    if (kind === 'civic' || kind === 'origin') {
+      const { active, swaps } = civicSwap(source.entry, ctx.build);
+      selected = active;
+      // An unresolved swap before the first true swap could still be the one that applies.
+      const pending = active ? swaps.slice(0, swaps.findIndex(option => option.block === active)) : swaps;
+      uncertain = pending.some(({ block }) => block.some(([key, , inner]) => modifierFields.has(key) &&
+        Array.isArray(inner) && inner.some(([id]) => economyKey.test(id) || workforceKey.test(id))));
+    } else if (swapKey) {
+      let highest = -Infinity;
       for (const [key, , swap] of script) {
         if (key !== swapKey) continue;
         const applies = matches(field(swap, 'trigger'), ctx.build);
@@ -399,7 +423,7 @@
   // value of the stage before it, so the deltas add up to the row's net without double counting:
   // base and flat sources at one pop unit's scale, each multiplier on that flat subtotal, the
   // economic limit, then the regular and bonus workforce sources up to the actual scale.
-  function ledger(source, side, amounts, bonuses, total, capped, net) {
+  function resourceLines(source, side, amounts, bonuses, total, capped, net) {
     const sign = side === 'produces' ? 1 : -1;
     const unit = source.row.pops / DATA.limits.popUnit;
     const subtotal = sum(amounts) * unit * sign;
@@ -418,6 +442,265 @@
     }
     if (count === 0 && running !== net) lines.push({ kind: 'limit', name: 'Workforce limit', rate: 0, delta: net - running });
     return lines;
+  }
+
+  // Stats the game lists with a job's production instead of as planet-wide modifiers.
+  const JOB_OUTPUT_STATS = new Set([
+    'planet_amenities_add', 'planet_amenities_no_happiness_add',
+    'planet_stability_add', 'planet_crime_add', 'planet_crime_no_happiness_add',
+    'planet_defense_armies_add', 'planet_housing_add', 'planet_pop_assembly_add',
+    'fake_pop_growth_mod',
+  ]);
+
+  function localLedgerStripParens(text) {
+    let out = String(text).trim();
+    while (out.startsWith('(') && out.endsWith(')')) {
+      let depth = 0, wraps = true;
+      for (let i = 0; i < out.length; i++) {
+        if (out[i] === '(') depth++;
+        else if (out[i] === ')') {
+          depth--;
+          if (depth === 0 && i < out.length - 1) { wraps = false; break; }
+        }
+      }
+      if (!wraps) break;
+      out = out.slice(1, -1).trim();
+    }
+    return out;
+  }
+
+  function localLedgerConjuncts(text) {
+    const source = localLedgerStripParens(text);
+    const parts = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i < source.length; i++) {
+      if (source[i] === '(') depth++;
+      else if (source[i] === ')') depth = Math.max(0, depth - 1);
+      else if (depth === 0 && source.startsWith(' and ', i)) {
+        parts.push(source.slice(start, i).trim());
+        i += 4;
+        start = i + 1;
+      }
+    }
+    parts.push(source.slice(start).trim());
+    return parts.filter(Boolean);
+  }
+
+  function localLedgerAbsorb(parts) {
+    const sets = parts.map(part => new Set(localLedgerConjuncts(part.text)));
+    return parts.filter((part, i) => {
+      const mine = sets[i];
+      if (mine.size < 2) return true;
+      return !parts.some((otherPart, j) => {
+        if (i === j) return false;
+        const other = sets[j];
+        if (other.size >= mine.size) return false;
+        for (const conjunct of other) if (!mine.has(conjunct)) return false;
+        return true;
+      });
+    });
+  }
+
+  function localLedgerSimplify(node) {
+    if (!node) return {text: '', op: null};
+    if (node.type === 'leaf') {
+      const text = String(node.text || '').replace(/\.+$/, '');
+      return {text: text.toLowerCase() === 'always' ? '' : text, op: null};
+    }
+    if (node.branches) {
+      const parts = node.branches.map(({when, then}) => {
+        const gate = when ? localLedgerSimplify(when).text : '';
+        const body = localLedgerSimplify(then).text;
+        return gate && body ? `${gate}: ${body}` : gate || body;
+      }).filter(Boolean);
+      return {text: parts.join('; '), op: null};
+    }
+    const op = node.op || 'and';
+    const joinOp = op === 'nor' ? 'or' : op === 'nand' ? 'and' : op;
+    const seen = new Set();
+    let parts = (node.items || []).map(localLedgerSimplify).filter(part => {
+      if (!part.text || seen.has(part.text)) return false;
+      seen.add(part.text);
+      return true;
+    });
+    if ((op === 'or' || op === 'nor') && parts.length > 1) parts = localLedgerAbsorb(parts);
+    if (!parts.length) return {text: '', op: null};
+    if (op !== 'nor' && op !== 'nand' && parts.length === 1) return parts[0];
+    const wrapped = parts.map(part => part.op && part.op !== joinOp ? `(${part.text})` : part.text).join(` ${joinOp} `);
+    if (op === 'nor' || op === 'nand') {
+      const inner = parts.length > 1 || parts[0].op ? `(${wrapped})` : wrapped;
+      return {text: `not ${inner}`, op: null};
+    }
+    return {text: wrapped, op};
+  }
+
+  function localLedgerSource(tree, chosen) {
+    const direct = new Set(), indirect = new Set();
+    function visit(node, scripted) {
+      if (!node || !node.holds || node.invert || node.op === 'nor' || node.op === 'nand') return;
+      if (node.type === 'leaf') {
+        if (typeof node.value === 'string' && chosen.has(node.value) && DATA.entries[node.value]) {
+          (scripted ? indirect : direct).add(node.value);
+        }
+      } else if (node.items) {
+        for (const child of node.items) visit(child, scripted || node.scripted);
+      }
+    }
+    visit(tree, false);
+    const picked = direct.size ? direct : indirect;
+    return picked.size === 1 ? [...picked][0] : undefined;
+  }
+
+  function baseJob(id) {
+    const entry = DATA.entries[id];
+    return aliases().get(id)?.job || (entry?.kind === 'variant' ? entry.base : id);
+  }
+
+  // Every job-local effect for the stats that apply, including the sources whose conditions
+  // do not hold or cannot be decided for this build.
+  function localLedgerRecords(job, b) {
+    const keys = new Set(job.local.map(({key}) => key));
+    if (!keys.size) return [];
+    const off = new Set(b?.disabled || []);
+    const judged = off.size ? {
+      ...b,
+      civics: (b.civics || []).filter(id => !off.has(id)),
+      origin: off.has(b.origin) ? '' : b.origin,
+    } : b;
+    const chosen = new Set([
+      judged.authority, judged.origin,
+      ...(judged.ethics || []), ...(judged.civics || []),
+      ...(judged.traditions || []), ...(judged.technologies || []),
+      ...Object.keys(judged.buildings || {}).filter(id => judged.buildings[id] > 0),
+    ]);
+    const conditionCache = new Map();
+    const conditionOf = trigger => {
+      if (!trigger) return {text: '', source: undefined};
+      const cacheKey = JSON.stringify(trigger);
+      if (conditionCache.has(cacheKey)) return conditionCache.get(cacheKey);
+      const tree = Rules.conditions(trigger, judged);
+      const info = {
+        text: localLedgerSimplify(tree).text,
+        source: tree.holds ? localLedgerSource(tree, chosen) : undefined,
+      };
+      conditionCache.set(cacheKey, info);
+      return info;
+    };
+    const pending = job.local.map(local => ({...local, used: false}));
+    const records = [];
+    const scale = job.workforce?.scale ?? (job.pops / DATA.limits.popUnit);
+    const entry = DATA.entries[job.id] || DATA.entries[baseJob(job.id)];
+    const numeric = value => Array.isArray(value) ? NaN : Number(value);
+    if (entry) {
+      for (const [fieldName,,block] of entry.script) {
+        if (!modifierFields.has(fieldName) || !Array.isArray(block)) continue;
+        const fieldOf = name => block.find(row => Array.isArray(row) && row[0] === name)?.[2];
+        const effects = fieldOf('modifier') ?? block;
+        if (!Array.isArray(effects)) continue;
+        if (!effects.some(row => Array.isArray(row) && keys.has(row[0]) && Number.isFinite(numeric(row[2])))) continue;
+        const trigger = fieldOf('potential') ?? fieldOf('trigger');
+        const applied = trigger ? Rules.test(trigger, judged) : true;
+        const status = applied === true ? true : applied === false ? false : null;
+        const condition = conditionOf(trigger);
+        const mult = fieldOf('mult') ?? fieldOf('multiplier') ?? '1';
+        for (const row of effects) {
+          if (!Array.isArray(row)) continue;
+          const [key,,raw] = row;
+          if (!keys.has(key) || !Number.isFinite(numeric(raw))) continue;
+          const rec = {
+            key, trigger, status, raw: numeric(raw), mult,
+            condition: condition.text,
+            source: status === true && condition.text ? condition.source : undefined,
+          };
+          if (status === true) {
+            const match = pending.findIndex(local => !local.used && local.key === key &&
+              JSON.stringify(local.trigger) === JSON.stringify(trigger));
+            if (match < 0) continue;
+            pending[match].used = true;
+            rec.value = pending[match].value;
+          }
+          records.push(rec);
+        }
+      }
+    }
+    for (const local of pending) if (!local.used) {
+      const condition = conditionOf(local.trigger);
+      records.push({
+        key: local.key, trigger: local.trigger, status: true, raw: NaN, mult: '1', value: local.value,
+        condition: condition.text,
+        source: local.trigger && condition.text ? condition.source : undefined,
+      });
+    }
+    const factorFor = new Map();
+    for (const rec of records) {
+      if (rec.status !== true || !Number.isFinite(rec.raw)) continue;
+      if (Number.isFinite(Number(rec.mult))) continue;
+      const scaled = rec.raw * scale;
+      if (Math.abs(scaled) < 1e-12) continue;
+      const factorKey = `${rec.key}|${rec.mult}`;
+      if (!factorFor.has(factorKey)) factorFor.set(factorKey, rec.value / scaled);
+    }
+    const seen = new Set();
+    for (const rec of records) {
+      if (rec.status !== true) {
+        const rate = Number.isFinite(Number(rec.mult)) ? Number(rec.mult) : (factorFor.get(`${rec.key}|${rec.mult}`) ?? 1);
+        rec.value = rec.raw * rate * scale;
+        if (Math.abs(rec.value) < 1e-12) rec.skip = true;
+        const signature = `${rec.key}|${rec.status}|${rec.raw}|${rec.mult}|${JSON.stringify(rec.trigger)}`;
+        if (seen.has(signature)) rec.skip = true;
+        seen.add(signature);
+      }
+      if (rec.status === true && rec.value === undefined) rec.skip = true;
+    }
+    return [...keys].map(key => {
+      const list = records.filter(rec => rec.key === key && !rec.skip && rec.value !== undefined);
+      list.sort((a, b2) => {
+        const rank = rec => rec.status === true ? (rec.condition ? 1 : 0) : 2;
+        return rank(a) - rank(b2);
+      });
+      const combined = new Map();
+      for (const rec of list) {
+        const identity = rec.status === true
+          ? `applied|${rec.source ?? ''}|${rec.condition}`
+          : `${rec.status}|${rec.condition}|${rec.raw}|${rec.mult}`;
+        if (combined.has(identity)) combined.get(identity).value += rec.value;
+        else combined.set(identity, {...rec});
+      }
+      return {key, records: [...combined.values()]};
+    }).filter(group => group.records.some(rec => rec.status === true));
+  }
+
+  // The Monthly output ledger for one job row: resource breakdown grouped by side and resource,
+  // job output stats under Produces, other job-local stats under Planet and empire. Each stat row
+  // totals its met sources and keeps every source's condition, status and monthly amount.
+  function ledger(job, build) {
+    const groups = { produces: new Map(), upkeep: new Map() };
+    for (const row of job.breakdown) {
+      const side = groups[row.side];
+      if (!side) continue;
+      if (!side.has(row.resource)) side.set(row.resource, []);
+      side.get(row.resource).push(row);
+    }
+    const resources = side => [...groups[side]].map(([resource, rows]) => ({
+      resource, total: rows.reduce((total, row) => total + row.net, 0), rows,
+    }));
+    const produces = { resources: resources('produces'), stats: [] };
+    const upkeep = { resources: resources('upkeep'), stats: [] };
+    const planet = [];
+    for (const { key, records } of localLedgerRecords(job, build)) {
+      const lines = records.map(rec => ({
+        status: rec.status,
+        condition: rec.condition,
+        sourceId: rec.status === true ? rec.source : undefined,
+        value: rec.value,
+      }));
+      const stat = { key, total: sum(records.filter(rec => rec.status === true)), lines };
+      (JOB_OUTPUT_STATS.has(key) ? produces.stats : planet).push(stat);
+    }
+    return {
+      produces, upkeep, planet,
+      hasOutput: Boolean(job.breakdown.length || produces.stats.length || planet.length),
+    };
   }
 
   function account(category, script, source, ctx) {
@@ -441,7 +724,7 @@
         ctx.net[resource] = (ctx.net[resource] ?? 0) + net;
         if (source.row) {
           source.row.net[resource] = (source.row.net[resource] ?? 0) + net;
-          source.row.breakdown.push({ resource, side, net, lines: ledger(source, side, amounts, bonuses, total, capped, net) });
+          source.row.breakdown.push({ resource, side, net, lines: resourceLines(source, side, amounts, bonuses, total, capped, net) });
         }
         const percent = bonuses.length ? `; ${details(bonuses, pct)}${total < capped ? ` (limit ${pct(capped)})` : ''}` : '';
         const title = `${resourceName(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`;
@@ -554,5 +837,5 @@
     };
   }
 
-  globalThis.Economy = { calculate, aliases, rowFor, activeVariant, resolveVariant, summarize };
+  globalThis.Economy = { calculate, aliases, rowFor, activeVariant, resolveVariant, civicSwap, summarize, ledger };
 })();

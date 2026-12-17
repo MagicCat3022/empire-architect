@@ -439,3 +439,32 @@ test('equal-weight job swaps keep script order and the resolver lists every matc
   assert.equal(resolved.active, 'tie_gladiator--first');
   assert.deepEqual(resolved.matching.map(option => option.id), ['tie_gladiator--first', 'tie_gladiator--second', 'tie_gladiator--later']);
 });
+
+const firstCivicSwap = [
+  block('trigger', eq('has_ethic', 'ethic_militarist')),
+  block('modifier', eq('planet_miners_minerals_produces_add', '2')),
+];
+const laterCivicSwap = [
+  block('trigger', eq('has_ethic', 'ethic_pacifist')),
+  block('modifier', eq('planet_miners_minerals_produces_add', '4')),
+];
+entry('civic', 'civic_two_true_swaps', 'Two True Swaps',
+  block('modifier', eq('planet_miners_minerals_produces_add', '1')),
+  block('swap_type', ...firstCivicSwap), block('swap_type', ...laterCivicSwap));
+const civicSwapBuild = ethics => ({
+  species: 'HUM', ethics, authority: '', origin: '', civics: ['civic_two_true_swaps'],
+  technologies: [], traditions: [], buildings: {}, jobs: {}, disabled: [],
+});
+
+test('the first true civic swap applies over a later true swap', () => {
+  const bothTrue = civicSwapBuild(['ethic_militarist', 'ethic_pacifist']);
+  assert.deepEqual(Economy.civicSwap(entries.civic_two_true_swaps, bothTrue).active, firstCivicSwap);
+  assert.deepEqual(calculate({ jobs: { miner: 100 }, civics: ['civic_two_true_swaps'],
+    ethics: ['ethic_militarist', 'ethic_pacifist'] }).net, { minerals: 7 });
+});
+
+test('no true civic swap keeps the base civic output', () => {
+  const noneTrue = civicSwapBuild([]);
+  assert.equal(Economy.civicSwap(entries.civic_two_true_swaps, noneTrue).active, null);
+  assert.deepEqual(calculate({ jobs: { miner: 100 }, civics: ['civic_two_true_swaps'] }).net, { minerals: 5 });
+});
