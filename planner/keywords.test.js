@@ -50,6 +50,26 @@ test('a whole highlighted name resolves to its one entry, a plural included',()=
   assert.equal(names.exact('Scientists'), 'concept:scientist');
 });
 
+test('a job variant name links to the variant the context references, not a same-named job',()=>{
+  const variantNames = KeywordGuide.index({
+    civic_superstitious_beliefs: {id:'civic_superstitious_beliefs', name:'Superstitious Beliefs', kind:'civic'},
+    bureaucrat: {id:'bureaucrat', name:'Bureaucrat', kind:'job'},
+    'bureaucrat--priest': {id:'bureaucrat--priest', name:'Priest', kind:'variant', base:'bureaucrat'},
+    priest: {id:'priest', name:'Priest', kind:'job'},
+    'bureaucrat--superstitious_beliefs_priest': {id:'bureaucrat--superstitious_beliefs_priest', name:'Spirit Medium', kind:'variant', base:'bureaucrat'},
+    preacher: {id:'preacher', name:'Prosperity Preacher', kind:'job'},
+  }, {}, new Map([
+    ['civic_superstitious_beliefs', new Set(['bureaucrat', 'priest', 'bureaucrat--superstitious_beliefs_priest'])],
+    ['preacher', new Set(['bureaucrat'])],
+  ]), s=>s);
+  assert.equal(variantNames.exact('Priests', 'civic_superstitious_beliefs'), 'bureaucrat--priest');
+  assert.equal(variantNames.exact('Spirit Mediums', 'civic_superstitious_beliefs'), 'bureaucrat--superstitious_beliefs_priest');
+  assert.equal(variantNames.exact('Spirit Mediums', 'preacher'), undefined);
+  const linked = [...variantNames.names('Replaces Priests with Spirit Mediums.', 'civic_superstitious_beliefs')
+    .matchAll(/data-value="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(linked, ['bureaucrat--priest', 'bureaucrat--superstitious_beliefs_priest']);
+});
+
 test('a name shared by two usable entries resolves to none',()=>{
   assert.equal(names.exact('Mining'), undefined);
 });
