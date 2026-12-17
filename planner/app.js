@@ -115,7 +115,7 @@
   }
   const percent = (rate, inverse) => amount(rate * 100, inverse, '%');
   const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
-  const {link,exact,names} = KeywordGuide.index(entries, aliases, links, escape);
+  const {link,exact,names,path:pathWord} = KeywordGuide.index(entries, aliases, links, escape);
   // Links a label only when the whole of it names one entry; otherwise it stays plain.
   const whole = (label, context) => { const id = exact(label, context); return id ? link(id, label) : escape(label); };
   const ref = id => entries[id] ? link(id) : whole(modifierLabel(id));
@@ -146,7 +146,8 @@
       // "Enslavement policy" names no policy or option, but one policy's script names the civic.
       const kind = {policy:'policy', policies:'policy'}[noun?.toLowerCase()];
       const own = kind && [...links.get(context) || []].filter(x => entries[x].kind === kind && JSON.stringify(entries[x].script).includes(`"${context}"`));
-      const id = exact(a, context) || noun && exact(`${a} ${noun}`, context) || (own?.length === 1 ? own[0] : undefined);
+      let id = exact(a, context) || noun && exact(`${a} ${noun}`, context) || (own?.length === 1 ? own[0] : undefined);
+      id = pathWord(a, context, text.slice(0, match.index), text.slice(start), id);
       html += id ? link(id, a) : escape(a);
     }
     return html + names(text.slice(start), context);
@@ -932,12 +933,30 @@
       </div>`;
   }
 
+  let foldedModifierNames;
+  function modifierName(stat) {
+    const names = DATA.modifierNames || {};
+    if (Object.hasOwn(names, stat)) return names[stat];
+    if (!foldedModifierNames) foldedModifierNames = new Map(Object.entries(names).map(([key, label]) => [key.toLowerCase(), label]));
+    return foldedModifierNames.get(String(stat).toLowerCase());
+  }
+  const visibleRow = html => String(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  function uniqueRows(rows) {
+    const seen = new Set();
+    return rows.filter(row => {
+      const key = visibleRow(row);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   function searchable(e) {
     if (!search.has(e.id)) {
       const text = [e.id, e.name, unmark(e.desc), unmark(e.effects), ...(aliases[e.id] || [])];
       function walk(script) {
         for (const [k,,v] of script) {
-          text.push(k, DATA.modifierNames?.[k]);
+          text.push(k, modifierName(k));
           if (Array.isArray(v)) walk(v); else text.push(v, entries[v]?.name);
         }
       }
@@ -1120,7 +1139,31 @@
     return byKind;
   }
 
-  const scaleLabel = scale => pretty(String(scale).replace(/^value:/, '').split('|')[0]);
+  const scaleBase = scale => String(scale).replace(/^(?:\w+\.)*/, '').split('|')[0];
+  const scaleSmallWords = new Set(['a', 'an', 'and', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to']);
+  function readableScale(base) {
+    let text = base.replace(/^(?:value|modifier|trigger):/, '');
+    if (base.startsWith('trigger:')) text = text.replace(/^has_/, '');
+    if (base.startsWith('value:')) text = text.replace(/^percent_/, '');
+    text = text.replace(/\bnon_gestalt\b/g, 'non-gestalt')
+      .replace(/_(?:value|mult|multiplier|modifier|percentage|count|factor|add|raw|halved|mod)$/, '')
+      .replace(/^(?:count|num)_/, '');
+    return text.split(/[_\s]+/).filter(Boolean)
+      .map((word, index) => index && scaleSmallWords.has(word.toLowerCase()) ? word.toLowerCase() : word[0].toUpperCase() + word.slice(1))
+      .join(' ') || base;
+  }
+  function scaleInfo(scale) {
+    const base = scaleBase(scale);
+    return DATA.scaleLabels && Object.hasOwn(DATA.scaleLabels, base) ? DATA.scaleLabels[base] : {name: readableScale(base)};
+  }
+  function scaleSuffix(scale) {
+    const {name, phrase, suffix} = scaleInfo(scale);
+    return phrase ? ` ${phrase}${suffix ? ` ${suffix}` : ''}` : ` × ${name}${suffix ? ` ${suffix}` : ''}`;
+  }
+  function scaleLabel(scale) {
+    const {name, phrase, suffix} = scaleInfo(scale);
+    return [phrase ? phrase.replace(/^per\s+/i, '') : name, suffix].filter(Boolean).join(' ');
+  }
 
   const pickList = () => [valid.origin, valid.authority, ...valid.ethics, ...valid.civics].filter(id => entries[id]);
 
@@ -1179,7 +1222,7 @@
     </details>`).join('');
     const conditionalRows = apart.map(({id, stat, value, trigger, scale, applies}) => `<div class="summary-conditional">
       <div class="stat-row"><span>${ref(id)}: ${whole(modifierLabel(stat))}</span>${statAmount(stat, value)}</div>
-      ${scale === undefined ? effectConditions(trigger, id) : `<small>Scaled by ${escape(scaleLabel(scale).toLowerCase())} in game. Not included above.</small>`}
+      ${scale === undefined ? effectConditions(trigger, id) : `<small>Scaled by ${escape(scaleLabel(scale))} in game. Not included above.</small>`}
       ${scale === undefined && applies === false ? '<small>Condition not met.</small>' : ''}
     </div>`).join('');
     return `<div class="summary-view">
@@ -1555,7 +1598,7 @@
   function modifierLabel(stat) {
     const [, job, perPop] = stat.match(/^job_(\w+?)_(?:add|(per_pop))$/) || [];
     if (entries[job]?.kind === 'job') return `${entries[job].name} jobs${perPop ? ' per pop' : ''}`;
-    return DATA.modifierNames?.[stat] || pretty(stat.replace(/_(add|mult)$/,'')
+    return modifierName(stat) || pretty(stat.replace(/_(add|mult)$/,'')
       .replace(/^planet_jobs_/, '').replace(/^add_attunement_/, 'attunement_to_')
       .replace(/^empire_size_/, 'empire_size_from_').replace(/_produces$/, '_output'));
   }
@@ -1573,8 +1616,12 @@
 
   function effects(e, b = valid) {
     const attunement = [];
+    const jobCard = e.kind === 'job' || e.kind === 'variant';
     const rows = e.script.flatMap(([key,,block]) => {
       if (!['modifier','planet_modifier','country_modifier','produces','upkeep','cost'].includes(key) || !Array.isArray(block)) return [];
+      if (jobCard && ['modifier','planet_modifier','country_modifier'].includes(key)) return [];
+      if (block.some(([stat]) => stat === 'custom_tooltip') &&
+          block.some(([stat,,v]) => stat === 'show_only_custom_tooltip' && v === 'yes')) return [];
       return block.flatMap(([stat,,v]) => {
         if (Array.isArray(v) || !Number.isFinite(+v)) return [];
         if (stat.includes('attunement')) {
@@ -1593,8 +1640,8 @@
       });
     });
     const {jobs, other, texts} = conditionalEffects(e, b);
-    rows.push(...jobs);
-    const stats = rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
+    const allRows = uniqueRows([...rows, ...jobs]);
+    const stats = allRows.length ? `<div class="stat-grid">${allRows.join('')}</div>` : '';
     return {stats: stats + texts + other, attunement:drawer('Attunement',attunement.join(''))};
   }
 
@@ -1610,8 +1657,11 @@
     let count = 0;
     const fold = (trigger, ok, html) => {
       const key = JSON.stringify(trigger ?? []);
-      if (!groups.has(key)) groups.set(key, {trigger, ok, lines: []});
-      groups.get(key).lines.push(html);
+      if (!groups.has(key)) groups.set(key, {trigger, ok, lines: [], seen: new Set()});
+      const group = groups.get(key), visible = visibleRow(html);
+      if (group.seen.has(visible)) return;
+      group.seen.add(visible);
+      group.lines.push(html);
       count++;
     };
     // Tooltip texts with a trigger: shown when the build meets it, folded with their conditions when unsettled.
@@ -1640,13 +1690,17 @@
       const factor = mult === undefined ? 1 : Number.isFinite(+mult) ? +mult : scaled ? +scaled[2] : 1;
       // A scale such as owner.modifier:habitat_stability_add reads as the modifier's name.
       const scale = mult !== undefined && !Number.isFinite(+mult) && String(mult).replace(/^(?:\w+\.)*/, '').split('|')[0];
-      const scaleName = scale && (scale.startsWith('modifier:') ? modifierLabel(scale.slice(9)) : pretty(scale.replace(/^value:/, '').replace(/_(?:value|raw)$/, '')));
-      const per = scaled ? ` per ${pretty(scaled[1].replace(/_skill$/, ''))} level` : scale ? ` × ${scaleName}` : '';
+      const per = scaled ? ` per ${pretty(scaled[1].replace(/_skill$/, ''))} level` : scale ? scaleSuffix(scale) : '';
       const unsettled = new Map();
       // The game shows a custom tooltip in place of the block's modifier rows.
-      const tip = e.modifierTips?.[get('custom_tooltip')];
+      const body = get('modifier') || block;
+      const tipKey = get('custom_tooltip') ?? body.find(([key]) => key === 'custom_tooltip')?.[2];
+      const tip = e.modifierTips?.[tipKey];
       if (tip) fold(trigger, ok, paragraphs(tip, e.id));
-      for (const [stat,,v] of get('modifier') || block) {
+      const tipOnly = get('show_only_custom_tooltip') === 'yes' ||
+        (Array.isArray(body) && body.some(([stat,,v]) => stat === 'show_only_custom_tooltip' && v === 'yes'));
+      if (tipOnly && tip) continue;
+      for (const [stat,,v] of body) {
         if (TRIGGER_META.has(stat) || Array.isArray(v) || !Number.isFinite(+v)) continue;
         const job = stat.match(/^job_(\w+)_add$/)?.[1];
         if (job && entries[job]?.kind === 'job' && ok === false) continue;
@@ -1670,6 +1724,7 @@
     const row = (job, label, value) => `<div class="stat-row"><span>${label}${ref(Economy.activeVariant(entries[job], b) || job)} jobs</span>${value}</div>`;
     const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
     for (const [job, most] of possible) if (!jobs.has(job) && most > 0 && eligible(job, b)) rows.push(row(job, 'Up to ', amount(most)));
+    const jobRows = uniqueRows(rows);
     // One group per condition: met first, then unsettled, then unmet. The summary names the
     // conditions that are not met or not settled; the full list stays under Conditions.
     // Groups whose summaries read the same merge; each keeps its own Conditions list.
@@ -1691,7 +1746,7 @@
     // Effects this empire cannot get fold into their own section, so the effects it might get lead.
     const body = render(all.filter(g => g.ok === true)) + render(all.filter(g => g.ok === null))
       + (unmet.length ? `<details class="conditional-group"><summary>Not met by this empire <small>· ${unmetCount}</small></summary><div class="conditional-unmet">${render(unmet)}</div></details>` : '');
-    return {jobs: rows, texts, other: count ? drawer(`Conditional effects (${count})`, body) : ''};
+    return {jobs: jobRows, texts, other: count ? drawer(`Conditional effects (${count})`, body) : ''};
   }
 
   // The texts of the conditions that do not hold yet, at any depth.
@@ -1779,7 +1834,7 @@
   // Names the jobs first: a shared job is the strongest evidence of a synergy.
   function sharedNote(keys) {
     const sorted = [...keys].sort((a,b) => Number(entries[b]?.kind === 'job') - Number(entries[a]?.kind === 'job'));
-    const names = [...new Set(sorted.map(k => entries[k]?.name || DATA.modifierNames?.[k] || pretty(k.replace(/^resource:/, ''))))];
+    const names = [...new Set(sorted.map(k => entries[k]?.name || modifierName(k) || pretty(k.replace(/^resource:/, ''))))];
     return `Shares ${names.slice(0,3).join(', ')}${names.length > 3 ? ' and more' : ''}`;
   }
 
@@ -1808,9 +1863,27 @@
     </div>`;
   }
 
+  function impliedSpeciesClass(id) {
+    for (const [key,,block] of entries[id]?.script || []) {
+      if ((key !== 'potential' && key !== 'possible') || !Array.isArray(block)) continue;
+      for (const [field,,rule] of block) {
+        if ((field !== 'species_archetype' && field !== 'species_class') || !Array.isArray(rule)) continue;
+        const required = rule.find(([k]) => k === 'value')?.[2];
+        if (typeof required !== 'string') continue;
+        const match = DATA.speciesClasses.find(c => c.id === required || (field === 'species_archetype' && c.archetype === required));
+        if (match) return match.id;
+      }
+    }
+    return '';
+  }
+
   function civicJobPreview(id, ctx = valid) {
     const kind = entries[id]?.kind;
     if (kind !== 'civic' && kind !== 'origin') return '';
+    if (kind === 'origin' && !ctx.species) {
+      const implied = impliedSpeciesClass(id);
+      if (implied) ctx = {...ctx, species: implied};
+    }
     const jobSet = new Set();
     for (const k of targets.get(id) || []) if (entries[k]?.kind === 'job' && eligible(k, ctx)) jobSet.add(k);
     for (const r of civicRelations.get(id) || []) if (r.job && entries[r.job]?.kind === 'job' && eligible(r.job, ctx)) jobSet.add(r.job);
@@ -1823,7 +1896,24 @@
         if (Economy.activeVariant(e, chosen) !== Economy.activeVariant(e, plain)) jobSet.add(e.id);
       }
     }
-    if (!jobSet.size) return '';
+    const perPop = [];
+    for (const [key,,block] of entries[id]?.script || []) {
+      if (!Array.isArray(block)) continue;
+      let modifiersBlock = block;
+      if (!['modifier','country_modifier','planet_modifier'].includes(key)) {
+        if (!['swap_type','triggered_planet_modifier','triggered_country_modifier','triggered_modifier'].includes(key)) continue;
+        const trigger = block.find(([k]) => k === 'trigger' || k === 'potential')?.[2];
+        if (trigger && Rules.test(trigger, ctx) === false) continue;
+        modifiersBlock = block.find(([k]) => k === 'modifier')?.[2];
+      }
+      if (!Array.isArray(modifiersBlock)) continue;
+      for (const [stat,,v] of modifiersBlock) {
+        const match = /^job_(\w+)_per_pop$/.exec(stat);
+        if (!match || Array.isArray(v) || !Number.isFinite(+v)) continue;
+        perPop.push({job: match[1], value: +v});
+      }
+    }
+    if (!jobSet.size && !perPop.length) return '';
 
     const jobList = [...jobSet].sort((a, b) => (ctx.jobs[b]||0) - (ctx.jobs[a]||0) || (entries[a]?.name||a).localeCompare(entries[b]?.name||b));
     const sample = {...ctx, jobs: Object.fromEntries(jobList.slice(0, 6).map(k => [k, limits.popUnit]))};
@@ -1843,13 +1933,35 @@
         ${diff ? `<div style="font-size:.82rem">${diff}</div>` : '<small>Job swap, same output</small>'}
       </div>`;
     }).filter(Boolean);
+    const perPopNames = new Map();
+    for (const job of new Set(perPop.map(({job}) => job))) {
+      const name = entries[job]?.name || pretty(job);
+      perPopNames.set(name, (perPopNames.get(name) || 0) + 1);
+    }
+    const perPopItems = perPop.map(({job, value}) => {
+      const name = entries[job]?.name || pretty(job);
+      let label = ref(job);
+      if (perPopNames.get(name) > 1) {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+        const prefix = job.endsWith(`_${slug}`) ? job.slice(0, -slug.length - 1).replace(/_+$/, '') : '';
+        if (prefix) label = link(job, `${pretty(prefix)} ${name}`);
+      }
+      return `<div class="source-row" style="--res-color:var(--gold)">
+        <div class="source-row-head">${label}</div>
+        <div style="font-size:.82rem">${amount(value)}/pop</div>
+      </div>`;
+    });
+    items.push(...perPopItems);
 
     if (!items.length) return '';
     // A description can credit a job with an effect the civic grants empire-wide, such as
     // Harmony Between Classes' Empire Size reduction "from Nobles".
-    const wide = [...modifiers.get(id) || []].map(({stat, value}) => `${whole(modifierLabel(stat))} ${statAmount(stat, value)}`);
+    const wide = [...modifiers.get(id) || []]
+      .filter(({stat}) => !/^job_\w+_per_pop$/.test(stat))
+      .map(({stat, value}) => `${whole(modifierLabel(stat))} ${statAmount(stat, value)}`);
+    const actor = kind === 'origin' ? 'origin' : 'civic';
     return `<div class="overlap-card">
-      ${wide.length ? `<p><small>The civic also gives, empire-wide: ${wide.join(', ')}</small></p>` : ''}
+      ${wide.length ? `<p><small>The ${actor} also gives, empire-wide: ${wide.join(', ')}</small></p>` : ''}
       <h3>Monthly change</h3>
       <div class="source-breakdown">${items.join('')}</div>
       ${drawer('More affected jobs', jobList.slice(6).map(ref).join(', '))}
@@ -1882,6 +1994,14 @@
       + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');
   }
 
+  const unmodeledStart = /^has_\w+_job$|^has_zone$|^num_zones$/;
+  // The synthetic build has no starting jobs or zones, so their predicates stay open.
+  function startTrigger(block) {
+    return block.map(([key, op, value]) => unmodeledStart.test(key)
+      ? ['__unmodeled_start_setup__', '=', 'yes']
+      : [key, op, Array.isArray(value) ? startTrigger(value) : value]);
+  }
+
   // Buildings the game places at the start because the build holds this choice.
   function startBuildings(e, b) {
     if (!empire.includes(e.kind) || !selected(b, e.kind).includes(e.id)) return '';
@@ -1891,8 +2011,9 @@
     // Only events set synthetic_empire, and none has run at game start.
     const start = {synthetic_empire: false};
     for (const s of DATA.startBuildings) {
-      if (Rules.test(s.trigger, without, start) !== false) continue;
-      const holds = Rules.test(s.trigger, b, start);
+      const trigger = startTrigger(s.trigger);
+      if (Rules.test(trigger, without, start) !== false) continue;
+      const holds = Rules.test(trigger, b, start);
       if (holds) sure.add(s.building);
       else if (holds === null) maybe.add(s.building);
     }

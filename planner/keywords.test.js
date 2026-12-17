@@ -15,6 +15,14 @@ const names = KeywordGuide.index({
   holding_offspring_nest: {id:'holding_offspring_nest', name:'Offspring Nest', kind:'building'},
   civic_capitalism: {id:'civic_capitalism', name:'Capitalism', kind:'civic'},
   PrimPlayer_civic_capitalism: {id:'PrimPlayer_civic_capitalism', name:'Capitalism', kind:'civic'},
+  origin_toxic_knights: {id:'origin_toxic_knights', name:'Knights of the Toxic God', kind:'origin'},
+  knight: {id:'knight', name:'Knight', kind:'job'},
+  origin_cybernetic_creed: {id:'origin_cybernetic_creed', name:'Cybernetic Creed', kind:'origin'},
+  'concept:cybernetic_ascension': {id:'concept:cybernetic_ascension', name:'Cybernetic Ascension', kind:'concept'},
+  'concept:genetic_ascension': {id:'concept:genetic_ascension', name:'Genetic Ascension', kind:'concept'},
+  'concept:purity_ascension': {id:'concept:purity_ascension', name:'Purity Ascension', kind:'concept'},
+  'concept:cybernetic_traits': {id:'concept:cybernetic_traits', name:'Cybernetic', kind:'concept'},
+  'concept:tradition_purity': {id:'concept:tradition_purity', name:'Purity', kind:'concept'},
 }, {}, new Map([['civic_mining_guilds', new Set(['district_mining'])]]), s=>s);
 
 test('a primitive-player civic never takes a name from a regular entry',()=>{
@@ -66,4 +74,23 @@ test('the first word of a sentence may stand outside the name',()=>{
 
 test('British and American spellings name the same entry',()=>{
   assert.equal(names.exact('Labour Hero'), 'labour_hero');
+});
+
+test('a capitalised run that starts a longer proper name links the whole name',()=>{
+  assert.deepEqual(linked('Requires Knights of the Toxic God.'), ['Knights of the Toxic God→origin_toxic_knights']);
+});
+
+test('a path word links to its ascension concept instead of a trait concept',()=>{
+  assert.deepEqual(linked('Chose Cybernetic Creed on the Cybernetic path'), ['Cybernetic→concept:cybernetic_ascension']);
+});
+
+test('a path choice links to its ascension concept instead of a tradition concept',()=>{
+  assert.deepEqual(linked('Chose Purity on the Genetic path'), [
+    'Purity→concept:purity_ascension',
+    'Genetic→concept:genetic_ascension',
+  ]);
+});
+
+test('a choice after choose links to its ascension concept',()=>{
+  assert.deepEqual(linked('Finish Purity Traditions, then choose Purity in the event that follows.'), ['Purity→concept:purity_ascension']);
 });

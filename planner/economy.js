@@ -4,7 +4,14 @@
   const field = (script, key) => script.find(([k]) => k === key)?.[2];
   const listHas = (list, value) => list.some(([, , item]) => item === value);
   const label = key => key.replaceAll('_', ' ');
-  const effectName = key => DATA.modifierNames?.[key] ?? label(key);
+  const foldedNames = new WeakMap();
+  function effectName(key) {
+    const names = DATA.modifierNames || {};
+    if (Object.hasOwn(names, key)) return names[key];
+    let folded = foldedNames.get(names);
+    if (!folded) foldedNames.set(names, folded = new Map(Object.entries(names).map(([k, v]) => [k.toLowerCase(), v])));
+    return folded.get(key.toLowerCase()) ?? label(key);
+  }
   const number = raw => Array.isArray(raw) ? NaN : Number(raw);
   const fmt = value => String(Number(value.toFixed(6)));
   const pct = value => `${fmt(value * 100)}%`;
@@ -16,33 +23,23 @@
     map.get(key).push(value);
   }
 
-  function describe(script, build, join = ' and ', depth = 2) {
-    const parts = [];
-    for (const [key, op, value] of script) {
-      const k = key.toLowerCase().replace(/\?$/, '');
-      if (k === 'exists' && ['planet', 'owner', 'colony', 'this'].includes(value)) continue;
-      if (Array.isArray(value)) {
-        if (k === 'or') {
-          const witness = value.find(item => Rules.test([item], build) === true);
-          if (witness) {
-            parts.push(describe([witness], build, join, depth));
-            continue;
-          }
-        }
-        const nested = describe(value, build, k === 'or' || k === 'nor' ? ' or ' : ' and ', depth);
-        if (['owner', 'planet', 'colony', 'and', 'or', 'hidden_trigger'].includes(k)) parts.push(nested);
-        else parts.push(`${label(k)} (${nested})`);
-      } else if (DATA.entries[value]) {
-        parts.push(DATA.entries[value].name);
-      } else if (value === 'yes' && depth && DATA.triggers[key] && Rules.test(DATA.triggers[key], build)) {
-        parts.push(describe(DATA.triggers[key], build, ' and ', depth - 1));
-      } else if (value === 'yes' || value === 'no') {
-        parts.push((value === 'no' ? 'not ' : '') + label(k.replace(/^is_|_trigger$/g, '')));
-      } else {
-        parts.push(`${label(k)} ${op} ${label(value)}`);
+  function describe(script, build) {
+    const render = (node, parentOp) => {
+      if (node.type === 'leaf') return node.text || '';
+      if (node.branches) {
+        return node.branches.map(({ when, then }) => {
+          const gate = when ? render(when) : '';
+          const body = render(then);
+          return gate && body ? `${gate}: ${body}` : gate || body;
+        }).filter(Boolean).join('; ');
       }
-    }
-    return parts.join(join) || 'colony';
+      const parts = (node.items || []).map(item => render(item, node.op)).filter(Boolean);
+      const text = parts.join(node.op === 'or' || node.op === 'nor' ? ' or ' : ' and ');
+      if (!text) return '';
+      if (node.op === 'nor' || node.op === 'nand') return parts.length > 1 ? `not (${text})` : `not ${text}`;
+      return parts.length > 1 && parentOp && parentOp !== node.op ? `(${text})` : text;
+    };
+    return render(Rules.conditions(script, build)) || 'colony';
   }
 
   // A swap_type can name a job that exists only as a stub (Angler, Pearl Diver). The stub has
@@ -173,7 +170,7 @@
           continue;
         }
         if (!Number.isFinite(number(raw)) || !(Number.isFinite(number(mult)) || scaleKey.test(mult) || directKey.test(mult))) {
-          skip(source, effectName(key), `unresolved ${Number.isFinite(number(raw)) ? mult : raw}`);
+          skip(source, effectName(key), 'unresolved X');
           continue;
         }
         cause ??= trigger ? `${source.name} (${describe(trigger, ctx.build)})` : source.name;
@@ -267,7 +264,9 @@
       if (match) {
         for (const effect of effects) {
           const value = amount(effect, ctx);
-          if (value) append(ctx.accounts, match.category, { side: match.side, type: match.type, resource: match.resource, value, name: effect.cause, id: effect.source.entry.id, trigger: effect.trigger });
+          if (!value) continue;
+          append(ctx.accounts, match.category, { side: match.side, type: match.type, resource: match.resource, value, name: effect.cause, id: effect.source.entry.id, trigger: effect.trigger, effect });
+          if (effect.source.row) (ctx.pendingLocal ??= []).push({ key, effect });
         }
       } else if (!workforceKey.test(key) && !referenced.has(key)) {
         for (const effect of effects) addLocal(key, effect, ctx);
@@ -354,7 +353,7 @@
         if (resource === 'trigger' || resource === 'mult' || resource === 'multiplier') continue;
         const value = number(raw) * mult;
         if (applies === null || !Number.isFinite(value)) {
-          const why = applies === null ? name : `unresolved ${Number.isFinite(mult) ? raw : rawMult}`;
+          const why = applies === null ? name : 'unresolved X';
           skip(source, `${raw} ${label(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, why);
         } else if (value) append(base, resource, { name, value, trigger, id: source.entry.id, credit });
       }
@@ -397,6 +396,10 @@
       }
       for (const [resource, amounts] of base) {
         const bonuses = multipliers.filter(term => !term.resource || term.resource === resource);
+        if (source.row) {
+          for (const term of [...amounts, ...bonuses])
+            if (term.effect?.source.row === source.row) term.effect.ownBreakdown = true;
+        }
         const total = sum(bonuses);
         const capped = Math.max(DATA.limits.minEconomicMult, total);
         const value = sum(amounts) * (1 + capped) * source.scale;
@@ -483,6 +486,7 @@
       }
       for (const [why, what] of source.skips) source.notes.push(`${source.prefix}Skipped ${[...what].join(', ')}: ${why}.`);
     }
+    for (const { key, effect } of ctx.pendingLocal ?? []) if (!effect.ownBreakdown) addLocal(key, effect, ctx);
     for (const [id, terms] of ctx.accounts) {
       if (!terms.some(term => term.type === 'add')) continue;
       const colony = id === 'planet_jobs';

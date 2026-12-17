@@ -2,8 +2,6 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-require('./rules.js');
-require('./economy.js');
 
 // Relevant excerpts from common/pop_jobs, inline_scripts/output/foundry_output,
 // economic_categories and static_modifiers/24_static_modifiers_jobs.txt.
@@ -47,6 +45,8 @@ globalThis.DATA = {
     soldier_is_templar: [civic('civic_defenders_faith')],
   },
 };
+require('./rules.js');
+require('./economy.js');
 
 entry('job', 'miner', 'Miner', eq('category', 'worker'),
   block('resources', eq('category', 'planet_miners'),
@@ -126,7 +126,7 @@ test('a disabled civic or origin is excluded from the calculation and the build 
 test('an unknown planet class skips volcanic mining output and explains the omission', () => {
   const { jobs } = calculate({ jobs: { miner: 100 } });
   assert.deepEqual(jobs[0].net, { minerals: 4 });
-  assert.match(jobs[0].notes.join(' '), /Skipped .*alloys.*thermoforger/i);
+  assert.match(jobs[0].notes.join(' '), /Skipped .*alloys output: is planet class: Volcanic/i);
 });
 
 test('politicians boost other jobs in proportion to their workforce even when added last', () => {
@@ -274,4 +274,63 @@ test('amenity scripted modifier multipliers resolve to their job-local values', 
   const researcher = jobs.find(job => job.id === 'stratovent_researcher');
   assert.deepEqual(cardinal.local.map(({ key, value }) => [key, value]), [['planet_amenities_add', 1000]]);
   assert.deepEqual(researcher.local.map(({ key, value }) => [key, value]), [['planet_amenities_add', 300]]);
+});
+
+entry('job', 'drone_nurse', 'Drone Nurse', eq('category', 'specialist'),
+  block('resources', eq('category', 'planet_buildings'), block('produces', eq('unity', '1.5'))),
+  block('triggered_planet_modifier', block('potential', eq('always', 'yes')),
+    block('modifier', eq('planet_jobs_worker_produces_mult', '0.05'))));
+entry('job', 'worker_with_buff', 'Worker With Buff', eq('category', 'worker'),
+  block('resources', eq('category', 'planet_miners'), block('produces', eq('minerals', '4'))),
+  block('planet_modifier', eq('planet_jobs_worker_produces_mult', '0.1')));
+
+test('a triggered economic job modifier outside its own output stays a local effect', () => {
+  const { jobs } = calculate({ jobs: { drone_nurse: 100 } });
+  const nurse = jobs.find(job => job.id === 'drone_nurse');
+  assert.deepEqual(nurse.local.map(({ key, value }) => [key, value]), [['planet_jobs_worker_produces_mult', 0.05]]);
+});
+
+test('a job economic modifier already in its own breakdown stays out of local effects', () => {
+  const { jobs } = calculate({ jobs: { worker_with_buff: 100 } });
+  const worker = jobs.find(job => job.id === 'worker_with_buff');
+  assert.deepEqual(worker.local, []);
+  assert.ok(worker.breakdown.find(row => row.resource === 'minerals')
+    .lines.some(line => line.kind === 'mult' && line.name === 'Worker With Buff'));
+});
+
+entry('job', 'unresolved_job', 'Unresolved Job', eq('category', 'specialist'),
+  block('resources', eq('category', 'planet_soldiers'),
+    block('produces', eq('unity', '1'), eq('mult', 'value:mentor_scale_value|TAG|minerals|'))));
+
+test('an unresolved resource multiplier is reported with the X placeholder', () => {
+  const { jobs } = calculate({ jobs: { unresolved_job: 100 } });
+  const notes = jobs.find(job => job.id === 'unresolved_job').notes.join(' ');
+  assert.match(notes, /Skipped 1 unity output: unresolved X\./);
+  assert.doesNotMatch(notes, /mentor_scale_value/);
+});
+
+entry('job', 'unresolved_modifier', 'Unresolved Modifier', eq('category', 'specialist'),
+  block('resources', eq('category', 'planet_soldiers'), block('produces', eq('unity', '1'))),
+  block('triggered_planet_modifier', block('potential', eq('always', 'yes')),
+    eq('branch_office_value_mult', '1'), eq('mult', 'value:roboticist_branch_office_value_mult')));
+
+test('an unresolved modifier script value is reported with the X placeholder', () => {
+  const { jobs } = calculate({ jobs: { unresolved_modifier: 100 } });
+  const notes = jobs.find(job => job.id === 'unresolved_modifier').notes.join(' ');
+  assert.match(notes, /Skipped branch office value mult: unresolved X\./);
+  assert.doesNotMatch(notes, /roboticist_branch_office_value_mult/);
+});
+entry('job', 'conditional_label', 'Conditional Label', eq('category', 'specialist'),
+  block('resources', eq('category', 'planet_soldiers'), block('produces', eq('unity', '1'))),
+  block('triggered_planet_modifier',
+    block('potential', block('owner?', block('any_country',
+      eq('has_country_flag', 'ethic_fanatic_authoritarian_nation@PREV'),
+      eq('has_migration_access', 'PREV')))),
+    eq('planet_amenities_add', '0.1')));
+
+test('condition notes use readable Rules labels', () => {
+  const { jobs } = calculate({ jobs: { conditional_label: 100 } });
+  const notes = jobs.find(job => job.id === 'conditional_label').notes.join(' ');
+  assert.match(notes, /any country that has a game event flag and has migration access with the prior scope/);
+  assert.doesNotMatch(notes, /has migration access = PREV|ethic_fanatic_authoritarian_nation@PREV|has country flag =/);
 });

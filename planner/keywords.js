@@ -4,6 +4,8 @@
   // Indexes entry names and aliases word by word, for whole-name lookups.
   function index(entries, aliases, links, escape) {
     const roots = new Map();
+    const phrases = new Map();
+    const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const tokens = /[\p{L}\p{N}]+(?:[’'‑-][\p{L}\p{N}]+)*/gu;
     // Mod text mixes British and American spellings of one name, such as Labour Hero and Labor Hero.
     const normalize = s => s.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-')
@@ -24,8 +26,14 @@
           node = node.get(word);
         }
         (node.ids ??= new Set()).add(e.id);
+        if (parts.length > 1) {
+          const list = phrases.get(parts[0]) || [];
+          list.push(new RegExp('^' + escapeRegex(label.trim()).replace(/\s+/g, '\\s+') + '(?![\\p{L}\\p{N}])', 'iu'));
+          phrases.set(parts[0], list);
+        }
       }
     }
+    for (const list of phrases.values()) list.sort((a, b) => b.source.length - a.source.length);
     function link(id, label) {
       const e = entries[id];
       if (!e) return escape(label);
@@ -49,25 +57,49 @@
       const own = usable.filter(id => links.get(context)?.has(id));
       return own.length === 1 ? own[0] : undefined;
     }
+    function ascension(label, context) {
+      const id = exact(`${label} Ascension`, context);
+      return id && entries[id].kind === 'concept' ? id : undefined;
+    }
+    function pathWord(label, context, before, after, id) {
+      if (/^\s+path\b/i.test(after)) return ascension(label, context);
+      if (/^\s+on the [^.!?\n]*?\bpath\b/i.test(after) || /\b(?:chose|choose)[ ]+$/i.test(before)) {
+        return ascension(label, context);
+      }
+      return id;
+    }
     // A run of capitalised words links when the whole run names one entry: "+200 Trader jobs".
     // The first word of a sentence may stand outside the name ("Replaces Science Directors").
     // Part of a run never links, so "Corporate Building" stays plain.
     function names(text, context) {
       let html = '', start = 0;
       for (const run of text.matchAll(/(?<![\p{L}'’-])\p{Lu}[\p{L}'’-]*(?:[ ]+\p{Lu}[\p{L}'’-]*)*/gu)) {
-        let label = run[0], from = run.index, id = exact(label, context);
+        const at = run.index;
+        if (at < start) continue;
+        let label = run[0], from = at, id = exact(label, context);
         const rest = /^\S+ +(.+)$/.exec(label);
         if (!id && rest && /(?:^|[.:!?]\s+|^- )$/.test(text.slice(0, from)) && (id = exact(rest[1], context))) {
           from += label.length - rest[1].length;
           label = rest[1];
         }
+        const phrase = (phrases.get(normalize(label).split(/\s+/)[0]) || [])
+          .map(pattern => pattern.exec(text.slice(from))?.[0])
+          .find(match => match && match.length > label.length);
+        if (phrase) {
+          id = exact(phrase, context);
+          if (id) html += escape(text.slice(start, from)) + link(id, phrase);
+          else html += escape(text.slice(start, from + phrase.length));
+          start = from + phrase.length;
+          continue;
+        }
+        id = pathWord(label, context, text.slice(0, from), text.slice(from + label.length), id);
         if (!id) continue;
         html += escape(text.slice(start, from)) + link(id, label);
         start = from + label.length;
       }
       return html + escape(text.slice(start));
     }
-    return {link, exact, names};
+    return {link, exact, names, path: pathWord};
   }
 
   function install(preview) {
