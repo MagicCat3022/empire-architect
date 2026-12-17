@@ -171,6 +171,52 @@ ASCENSION_FLAGS = {
                   "(events/shroud_events.txt:16150)",
     },
 }
+# The ascension perk, origin or civic that opens each path. A perk's `potential` block decides
+# whether the empire can take it; an origin or civic grants the path without the perk.
+ASCENSION_GATES = {
+    "cyber_individualist": {"perks": ["ap_the_flesh_is_weak"]},
+    "cyber_collectivist": {"perks": ["ap_the_flesh_is_weak"]},
+    "cyber_hive_volitional": {"perks": ["ap_organo_machine_interfacing"]},
+    "cyber_hive_integrated": {"perks": ["ap_organo_machine_interfacing"]},
+    "cyber_creed_advanced_government": {"origins": ["origin_cybernetic_creed"]},
+    "driven_memory_aggregator": {"perks": ["ap_organo_machine_interfacing_assimilator"]},
+    "driven_neural_chorus": {"perks": ["ap_organo_machine_interfacing_assimilator"]},
+    "synth_physical": {"perks": ["ap_synthetic_evolution", "ap_synthetic_age"],
+                       "origins": ["origin_synthetic_fertility"]},
+    "synth_virtual": {"perks": ["ap_synthetic_evolution", "ap_synthetic_age"],
+                      "origins": ["origin_synthetic_fertility"]},
+    "bio_purity": {"perks": ["ap_engineered_evolution"], "origins": ["origin_evolutionary_predators"]},
+    "bio_cloning": {"perks": ["ap_engineered_evolution"], "origins": ["origin_evolutionary_predators"]},
+    "bio_mutation": {"perks": ["ap_engineered_evolution"], "origins": ["origin_evolutionary_predators"]},
+    "transcendent_government": {
+        "perks": ["ap_mind_over_matter"],
+        "origins": ["origin_shroudwalker_apprentice", "origin_endbringers", "origin_shroud_forged"],
+        "civics": ["civic_chosen", "civic_hive_chosen", "civic_machine_chosen", "civic_corporate_chosen"],
+    },
+    "corporeal_government": {
+        "perks": ["ap_mind_over_matter"],
+        "origins": ["origin_shroudwalker_apprentice", "origin_endbringers", "origin_shroud_forged"],
+        "civics": ["civic_chosen", "civic_hive_chosen", "civic_machine_chosen", "civic_corporate_chosen"],
+    },
+}
+
+
+def ascension_gates(scripts: Scripts) -> dict:
+    perks = scripts.definitions("ascension_perks", "perk")
+    gates = {}
+    for flag, gate in ASCENSION_GATES.items():
+        perk_rows = []
+        for perk in gate.get("perks", []):
+            definition = perks.get(perk)
+            potential = definition.block.first_block("potential") if definition else None
+            if potential is not None:
+                perk_rows.append({"id": perk, "potential": triples(potential)})
+        gates[flag] = {
+            "perks": perk_rows,
+            "origins": gate.get("origins", []),
+            "civics": gate.get("civics", []),
+        }
+    return gates
 
 
 def triples(block: Block, stat_keys: set[str] | None = None) -> list:
@@ -1934,6 +1980,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     return {
         "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
         "triggers": trigger_rows, "relations": links, "startBuildings": starts,
+        "ascensionGates": ascension_gates(scripts),
         "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "scaleLabels": scale_labels(entries.entries, catalog, scripts),

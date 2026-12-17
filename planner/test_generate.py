@@ -561,5 +561,59 @@ class ScaleLabelTests(unittest.TestCase):
         })
 
 
+ASCENSION_PERKS = """
+ap_synthetic_age = {
+	potential = {
+		OR = {
+			is_machine_empire = yes
+			is_individual_machine = yes
+		}
+	}
+}
+ap_organo_machine_interfacing_assimilator = {
+	potential = {
+		has_civic = civic_machine_assimilator
+	}
+}
+"""
+
+
+class AscensionGateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            perks = game / "common/ascension_perks/00_ascension_paths.txt"
+            perks.parent.mkdir(parents=True)
+            perks.write_text(ASCENSION_PERKS, encoding="utf-8")
+            cls.gates = generate.ascension_gates(generate.Scripts(game))
+
+    def test_a_path_exports_the_potential_of_the_perk_that_opens_it(self) -> None:
+        driven = self.gates["driven_memory_aggregator"]
+        self.assertEqual(driven["perks"], [{
+            "id": "ap_organo_machine_interfacing_assimilator",
+            "potential": [("has_civic", "=", "civic_machine_assimilator")],
+        }])
+        synthetic = next(perk for perk in self.gates["synth_physical"]["perks"]
+                         if perk["id"] == "ap_synthetic_age")
+        self.assertEqual(synthetic["potential"], [(
+            "OR", "=", [
+                ("is_machine_empire", "=", "yes"),
+                ("is_individual_machine", "=", "yes"),
+            ],
+        )])
+
+    def test_a_path_exports_the_origins_and_civics_that_grant_it(self) -> None:
+        self.assertEqual(self.gates["bio_purity"]["origins"], ["origin_evolutionary_predators"])
+        self.assertEqual(
+            self.gates["transcendent_government"]["origins"],
+            ["origin_shroudwalker_apprentice", "origin_endbringers", "origin_shroud_forged"],
+        )
+        self.assertEqual(
+            self.gates["transcendent_government"]["civics"],
+            ["civic_chosen", "civic_hive_chosen", "civic_machine_chosen", "civic_corporate_chosen"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

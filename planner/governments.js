@@ -109,12 +109,32 @@
       .map(({ group }) => group);
   }
 
-  function forAscension(build) {
-    return ascensions().map(group => ({
+  // A path opens through a perk whose potential the build meets, or through an origin or civic that grants it.
+  function ascensionAvailable(build, flag) {
+    const gate = DATA.ascensionGates?.[flag];
+    if (!gate) return true;
+    const origins = gate.origins || [];
+    const civics = gate.civics || [];
+    if (origins.includes(build.origin) || civics.some(id => build.civics.includes(id))) return true;
+    const potentials = (gate.perks || []).map(perk => perk.potential).filter(Array.isArray);
+    if (!potentials.length) return !origins.length && !civics.length;
+    return potentials.some(potential => Rules.test(potential, build, flagContext(null)) !== false);
+  }
+
+  function evaluateAscensions(build, groups) {
+    return groups.map(group => ({
       ...group,
       ...evaluate(build, flagContext(group.flag)),
     }));
   }
 
-  globalThis.Governments = { list, current, forAscension };
+  function forAscension(build) {
+    return evaluateAscensions(build, ascensions());
+  }
+
+  function availableAscensions(build) {
+    return evaluateAscensions(build, ascensions().filter(group => ascensionAvailable(build, group.flag)));
+  }
+
+  globalThis.Governments = { list, current, forAscension, availableAscensions };
 })();

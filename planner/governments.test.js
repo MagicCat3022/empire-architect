@@ -96,3 +96,38 @@ test('forAscension gives a Direct Democracy the democratic ascension governments
     assert.equal(expectedAscension(results, path, choice).id, id, `${path} / ${choice}`);
   }
 });
+
+test('availableAscensions leaves an individual machine its Synthetic and Psionic paths', () => {
+  const results = Governments.availableAscensions(build({
+    species: 'MACHINE',
+    authority: 'auth_oligarchic',
+    ethics: ['ethic_fanatic_spiritualist', 'ethic_authoritarian'],
+  }));
+  assert.deepEqual(results.map(r => r.flag), [
+    'synth_physical', 'synth_virtual', 'transcendent_government', 'corporeal_government',
+  ]);
+});
+
+test('availableAscensions keeps every path for a regular empire', () => {
+  const results = Governments.availableAscensions(build({
+    species: 'MAM',
+    authority: 'auth_oligarchic',
+    ethics: ['ethic_fanatic_spiritualist', 'ethic_authoritarian'],
+  }));
+  assert.deepEqual(results.map(r => r.flag), [
+    'cyber_individualist', 'cyber_collectivist',
+    'synth_physical', 'synth_virtual',
+    'bio_purity', 'bio_cloning', 'bio_mutation',
+    'transcendent_government', 'corporeal_government',
+  ]);
+});
+
+test('availableAscensions keeps a path the build origin grants', () => {
+  const results = Governments.availableAscensions(build({
+    species: 'MAM',
+    authority: 'auth_democratic',
+    ethics: ['ethic_materialist'],
+    origin: 'origin_synthetic_fertility',
+  }));
+  assert.deepEqual(results.map(r => r.flag), ['synth_physical', 'synth_virtual']);
+});
