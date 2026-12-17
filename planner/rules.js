@@ -9,11 +9,16 @@
     'show_if_trigger_false', 'show_trigger_if_true', 'limit']);
   const get = (script, key) => script.find(row => row[0] === key)?.[2];
   const classOf = id => DATA.speciesClasses?.find(c => c.id === id);
-  const scopes = new Set(['owner', 'prev', 'planet', 'colony', 'carrier', 'this', 'root', 'from',
-    'controller', 'species', 'solar_system', 'ruler', 'leader', 'overlord', 'sector', 'capital_scope',
-    'target', 'fleet', 'orbital_defence']);
   const scopeBlocks = new Set(['prev', 'from', 'solar_system', 'ruler', 'leader', 'overlord', 'sector',
-    'capital_scope', 'target', 'fleet', 'orbital_defence']);
+    'capital_scope', 'target', 'fleet', 'orbital_defence', 'federation', 'space_owner', 'branch_office_owner',
+    'observation_outpost', 'observation_outpost_owner', 'growing_species', 'ideology', 'owner_or_space_owner',
+    'archaeological_site', 'astral_rift', 'starbase', 'mining_station', 'research_station']);
+  const scopes = new Set(['owner', 'prev', 'prevprev', 'planet', 'colony', 'carrier', 'this', 'root', 'from',
+    'fromfrom', 'controller', 'species', 'solar_system', 'ruler', 'leader', 'overlord', 'sector', 'capital_scope',
+    'target', 'fleet', 'orbital_defence', 'federation', 'space_owner', 'branch_office_owner',
+    'observation_outpost', 'observation_outpost_owner', 'growing_species', 'ideology', 'owner_or_space_owner',
+    'archaeological_site', 'astral_rift', 'starbase', 'mining_station', 'research_station',
+    'founder_species', 'owner_species']);
   const smallWords = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
   const titleWords = text => text.replaceAll('_', ' ').split(/\s+/).filter(Boolean)
     .map((word, i) => i && smallWords.has(word.toLowerCase()) ? word.toLowerCase() : word[0].toUpperCase() + word.slice(1).toLowerCase())
@@ -28,7 +33,7 @@
   const scopePhrase = key => {
     const words = unscope(key).replaceAll('_', ' ').replaceAll('.', ' ');
     if (words === 'solar system') return 'its star system';
-    if (words === 'prev' || words === 'from') return 'the previous scope';
+    if (words === 'prev' || words === 'from') return 'the prior scope';
     if (words === 'capital scope') return 'the capital';
     return `the ${words}`;
   };
@@ -62,9 +67,18 @@
     }
     return stripped.replaceAll('_', ' ').replaceAll('.', ' ');
   };
+  const mapName = (kind, id) => DATA.names?.[kind]?.[id];
+  const named = id => DATA.names ? (
+    DATA.names.traits?.[id] || DATA.names.staticModifiers?.[id] || DATA.names.citizenshipTypes?.[id] ||
+    DATA.names.slaveryTypes?.[id] || DATA.names.holdings?.[id] || DATA.names.federationPerks?.[id] ||
+    DATA.names.leaderClasses?.[id] || DATA.names.starbaseBuildings?.[id] ||
+    DATA.names.graphicalCultures?.[id] || DATA.names.countryTypes?.[id]
+  ) : '';
   const name = id => {
     if (DATA.entries[id]?.name) return DATA.entries[id].name;
     if (classOf(id)?.name) return classOf(id).name;
+    const mapped = named(id);
+    if (mapped) return mapped;
     if (id.startsWith('pc_')) {
       if (id.endsWith('_preference')) return `${planetClass(id.slice(0, -'_preference'.length))} preference`;
       return planetClass(id);
@@ -77,6 +91,8 @@
     if (id.startsWith('tenet_')) return titleWords(id.slice(6));
     if (id.startsWith('col_')) return titleWords(id.slice(4));
     if (id.startsWith('pm_')) return titleWords(id.slice(3));
+    if (id.startsWith('leader_trait_')) return titleWords(id.slice('leader_trait_'.length));
+    if (id.startsWith('trait_')) return titleWords(id.slice(6));
     if (id.startsWith('menp_')) return titleWords(id.slice(5));
     if (id.startsWith('r_')) return titleWords(id.slice(2));
     if (id.includes(':')) return displayIdentifier(id);
@@ -89,6 +105,95 @@
     awakened_fallen_empire: 'an Awakened Fallen Empire',
     awakened_marauders: 'the Awakened Marauders',
     exiled: 'an exiled empire',
+    ...(DATA.names?.countryTypes || {}),
+  };
+  const traitName = id => mapName('traits', id) || name(id.replace(/^trait_/, '').replace(/^leader_trait_/, ''));
+  const staticModifierName = id => mapName('staticModifiers', id) || name(id);
+  const citizenshipName = id => mapName('citizenshipTypes', id) || titleWords(id.replace(/^citizenship_/, ''));
+  const slaveryName = id => mapName('slaveryTypes', id) || titleWords(id.replace(/^slavery_/, ''));
+  const holdingName = id => mapName('holdings', id) || DATA.entries[id]?.name || titleWords(id.replace(/^building_/, ''));
+  const federationPerkName = id => mapName('federationPerks', id) || titleWords(id);
+  const leaderClassName = id => mapName('leaderClasses', id) || titleWords(id);
+  const starbaseBuildingName = id => mapName('starbaseBuildings', id) || titleWords(String(id).replace(/^sm_/, ''));
+  const purgeTypeName = id => mapName('purgeTypes', id) || titleWords(String(id).replace(/^purge_/, ''));
+  const militaryServiceName = id => mapName('militaryServiceTypes', id) || titleWords(String(id).replace(/^military_service_/, ''));
+  const livingStandardName = id => mapName('livingStandards', id) || titleWords(String(id).replace(/^living_standard_/, ''));
+  const blockValue = (value, field) => Array.isArray(value) ? value.find(row => Array.isArray(row) && row[0] === field)?.[2] : undefined;
+  const cmpSymbol = op => ({ '<=': '≤', '>=': '≥', '!=': '≠' }[op] || op);
+  const failTextLabel = key => mapName('failTexts', key) || '';
+  const variableLabel = id => titleWords(String(id).replace(/^.*:/, '').replace(/_(?:var|value)$/, ''));
+  const scriptedTriggerLabel = (key, value) => {
+    if (typeof value !== 'string') return '';
+    const labels = DATA.names?.scriptedTriggers?.[key];
+    if (!labels) return '';
+    return typeof labels === 'string' ? (value === 'yes' ? labels : '') : labels[value] || '';
+  };
+  const withArticle = text => /^[aeiou]/i.test(text) ? `an ${text}` : `a ${text}`;
+  const scopeArgNames = {
+    owner: 'the owner', this: 'the current scope', root: 'the root scope', prev: 'the prior scope',
+    from: 'the prior scope', prevprev: 'the scope before that', fromfrom: 'the scope before that',
+    owner_species: 'the owner species', founder_species: 'the founder species', planet: 'the planet',
+    colony: 'the colony', ruler: 'the ruler', leader: 'the leader', overlord: 'the overlord',
+    controller: 'the controller', species: 'the species', solar_system: 'the star system',
+    capital_scope: 'the capital', federation: 'the federation', space_owner: 'the space owner',
+    owner_or_space_owner: 'the owner or space owner', branch_office_owner: 'the branch office owner',
+    observation_outpost: 'the observation outpost', growing_species: 'the growing species',
+    ideology: 'the ideology', orbital_defence: 'the orbital defence', sector: 'the sector',
+    carrier: 'the carrier', target: 'the target', fleet: 'the fleet', starbase: 'the starbase',
+    mining_station: 'the mining station', research_station: 'the research station',
+    archaeological_site: 'the archaeological site', astral_rift: 'the astral rift',
+  };
+  const rawScopeNames = {
+    owner: 'the owner', this: 'the current scope', root: 'the root scope', prev: 'the prior scope',
+    from: 'the prior scope', prevprev: 'the scope before that', fromfrom: 'the scope before that',
+    owner_species: 'the owner species', founder_species: 'the founder species',
+  };
+  function scopeArgument(value) {
+    if (typeof value !== 'string') return '';
+    const lower = value.toLowerCase();
+    if (!lower.includes('.')) return scopeArgNames[lower] || '';
+    const base = unscope(value).toLowerCase();
+    return rawScopeNames[base] || '';
+  }
+  const argName = value => {
+    if (typeof value !== 'string') return name(String(value));
+    if (value.includes('@')) {
+      const [base, scope] = value.split('@');
+      return `${name(base)} (${argName(scope)})`;
+    }
+    return scopeArgument(value) || name(value);
+  };
+  const isScopeTarget = value => {
+    if (typeof value !== 'string') return false;
+    const lower = value.toLowerCase().replace(/\?$/, '');
+    if (lower.includes(':')) return false;
+    if (localScope.test(lower) || scopes.has(lower) || scopeBlocks.has(lower)) return true;
+    return lower.split('.').every(part => localScope.test(part) || scopes.has(part) || scopeBlocks.has(part));
+  };
+  const describeNodes = (items, joiner = ' and ') => {
+    const parts = [];
+    for (const node of items) {
+      if (!node) continue;
+      if (node.type === 'leaf') {
+        if (node.text) parts.push(node.text);
+      } else if (node.branches) {
+        for (const branch of node.branches) {
+          const when = branch.when ? describeNodes([branch.when]) : '';
+          const then = branch.then ? describeNodes([branch.then]) : '';
+          const text = [when ? `if ${when}` : 'otherwise', then].filter(Boolean).join(' ');
+          if (text) parts.push(text);
+        }
+      } else {
+        const text = describeNodes(node.items || [], node.op === 'or' || node.op === 'nor' ? ' or ' : ' and ');
+        if (text) parts.push(`(${text})`);
+      }
+    }
+    return parts.join(joiner);
+  };
+  const blockPhrase = key => {
+    const tip = DATA.names?.triggerTooltips?.[key];
+    const phrase = tip || displayIdentifier(key);
+    return phrase ? phrase[0].toLowerCase() + phrase.slice(1) : key;
   };
   const districtName = id => {
     const base = id.replace(/^district_/, '');
@@ -257,6 +362,24 @@
     has_building: 'building', has_active_building: 'building', is_archetype: 'species_archetype',
   };
 
+  function scopeText(ctx, key, value, field, invert) {
+    const result = group(ctx, value, field, false, invert);
+    if (result && result.key === undefined && !result.parts) {
+      const text = describeNodes(nodes(ctx, value, field));
+      if (text) return text;
+    }
+    return label(result);
+  }
+
+  function customTooltip(ctx, value, field, invert) {
+    const result = group(ctx, value, field, false, invert);
+    if (!ctx.explain) return result;
+    const fail = value.find(row => Array.isArray(row) && row[0] === 'fail_text')?.[2];
+    const text = typeof fail === 'string' ? failTextLabel(fail) : '';
+    if (text && result && result.key !== undefined && !result.parts) result.failText = text;
+    return result;
+  }
+
   function term(ctx, raw, op, val, field, invert) {
     const id = substitute(ctx, raw);
     const key = id.toLowerCase().replace(/\?$/, '');
@@ -265,8 +388,10 @@
     if (op === '!=' && key !== 'capital_tier') invert = !invert;
     if (block) {
       switch (key) {
-        case 'and': case 'hidden_trigger': case 'custom_tooltip':
+        case 'and': case 'hidden_trigger':
           return group(ctx, value, field, false, invert);
+        case 'custom_tooltip':
+          return customTooltip(ctx, value, field, invert);
         case 'or': return group(ctx, value, field, true, invert);
         case 'nor': case 'not': return group(ctx, value, field, true, !invert);
         case 'nand': return group(ctx, value, field, false, !invert);
@@ -279,19 +404,38 @@
       if (key === 'owner_species' || key === 'founder_species' || key === 'species') return group(ctx, value, 'founder', false, invert);
     }
     if (!block && value.includes('$')) return atom(ctx, null, invert, key, value);
-    if (Object.hasOwn(DATA.triggers, id)) return scripted(ctx, id, DATA.triggers[id], value, invert);
+    if (Object.hasOwn(DATA.triggers, id)) {
+      const localized = ctx.explain && !invert && !ctx.stack?.has(id) ? scriptedTriggerLabel(id, value) : '';
+      if (localized) {
+        const result = scripted(ctx, id, DATA.triggers[id], value, invert);
+        return atom(ctx, result.ok, false, 'scripted_trigger', localized);
+      }
+      return scripted(ctx, id, DATA.triggers[id], value, invert);
+    }
     if (block) {
       const result = atom(ctx, null, invert, key, value);
-      if (!ctx.explain || !isScopeBlock(key)) return result;
-      const positive = label(group(ctx, value, field, false, false));
-      const negative = label(group(ctx, value, field, false, true));
-      result.scope = invert ? negative : positive;
-      result.scopeTexts = [positive, negative];
+      if (!ctx.explain) return result;
+      if (isScopeBlock(key)) {
+        const positive = scopeText(ctx, key, value, field, false);
+        const negative = scopeText(ctx, key, value, field, true);
+        result.scope = invert ? negative : positive;
+        result.scopeTexts = [positive, negative];
+        return result;
+      }
+      if (key.startsWith('any_')) {
+        const text = describeNodes(nodes(ctx, value, field));
+        if (text) result.blockText = text;
+      }
       return result;
     }
-    const list = key === 'value' || !key ? field : membership[key];
+    const inferred = field || (typeof value === 'string' ? (
+      value.startsWith('ethic_') ? 'ethics' : value.startsWith('auth_') ? 'authority' :
+      value.startsWith('civic_') ? 'civics' : value.startsWith('origin_') ? 'origin' : ''
+    ) : '');
+    const list = key === 'value' || !key ? inferred : membership[key];
     if (list) {
       const result = atom(ctx, matches(ctx, list, value), invert, list, value);
+      if (ctx.explain && !invert && (list === 'civics' || list === 'origin') && ctx.design === value) result.self = true;
       if (ctx.explain && result.ok === false && (list === 'species_archetype' || list === 'species_class')) {
         result.conflict = ctx.build.species && chosenClass(ctx.build) ? ctx.build.species : profile(ctx).species.get(list).id;
       }
@@ -331,7 +475,9 @@
       }
     }
     if (value === 'no') invert = !invert;
-    return atom(ctx, result, invert, key, value);
+    const issue = atom(ctx, result, invert, key, value);
+    if (key === 'always' && ctx.section === 'playable') issue.playable = true;
+    return issue;
   }
 
   // If a limit depends on live game state, only a result shared by both
@@ -353,7 +499,9 @@
   function skipped(key, value, field) {
     return metadata.has(key) || (key === 'add' && field === 'limit_modifier') || (!key && value === 'optimize_memory') ||
       (key === 'is_scope_valid' && value === 'yes') ||
-      (key === 'custom_tooltip' && !Array.isArray(value));
+      (key === 'custom_tooltip' && !Array.isArray(value)) ||
+      (key === 'exists' && isScopeTarget(value)) ||
+      (key === 'has_carrier_flag' && typeof value === 'string' && /^ignore_ai_/.test(value));
   }
 
   function group(ctx, script, field = '', any = false, invert = false) {
@@ -387,6 +535,7 @@
 
   function label(issue) {
     const { key, value, parts, invert, scope } = issue;
+    const not = invert ? 'not ' : '';
     if (parts) {
       const choices = issue.any ? parts.filter(part => !unavailable(part)) : parts;
       const alternatives = choices.map(part => {
@@ -395,42 +544,154 @@
       });
       return [...new Set(alternatives)].join(issue.any ? ' or ' : ' and ');
     }
-    if (scope) return `${scopePhrase(key)}: ${scope}`;
-    const not = invert ? 'not ' : '';
+    if (scope) {
+      if (unscope(key) === 'ruler' && /^is (?:not )?/.test(scope)) return `Ruler ${scope}`;
+      return `${scopePhrase(key)}: ${scope}`;
+    }
+    const failText = issue.failText || (key === 'custom_tooltip' && typeof value === 'string' ? failTextLabel(value) : '');
+    if (failText) return `${not}${failText}`;
+    if (issue.blockText) {
+      const phrase = blockPhrase(key);
+      const inner = issue.blockText;
+      if (key === 'any_war') return `${invert ? 'no war' : 'a war'} in which ${inner}`;
+      if (/^any\s+/i.test(phrase)) {
+        const base = phrase.replace(/^any\s+/i, '');
+        return invert ? `no ${base} that ${inner}` : `${phrase} that ${inner}`;
+      }
+      return `${not}${phrase}: ${inner}`;
+    }
+    if (key === 'always' && issue.playable) return `${not}playable at empire creation`;
+    if (key === 'always') return invert ? 'never' : 'always';
+    const hasText = text => `${invert ? 'does not have' : 'has'} ${text}`;
     if (key === 'has_country_flag') {
       ascensionFlags ??= new Map(Object.values(DATA.entries).filter(e => e.ascension).map(e => [e.ascension.flag, e.ascension]));
       const choice = ascensionFlags.get(value);
       if (choice) return `${invert ? 'did not choose' : 'chose'} ${choice.choice} on the ${choice.path} path`;
-      return `${not}a game event flag`;
+      return hasText('a game event flag');
     }
+    const fallback = () => {
+      const detail = typeof value === 'string' && value !== 'yes' && value !== 'no' ? `: ${argName(value)}` : '';
+      const words = displayIdentifier(key || 'an unavailable condition');
+      if (invert && words.startsWith('is ')) return `is not ${words.slice(3)}${detail}`;
+      if (invert && words.startsWith('has ')) return `does not have ${words.slice(4)}${detail}`;
+      return not + words + detail;
+    };
     switch (key) {
-      case 'country_type': return `${not}${countryTypes[value] || `country type ${name(value)}`}`;
+      case 'scripted_trigger': return `${not}${value}`;
+      case 'country_type': {
+        if (countryTypes[value]) return `${not}${countryTypes[value]}`;
+        return `${not}${typeof value === 'string' && value.includes('$') ? 'a country type' : titleWords(String(value || ''))}`;
+      }
       case 'species_archetype': return `a ${invert ? 'non-' : ''}${archetypeName(value)} species`;
       case 'species_class': return `a ${invert ? 'non-' : ''}${classOf(value)?.name || value} species`;
       case 'preferred_planet_class': return `${not}a ${name(value.replace(/^pc_/, ''))} homeworld`;
-      case 'traits': return `${not}the ${name(value.replace(/^trait_/, ''))} trait`;
+      case 'traits': {
+        const trait = traitName(value);
+        return `${not}the ${trait}${/\btrait$/i.test(trait) ? '' : ' trait'}`;
+      }
       case 'uses_district_set': return `${invert ? 'does not use' : 'uses'} the ${conceptName(value) || titleWords(name(value))} district set`;
       case 'has_district': return `${not}${districtName(value)}`;
-      case 'is_same_value': return `${invert ? 'is not' : 'is'} the same scope as ${name(value)}`;
-      case 'graphical_culture': return `${not}ship set ${name(value)}`;
+      case 'is_same_value': return `${invert ? 'is not' : 'is'} the same scope as ${argName(value)}`;
+      case 'is_same_species': return `${invert ? 'is not' : 'is'} the same species as ${argName(value)}`;
+      case 'graphical_culture': {
+        const culture = mapName('graphicalCultures', value) || scopeArgument(value) || titleWords(String(value));
+        return `${not}ship set: ${culture}`;
+      }
       case 'is_nomadic': return invert ? 'a settled empire' : 'a nomadic empire';
       case 'host_has_dlc': case 'has_dlc': return `${not}the ${value.replace(/^the /i, '')} DLC`;
       case 'has_climate': return `${not}a ${name(value.replace(/^pc_/, ''))} climate`;
-      case 'has_modifier': return `${invert ? 'without' : 'with'} the ${name(value)} modifier`;
+      case 'has_modifier': {
+        const modifier = staticModifierName(value);
+        return `${invert ? 'without' : 'with'} the ${modifier}${/\bmodifier$/i.test(modifier) ? '' : ' modifier'}`;
+      }
+      case 'has_policy_flag': return hasText(`policy: ${mapName('policyFlags', value) || 'a policy choice'}`);
+      case 'has_carrier_flag': case 'has_planet_flag': return hasText('a planet flag');
+      case 'has_global_flag': return hasText('a game event flag');
+      case 'has_citizenship_type': {
+        const type = blockValue(value, 'type') || blockValue(value, 'value') || blockValue(value, 'citizenship');
+        if (!type) return hasText('a citizenship type');
+        return hasText(`citizenship type: ${citizenshipName(String(type))}`);
+      }
+      case 'has_slavery_type': {
+        const type = blockValue(value, 'type') || blockValue(value, 'value') || blockValue(value, 'slavery');
+        if (!type) return hasText('a slavery type');
+        return hasText(`slavery type: ${slaveryName(String(type))}`);
+      }
+      case 'has_holding': {
+        const holding = blockValue(value, 'holding');
+        return hasText(holding ? `holding: ${holdingName(String(holding))}` : 'a holding');
+      }
+      case 'has_purge_type': {
+        const type = blockValue(value, 'type');
+        return hasText(type ? `purge type: ${purgeTypeName(String(type))}` : 'a purge type');
+      }
+      case 'has_military_service_type': {
+        const type = blockValue(value, 'type');
+        return hasText(type ? `military service type: ${militaryServiceName(String(type))}` : 'a military service type');
+      }
+      case 'has_living_standard': {
+        const type = blockValue(value, 'type');
+        return hasText(type ? `living standard: ${livingStandardName(String(type))}` : 'a living standard');
+      }
+      case 'has_federation_perk': return hasText(`federation perk: ${federationPerkName(String(value))}`);
+      case 'leader_class': {
+        const klass = leaderClassName(String(value));
+        return `${invert ? 'is not' : 'is'} ${withArticle(klass)}`;
+      }
+      case 'habitability': {
+        const cmp = Array.isArray(value) ? value.find(row => Array.isArray(row) && row[0] === 'value') : null;
+        if (!cmp) return `${not}habitability`;
+        const rhs = cmp[2];
+        let shown = String(rhs);
+        if (typeof rhs === 'string' && rhs.includes('$')) shown = 'X%';
+        else if (typeof rhs === 'string' && Number.isFinite(+rhs)) {
+          const n = +rhs;
+          shown = n <= 1 ? `${Math.round(n * 100)}%` : String(n);
+        }
+        return `${not}habitability ${cmpSymbol(cmp[1])} ${shown}`;
+      }
+      case 'has_starbase_building': return hasText(`the ${starbaseBuildingName(String(value))} starbase building`);
+      case 'is_starbase_building_building': return `${invert ? 'is not' : 'is'} the ${starbaseBuildingName(String(value))} starbase building`;
+      case 'check_variable': case 'check_variable_arithmetic': {
+        const which = blockValue(value, 'which') || blockValue(value, 'variable');
+        if (!which) return fallback();
+        const cmp = Array.isArray(value) ? value.find(row => Array.isArray(row) && row[0] === 'value') : null;
+        const variable = variableLabel(which);
+        if (!cmp) return `${not}${variable}`;
+        const rhs = Number.isFinite(+cmp[2]) ? cmp[2] : variableLabel(cmp[2]);
+        return `${not}${variable} ${cmpSymbol(cmp[1])} ${rhs}`;
+      }
+      case 'check_modifier_value': {
+        const modifier = blockValue(value, 'modifier');
+        if (!modifier) return fallback();
+        const cmp = Array.isArray(value) ? value.find(row => Array.isArray(row) && row[0] === 'value') : null;
+        const labelText = mapName('modifiers', modifier) || modifierName(String(modifier));
+        if (!cmp) return `${not}${labelText}`;
+        return `${not}${labelText} ${cmpSymbol(cmp[1])} ${cmp[2]}`;
+      }
+      case 'relative_power': {
+        const cmp = Array.isArray(value) ? value.find(row => Array.isArray(row) && row[0] === 'value') : null;
+        if (cmp) return `${not}relative power ${cmpSymbol(cmp[1])} ${argName(String(cmp[2]))}`;
+        return fallback();
+      }
+      case 'is_situation_type': return `${invert ? 'is not' : 'is'} situation type: ${mapName('situationTypes', value) || name(value)}`;
+      case 'is_background_planet': return `${invert ? 'does not come from' : 'comes from'} ${argName(value)}`;
+      case 'species_has_happiness_with_owner': return `${invert ? 'species does not have happiness with' : 'species has happiness with'} ${argName(value)}`;
+      case 'has_migration_access': return `${invert ? 'does not have migration access with' : 'has migration access with'} ${argName(value)}`;
+      case 'is_ai': return `${invert ? 'is not' : 'is'} an AI empire`;
+      case 'exists': return invert ? `${argName(value)} does not exist` : `${argName(value)} exists`;
+      case 'is_ruler': return `${invert ? 'is not' : 'is'} the ruler`;
+      case 'is_galactic_community_member': return `${invert ? 'is not' : 'is'} a Galactic Community member`;
       case 'ethics': case 'civics': case 'authority': case 'origin':
-      case 'building': case 'technology': case 'tradition': return not + name(value);
+      case 'building': case 'technology': case 'tradition':
+        if (issue.self && (key === 'civics' || key === 'origin')) return `${not}only granted by the game (event or origin)`;
+        return not + name(value);
       case 'num_assigned_jobs': case 'num_buildings': case 'num_zones': {
         const [, op, n] = value.find(([k]) => k === 'value');
         const target = key === 'num_zones' ? zoneName(get(value, 'type') || '') : name(get(value, 'job') || get(value, 'type'));
         return `${not}${target} ${op} ${n}`;
       }
-      default: {
-        const detail = typeof value === 'string' && value !== 'yes' && value !== 'no' ? `: ${name(value)}` : '';
-        const words = displayIdentifier(key || 'an unavailable condition');
-        if (invert && words.startsWith('is ')) return `is not ${words.slice(3)}${detail}`;
-        if (invert && words.startsWith('has ')) return `does not have ${words.slice(4)}${detail}`;
-        return not + words + detail;
-      }
+      default: return fallback();
     }
   }
 
@@ -613,7 +874,11 @@
       const leaf = items[0];
       leaf.invert = !leaf.invert;
       leaf.holds = flip(leaf.holds);
-      leaf.text = label({ key: leaf.key, value: leaf.value, invert: leaf.invert, scope: leaf.scopeTexts?.[leaf.invert ? 1 : 0] });
+      leaf.text = label({
+        key: leaf.key, value: leaf.value, invert: leaf.invert, scope: leaf.scopeTexts?.[leaf.invert ? 1 : 0],
+        blockText: leaf.blockText, failText: leaf.failText, playable: leaf.playable, self: leaf.self,
+      });
+      if (leaf.invert) leaf.self = false;
       leaf.permanent = false;
       return leaf;
     }
@@ -637,7 +902,11 @@
     const node = { type: 'leaf', key: atom.key, value: atom.value, invert: atom.invert, holds: atom.ok, text: label(atom),
       permanent: atom.ok === false && (atom.key === 'always' || atom.key === 'country_type') };
     if (atom.scopeTexts) node.scopeTexts = atom.scopeTexts;
+    if (atom.blockText) node.blockText = atom.blockText;
     if (atom.conflict) node.conflict = name(atom.conflict);
+    if (atom.self) node.self = true;
+    if (atom.playable) node.playable = true;
+    if (atom.failText) node.failText = atom.failText;
     return node;
   }
 
@@ -647,7 +916,8 @@
       const [key, op, value] = script[i];
       if (skipped(key, value, field)) continue;
       if (key !== 'if') {
-        items.push(item(ctx, key, op, value, field));
+        const node = item(ctx, key, op, value, field);
+        if (node) items.push(node);
         continue;
       }
       const start = i;
@@ -657,7 +927,8 @@
       for (let j = start; j <= i; j++) {
         const body = script[j][2];
         const limit = get(body, 'limit');
-        const when = limit ? seal('and', nodes(ctx, limit, ''), false) : null;
+        const whenNodes = limit ? nodes(ctx, limit, '') : [];
+        const when = whenNodes.length ? seal('and', whenNodes, false) : null;
         if (when) when.ok = when.holds;
         const then = seal('and', nodes(ctx, body, field), true);
         then.ok = then.holds;
@@ -674,8 +945,21 @@
     const value = substitute(ctx, val);
     const block = Array.isArray(value);
     const negate = op === '!=' && key !== 'capital_tier';
-    const wrap = (kind, inner, implicit = false) => seal(negate ? negatedOp[kind] : kind, inner, implicit && !negate);
+    const wrap = (kind, inner, implicit = false) => inner.length
+      ? seal(negate ? negatedOp[kind] : kind, inner, implicit && !negate) : null;
     if (block) {
+      if (key === 'custom_tooltip') {
+        const failKey = value.find(row => Array.isArray(row) && row[0] === 'fail_text')?.[2];
+        const failText = typeof failKey === 'string' ? failTextLabel(failKey) : '';
+        if (failText) {
+          const inner = seal('and', nodes(ctx, value, field), false);
+          const holds = negate ? flip(inner.holds) : inner.holds;
+          return {
+            type: 'leaf', key: 'custom_tooltip', value: failKey, invert: negate,
+            holds, ok: holds, text: `${negate ? 'not ' : ''}${failText}`, permanent: false,
+          };
+        }
+      }
       if (Object.hasOwn(groupOps, key)) return wrap(groupOps[key], nodes(ctx, value, field));
       if (lists.has(key)) return wrap('and', nodes(ctx, value, key), true);
       if (localScope.test(key)) return wrap('and', nodes(ctx, value, ''), true);
@@ -694,6 +978,14 @@
     ctx.stack.delete(id);
     ctx.args = outer;
     const result = seal(negate !== (value === 'no') ? 'nand' : 'and', inner, !(negate !== (value === 'no')));
+    const localized = ctx.explain && !negate ? scriptedTriggerLabel(id, value) : '';
+    if (localized) {
+      const holds = result.holds;
+      return {
+        type: 'leaf', key: 'scripted_trigger', value: localized, invert: false,
+        holds, ok: holds, text: localized, permanent: false,
+      };
+    }
     if (result.type === 'group') result.scripted = id;
     return result;
   }
@@ -709,6 +1001,14 @@
 
   const sections = ['potential', 'playable', 'possible', 'allow', 'trigger', 'prerequisites'];
 
+  function hasPositiveSelf(node, positive = true) {
+    if (!node) return false;
+    if (node.type === 'leaf') return positive && Boolean(node.self) && !node.invert;
+    if (node.branches) return node.branches.some(branch => hasPositiveSelf(branch.when, true) || hasPositiveSelf(branch.then, true));
+    const childPositive = node.op === 'nor' || node.op === 'nand' ? !positive : positive;
+    return (node.items || []).some(child => hasPositiveSelf(child, childPositive));
+  }
+
   // One section per requirement block of an entry, in script order.
   function requirements(target, build) {
     const entry = typeof target === 'string' ? DATA.entries[target] : target;
@@ -718,8 +1018,20 @@
     const result = [];
     for (const [key, , value] of entry.script) {
       if (!sections.includes(key) || !Array.isArray(value)) continue;
-      const tree = conditions(value, build, key === 'prerequisites' ? 'technology' : '', context);
-      const granted = key === 'prerequisites' && entry.kind === 'technology' && startsWithTech({ build, explain: true, ...context }, entry.id) === true;
+      const sectionContext = { ...context, section: key };
+      let tree = conditions(value, build, key === 'prerequisites' ? 'technology' : '', sectionContext);
+      if ((entry.kind === 'civic' || entry.kind === 'origin') && hasPositiveSelf(tree)) {
+        const holds = tree.holds;
+        tree = {
+          type: 'group', op: 'and', implicit: false,
+          items: [{
+            type: 'leaf', key: 'self', value: '', invert: false, holds, ok: holds,
+            text: 'only granted by the game (event or origin)', permanent: false,
+          }],
+          holds, ok: tree.ok, permanent: false,
+        };
+      }
+      const granted = key === 'prerequisites' && entry.kind === 'technology' && startsWithTech({ build, explain: true, ...sectionContext }, entry.id) === true;
       result.push({ key, ok: granted ? true : tree.ok, granted, tree });
     }
     return result;

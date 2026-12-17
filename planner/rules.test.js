@@ -13,6 +13,43 @@ const build = { ethics: [], authority: '', origin: '', civics: [], technologies:
 globalThis.DATA = {
   limits: { ethics: 5, civics: 3 },
   modifierNames: { habitat_max_districts_add: 'Habitat Max Districts' },
+  names: {
+    traits: {
+      trait_robot_digital_1: 'Virtual',
+      trait_aquatic: 'Aquatic',
+      trait_infernal: 'Thermophile',
+    },
+    staticModifiers: { primitive_arkship_planet_modifier: 'Relic Arkship' },
+    countryTypes: {
+      swarm: 'the Prethoryn Scourge',
+      ai_empire: 'an AI empire',
+      primitive: 'a primitive nation',
+      ratlings: 'the Ratlings',
+    },
+    citizenshipTypes: { citizenship_slavery: 'Slaves' },
+    slaveryTypes: { slavery_livestock: 'Livestock' },
+    holdings: { building_imperial_concession_port: 'Imperial Concession Port' },
+    federationPerks: { make_spiritualist_1: 'A Union of Faith' },
+    leaderClasses: { official: 'Official' },
+    graphicalCultures: { biogenesis_01: 'Spinovore', biogenesis_02: 'Shellcraft' },
+    starbaseBuildings: { arkship_noble_estates: 'Noble Estates' },
+    policyFlags: { robots_outlawed: 'Robotic Workers (Outlawed)' },
+    purgeTypes: { purge_processing: 'Processing' },
+    militaryServiceTypes: { military_service_none: 'Exempt' },
+    livingStandards: { living_standard_stratified: 'Stratified Economy' },
+    situationTypes: { PrimPlayer_situation: 'Through the Ages' },
+    failTexts: { 'ancrel.10004.failtext': 'Requires schematics acquired from Arcane Deciphering' },
+    modifiers: { district_hab_mining_max_add: 'Max Astro-Mining Bays' },
+    triggerTooltips: {
+      any_war: 'Any War',
+      any_galcom_member: 'Any Galactic Community Member',
+      any_owned_leader: 'Any recruited leader',
+    },
+    scriptedTriggers: {
+      scripted_war_tooltip: { no: 'When not at War, or when at War with a Weaker Empire' },
+      scripted_galcom_tooltip: { yes: 'When all members of the Galactic Community are at peace' },
+    },
+  },
   entries: {
     ethic_gestalt_consciousness: ethic('Gestalt Consciousness', 'hive', '4'),
     ethic_authoritarian: ethic('Authoritarian', 'col', '1'),
@@ -68,6 +105,16 @@ globalThis.DATA = {
     enough_workers: [eq('colony?', [eq('num_assigned_jobs', [eq('job', '$JOB$'), ['value', '>=', '300']])])],
     indirect: [eq('cycle', 'no')], cycle: [eq('indirect', 'yes')],
     is_lithoid: [eq('species', [eq('is_archetype', 'LITHOID')])],
+    is_at_war_with_equivalent_or_stronger_empire: [eq('any_war', [eq('any_war_participant', [
+      eq('NOT', [eq('is_same_value', 'root')]),
+      eq('relative_power', [eq('who', 'root'), eq('category', 'all'), ['value', '>=', 'equivalent']]),
+    ])])],
+    are_galcom_members_at_peace: [eq('exists', 'owner'), eq('owner', [
+      eq('is_galactic_community_member', 'yes'),
+      eq('NOT', [eq('any_galcom_member', [eq('is_at_war', 'yes')])]),
+    ])],
+    scripted_war_tooltip: [eq('any_war', [eq('is_at_war', 'yes')])],
+    scripted_galcom_tooltip: [eq('exists', 'owner'), eq('owner', [eq('is_galactic_community_member', 'yes')])],
   },
 };
 globalThis.GLOSSARY = {
@@ -95,6 +142,9 @@ DATA.speciesClasses = [
   ] },
 ];
 require('./rules.js');
+const texts = node => node.type === 'leaf' ? [node.text]
+  : node.branches ? node.branches.flatMap(({ when, then }) => [...(when ? texts(when) : []), ...texts(then)])
+  : node.items.flatMap(texts);
 
 test('Gestalt leaves one of the five ethic points free', () => {
   const ethics = ['ethic_gestalt_consciousness', 'ethic_materialist'];
@@ -317,7 +367,6 @@ test('scope prefixes are stripped from condition keys and values', () => {
   assert.deepEqual(tree.items.map(item => item.text), [
     'has overlord: branch office owner',
     'has branch office: overlord',
-    'exists: owner',
   ]);
 });
 
@@ -363,7 +412,7 @@ test('an unknown country flag reads as a game event flag', () => {
     eq('has_country_flag', 'toxoids_7060_A'),
     eq('NOT', [eq('has_country_flag', 'quest_abandoned')]),
   ], build);
-  assert.deepEqual(tree.items.map(item => item.text), ['a game event flag', 'not a game event flag']);
+  assert.deepEqual(tree.items.map(item => item.text), ['has a game event flag', 'does not have a game event flag']);
 });
 
 test('a district set condition names the district set', () => {
@@ -519,6 +568,213 @@ test('a species class rejects an authority it forbids and only guesses where DLC
 test('an unknown species class is an error and a blank one changes nothing', () => {
   assert.deepEqual(Rules.check({ ...build, species: 'NOPE' }).errors, ['Unknown species class: NOPE.']);
   assert.deepEqual(Rules.check({ ...build, species: '' }), Rules.check(build));
+});
+
+test('trait and static modifier conditions use exported game names', () => {
+  const tree = Rules.conditions([
+    eq('has_trait', 'trait_robot_digital_1'),
+    eq('has_trait', 'trait_aquatic'),
+    eq('has_modifier', 'primitive_arkship_planet_modifier'),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'the Virtual trait',
+    'the Aquatic trait',
+    'with the Relic Arkship modifier',
+  ]);
+});
+
+test('country type conditions resolve mapped and fallback names', () => {
+  const tree = Rules.conditions([
+    eq('is_country_type', 'swarm'),
+    eq('is_country_type', 'ai_empire'),
+    eq('is_country_type', 'primitive'),
+    eq('is_country_type', 'ratlings'),
+    eq('is_country_type', 'caravaneer_home'),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'the Prethoryn Scourge',
+    'an AI empire',
+    'a primitive nation',
+    'the Ratlings',
+    'Caravaneer Home',
+  ]);
+});
+
+test('block-valued conditions keep their arguments', () => {
+  const culture = Rules.conditions([
+    eq('graphical_culture', [eq('NOR', [value('biogenesis_01'), value('biogenesis_02')])]),
+  ], build);
+  assert.deepEqual(texts(culture), ['ship set: Spinovore', 'ship set: Shellcraft']);
+  const ethics = Rules.conditions([eq('OR', [
+    value('ethic_fanatic_authoritarian'), value('ethic_materialist'),
+  ])], build);
+  assert.deepEqual(texts(ethics), ['Fanatic Authoritarian', 'Materialist']);
+  const situation = Rules.conditions([eq('is_situation_type', 'PrimPlayer_situation')], build);
+  assert.deepEqual(texts(situation), ['is situation type: Through the Ages']);
+  const tree = Rules.conditions([
+    eq('habitability', [eq('who', 'owner_main_species'), ['value', '<=', '0.5']]),
+    eq('has_citizenship_type', [eq('type', 'citizenship_slavery')]),
+    eq('has_slavery_type', [eq('type', 'slavery_livestock')]),
+    eq('has_holding', [eq('holding', 'building_imperial_concession_port')]),
+    eq('has_purge_type', [eq('type', 'purge_processing')]),
+    eq('has_military_service_type', [eq('type', 'military_service_none')]),
+    eq('has_living_standard', [eq('type', 'living_standard_stratified')]),
+    eq('has_federation_perk', 'make_spiritualist_1'),
+    eq('ruler', [eq('leader_class', 'official')]),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'habitability ≤ 50%',
+    'has citizenship type: Slaves',
+    'has slavery type: Livestock',
+    'has holding: Imperial Concession Port',
+    'has purge type: Processing',
+    'has military service type: Exempt',
+    'has living standard: Stratified Economy',
+    'has federation perk: A Union of Faith',
+    'Ruler is an Official',
+  ]);
+});
+
+test('scope existence checks are omitted as boilerplate', () => {
+  const tree = Rules.conditions([
+    eq('exists', 'owner'),
+    eq('exists', 'this'),
+    eq('exists', 'planet.owner'),
+    eq('NOT', [eq('exists', 'owner')]),
+  ], build);
+  assert.deepEqual(tree.items, []);
+  const targets = Rules.conditions([
+    eq('exists', 'event_target:custodian_bot'),
+    eq('NOT', [eq('exists', 'event_target:custodian_bot')]),
+  ], build);
+  assert.deepEqual(texts(targets), ['Custodian Bot exists', 'Custodian Bot does not exist']);
+});
+
+test('a scope block whose leaves all hold shows the inner conditions', () => {
+  const [held] = Rules.conditions([eq('prev.owner', [eq('is_nomadic', 'no')])], build).items;
+  assert.equal(held.text, 'the owner: a settled empire');
+});
+
+test('scope-valued operands avoid raw scope tokens', () => {
+  const tree = Rules.conditions([
+    eq('is_background_planet', 'prev'),
+    eq('species_has_happiness_with_owner', 'prev.owner'),
+    eq('is_same_species', 'prev.owner_species'),
+    eq('has_migration_access', 'PREV'),
+  ], build);
+  const chained = Rules.conditions([
+    eq('is_same_value', 'prevprev.owner'),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'comes from the prior scope',
+    'species has happiness with the owner',
+    'is the same species as the owner species',
+    'has migration access with the prior scope',
+  ]);
+  for (const text of texts(tree)) assert.doesNotMatch(text, /\b(?:prev|prevprev|fromfrom)\b|@PREV|PREV/);
+  assert.deepEqual(texts(chained), ['is the same scope as the owner']);
+});
+
+test('scripted block conditions show their inner conditions', () => {
+  const war = Rules.conditions([eq('is_at_war_with_equivalent_or_stronger_empire', 'no')], build);
+  assert.deepEqual(texts(war), [
+    'no war in which any war participant that is not the same scope as the root scope and relative power ≥ equivalent',
+  ]);
+  const peace = Rules.conditions([eq('are_galcom_members_at_peace', 'yes')], build);
+  assert.deepEqual(texts(peace), [
+    'is a Galactic Community member',
+    'no Galactic Community Member that is at war',
+  ]);
+  const vacant = Rules.conditions([eq('NOT', [eq('any_owned_leader', [eq('is_ruler', 'yes')])])], build);
+  assert.deepEqual(texts(vacant), ['no recruited leader that is the ruler']);
+});
+
+test('a scripted trigger with a localised tooltip uses it instead of its body', () => {
+  const war = Rules.conditions([eq('scripted_war_tooltip', 'no')], build);
+  assert.deepEqual(texts(war), ['When not at War, or when at War with a Weaker Empire']);
+  const peace = Rules.conditions([eq('scripted_galcom_tooltip', 'yes')], build);
+  assert.deepEqual(texts(peace), ['When all members of the Galactic Community are at peace']);
+});
+
+test('an empty if limit becomes an otherwise branch and else chains keep their conditions', () => {
+  const standalone = Rules.conditions([
+    eq('if', [eq('limit', [eq('exists', 'orbital_defence')]), eq('always', 'yes')]),
+  ], build);
+  assert.equal(standalone.items[0].branches[0].when, null);
+  const chain = Rules.conditions([
+    eq('if', [eq('limit', [eq('is_planet_class', 'pc_ark')]), eq('always', 'yes')]),
+    eq('else_if', [eq('limit', [eq('is_planet_class', 'pc_ringworld_habitable')]), eq('always', 'yes')]),
+    eq('else', [eq('always', 'yes')]),
+  ], build);
+  const [branches] = chain.items.map(item => item.branches);
+  assert.equal(branches.length, 3);
+  assert.equal(branches[0].when.items[0].text, 'is planet class: Ark');
+  assert.equal(branches[1].when.items[0].text, 'is planet class: Ringworld Habitable');
+  assert.equal(branches[2].when, null);
+});
+
+test('a playable block with always no reads as unavailable at empire creation', () => {
+  const playable = Rules.requirements('origin_fallen_empire', build).find(section => section.key === 'playable');
+  assert.deepEqual(texts(playable.tree), ['not playable at empire creation']);
+});
+
+test('an always condition outside playable reads as never', () => {
+  const tree = Rules.conditions([eq('always', 'no'), eq('always', 'yes')], build, '', { section: 'potential' });
+  assert.deepEqual(texts(tree), ['never', 'always']);
+});
+
+test('a hidden civic that requires itself says it is granted by the game', () => {
+  const potential = Rules.requirements('civic_galactic_sovereign', build).find(section => section.key === 'potential');
+  assert.deepEqual(texts(potential.tree), ['only granted by the game (event or origin)']);
+});
+
+test('raw flags are masked and AI-only carrier flags are omitted', () => {
+  const tree = Rules.conditions([
+    eq('has_carrier_flag', 'ignore_ai_building_limitations'),
+    eq('has_carrier_flag', 'uncapped_mining_districts'),
+    eq('has_policy_flag', 'robots_outlawed'),
+    eq('has_policy_flag', 'not_a_real_policy'),
+    eq('has_global_flag', 'game_started'),
+    eq('has_planet_flag', 'being_devoured'),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'has a planet flag',
+    'has policy: Robotic Workers (Outlawed)',
+    'has policy: a policy choice',
+    'has a game event flag',
+    'has a planet flag',
+  ]);
+});
+
+test('custom tooltip fail text replaces the opaque inner check', () => {
+  const tree = Rules.conditions([eq('custom_tooltip', [
+    eq('fail_text', 'ancrel.10004.failtext'),
+    eq('check_variable', [eq('which', 'affluence_emporium_build_count'), ['value', '>=', '1']]),
+  ])], build);
+  assert.deepEqual(texts(tree), ['Requires schematics acquired from Arcane Deciphering']);
+});
+
+test('opaque variable and modifier checks show names and comparisons', () => {
+  const tree = Rules.conditions([
+    eq('check_variable', [eq('which', 'affluence_emporium_build_count'), ['value', '>=', '1']]),
+    eq('check_variable', [eq('which', 'value:natural_blocker_count'), ['value', '=', '0']]),
+    eq('check_variable', [eq('which', 'thought_police_established'), ['value', '<', 'thought_police_purchased']]),
+    eq('check_modifier_value', [eq('modifier', 'district_hab_mining_max_add'), ['value', '>', '0']]),
+  ], build);
+  assert.deepEqual(texts(tree), [
+    'Affluence Emporium Build Count ≥ 1',
+    'Natural Blocker Count = 0',
+    'Thought Police Established < Thought Police Purchased',
+    'Max Astro-Mining Bays > 0',
+  ]);
+});
+
+test('starbase building macros use building names and readable verbs', () => {
+  const [scope] = Rules.conditions([eq('fleet.starbase', [eq('NOR', [
+    eq('has_starbase_building', 'arkship_noble_estates'),
+    eq('is_starbase_building_building', 'arkship_noble_estates'),
+  ])])], build).items;
+  assert.equal(scope.text, 'the starbase: does not have the Noble Estates starbase building and is not the Noble Estates starbase building');
 });
 
 test('full civic slots are reported apart from other blockers', () => {
