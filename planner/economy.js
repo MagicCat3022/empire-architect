@@ -82,38 +82,47 @@
     source.skips.get(why).add(what);
   }
 
-  // A job swap only changes the display. Resource blocks have independent triggers.
-  function activeVariant(base, build, job) {
-    const active = [], uncertain = [];
+  // A job swap picks the matching swap with the highest weight; equal weights keep script order.
+  function resolveVariant(base, build) {
+    const matching = [], uncertain = [];
     let best;
-    for (const id of base.variants) {
+    for (const id of base.variants || []) {
       const entry = DATA.entries[id];
+      if (!entry) continue;
       const trigger = field(entry.script, 'trigger');
       const applies = matches(trigger, build);
       if (applies === false) continue;
       const weight = number(field(entry.script, 'weight') ?? 0);
+      const option = { id, name: entry.name, trigger, weight };
       if (applies === null || !Number.isFinite(weight)) {
-        uncertain.push(entry.name);
+        uncertain.push(option);
         continue;
       }
-      active.push(`${entry.name} (${weight})`);
-      if (!best || weight > best.weight) best = { entry, weight, trigger };
+      matching.push(option);
+      if (!best || weight > best.weight) best = option;
     }
-    if (!job) return best?.entry.id || '';
-    if (uncertain.length) job.skips.set('unconfirmed variant conditions', new Set(uncertain));
-    if (!best) return '';
-    if (active.length > 1) {
-      job.notes.push(`Matching variants: ${active.join(', ')}. ${best.entry.name} wins by weight, then script order. All matching resource effects still apply.`);
-      const reason = describe(best.trigger, build);
-      job.variantReason = `${reason ? `${reason} ` : ''}(wins by weight over ${active.length - 1} other${active.length > 2 ? 's' : ''})`;
-    } else if (best.trigger) {
-      const reason = describe(best.trigger, build);
+    return { active: best?.id || '', winner: best || null, matching, uncertain };
+  }
+
+  // A job swap only changes the display. Resource blocks have independent triggers.
+  function activeVariant(base, build, job) {
+    const { active, winner, matching, uncertain } = resolveVariant(base, build);
+    if (!job) return winner?.id || '';
+    if (uncertain.length) job.skips.set('unconfirmed variant conditions', new Set(uncertain.map(option => option.name)));
+    if (!winner) return '';
+    if (matching.length > 1) {
+      const options = matching.map(option => `${option.name} (${option.weight})`).join(', ');
+      job.notes.push(`Matching variants: ${options}. ${winner.name} wins by weight, then script order. All matching resource effects still apply.`);
+      const reason = describe(winner.trigger, build);
+      job.variantReason = `${reason ? `${reason} ` : ''}(wins by weight over ${matching.length - 1} other${matching.length > 2 ? 's' : ''})`;
+    } else if (winner.trigger) {
+      const reason = describe(winner.trigger, build);
       if (reason) {
-        job.notes.push(`${best.entry.name}: ${reason}.`);
+        job.notes.push(`${winner.name}: ${reason}.`);
         job.variantReason = reason;
       }
     }
-    return best.entry.id;
+    return active;
   }
 
   const swapFields = {
@@ -130,6 +139,10 @@
   const workforceKey = /^pop_(?:\w+_)?workforce_mult$/;
   const scaleKey = /^value:scripted_modifier_(?:job_weight_)?mult\|MODIFIER\|(\w+)\|{1,2}$/;
   const directKey = /^(?:colony\.|planet\.|owner\.)?modifier:(\w+)$/;
+  const roboticPop = /^robotic_pop_cat_\w+_bonus_workforce_mult$/;
+  function roboticSpecies(build) {
+    return DATA.speciesClasses?.find(cls => cls.id === build.species)?.archetype === 'MACHINE';
+  }
 
   function selectEffects(source, ctx) {
     const { kind, script } = source.entry;
@@ -174,7 +187,8 @@
       let cause;
       for (const [key, , raw] of effects) {
         const group = DATA.modifierGroups[key];
-        if (!group && /^(?:organic|robotic|cyborg|psionic)_.*workforce_mult$/.test(key)) {
+        if (!group && /^(?:organic|robotic|cyborg|psionic)_.*workforce_mult$/.test(key) &&
+            !(roboticPop.test(key) && roboticSpecies(ctx.build))) {
           if (applies) skip(source, label(key), 'requires a species profile');
           continue;
         }
@@ -239,9 +253,11 @@
   function workforce(job, ctx) {
     if (job.scale !== undefined) return job.scale;
     const { id, script } = job.entry;
+    const category = field(script, 'category');
     const regular = modifierTerms(['pop_workforce_mult', `pop_${id}_workforce_mult`], ctx);
-    const bonus = modifierTerms(['pop_bonus_workforce_mult', `pop_${id}_bonus_workforce_mult`,
-      `pop_cat_${field(script, 'category')}_bonus_workforce_mult`], ctx);
+    const bonusKeys = ['pop_bonus_workforce_mult', `pop_${id}_bonus_workforce_mult`, `pop_cat_${category}_bonus_workforce_mult`];
+    if (roboticSpecies(ctx.build)) bonusKeys.push(`robotic_pop_cat_${category}_bonus_workforce_mult`);
+    const bonus = modifierTerms(bonusKeys, ctx);
     const count = Math.max(0, job.row.pops * (1 + sum(regular)) * (1 + sum(bonus)));
     if (regular.length) job.notes.push(`Workforce: ${details(regular, pct)}.`);
     if (bonus.length) job.notes.push(`Bonus workforce: ${details(bonus, pct)}.`);
@@ -538,5 +554,5 @@
     };
   }
 
-  globalThis.Economy = { calculate, aliases, rowFor, activeVariant, summarize };
+  globalThis.Economy = { calculate, aliases, rowFor, activeVariant, resolveVariant, summarize };
 })();

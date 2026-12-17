@@ -22,6 +22,10 @@ function entry(kind, id, name, ...script) {
 globalThis.DATA = {
   entries,
   limits: { popUnit: 100, minEconomicMult: -0.9 },
+  speciesClasses: [
+    { id: 'MACHINE', name: 'Machine', archetype: 'MACHINE' },
+    { id: 'HUM', name: 'Human', archetype: 'BIOLOGICAL' },
+  ],
   categories: {
     planet_jobs: [mults, eq('generate_add_modifiers', list('produces'))],
     planet_jobs_productive: [parent('planet_jobs'), mults],
@@ -402,4 +406,36 @@ test('always potentials drop the condition and an or group gets one pair of pare
   assert.doesNotMatch(notes, /\(always\)/);
   assert.doesNotMatch(notes, /\(\(/);
   assert.match(notes, /Always And Or \(State Monopoly or Mining Guilds\): \+2 Amenities\./);
+});
+
+entry('civic', 'civic_machine_cult_machine', 'Machine Spirit');
+entry('job', 'machine_priest', 'Machine Priest', eq('category', 'ruler'),
+  block('triggered_planet_modifier', block('potential', civic('civic_machine_cult_machine')),
+    block('modifier',
+      eq('planet_jobs_engineering_research_produces_mult', '0.03'),
+      eq('robotic_pop_cat_specialist_bonus_workforce_mult', '0.02'),
+      eq('robotic_pop_cat_worker_bonus_workforce_mult', '0.02'))));
+
+test('a machine species gets robotic category bonus workforce from a job modifier', () => {
+  const build = { civics: ['civic_machine_cult_machine'], jobs: { miner: 100, foundry: 100, machine_priest: 100 } };
+  const machine = calculate({ ...build, species: 'MACHINE' });
+  assert.deepEqual(machine.net, { minerals: -2.04, alloys: 3.06 });
+  const human = calculate({ ...build, species: 'HUM' });
+  assert.deepEqual(human.net, { minerals: -2, alloys: 3 });
+});
+
+const tieGladiator = entry('job', 'tie_gladiator', 'Tied Gladiator', eq('category', 'worker'));
+tieGladiator.variants.push(
+  entry('variant', 'tie_gladiator--first', 'First Choice', block('trigger', mercenary), eq('weight', '25')).id,
+  entry('variant', 'tie_gladiator--second', 'Second Choice', block('trigger', mercenary), eq('weight', '25')).id,
+  entry('variant', 'tie_gladiator--later', 'Lower Weight', block('trigger', mercenary), eq('weight', '10')).id,
+);
+
+test('equal-weight job swaps keep script order and the resolver lists every match', () => {
+  const resolved = Economy.resolveVariant(entries.tie_gladiator, {
+    species: 'HUM', ethics: ['ethic_militarist'], authority: '', origin: '', civics: ['civic_private_militaries'],
+    technologies: [], traditions: [], buildings: {}, jobs: {},
+  });
+  assert.equal(resolved.active, 'tie_gladiator--first');
+  assert.deepEqual(resolved.matching.map(option => option.id), ['tie_gladiator--first', 'tie_gladiator--second', 'tie_gladiator--later']);
 });
