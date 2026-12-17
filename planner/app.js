@@ -54,6 +54,22 @@
     if (label) return label;
     return entries[kind === 'resource' ? `resource:${id}` : id]?.name || pretty(id);
   }
+  // Job subjects that share a name get their variant context in front, such as Elite Enforcer.
+  function subjectLabels(keys) {
+    const groups = new Map();
+    for (const key of keys) {
+      const name = subjectLabel(key);
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(key);
+    }
+    const labels = new Map();
+    for (const [name, group] of groups) {
+      const jobs = group.map(key => finder.subjects.get(key)).every(s => s.kind === 'job' && entries[s.id])
+        ? jobLabels(group.map(key => entries[finder.subjects.get(key).id])) : [];
+      group.forEach((key, i) => labels.set(key, group.length > 1 && jobs[i] && jobs[i] !== 'Standard' ? `${jobs[i]} ${name}` : name));
+    }
+    return labels;
+  }
   // Other names a player may type for a job subject: Angler finds Farmer, Noble finds Politician.
   const subjectAliases = new Map();
   for (const e of Object.values(entries)) {
@@ -115,7 +131,9 @@
   }
   const percent = (rate, inverse) => amount(rate * 100, inverse, '%');
   const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
-  const {link,exact,names,path:pathWord} = KeywordGuide.index(entries, aliases, links, escape);
+  const keyword = KeywordGuide.index(entries, aliases, links, escape);
+  const {link,exact,path:pathWord} = keyword;
+  const names = (text, context) => glueTerms(keyword.names(text, context));
   // Links a label only when the whole of it names one entry; otherwise it stays plain.
   const whole = (label, context) => { const id = exact(label, context); return id ? link(id, label) : escape(label); };
   const ref = id => entries[id] ? link(id) : whole(modifierLabel(id));
@@ -150,7 +168,11 @@
       id = pathWord(a, context, text.slice(0, match.index), text.slice(start), id);
       html += id ? link(id, a) : escape(a);
     }
-    return html + names(text.slice(start), context);
+    return glueTerms(html + names(text.slice(start), context));
+  }
+  // Keeps a term and the punctuation after it on one line; the term itself can still wrap.
+  function glueTerms(html) {
+    return String(html).replace(/(?<!term-glue">)(<button\b[^>]*>(?:(?!<\/button>)[\s\S])*<\/button>)([.,;:!?])/g, '<span class="term-glue">$1$2</span>');
   }
   // Read the surrounding words before colouring numbers. Counts in "per 100 Pops" are not changes.
   function effectText(text, context, render=marked) {
@@ -199,6 +221,30 @@
         html += item ? `<li>${effectText(line.slice(2),context,render)}</li>` : `<p>${effectText(line,context,render)}</p>`;
       }
       return html + (bullets ? '</ul>' : '');
+    }).join('');
+  }
+  // Effect lines every one, including lines the game text leaves without a bullet.
+  const effectBullet = /^(?:\\t|[ \t])*-[ \t]+/;
+  const tightBullet = /^(?:\\t|[ \t])*-(?=[\p{L}⟦])/u;
+  function effectLines(text,context,render=marked) {
+    if (!text) return '';
+    return text.trim().split(/\n\s*\n/).map(block => {
+      let html = '', open = false;
+      for (const raw of block.split('\n')) {
+        const line = raw.trim();
+        if (!line) continue;
+        const bullet = effectBullet.test(line) || tightBullet.test(line);
+        if (!bullet && line.endsWith(':')) {
+          if (open) { html += '</ul>'; open = false; }
+          html += `<p>${effectText(line,context,render)}</p>`;
+          continue;
+        }
+        if (!open) { html += '<ul class="effect-list">'; open = true; }
+        let item = line;
+        while (effectBullet.test(item) || tightBullet.test(item)) item = item.replace(effectBullet, '').replace(tightBullet, '');
+        html += `<li>${effectText(item,context,render)}</li>`;
+      }
+      return html + (open ? '</ul>' : '');
     }).join('');
   }
   const drawer = (title, body, open=false) => body ? `<details class="drawer" ${open?'open':''}><summary>${title}</summary><div class="drawer-body">${body}</div></details>` : '';
@@ -364,6 +410,7 @@
   let finderKeys = [];
   const openGroups = new Set();
   const finderEffects = new Set(['jobs', 'boost', 'via', 'change']);
+  let finderEffectsOpen = false;
   let inspected = '', inspectTrail = [];
   // Job tooltips show base output and upkeep instead of the values with the build applied.
   let baseOutput = false;
@@ -414,14 +461,42 @@
   }
 
   const groupText = {and:'All must be true',or:'One must be true',nor:'All must be false',nand:'One or more must be false'};
-  function conditionRows(items,context) {
+  const everyOk = list => list.some(x => x.ok === false) ? false : list.some(x => x.ok === null) ? null : true;
+  const someOk = list => list.some(x => x.ok === true) ? true : list.some(x => x.ok === null) ? null : false;
+  function conditionRows(items,context,parentOp='and') {
     if (!items.length) return '';
+    // Merge redundant headers: nested same-op groups flatten, a one-child group promotes its
+    // child, and adjacent NOR groups under AND (or OR groups under OR) become one group.
+    const flat = [];
+    const add = (node, override) => {
+      if (!node) return;
+      if (node.type !== 'group' || node.op === 'if') { flat.push({node, ok: override ?? node.ok}); return; }
+      if (!node.items.length) return;
+      if (node.items.length === 1) { add(node.items[0], override ?? node.ok); return; }
+      if (node.op === parentOp && override === undefined) { node.items.forEach(child => add(child)); return; }
+      flat.push({node, ok: override ?? node.ok});
+    };
+    items.forEach(node => add(node));
+    const merged = [];
+    for (const item of flat) {
+      const prev = merged.at(-1);
+      const op = item.node.op;
+      if (prev && prev.node.type === 'group' && item.node.type === 'group' && prev.node.op === op &&
+          ((parentOp === 'and' && op === 'nor') || (parentOp === 'or' && op === 'or'))) {
+        merged[merged.length - 1] = {
+          node: {...prev.node, items: [...prev.node.items, ...item.node.items]},
+          ok: op === 'or' ? someOk([prev, item]) : everyOk([prev, item]),
+        };
+        continue;
+      }
+      merged.push(item);
+    }
     const seen = new Set();
-    return `<ul class="conditions">${items.map(node=>{
+    return `<ul class="conditions">${merged.map(({node, ok})=>{
       let body;
       if (node.type==='leaf') {
         const label = node.text.charAt(0).toUpperCase()+node.text.slice(1);
-        const key = `${node.ok}:${label}`;
+        const key = `${ok}:${label}`;
         if (seen.has(key)) return '';
         seen.add(key);
         const entry = typeof node.value==='string' && entries[node.value];
@@ -433,11 +508,11 @@
           (when ? `${i?'Else if':'If'}${conditionRows(when.items,context)}Then` : 'Otherwise') +
           conditionRows([then],context)).join('');
       } else {
-        const contents = conditionRows(node.items,context);
+        const contents = conditionRows(node.items,context,node.op);
         const title = groupText[node.op];
-        body = node.items.length > 6 && node.ok!==false ? `<details><summary>${title} (${node.items.length})</summary>${contents}</details>` : title + contents;
+        body = node.items.length > 6 && ok!==false ? `<details><summary>${title} (${node.items.length})</summary>${contents}</details>` : title + contents;
       }
-      return `<li>${mark(node.ok)}<div>${body}</div></li>`;
+      return `<li>${mark(ok)}<div>${body}</div></li>`;
     }).join('')}</ul>`;
   }
 
@@ -528,7 +603,8 @@
     const k = entries[id]?.kind;
     if (!k) return `<div class="slot-card"><span class="slot-name bad">${name(id)} (unavailable)</span>${button('toggle', '×', id, 'slot-remove', `Remove ${id}`)}</div>`;
     const display = k === 'job' ? Economy.rowFor(economy,id)?.variant || id : id;
-    const off = build.disabled.includes(id);
+    const disabled = build.disabled.includes(id);
+    const off = disabled && view === 'planet';
     let qty = '';
     if (k === 'job' || k === 'building') {
       const step = k === 'job' ? 100 : 1;
@@ -539,7 +615,7 @@
       </span>`;
     }
     const power = view === 'planet' && (k === 'origin' || k === 'civic')
-      ? `<button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="${!off}" title="${off?'Enable':'Disable'} ${escape(entries[id].name)} for this planet">${off?'Off':'On'}</button>` : '';
+      ? `<button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="${!disabled}" title="${disabled?'Enable':'Disable'} ${escape(entries[id].name)} for this planet">${disabled?'Off':'On'}</button>` : '';
     return `<div class="slot-card ${off?'is-disabled':''}">
       ${button('jump', `${socket(display, k === 'ethic' || k === 'civic' ? 'is-round' : '', true)}<span>${name(display)}</span>`, id, 'slot-name')}
       ${qty}${power}
@@ -547,12 +623,23 @@
     </div>`;
   }
 
+  // The preset that matches the jobs on the planet, so the select keeps showing it until a job is edited.
+  function matchingPreset() {
+    const keys = Object.keys(build.jobs);
+    if (!keys.length) return '';
+    return PRESETS.find(p => {
+      const next = Object.entries(p.jobs).map(([job,pops]) => [baseJob(job), pops]).filter(([job]) => entries[job] && eligible(job, valid));
+      return next.length === keys.length && next.every(([job,pops]) => build.jobs[job] === pops);
+    })?.id || '';
+  }
+
   function presetControl() {
     const pending = PRESETS.find(p => p.id === pendingPreset);
+    const shown = pending?.id || matchingPreset();
     return `<div class="preset-box">
       <label class="preset-pick">Preset
         <select id="preset" aria-label="Planet preset"><option value="">Choose a preset</option>${PRESETS.map(p =>
-          `<option value="${p.id}" ${pending?.id===p.id?'selected':''}>${escape(p.name)}</option>`).join('')}</select>
+          `<option value="${p.id}" ${shown===p.id?'selected':''}>${escape(p.name)}</option>`).join('')}</select>
       </label>
       ${pending ? `<div class="preset-confirm" role="alert"><span>Replace your jobs with ${escape(pending.name)}?</span>
         ${button('preset-apply','Replace',pending.id,'primary')}${button('preset-cancel','Keep jobs')}</div>` : ''}
@@ -603,7 +690,7 @@
       species: tick(true, speciesName(build)),
       origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : tick(false, 'Not picked'),
       // The game refuses to start an empire with unspent ethic points.
-      ethics: remaining < 0 ? tick(false, `${-remaining} over`) : remaining > 0 ? tick(false, `${remaining} points left`)
+      ethics: remaining < 0 ? tick(false, `${-remaining} over`) : remaining > 0 ? tick(false, `${remaining} ${remaining === 1 ? 'point' : 'points'} left`)
         : build.authority ? tick(true, 'Done') : count('No authority'),
       civics: check.slotsFull ? tick(false, `${check.civicPoints} of ${check.civicLimit} slots`)
         : check.civicPoints === check.civicLimit ? tick(true, `${check.civicPoints} of ${check.civicLimit} slots`)
@@ -697,12 +784,12 @@
     } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
       fieldsHtml.push(pills('show', 'Show', [['fit', 'Allowed', `${labels[kind]} this empire can use.`], ['all', 'All', `Every ${kind}.`]], shows.planet));
     }
+    if (view === 'wiki') fieldsHtml.push(selectField('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels).filter(([k]) => k !== 'authority_variant')], wikiKind));
     if (view === 'wiki' && wikiKind === 'government') {
       fieldsHtml.push(pills('show', 'Show', [['all', 'All', 'Every government.'], ['ascension', 'Ascension', 'Governments an ascension path unlocks.'],
         ['fit', 'Allowed now', 'Governments your current picks allow.']], shows.wiki));
     }
     const row = `<div class="filter-row">${fieldsHtml.join('')}</div>`;
-    if (view === 'wiki') return row + `<div class="filter-row">${pills('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels).filter(([k]) => k !== 'authority_variant')], wikiKind)}</div>`;
     return row + (view === 'civics' ? '<div id="finder" class="finder"></div>' : '');
   }
 
@@ -729,22 +816,28 @@
     if (suggestions.length) {
       lines.push(['Find civics that affect', suggestions.map(s => button('finder-add',
         `${escape(s.label)}${s.alias ? ` <small>(${escape(s.alias)})</small>` : ''} <small>${SUBJECT_KINDS[finder.subjects.get(s.key).kind]} · ${s.count}</small>`,
-        s.key, '', `${s.count} civics affect ${s.label}`)).join('')]);
+        s.key, '', `${s.count} civics affect ${s.label}`)).join(''), '', 'data-kind="suggest"']);
     }
     if (finderKeys.length) {
-      lines.push(['Affects', finderKeys.map(key => button('finder-remove', `${escape(subjectLabel(key))} <span aria-hidden="true">×</span>`,
-        key, 'active', `Remove ${subjectLabel(key)}`)).join('')]);
+      // The effect chips fold behind a toggle that shows how many are on.
+      const toggle = `<div class="pills finder-more"><button class="finder-toggle" data-action="finder-toggle" aria-expanded="${finderEffectsOpen}" aria-controls="finder-effects" title="Choose which effects count as a match">Filter by effect <small>${finderEffects.size} of ${FINDER_EFFECTS.length}</small></button></div>`;
+      const names = subjectLabels(finderKeys);
+      lines.push(['Affects', finderKeys.map(key => button('finder-remove', `${escape(names.get(key))} <span aria-hidden="true">×</span>`,
+        key, 'active', `Remove ${names.get(key)}`)).join(''), toggle]);
       lines.push(['How', FINDER_EFFECTS.map(([effect, label, title]) =>
-        `<button class="${finderEffects.has(effect) ? 'active' : ''}" data-action="finder-effect" data-value="${effect}" aria-pressed="${finderEffects.has(effect)}" title="${title}">${label}</button>`).join('')]);
+        `<button class="${finderEffects.has(effect) ? 'active' : ''}" data-action="finder-effect" data-value="${effect}" aria-pressed="${finderEffects.has(effect)}" title="${title}">${label}</button>`).join(''),
+        '', `id="finder-effects" ${finderEffectsOpen ? '' : 'hidden'}`]);
     } else if (!q && build.civics.length) {
       const counts = finder.touched(build.civics);
       const order = {job: 0, topic: 1, resource: 2, stratum: 3};
       const top = [...counts].sort(([a, x], [b, y]) => order[finder.subjects.get(a).kind] - order[finder.subjects.get(b).kind] || y - x).slice(0, 6);
-      if (top.length) lines.push(['Your civics affect', top.map(([key]) => button('finder-add', escape(subjectLabel(key)), key, '', `Show civics that also affect ${subjectLabel(key)}`)).join('')]);
+      const names = subjectLabels(top.map(([key]) => key));
+      if (top.length) lines.push(['Your civics affect', top.map(([key]) => button('finder-add', escape(names.get(key)), key, '', `Show civics that also affect ${names.get(key)}`)).join('')]);
     } else if (!q) {
       lines.push(['', '<small class="finder-hint">Search a job, resource or topic, such as Politician, Unity or Slaves.</small>']);
     }
-    return lines.map(([label, html]) => `<div class="finder-line">${label ? `<span>${label}</span>` : ''}<div class="pills">${html}</div></div>`).join('');
+    return lines.map(([label, html, after = '', attrs = '']) =>
+      `<div class="finder-line" ${attrs}>${label ? `<span>${label}</span>` : ''}<div class="pills">${html}</div>${after}</div>`).join('');
   }
 
   function statValue(stat, value) {
@@ -1093,6 +1186,21 @@
       <p>Choose a civic or add jobs to your planet.</p>
       ${button('go', 'Choose civics', 'civics', 'primary')}
     </div>`;
+    const byName = new Map();
+    for (const {j} of rows) {
+      const key = entries[j.id]?.name || j.id;
+      if (!byName.has(key)) byName.set(key, []);
+      byName.get(key).push(j);
+    }
+    const labels = new Map();
+    for (const group of byName.values()) {
+      if (group.length < 2) continue;
+      jobLabels(group.map(j => entries[j.id])).forEach((label, i) => labels.set(group[i].id, label === 'Standard' ? '' : label));
+    }
+    const jobName = id => {
+      const label = labels.get(id), e = entries[id];
+      return label ? link(id, `${label} ${e?.name || id}`) : ref(id);
+    };
     return `<div class="effects-list">
       <h3>Monthly change from civics</h3>
       ${rows.map(({j, deltas}) => `
@@ -1101,7 +1209,7 @@
             <div class="row" style="justify-content:flex-start;gap:.65rem;min-width:0">
               <div style="min-width:0">
                 <div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:.4rem">
-                  <strong>${ref(j.id)}</strong>
+                  <strong>${jobName(j.id)}</strong>
                   ${j.variant ? `<span class="swap-badge">→ ${ref(j.variant)}</span>` : ''}
                 </div>
                 <small>${j.pops} pops</small>
@@ -1172,6 +1280,23 @@
     return !b.id && a.ties.length === b.ties.length && a.ties.every(id => b.ties.includes(id));
   }
 
+  function ascensionSummaryHTML() {
+    const result = Governments.current(valid);
+    const rows = Governments.forAscension(valid).flatMap(r => {
+      if (sameGovernment(r, result)) return [];
+      if (r.id) {
+        return [`<li>${button('focus', `${escape(r.path)}: ${escape(r.choice)} → ${escape(entries[r.id]?.name || r.name)}`, r.id, 'link')}</li>`];
+      }
+      if (r.ties.length) {
+        const names = r.ties.map(id => button('focus', entries[id]?.name || pretty(id), id, 'link')).join(' or ');
+        return [`<li>${escape(r.path)}: ${escape(r.choice)} → ${names}</li>`];
+      }
+      return [];
+    });
+    return drawer(`After ascension${rows.length ? ` (${rows.length})` : ''}`,
+      rows.length ? `<ul class="ascension-list">${rows.join('')}</ul>` : '<p>No ascension choice changes this government.</p>');
+  }
+
   function governmentSummaryHTML() {
     const result = Governments.current(valid);
     const label = id => entries[id] ? ref(id) : escape(pretty(id));
@@ -1189,28 +1314,15 @@
     } else {
       current = `<p>Depends on ${result.unknown.length ? result.unknown.map(label).join(', ') : 'unknown conditions'}.</p>`;
     }
-    const rows = Governments.forAscension(valid).flatMap(r => {
-      if (sameGovernment(r, result)) return [];
-      if (r.id) {
-        return [`<li>${button('focus', `${escape(r.path)}: ${escape(r.choice)} → ${escape(entries[r.id]?.name || r.name)}`, r.id, 'link')}</li>`];
-      }
-      if (r.ties.length) {
-        const names = r.ties.map(id => button('focus', entries[id]?.name || pretty(id), id, 'link')).join(' or ');
-        return [`<li>${escape(r.path)}: ${escape(r.choice)} → ${names}</li>`];
-      }
-      return [];
-    });
     return `<section class="gov-summary">
       <h3>Government</h3>
       ${current}
-      <h4>After ascension</h4>
-      ${rows.length ? `<ul class="ascension-list">${rows.join('')}</ul>` : '<p>No ascension choice changes this government.</p>'}
     </section>`;
   }
 
   function summaryHTML() {
     const picks = pickList();
-    if (!picks.length) return `<div class="summary-view">${governmentSummaryHTML()}<div class="empty-state">
+    if (!picks.length) return `<div class="summary-view">${governmentSummaryHTML()}${ascensionSummaryHTML()}<div class="empty-state">
       <p>Pick an origin, ethics and civics to see what they add up to.</p>
       ${button('go', 'Choose an origin', 'origin', 'primary')}
     </div></div>`;
@@ -1229,6 +1341,7 @@
       ${governmentSummaryHTML()}
       <h3>Empire modifiers</h3>
       ${modifierRows ? `<div class="summary-rows">${modifierRows}</div>` : '<p>These picks add no flat modifiers.</p>'}
+      ${ascensionSummaryHTML()}
       ${drawer(`Conditional effects (${apart.length})`, conditionalRows)}
       ${sharedEffects()}
     </div>`;
@@ -1239,8 +1352,23 @@
     if (!picks.length) return '<p class="inspector-hint">Pick an origin, ethics or civics to see what they unlock.</p>';
     const unlocks = [...unlocksOf(picks)].flatMap(([k, group]) => {
       if (!group.size) return [];
+      const byName = new Map();
+      for (const [id] of group) {
+        const name = entries[id].name;
+        if (!byName.has(name)) byName.set(name, []);
+        byName.get(name).push(id);
+      }
+      const contexts = new Map();
+      for (const ids of byName.values()) {
+        if (ids.length < 2 || !ids.every(id => entries[id].kind === 'variant' && entries[entries[id].base])) continue;
+        const bases = ids.map(id => entries[entries[id].base]);
+        jobLabels(bases).forEach((label, i) => {
+          const text = label === 'Standard' ? bases[i].name : `${label} ${bases[i].name}`;
+          if (text !== entries[ids[i]].name) contexts.set(ids[i], text);
+        });
+      }
       const items = [...group].sort((a, b) => entries[a[0]].name.localeCompare(entries[b[0]].name)).map(([id, from]) =>
-        `<li>${ref(id)}<small>${[...from].map(ref).join(', ')}</small></li>`).join('');
+        `<li><span class="unlock-name">${ref(id)}${contexts.has(id) ? `<small>${escape(contexts.get(id))}</small>` : ''}</span><small>${[...from].map(ref).join(', ')}</small></li>`).join('');
       return [drawer(`${labels[k]} (${group.size})`, `<ul class="unlock-list">${items}</ul>`)];
     });
     return `<div class="dossier-section"><h2>Unlocks</h2>
@@ -1497,6 +1625,17 @@
       if (mode !== 'all') rows = rows.filter(e => active.has(e.id) || fits(e));
       ({rows, notes:duplicateNotes} = planetRows(rows, active));
     }
+    if (view === 'wiki') {
+      const jobsByName = new Map();
+      for (const e of rows) if (e.kind === 'job') {
+        if (!jobsByName.has(e.name)) jobsByName.set(e.name, []);
+        jobsByName.get(e.name).push(e);
+      }
+      for (const group of jobsByName.values()) {
+        if (group.length < 2) continue;
+        jobLabels(group).forEach((label, i) => duplicateNotes.set(group[i].id, label === 'Standard' ? 'Standard job' : `${label} job`));
+      }
+    }
     if (view === 'wiki' && kind === 'government') {
       if (mode === 'ascension') rows = rows.filter(e => e.ascension);
       if (mode === 'fit') {
@@ -1521,9 +1660,12 @@
       const swap = swapOf(e);
       const display = swap || e.id;
       const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
-      const note = override ?? (swap ? e.name : matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNotes.get(e.id)
+      const duplicateNote = duplicateNotes.get(e.id);
+      const swapNote = swap && entries[swap].name !== entries[e.id].name ? duplicateNote || e.name : '';
+      const kindNote = view === 'wiki' && !kind && !e.name.toLowerCase().endsWith((labels[e.kind] || '').toLowerCase()) ? labels[e.kind] : '';
+      const note = override ?? (swapNote || (matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNote
         || (e.kind === 'authority_variant' ? `Replaces ${entries[e.base].name}${e.ascension ? ` · ${e.ascension.path} ascension` : ''}` : '')
-        || (view === 'wiki' && !kind ? labels[e.kind] : ''));
+        || kindNote));
       const isRound = e.kind === 'ethic' || e.kind === 'civic';
       return `<div class="entry ${e.id === inspected ? 'current' : ''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
         ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}${lines.length > 2 && note === jobNote ? `; and ${lines.length - 2} more` : ''}</small>` : ''}${slotsFull ? '<small class="slots-note">Slots full</small>' : ''}</span>`, e.id, 'item')}
@@ -1668,8 +1810,8 @@
     let texts = '';
     for (const {text, trigger} of e.triggeredDescs || []) {
       const ok = Rules.test(trigger, b);
-      if (ok) texts += paragraphs(text, e.id);
-      else if (ok === null) fold(trigger, ok, paragraphs(text, e.id));
+      if (ok) texts += effectLines(text, e.id);
+      else if (ok === null) fold(trigger, ok, effectLines(text, e.id));
     }
     // A civic or origin swap adds its modifier block to the base block. As in Economy's
     // selectEffects, only the first swap whose trigger holds applies.
@@ -1696,7 +1838,7 @@
       const body = get('modifier') || block;
       const tipKey = get('custom_tooltip') ?? body.find(([key]) => key === 'custom_tooltip')?.[2];
       const tip = e.modifierTips?.[tipKey];
-      if (tip) fold(trigger, ok, paragraphs(tip, e.id));
+      if (tip) fold(trigger, ok, effectLines(tip, e.id));
       const tipOnly = get('show_only_custom_tooltip') === 'yes' ||
         (Array.isArray(body) && body.some(([stat,,v]) => stat === 'show_only_custom_tooltip' && v === 'yes'));
       if (tipOnly && tip) continue;
@@ -1802,13 +1944,78 @@
   const fits = e => fit(e) > 0;
 
   const swapOf = e => view === 'planet' && e.variants?.length ? Economy.activeVariant(e,valid) : '';
-  const sourceLabel = e => {
-    const file = e.source.replace(/^\w+:(?=common)/, '').split(/[\\/]/).at(-1).replace(/\.txt.*$/, '').replace(/^(?:\d+|\w+_\d+)_/, '');
-    return pretty(file);
-  };
+
+  // Short player-facing context for entries that share a display name: species, source or pop category.
+  const jobTagRules = [
+    ['is_lithoid', 'yes', 'Lithoid'],
+    ['is_infernal', 'yes', 'Infernal'],
+    ['is_robotic_species', 'yes', 'Robot'],
+    ['is_robotic', 'yes', 'Robot'],
+    ['is_hive_empire', 'yes', 'Hive'],
+    ['is_machine_empire', 'yes', 'Machine'],
+    ['is_wilderness_empire', 'yes', 'Wilderness'],
+    ['is_fallen_empire', 'yes', 'Fallen empire'],
+    ['is_pirate_empire', 'yes', 'Pirate'],
+    ['has_trait', 'trait_nascent_stage', 'Nascent'],
+    ['has_pop_group_flag', 'event_purge', 'Event purge'],
+    ['has_global_flag', 'galactic_crisis_happened', 'Crisis purge'],
+    ['is_low_tech_start', 'yes', 'Low-tech start'],
+    ['has_modifier', 'slave_colony', 'Slave colony'],
+  ];
+  function jobTags(e) {
+    const tags = [];
+    const add = tag => { if (!tags.includes(tag)) tags.push(tag); };
+    if (/PrimPlayer_primitive_jobs|PrimPlay_buildings|primitive_buildings/.test(e.source)) add('Primitive');
+    if (/overlord_jobs/.test(e.source)) add('Overlord');
+    if (/overlord_holdings/.test(e.source)) add('Holding');
+    if (/13_fallen_empire_buildings/.test(e.source)) add('Fallen empire');
+    if (/21_wilderness_buildings/.test(e.source)) add('Wilderness');
+    if (/24_nomads_buildings/.test(e.source)) add('Nomad');
+    if (/branch_office_buildings/.test(e.source)) add('Branch office');
+    if (e.kind === 'building' && /hive/.test(e.id)) add('Hive');
+    if (e.kind === 'building' && /_pc_gaia/.test(e.id)) add('Gaia');
+    const walk = (block, collect = true) => {
+      for (const row of block || []) {
+        if (!Array.isArray(row) || row.length !== 3) continue;
+        const [key, , value] = row;
+        if (Array.isArray(value)) {
+          if (key === 'OR') walk(value, false);
+          else if (!['NOT', 'NOR', 'NAND'].includes(key)) walk(value, collect);
+          continue;
+        }
+        if (!collect) continue;
+        if (key === 'is_primitive' && value === 'yes') add('Primitive');
+        if (key === 'is_situation_type' && value === 'PrimPlayer_situation') add('Primitive');
+        const rule = jobTagRules.find(([k]) => k === key);
+        if (rule && rule[1] === value) add(rule[2]);
+      }
+    };
+    for (const field of ['possible', 'possible_pre_triggers', 'potential']) {
+      const block = e.script.find(([key]) => key === field)?.[2];
+      if (Array.isArray(block)) walk(block);
+    }
+    return tags;
+  }
+  function jobCategory(e) {
+    const category = e.script?.find(([key]) => key === 'category')?.[2];
+    return entries[`concept:pop_cat_${category}`]?.name || '';
+  }
+  function jobLabels(list) {
+    const info = list.map(e => ({tags: jobTags(e), category: jobCategory(e)}));
+    const categories = new Set(info.map(x => x.category).filter(Boolean));
+    const tidy = parts => parts.map((part, i) => i ? part[0].toLowerCase() + part.slice(1) : part).join(', ');
+    let labels = info.map(x => x.tags.length ? tidy(x.tags) : categories.size > 1 && x.category ? x.category : 'Standard');
+    if (new Set(labels).size === labels.length) return labels;
+    labels = info.map(x => {
+      const parts = [...x.tags];
+      if (categories.size > 1 && x.category && !parts.includes(x.category)) parts.push(x.category);
+      return parts.length ? tidy(parts) : 'Standard';
+    });
+    return labels;
+  }
 
   // Entries that resolve to one visible name collapse into the entry that fits the build.
-  // Several fitting entries stay, each labelled with its source file.
+  // Several fitting entries stay, each labelled with its species, source or pop category.
   function planetRows(rows, active) {
     const groups = new Map();
     for (const e of rows) {
@@ -1822,10 +2029,11 @@
       const best = Math.max(...group.map(rank));
       const fitting = best ? group.filter(e => rank(e) === best) : [];
       if (fitting.length < 2) { keep.add((fitting[0] || group[0]).id); continue; }
-      const labels = fitting.map(sourceLabel);
+      const labels = jobLabels(fitting);
       for (const [i,e] of fitting.entries()) {
         keep.add(e.id);
-        notes.set(e.id, new Set(labels).size === fitting.length ? labels[i] : pretty(e.id));
+        const swapped = swapOf(e);
+        notes.set(e.id, swapped && labels[i] !== 'Standard' ? `${labels[i]} ${e.name}` : labels[i]);
       }
     }
     return {rows: rows.filter(e => keep.has(e.id)), notes};
@@ -1990,7 +2198,7 @@
     const flavor = !term && e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,plainText)}</div>` : '';
     const {stats,attunement} = effects(e, b);
     const more = flavor + extra;
-    return stats + startBuildings(e, b) + paragraphs(term ? e.desc : e.effects,e.id) + attunement
+    return stats + startBuildings(e, b) + (term ? paragraphs(e.desc,e.id) : effectLines(e.effects,e.id)) + attunement
       + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');
   }
 
@@ -2557,22 +2765,18 @@
         else finderEffects.add(id);
         limit = 50;
         renderStage();
+        document.querySelector(`[data-action="finder-effect"][data-value="${id}"]`)?.focus();
+        return;
+      case 'finder-toggle':
+        finderEffectsOpen = !finderEffectsOpen;
+        el.setAttribute('aria-expanded', finderEffectsOpen);
+        $('finder-effects').hidden = !finderEffectsOpen;
         return;
       case 'show':
         shows[view] = id;
         limit = 50;
         renderStage();
         $('stage-body').scrollTop = 0;
-        return;
-      case 'wiki-kind':
-        wikiKind = id;
-        inspected = '';
-        inspectTrail = [];
-        limit = 50;
-        saveUi();
-        renderStage();
-        $('stage-body').scrollTop = 0;
-        renderInspector();
         return;
       case 'wheel-ethic':
         pickWheelEthic(build, id);
@@ -2723,6 +2927,18 @@
       return;
     }
     if (t.id === 'against') { compareIndex = +t.value; return renderStage(); }
+    if (t.id === 'wiki-kind') {
+      wikiKind = t.value;
+      inspected = '';
+      inspectTrail = [];
+      limit = 50;
+      saveUi();
+      renderStage();
+      $('stage-body').scrollTop = 0;
+      renderInspector();
+      $('wiki-kind').focus();
+      return;
+    }
     if (t.id === 'name') {
       build.name = t.value.trim() || 'New Empire';
       t.value = build.name;
