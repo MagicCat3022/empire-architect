@@ -1,0 +1,56 @@
+eac_lab_log_country_resources = {
+	export_resource_produce_to_variable = { resource = energy variable = lab_produce }
+	export_resource_income_to_variable = { resource = energy variable = lab_income }
+	log = "LAB_RESOURCE|energy|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = minerals variable = lab_produce }
+	export_resource_income_to_variable = { resource = minerals variable = lab_income }
+	log = "LAB_RESOURCE|minerals|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = food variable = lab_produce }
+	export_resource_income_to_variable = { resource = food variable = lab_income }
+	log = "LAB_RESOURCE|food|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = consumer_goods variable = lab_produce }
+	export_resource_income_to_variable = { resource = consumer_goods variable = lab_income }
+	log = "LAB_RESOURCE|consumer_goods|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = alloys variable = lab_produce }
+	export_resource_income_to_variable = { resource = alloys variable = lab_income }
+	log = "LAB_RESOURCE|alloys|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = influence variable = lab_produce }
+	export_resource_income_to_variable = { resource = influence variable = lab_income }
+	log = "LAB_RESOURCE|influence|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = unity variable = lab_produce }
+	export_resource_income_to_variable = { resource = unity variable = lab_income }
+	log = "LAB_RESOURCE|unity|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = trade variable = lab_produce }
+	export_resource_income_to_variable = { resource = trade variable = lab_income }
+	log = "LAB_RESOURCE|trade|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = physics_research variable = lab_produce }
+	export_resource_income_to_variable = { resource = physics_research variable = lab_income }
+	log = "LAB_RESOURCE|physics_research|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = society_research variable = lab_produce }
+	export_resource_income_to_variable = { resource = society_research variable = lab_income }
+	log = "LAB_RESOURCE|society_research|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = engineering_research variable = lab_produce }
+	export_resource_income_to_variable = { resource = engineering_research variable = lab_income }
+	log = "LAB_RESOURCE|engineering_research|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = volatile_motes variable = lab_produce }
+	export_resource_income_to_variable = { resource = volatile_motes variable = lab_income }
+	log = "LAB_RESOURCE|volatile_motes|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = exotic_gases variable = lab_produce }
+	export_resource_income_to_variable = { resource = exotic_gases variable = lab_income }
+	log = "LAB_RESOURCE|exotic_gases|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = rare_crystals variable = lab_produce }
+	export_resource_income_to_variable = { resource = rare_crystals variable = lab_income }
+	log = "LAB_RESOURCE|rare_crystals|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = sr_living_metal variable = lab_produce }
+	export_resource_income_to_variable = { resource = sr_living_metal variable = lab_income }
+	log = "LAB_RESOURCE|sr_living_metal|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = sr_zro variable = lab_produce }
+	export_resource_income_to_variable = { resource = sr_zro variable = lab_income }
+	log = "LAB_RESOURCE|sr_zro|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = sr_dark_matter variable = lab_produce }
+	export_resource_income_to_variable = { resource = sr_dark_matter variable = lab_income }
+	log = "LAB_RESOURCE|sr_dark_matter|[This.lab_produce]|[This.lab_income]"
+	export_resource_produce_to_variable = { resource = nanites variable = lab_produce }
+	export_resource_income_to_variable = { resource = nanites variable = lab_income }
+	log = "LAB_RESOURCE|nanites|[This.lab_produce]|[This.lab_income]"
+}
