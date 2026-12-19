@@ -263,8 +263,25 @@ test('wrapped sample log passes the independent fixture comparison', () => {
 });
 
 test('fixtures on disk match the planner using independent values', async t => {
+  const expectedFixtures = [];
+  for (const { data } of allCaseFiles()) {
+    for (const caseDef of data.cases) {
+      expectedFixtures.push({
+        id: caseDef.id,
+        file: path.join(fixturesRoot, data.save, `${caseDef.id}.json`),
+      });
+    }
+  }
+  const missing = expectedFixtures.filter(entry => !fs.existsSync(entry.file)).map(entry => entry.id);
+  const allowMissing = process.env.EAC_LAB_ALLOW_MISSING_FIXTURES === '1';
+  if (missing.length) {
+    const message = `Missing fixture file(s) for case(s): ${missing.join(', ')}. Capture the lab session fixtures, or set EAC_LAB_ALLOW_MISSING_FIXTURES=1 to allow a pre-capture run.`;
+    if (!allowMissing) assert.fail(message);
+    t.diagnostic(`EAC_LAB_ALLOW_MISSING_FIXTURES=1 allows missing fixture(s): ${missing.join(', ')}`);
+  }
   const files = listFixtures(fixturesRoot);
   if (!files.length) {
+    if (!allowMissing) assert.fail('No fixture files under tools/stellaris_lab/fixtures; set EAC_LAB_ALLOW_MISSING_FIXTURES=1 to allow a pre-capture run.');
     t.diagnostic('no fixture files under tools/stellaris_lab/fixtures yet');
     return;
   }
