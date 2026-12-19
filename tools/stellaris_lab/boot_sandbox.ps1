@@ -1,5 +1,17 @@
 param(
-  [int]$GameTimeout = 480
+  [int]$GameTimeout = 480,
+  [switch]$Session,
+  [string]$Cases = '',
+  [int]$CaseTimeout = 120,
+  [switch]$DebugMode,
+  [switch]$UseSteam,
+  [switch]$CheckSecondInstance,
+  [switch]$AcceptStartupInfo,
+  [switch]$Shots,
+  [switch]$Scenario,
+  [int]$ScenarioDays = 0,
+  [string]$SaveA = 'lab_scenario_a',
+  [string]$SaveB = 'lab_scenario_b'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,6 +28,36 @@ $sawLabStart = $false
 $sawLabApplied = $false
 $sawLabBuilt = $false
 $sawLabDone = $false
+$sawLabLoaded = $false
+$sawSessionDone = $false
+$steamStarted = $false
+$caseList = @()
+if ($Cases) { $caseList = @($Cases -split ',' | Where-Object { $_ }) }
+$caseTimings = @()
+$secondInstance = $null
+$secondInstanceDone = $false
+$consoleInfo = [ordered]@{
+  command = 'effect_file'
+  open_key = 'VK_OEM_3 (backquote/tilde)'
+  typing = 'VkKeyScanW + keybd_event'
+  opened_at_after_game_start_seconds = $null
+}
+$scenarioInfo = [ordered]@{
+  status = 'not_started'
+  days = $ScenarioDays
+  save_a = $SaveA
+  save_b = $SaveB
+  date_before = $null
+  date_reached = $null
+  reload_hook_seen = $false
+  save_a_file = $null
+  save_b_file = $null
+  save_a_bytes = $null
+  save_b_bytes = $null
+  steps = @()
+}
+$gameArgs = @('-continuelastsave')
+if ($DebugMode) { $gameArgs += '-debug_mode' }
 
 try { Start-Transcript -Path "$out\boot.log" -Force | Out-Null } catch { }
 
@@ -33,10 +75,19 @@ function Write-BootStatus {
       saw_lab_applied = $sawLabApplied
       saw_lab_built = $sawLabBuilt
       saw_lab_done = $sawLabDone
+      session = [bool]$Session
+      saw_load_hook = $sawLabLoaded
+      saw_session_done = $sawSessionDone
+      game_args = $gameArgs
+      cases_requested = $caseList
+      cases = $caseTimings
+      console = $consoleInfo
+      scenario = $scenarioInfo
+      second_instance = $secondInstance
       timings = $timings
       finished_at = (Get-Date).ToString('o')
     }
-    $json = $obj | ConvertTo-Json -Depth 4
+    $json = $obj | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText("$out\boot_status.json", $json, (New-Object System.Text.UTF8Encoding($false)))
   } catch { "write boot status failed: $($_.Exception.Message)" }
 }
@@ -65,6 +116,34 @@ function Shot {
       $bmp.Save("$out\$Name.png")
     } finally { $g.Dispose(); $bmp.Dispose() }
   } catch { "shot $Name failed: $($_.Exception.Message)" }
+}
+function Copy-TreeFast {
+  param([string]$Source, [string]$Dest, [switch]$Clean)
+  $robocopy = Get-Command robocopy.exe -ErrorAction SilentlyContinue
+  if ($Clean -and (Test-Path -LiteralPath $Dest)) {
+    Remove-Item -LiteralPath $Dest -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  if ($robocopy) {
+    $roboExe = $robocopy.Source
+    $null = & $roboExe $Source $Dest /E /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /MT:8 2>&1
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit $LASTEXITCODE copying $Source to $Dest" }
+  } else {
+    if (Test-Path -LiteralPath $Dest) { Remove-Item -LiteralPath $Dest -Recurse -Force -ErrorAction SilentlyContinue }
+    Copy-Item -LiteralPath $Source -Destination $Dest -Recurse -Force -ErrorAction Stop
+  }
+}
+function Send-ConsoleLine {
+  param([IntPtr]$Hwnd, [string]$Line)
+  $typed = [SandboxUi]::TypeText($Hwnd, $Line)
+  Start-Sleep -Milliseconds 150
+  $enter = [SandboxUi]::PressEnterKey($Hwnd)
+  return "$typed; $enter"
+}
+function Get-ScenarioDate {
+  param([string]$Text)
+  $matches = [regex]::Matches($Text, 'LAB_SCENARIO_DATE\|\\?(\d+)')
+  if ($matches.Count -eq 0) { return $null }
+  return [int]$matches[$matches.Count - 1].Groups[1].Value
 }
 
 try {
@@ -104,6 +183,7 @@ public static class SandboxUi {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
     [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint uCode, uint uMapType);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanW(char ch);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
@@ -157,7 +237,7 @@ public static class SandboxUi {
         }
         return sb.ToString();
     }
-    private static void Focus(IntPtr hWnd) {
+    public static void Focus(IntPtr hWnd) {
         uint fgPid;
         IntPtr fg = GetForegroundWindow();
         uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out fgPid) : 0;
@@ -208,6 +288,64 @@ public static class SandboxUi {
         Thread.Sleep(60);
         keybd_event(0x20, (byte)scan, 2, UIntPtr.Zero);
         return "sent Space scan=" + scan + " fg=[" + Title(GetForegroundWindow()) + "]";
+    }
+    public static string PressConsoleKey(IntPtr hWnd) {
+        Focus(hWnd);
+        uint vk = 0xC0;
+        uint scan = MapVirtualKey(vk, 0) & 0xFF;
+        keybd_event((byte)vk, (byte)scan, 0, UIntPtr.Zero);
+        Thread.Sleep(60);
+        keybd_event((byte)vk, (byte)scan, 2, UIntPtr.Zero);
+        Thread.Sleep(80);
+        return "pressed VK_OEM_3 scan=" + scan + " fg=[" + Title(GetForegroundWindow()) + "]";
+    }
+    public static string TypeText(IntPtr hWnd, string text) {
+        Focus(hWnd);
+        int typed = 0;
+        foreach (char ch in text) {
+            short vkScan = VkKeyScanW(ch);
+            if (vkScan == -1) return "cannot map char [" + ch + "] after " + typed;
+            byte vk = (byte)(vkScan & 0xFF);
+            bool shift = ((vkScan >> 8) & 1) != 0;
+            byte scan = (byte)(MapVirtualKey(vk, 0) & 0xFF);
+            if (vk == 0 || scan == 0) return "bad key for char [" + ch + "]";
+            byte shiftScan = (byte)(MapVirtualKey(0x10, 0) & 0xFF);
+            if (shift) keybd_event(0x10, shiftScan, 0, UIntPtr.Zero);
+            keybd_event(vk, scan, 0, UIntPtr.Zero);
+            Thread.Sleep(12);
+            keybd_event(vk, scan, 2, UIntPtr.Zero);
+            if (shift) keybd_event(0x10, shiftScan, 2, UIntPtr.Zero);
+            Thread.Sleep(12);
+            typed++;
+        }
+        return "typed " + typed + " chars fg=[" + Title(GetForegroundWindow()) + "]";
+    }
+    public static string ReplaceText(IntPtr hWnd, string text) {
+        Focus(hWnd);
+        byte ctrlScan = (byte)(MapVirtualKey(0x11, 0) & 0xFF);
+        byte aScan = (byte)(MapVirtualKey(0x41, 0) & 0xFF);
+        byte bsScan = (byte)(MapVirtualKey(0x08, 0) & 0xFF);
+        keybd_event(0x11, ctrlScan, 0, UIntPtr.Zero);
+        keybd_event(0x41, aScan, 0, UIntPtr.Zero);
+        Thread.Sleep(40);
+        keybd_event(0x41, aScan, 2, UIntPtr.Zero);
+        keybd_event(0x11, ctrlScan, 2, UIntPtr.Zero);
+        Thread.Sleep(60);
+        keybd_event(0x08, bsScan, 0, UIntPtr.Zero);
+        Thread.Sleep(40);
+        keybd_event(0x08, bsScan, 2, UIntPtr.Zero);
+        Thread.Sleep(60);
+        return TypeText(hWnd, text);
+    }
+    public static string PressEnterKey(IntPtr hWnd) {
+        Focus(hWnd);
+        uint vk = 0x0D;
+        uint scan = MapVirtualKey(vk, 0) & 0xFF;
+        keybd_event((byte)vk, (byte)scan, 0, UIntPtr.Zero);
+        Thread.Sleep(50);
+        keybd_event((byte)vk, (byte)scan, 2, UIntPtr.Zero);
+        Thread.Sleep(80);
+        return "pressed Enter scan=" + scan + " fg=[" + Title(GetForegroundWindow()) + "]";
     }
     public static string ClickClient(IntPtr hWnd, int x, int y) {
         Focus(hWnd);
@@ -260,11 +398,21 @@ public static class SandboxUi {
   if (Test-Path 'C:\lab\save games') {
     Copy-Item 'C:\lab\save games\*' (Join-Path $udd 'save games') -Recurse -Force
   }
+  $caseFileCount = 0
+  if (Test-Path 'C:\lab\cases') {
+    Get-ChildItem 'C:\lab\cases' -Filter 'lab_case_*.txt' | ForEach-Object {
+      Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $udd $_.Name) -Force
+      $caseFileCount++
+    }
+    Get-ChildItem 'C:\lab\cases' -Filter 'lab_scenario_*.txt' | ForEach-Object {
+      Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $udd $_.Name) -Force
+      $caseFileCount++
+    }
+  }
   $cacheSw = [System.Diagnostics.Stopwatch]::StartNew()
   if (Test-Path 'C:\lab\cache\shadercache') {
     $cacheTarget = Join-Path $udd 'shadercache'
-    if (Test-Path $cacheTarget) { Remove-Item $cacheTarget -Recurse -Force -ErrorAction SilentlyContinue }
-    Copy-Item 'C:\lab\cache\shadercache' $cacheTarget -Recurse -Force -ErrorAction Stop
+    Copy-TreeFast 'C:\lab\cache\shadercache' $cacheTarget -Clean
   }
   $cacheSw.Stop()
   $timings.cache_copy_seconds = [math]::Round($cacheSw.Elapsed.TotalSeconds, 2)
@@ -272,15 +420,60 @@ public static class SandboxUi {
   $timings.prepare_userdir_seconds = [math]::Round($prepareSw.Elapsed.TotalSeconds, 2)
   $modCount = @(Get-ChildItem (Join-Path $udd 'mod') -ErrorAction SilentlyContinue).Count
   $saveCount = @(Get-ChildItem (Join-Path $udd 'save games') -Recurse -Filter '*.sav' -ErrorAction SilentlyContinue).Count
-  "prepared userdir $udd in $($timings.prepare_userdir_seconds)s (cache copy $($timings.cache_copy_seconds)s); mods=$modCount saves=$saveCount"
+  "prepared userdir $udd in $($timings.prepare_userdir_seconds)s (cache copy $($timings.cache_copy_seconds)s); mods=$modCount saves=$saveCount case_files=$caseFileCount"
+
+  if ($UseSteam) {
+    # Opt-in Steam mode: start the persistent lab Steam client silently, then wait for it.
+    $steamExe = 'C:\steamlab\steam.exe'
+    $steamLoginPath = 'C:\steamlab\config\loginusers.vdf'
+    if (-not (Test-Path -LiteralPath $steamExe)) { throw "Steam is not installed at $steamExe; run --setup-steam first" }
+    $steamSw = [System.Diagnostics.Stopwatch]::StartNew()
+    $timings.steam_launch_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
+    $steamProc = Start-Process -FilePath $steamExe -ArgumentList '-silent' -WorkingDirectory 'C:\steamlab' -PassThru
+    $steamStarted = $true
+    "started Steam pid $($steamProc.Id) with -silent at $($timings.steam_launch_seconds)s"
+    $steamReady = $false
+    $steamSeen = 0
+    $webSeen = 0
+    $remembered = $false
+    $offline = $false
+    while ($steamSw.Elapsed.TotalSeconds -lt 90) {
+      Start-Sleep -Milliseconds 500
+      $steamProcs = @(Get-Process -Name steam -ErrorAction SilentlyContinue)
+      $webProcs = @(Get-Process -Name steamwebhelper -ErrorAction SilentlyContinue)
+      $loginText = ''
+      if (Test-Path -LiteralPath $steamLoginPath) {
+        try { $loginText = [System.IO.File]::ReadAllText($steamLoginPath) } catch { }
+      }
+      $remembered = [regex]::IsMatch($loginText, '(?m)^[ \t]*"RememberPassword"[ \t]+"1"[ \t]*\r?$')
+      $offline = [regex]::IsMatch($loginText, '(?m)^[ \t]*"WantsOfflineMode"[ \t]+"1"[ \t]*\r?$') -and
+        [regex]::IsMatch($loginText, '(?m)^[ \t]*"SkipOfflineModeWarning"[ \t]+"1"[ \t]*\r?$')
+      $steamSeen = $steamProcs.Count
+      $webSeen = $webProcs.Count
+      if ($steamSeen -gt 0 -and $webSeen -gt 0 -and $remembered -and $offline) {
+        $steamReady = $true
+        break
+      }
+    }
+    if (-not $steamReady) {
+      throw "Steam did not become ready in 90s (steam=$steamSeen, webhelper=$webSeen, remembered=$remembered, offline=$offline)"
+    }
+    Start-Sleep -Seconds 8
+    $timings.steam_ready_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
+    $timings.steam_startup_seconds = [math]::Round($steamSw.Elapsed.TotalSeconds, 2)
+    "Steam client ready at $($timings.steam_ready_seconds)s (startup $($timings.steam_startup_seconds)s; steam=$steamSeen webhelper=$webSeen remembered=$remembered offline=$offline)"
+  } else {
+    $timings.steam_enabled = $false
+    "Steam: opt-in not enabled; starting stellaris.exe without Steam (no-DLC game)"
+  }
 
   $logPath = Join-Path $udd 'logs\game.log'
 
-  # Launch -continuelastsave; the sandbox user folder is the game's default one.
+  # Launch the game; the sandbox user folder is the game's default one.
   $gameSw = [System.Diagnostics.Stopwatch]::StartNew()
   $timings.boot_prepare_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
-  $p = Start-Process 'C:\Stellaris\stellaris.exe' -ArgumentList '-continuelastsave' -WorkingDirectory 'C:\Stellaris' -PassThru
-  "started game pid $($p.Id) with -continuelastsave after $($timings.boot_prepare_seconds)s"
+  $p = Start-Process 'C:\Stellaris\stellaris.exe' -ArgumentList $gameArgs -WorkingDirectory 'C:\Stellaris' -PassThru
+  "started game pid $($p.Id) with [$($gameArgs -join ' ')] after $($timings.boot_prepare_seconds)s"
   $timings.game_start_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
 
   $nextLog = 0
@@ -304,6 +497,13 @@ public static class SandboxUi {
     Start-Sleep -Milliseconds 1000
     $elapsed = $gameSw.Elapsed.TotalSeconds
     $text = Read-GameLog $logPath
+    if ($Session -and -not $sawLabLoaded -and $text.Contains('LAB_HOOK|on_single_player_save_game_load')) {
+      $sawLabLoaded = $true
+      $timings.save_load_after_game_start_seconds = [math]::Round($elapsed, 2)
+      $timings.save_loaded_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
+      "LAB_HOOK seen at $($timings.save_load_after_game_start_seconds)s after game start; save loaded for session cases"
+      break
+    }
     if (-not $sawLabStart -and $text.Contains('LAB_START')) {
       $sawLabStart = $true
       $timings.save_load_after_game_start_seconds = [math]::Round($elapsed, 2)
@@ -337,15 +537,52 @@ public static class SandboxUi {
       "game exited before LAB_DONE, exit code $gameExitCode"
       break
     }
+    if ($CheckSecondInstance -and -not $secondInstanceDone -and $elapsed -ge 5) {
+      $secondInstanceDone = $true
+      try {
+        $secondSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = 'C:\Stellaris\stellaris.exe'
+        $psi.WorkingDirectory = 'C:\Stellaris'
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $secondProc = [System.Diagnostics.Process]::Start($psi)
+        $stdoutTask = $secondProc.StandardOutput.ReadToEndAsync()
+        $stderrTask = $secondProc.StandardError.ReadToEndAsync()
+        $exited = $secondProc.WaitForExit(30000)
+        if (-not $exited) { try { $secondProc.Kill() } catch { } }
+        $secondSw.Stop()
+        $secondStdout = ''
+        $secondStderr = ''
+        try { if ($exited) { $secondStdout = $stdoutTask.Result; $secondStderr = $stderrTask.Result } } catch { }
+        $exitCode = $null
+        try { if ($exited) { $exitCode = $secondProc.ExitCode } } catch { }
+        $secondInstance = [ordered]@{
+          first_game_pid = $p.Id
+          second_pid = $secondProc.Id
+          launched_at_after_game_start_seconds = [math]::Round($elapsed, 2)
+          exited = [bool]$exited
+          exit_code = $exitCode
+          elapsed_ms = [math]::Round($secondSw.Elapsed.TotalMilliseconds, 0)
+          stdout = $secondStdout.Trim()
+          stderr = $secondStderr.Trim()
+        }
+        "second stellaris.exe pid $($secondProc.Id): exited=$exited exit_code=$exitCode in $($secondInstance.elapsed_ms)ms stdout=[$($secondStdout.Trim())] stderr=[$($secondStderr.Trim())]"
+      } catch {
+        $secondInstance = [ordered]@{ error = $_.Exception.Message; first_game_pid = $p.Id }
+        "second stellaris.exe test error: $($_.Exception.Message)"
+      }
+    }
     if ($elapsed -ge $nextUiCheck) {
-      $nextUiCheck = $elapsed + 2
+      $nextUiCheck = $elapsed + 1
       try {
         $dlg = [SandboxUi]::FindTitleContains('ms-gamingoverlay')
         if ($dlg -ne [IntPtr]::Zero) {
           "ui: found shell dialog [$([SandboxUi]::Title($dlg))], closing"
           [SandboxUi]::CloseWindow($dlg)
         }
-        if (-not $escSent -and $elapsed -ge 60) {
+        if (-not $escSent -and $elapsed -ge 150) {
           $cpuNow = $proc.CPU
           if ($null -ne $lastCpu -and $null -ne $cpuNow) {
             if (($cpuNow - $lastCpu) -lt 0.2) {
@@ -354,18 +591,24 @@ public static class SandboxUi {
                 $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
                 if ($gameHwnd -ne [IntPtr]::Zero) {
                   "ui: game idle at ${elapsed}s; windows: $([SandboxUi]::WindowList())"
-                  Shot 'before_close'
+                  if ($Shots) { Shot 'before_close' }
                   $proc.Refresh()
                   $idleCpuBefore = $proc.CPU
+                  if ($AcceptStartupInfo) {
+                    $checkResult = [SandboxUi]::ClickClient($gameHwnd, 74, 674)
+                    "ui: clicked startup info 'Don't show again' checkbox: $checkResult"
+                    Start-Sleep -Milliseconds 250
+                    if ($Shots) { Shot 'startup_info_checked' }
+                  }
                   $closeResult = [SandboxUi]::ClickClient($gameHwnd, 1156, 672)
                   $escSent = $true
                   $escAt = $elapsed
                   $uiStage = 1
                   "ui: clicked startup Close button: $closeResult"
-                  Start-Sleep -Milliseconds 900
-                  Shot 'after_close'
+                  Start-Sleep -Milliseconds 450
+                  if ($Shots) { Shot 'after_close' }
                   $uiStageAt = $gameSw.Elapsed.TotalSeconds
-                  $nextUiCheck = $uiStageAt + 1
+                  $nextUiCheck = $uiStageAt + 0.4
                 }
               }
             } else {
@@ -375,7 +618,7 @@ public static class SandboxUi {
           $lastCpu = $cpuNow
         }
       } catch { "ui handling error: $($_.Exception.Message)" }
-      if ($uiStage -eq 1 -and ($elapsed - $uiStageAt) -ge 3) {
+      if ($uiStage -eq 1 -and ($elapsed - $uiStageAt) -ge 0.9) {
         try {
           $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
           if ($gameHwnd -ne [IntPtr]::Zero) {
@@ -385,11 +628,11 @@ public static class SandboxUi {
             if ($closeDelta -lt 1.0 -and -not $sawLabStart) {
               $clickResult = [SandboxUi]::ClickClient($gameHwnd, 150, 265)
               "ui: clicked main menu Load Game: $clickResult"
-              Start-Sleep -Milliseconds 1200
-              Shot 'load_screen'
+              Start-Sleep -Milliseconds 550
+              if ($Shots) { Shot 'load_screen' }
               $uiStage = 2
               $uiStageAt = $gameSw.Elapsed.TotalSeconds
-              $nextUiCheck = $uiStageAt + 0.5
+              $nextUiCheck = $uiStageAt + 0.3
             } else {
               "ui: auto-load appears active after startup Close click"
               $uiStage = 5
@@ -397,20 +640,20 @@ public static class SandboxUi {
             }
           }
         } catch { "ui stage1 error: $($_.Exception.Message)" }
-      } elseif ($uiStage -eq 2 -and ($elapsed - $uiStageAt) -ge 1.2) {
+      } elseif ($uiStage -eq 2 -and ($elapsed - $uiStageAt) -ge 0.5) {
         try {
           $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
           if ($gameHwnd -ne [IntPtr]::Zero) {
             $clickResult = [SandboxUi]::ClickClient($gameHwnd, 930, 385)
             "ui: clicked save entry in right panel: $clickResult"
-            Start-Sleep -Milliseconds 800
-            Shot 'save_row_selected'
+            Start-Sleep -Milliseconds 350
+            if ($Shots) { Shot 'save_row_selected' }
             $uiStage = 3
             $uiStageAt = $gameSw.Elapsed.TotalSeconds
-            $nextUiCheck = $uiStageAt + 0.5
+            $nextUiCheck = $uiStageAt + 0.3
           }
         } catch { "ui stage2 error: $($_.Exception.Message)" }
-      } elseif ($uiStage -eq 3 -and ($elapsed - $uiStageAt) -ge 1.0) {
+      } elseif ($uiStage -eq 3 -and ($elapsed - $uiStageAt) -ge 0.4) {
         try {
           $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
           if ($gameHwnd -ne [IntPtr]::Zero) {
@@ -418,14 +661,14 @@ public static class SandboxUi {
             $loadClickCpuBefore = $proc.CPU
             $clickResult = [SandboxUi]::ClickClient($gameHwnd, 1144, 672)
             "ui: clicked Load Selected: $clickResult"
-            Start-Sleep -Milliseconds 800
-            Shot 'load_selected_clicked'
+            Start-Sleep -Milliseconds 400
+            if ($Shots) { Shot 'load_selected_clicked' }
             $uiStage = 4
             $uiStageAt = $gameSw.Elapsed.TotalSeconds
-            $nextUiCheck = $uiStageAt + 0.5
+            $nextUiCheck = $uiStageAt + 0.3
           }
         } catch { "ui stage3 error: $($_.Exception.Message)" }
-      } elseif ($uiStage -eq 4 -and ($elapsed - $uiStageAt) -ge 2.0) {
+      } elseif ($uiStage -eq 4 -and ($elapsed - $uiStageAt) -ge 0.9) {
         try {
           $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
           $proc.Refresh()
@@ -433,8 +676,8 @@ public static class SandboxUi {
           if ($loadDelta -lt 0.5 -and -not $sawLabStart -and $gameHwnd -ne [IntPtr]::Zero) {
             "ui: CPU delta after Load Selected click $([math]::Round($loadDelta, 2))s; confirming with Enter"
             [SandboxUi]::SendEnter($gameHwnd)
-            Start-Sleep -Milliseconds 800
-            Shot 'load_confirmed'
+            Start-Sleep -Milliseconds 400
+            if ($Shots) { Shot 'load_confirmed' }
           } else {
             "ui: CPU delta after Load Selected click $([math]::Round($loadDelta, 2))s; load appears active"
           }
@@ -442,26 +685,28 @@ public static class SandboxUi {
           $uiStageAt = $elapsed
         } catch { "ui stage4 error: $($_.Exception.Message)" }
       }
-      $spaceDue = $false
-      if ($sawLabBuilt -and -not $sawLabDone) {
-        if ($null -eq $lastSpaceAt -and $null -ne $labBuiltAt -and ($elapsed - $labBuiltAt) -ge 20) {
-          $spaceDue = $true
-        } elseif ($null -ne $lastSpaceAt -and ($elapsed - $lastSpaceAt) -ge 45 -and $spaceCount -lt 3) {
+      if (-not $Session) {
+        $spaceDue = $false
+        if ($sawLabBuilt -and -not $sawLabDone) {
+          if ($null -eq $lastSpaceAt -and $null -ne $labBuiltAt -and ($elapsed - $labBuiltAt) -ge 20) {
+            $spaceDue = $true
+          } elseif ($null -ne $lastSpaceAt -and ($elapsed - $lastSpaceAt) -ge 45 -and $spaceCount -lt 3) {
+            $spaceDue = $true
+          }
+        } elseif (-not $sawLabBuilt -and $escSent -and ($elapsed - $escAt) -ge 45 -and $null -eq $lastSpaceAt) {
           $spaceDue = $true
         }
-      } elseif (-not $sawLabBuilt -and $escSent -and ($elapsed - $escAt) -ge 45 -and $null -eq $lastSpaceAt) {
-        $spaceDue = $true
-      }
-      if ($spaceDue) {
-        $spaceSent = $true
-        $spaceCount += 1
-        $lastSpaceAt = $elapsed
-        try {
-          $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
-          if ($gameHwnd -ne [IntPtr]::Zero) {
-            "ui: ${elapsed}s no LAB_DONE; Space #$spaceCount to unpause: $([SandboxUi]::SendSpace($gameHwnd))"
-          }
-        } catch { "ui space error: $($_.Exception.Message)" }
+        if ($spaceDue) {
+          $spaceSent = $true
+          $spaceCount += 1
+          $lastSpaceAt = $elapsed
+          try {
+            $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
+            if ($gameHwnd -ne [IntPtr]::Zero) {
+              "ui: ${elapsed}s no LAB_DONE; Space #$spaceCount to unpause: $([SandboxUi]::SendSpace($gameHwnd))"
+            }
+          } catch { "ui space error: $($_.Exception.Message)" }
+        }
       }
     }
     # A start that never gets past a blocking dialog uses almost no CPU.
@@ -475,7 +720,7 @@ public static class SandboxUi {
       }
     }
     $bucket = [int][math]::Floor($elapsed / 15) * 15
-    if (($shotTimes -contains $bucket) -and ($bucket -ne $lastShotBucket)) {
+    if ($Shots -and ($shotTimes -contains $bucket) -and ($bucket -ne $lastShotBucket)) {
       Shot "t$bucket"
       $lastShotBucket = $bucket
     }
@@ -498,11 +743,269 @@ public static class SandboxUi {
       $nextLog = $elapsed + 15
     }
   }
+
+  if ($Session -and $sawLabLoaded -and ($caseList.Count -gt 0 -or $Scenario)) {
+    $loadWait = 6000
+    Start-Sleep -Milliseconds $loadWait
+    $timings.load_screen_wait_seconds = [math]::Round($loadWait / 1000.0, 2)
+    $timings.console_input_start_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+    "load screen wait: $($timings.load_screen_wait_seconds)s fixed after LAB_HOOK; console input starts at $($timings.console_input_start_after_game_start_seconds)s after game start"
+    $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
+    if ($gameHwnd -eq [IntPtr]::Zero) { throw "session mode: game window not found for console input" }
+    $status = 'session_running_cases'
+    if ($Shots) { Shot 'session_before_open' }
+    $openResult = [SandboxUi]::PressConsoleKey($gameHwnd)
+    $consoleInfo.opened_at_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+    $consoleInfo.open_result = $openResult
+    "console: open attempt at $($consoleInfo.opened_at_after_game_start_seconds)s after game start: $openResult"
+    Start-Sleep -Milliseconds 1000
+    Start-Sleep -Milliseconds 700
+    if ($Shots) { Shot 'session_console_open' }
+    if ($Scenario) {
+      try {
+        $scenarioInfo.status = 'running'
+        $dateLine = Send-ConsoleLine -Hwnd $gameHwnd -Line 'effect_file lab_scenario_date.txt'
+        "scenario: date probe: $dateLine"
+        $dateBefore = $null
+        $probeSw = [System.Diagnostics.Stopwatch]::StartNew()
+        while ($probeSw.Elapsed.TotalSeconds -lt 14) {
+          Start-Sleep -Milliseconds 200
+          $dateBefore = Get-ScenarioDate (Read-GameLog $logPath)
+          if ($null -ne $dateBefore) { break }
+        }
+        if ($null -eq $dateBefore) { throw "date probe produced no LAB_SCENARIO_DATE line" }
+        $scenarioInfo.date_before = $dateBefore
+        "scenario: date_before=$dateBefore; sending fast_forward $ScenarioDays"
+        $ffLine = Send-ConsoleLine -Hwnd $gameHwnd -Line "fast_forward $ScenarioDays"
+        "scenario: fast_forward command: $ffLine"
+        $targetDays = $dateBefore + $ScenarioDays
+        $ffSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $dateNow = $dateBefore
+        while ($ffSw.Elapsed.TotalSeconds -lt ([math]::Max(60, $ScenarioDays * 3 + 60))) {
+          Start-Sleep -Milliseconds 600
+          $probeLine = Send-ConsoleLine -Hwnd $gameHwnd -Line 'effect_file lab_scenario_date.txt'
+          Start-Sleep -Milliseconds 250
+          $dateNow = Get-ScenarioDate (Read-GameLog $logPath)
+          "scenario: day probe -> $dateNow (target $targetDays)"
+          if ($null -ne $dateNow -and $dateNow -ge $targetDays) { break }
+          $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if (-not $alive) { throw "game exited during fast_forward" }
+        }
+        if ($null -eq $dateNow -or $dateNow -lt $targetDays) {
+          throw "fast_forward did not reach day $targetDays (last $dateNow)"
+        }
+        $scenarioInfo.date_reached = $dateNow
+        $pauseLine = Send-ConsoleLine -Hwnd $gameHwnd -Line 'game_paused true'
+        "scenario: pause command: $pauseLine"
+        Start-Sleep -Milliseconds 400
+        $closeConsole = [SandboxUi]::PressConsoleKey($gameHwnd)
+        "scenario: close console: $closeConsole"
+        Start-Sleep -Milliseconds 450
+        $escResult = [SandboxUi]::SendEscape($gameHwnd)
+        "scenario: open escape menu: $escResult"
+        Start-Sleep -Milliseconds 700
+        if ($Shots) { Shot 'scenario_escape_menu' }
+        $clickSave = [SandboxUi]::ClickClient($gameHwnd, 630, 120)
+        "scenario: click Save Game entry: $clickSave"
+        Start-Sleep -Milliseconds 800
+        if ($Shots) { Shot 'scenario_save_dialog' }
+        $editClick = [SandboxUi]::ClickClient($gameHwnd, 555, 409)
+        "scenario: click save filename editbox: $editClick"
+        Start-Sleep -Milliseconds 250
+        $replace = [SandboxUi]::ReplaceText($gameHwnd, $SaveA)
+        "scenario: type save A name: $replace"
+        Start-Sleep -Milliseconds 200
+        if ($Shots) { Shot 'scenario_save_a_typed' }
+        $enter = [SandboxUi]::PressEnterKey($gameHwnd)
+        "scenario: submit save A: $enter"
+        $saveRoot = Join-Path $udd 'save games'
+        $findSave = {
+          param([string]$Name)
+          Get-ChildItem -LiteralPath $saveRoot -Recurse -Filter '*.sav' -ErrorAction SilentlyContinue |
+            Where-Object { $_.BaseName -eq $Name -or $_.BaseName -like "$Name*" } |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        }
+        $fileA = $null
+        $saveSw = [System.Diagnostics.Stopwatch]::StartNew()
+        while ($saveSw.Elapsed.TotalSeconds -lt 25) {
+          Start-Sleep -Milliseconds 300
+          $fileA = & $findSave $SaveA
+          if ($fileA) { break }
+        }
+        if ($Shots) { Shot 'scenario_after_save_a' }
+        if (-not $fileA) { throw "save A file $SaveA.sav not found after 25s" }
+        $scenarioInfo.save_a_file = $fileA.Name
+        $scenarioInfo.save_a_bytes = $fileA.Length
+        "scenario: save A file $($fileA.FullName) bytes=$($fileA.Length)"
+        Start-Sleep -Milliseconds 500
+        if ($Shots) { Shot 'scenario_after_save_a_stable' }
+        # Saving returns to the still-open escape menu; click Load Game there.
+        if ($Shots) { Shot 'scenario_reload_menu' }
+        $clickLoad = [SandboxUi]::ClickClient($gameHwnd, 630, 190)
+        "scenario: click Load Game entry: $clickLoad"
+        Start-Sleep -Milliseconds 800
+        if ($Shots) { Shot 'scenario_reload_dialog' }
+        $clickRow = [SandboxUi]::ClickClient($gameHwnd, 930, 385)
+        "scenario: click save row in load dialog: $clickRow"
+        Start-Sleep -Milliseconds 450
+        if ($Shots) { Shot 'scenario_reload_row' }
+        $clickLoadSel = [SandboxUi]::ClickClient($gameHwnd, 1144, 672)
+        "scenario: click Load Selected: $clickLoadSel"
+        Start-Sleep -Milliseconds 1200
+        if ($Shots) { Shot 'scenario_reload_confirmed' }
+        $hookSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $sawSecondHook = $false
+        while ($hookSw.Elapsed.TotalSeconds -lt 45) {
+          Start-Sleep -Milliseconds 300
+          $htext = Read-GameLog $logPath
+          $hookCount = ([regex]::Matches($htext, 'LAB_HOOK\|on_single_player_save_game_load')).Count
+          if ($hookCount -ge 2) { $sawSecondHook = $true; break }
+          $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if (-not $alive) { throw "game exited while reloading save A" }
+        }
+        $scenarioInfo.reload_hook_seen = $sawSecondHook
+        if (-not $sawSecondHook) { throw "second LAB_HOOK not seen after reload" }
+        "scenario: reload hook seen at $([math]::Round($gameSw.Elapsed.TotalSeconds, 2))s after game start"
+        Start-Sleep -Milliseconds 6000
+        $probeCountBefore = ([regex]::Matches((Read-GameLog $logPath), 'LAB_SCENARIO_DATE\|')).Count
+        $openReloadConsole = [SandboxUi]::PressConsoleKey($gameHwnd)
+        "scenario: open console after reload: $openReloadConsole"
+        Start-Sleep -Milliseconds 1700
+        $reloadProbeLine = Send-ConsoleLine -Hwnd $gameHwnd -Line 'effect_file lab_scenario_date.txt'
+        "scenario: reload date probe: $reloadProbeLine"
+        $reloadProbeSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $reloadDate = $null
+        while ($reloadProbeSw.Elapsed.TotalSeconds -lt 15) {
+          Start-Sleep -Milliseconds 250
+          $rrText = Read-GameLog $logPath
+          $rcount = ([regex]::Matches($rrText, 'LAB_SCENARIO_DATE\|')).Count
+          if ($rcount -gt $probeCountBefore) {
+            $reloadDate = Get-ScenarioDate $rrText
+            break
+          }
+        }
+        if ($null -eq $reloadDate) { throw "reload date probe produced no new LAB_SCENARIO_DATE line" }
+        $scenarioInfo.steps += "reload_date=$reloadDate"
+        "scenario: reloaded date=$reloadDate at $([math]::Round($gameSw.Elapsed.TotalSeconds, 2))s after game start"
+        $closeReloadConsole = [SandboxUi]::PressConsoleKey($gameHwnd)
+        "scenario: close console after reload: $closeReloadConsole"
+        Start-Sleep -Milliseconds 450
+        if ($Shots) { Shot 'scenario_after_reload' }
+        $esc3 = [SandboxUi]::SendEscape($gameHwnd)
+        "scenario: open escape menu for save B: $esc3"
+        Start-Sleep -Milliseconds 700
+        $clickSaveB = [SandboxUi]::ClickClient($gameHwnd, 630, 120)
+        "scenario: click Save Game entry for B: $clickSaveB"
+        Start-Sleep -Milliseconds 800
+        if ($Shots) { Shot 'scenario_save_b_dialog' }
+        $editClickB = [SandboxUi]::ClickClient($gameHwnd, 555, 409)
+        "scenario: click save B filename editbox: $editClickB"
+        Start-Sleep -Milliseconds 250
+        $replaceB = [SandboxUi]::ReplaceText($gameHwnd, $SaveB)
+        "scenario: type save B name: $replaceB"
+        Start-Sleep -Milliseconds 200
+        if ($Shots) { Shot 'scenario_save_b_typed' }
+        $enterB = [SandboxUi]::PressEnterKey($gameHwnd)
+        "scenario: submit save B: $enterB"
+        $fileB = $null
+        $saveBSw = [System.Diagnostics.Stopwatch]::StartNew()
+        while ($saveBSw.Elapsed.TotalSeconds -lt 25) {
+          Start-Sleep -Milliseconds 300
+          $fileB = & $findSave $SaveB
+          if ($fileB) { break }
+        }
+        if ($Shots) { Shot 'scenario_after_save_b' }
+        if (-not $fileB) { throw "save B file $SaveB.sav not found after 25s" }
+        $scenarioInfo.save_b_file = $fileB.Name
+        $scenarioInfo.save_b_bytes = $fileB.Length
+        $scenarioInfo.status = 'done'
+        $sawSessionDone = $true
+        $status = 'done'
+        $timings.scenario_done_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+        $timings.session_cases_done_after_game_start_seconds = $timings.scenario_done_after_game_start_seconds
+        $timings.session_cases_done_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
+        "scenario: done save_a=$($fileA.Name) ($($fileA.Length) bytes) save_b=$($fileB.Name) ($($fileB.Length) bytes) at $($timings.scenario_done_after_game_start_seconds)s after game start"
+      } catch {
+        $scenarioInfo.status = "error: $($_.Exception.Message)"
+        $status = 'scenario_failed'
+        "scenario error: $($_.Exception.Message)"
+      }
+    } else {
+    $caseIndex = 0
+    foreach ($caseId in $caseList) {
+      $caseIndex++
+      $fileName = "lab_case_$caseId.txt"
+      $command = "effect_file $fileName"
+      $caseSw = [System.Diagnostics.Stopwatch]::StartNew()
+      $record = [ordered]@{
+        id = $caseId
+        command = $command
+        sent_at_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+        begin_at_after_game_start_seconds = $null
+        end_at_after_game_start_seconds = $null
+        duration_seconds = $null
+        status = 'sent'
+      }
+      try {
+        $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
+        if ($gameHwnd -eq [IntPtr]::Zero) { throw "game window not found" }
+        $typeResult = [SandboxUi]::TypeText($gameHwnd, $command)
+        Start-Sleep -Milliseconds 150
+        if ($Shots -and $caseIndex -eq 1) { Shot 'session_case1_typed' }
+        $enterResult = [SandboxUi]::PressEnterKey($gameHwnd)
+        $record.typed = $typeResult
+        $record.enter = $enterResult
+        "case ${caseId}: sent [$command] at $($record.sent_at_after_game_start_seconds)s; $typeResult; $enterResult"
+      } catch {
+        $record.status = 'send_error'
+        $record.error = $_.Exception.Message
+        "case ${caseId}: send error: $($_.Exception.Message)"
+      }
+      if ($record.status -eq 'sent') {
+        $beginMarker = "LAB_CASE_BEGIN|$caseId"
+        $endMarker = "LAB_CASE_END|$caseId"
+        while ($true) {
+          Start-Sleep -Milliseconds 150
+          $text = Read-GameLog $logPath
+          $nowGame = $gameSw.Elapsed.TotalSeconds
+          if ($null -eq $record.begin_at_after_game_start_seconds -and $text.Contains($beginMarker)) {
+            $record.begin_at_after_game_start_seconds = [math]::Round($nowGame, 2)
+          }
+          if ($text.Contains($endMarker)) {
+            $record.end_at_after_game_start_seconds = [math]::Round($nowGame, 2)
+            $record.duration_seconds = [math]::Round($caseSw.Elapsed.TotalSeconds, 2)
+            $record.status = 'done'
+            break
+          }
+          $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if (-not $alive) { $record.status = 'game_exited'; break }
+          if ($caseSw.Elapsed.TotalSeconds -ge $CaseTimeout) { $record.status = 'timeout'; break }
+        }
+        "case ${caseId}: $($record.status) duration=$($record.duration_seconds)s begin=$($record.begin_at_after_game_start_seconds)s end=$($record.end_at_after_game_start_seconds)s"
+        if ($Shots -and $caseIndex -eq 1) { Shot 'session_case1_done' }
+      }
+      $caseTimings += [pscustomobject]$record
+      if ($record.status -ne 'done') { $status = 'case_' + $record.status; break }
+      if ($caseIndex -lt $caseList.Count) { Start-Sleep -Milliseconds 200 }
+    }
+    $doneCases = @($caseTimings | Where-Object { $_.status -eq 'done' })
+    if ($caseTimings.Count -eq $caseList.Count -and $doneCases.Count -eq $caseList.Count) {
+      $sawSessionDone = $true
+      $status = 'done'
+      $timings.session_cases_done_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+      $timings.session_cases_done_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
+      "session: all $($caseList.Count) cases done at $($timings.session_cases_done_after_game_start_seconds)s after game start"
+    } else {
+      $status = 'cases_incomplete'
+      "session: cases incomplete ($($doneCases.Count)/$($caseList.Count))"
+    }
+    }
+  }
 } catch {
   $status = "boot_error: $($_.Exception.Message)"
   "boot error: $($_.Exception.Message)"
 } finally {
-  try { Shot 'final' } catch { }
+  if ($Shots) { try { Shot 'final' } catch { } }
   if ($p) {
     try {
       $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
@@ -519,6 +1022,12 @@ public static class SandboxUi {
       Get-ChildItem -LiteralPath $udd -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($udd.Length) } | Set-Content "$out\userdir_files.txt" -Encoding UTF8
     } catch { }
     try {
+      if (Test-Path (Join-Path $udd 'console_history.txt')) { Copy-Item (Join-Path $udd 'console_history.txt') "$out\console_history.txt" -Force }
+    } catch { "copy console_history failed: $($_.Exception.Message)" }
+    try {
+      if (Test-Path (Join-Path $udd 'settings.txt')) { Copy-Item (Join-Path $udd 'settings.txt') "$out\sandbox_user_settings.txt" -Force }
+    } catch { "copy user settings failed: $($_.Exception.Message)" }
+    try {
       if (Test-Path (Join-Path $udd 'logs')) {
         if (Test-Path "$out\logs") { Remove-Item "$out\logs" -Recurse -Force -ErrorAction SilentlyContinue }
         Copy-Item (Join-Path $udd 'logs') "$out\logs" -Recurse -Force -ErrorAction Stop
@@ -534,15 +1043,45 @@ public static class SandboxUi {
       if (Test-Path (Join-Path $udd 'shadercache')) {
         $cacheDest = 'C:\lab\cache\shadercache'
         New-Item -ItemType Directory -Force -Path 'C:\lab\cache' | Out-Null
-        if (Test-Path $cacheDest) { Remove-Item $cacheDest -Recurse -Force -ErrorAction SilentlyContinue }
-        Copy-Item (Join-Path $udd 'shadercache') $cacheDest -Recurse -Force -ErrorAction Stop
+        Copy-TreeFast (Join-Path $udd 'shadercache') $cacheDest
         "saved shadercache for later runs"
       }
     } catch { "copy shadercache out failed: $($_.Exception.Message)" }
+    try {
+      if ($Scenario) {
+        $saveRoot = Join-Path $udd 'save games'
+        $saveOut = Join-Path $out 'saves'
+        New-Item -ItemType Directory -Force -Path $saveOut | Out-Null
+        if (Test-Path -LiteralPath $saveRoot) {
+          $wanted = @($SaveA, $SaveB)
+          Get-ChildItem -LiteralPath $saveRoot -Recurse -Filter '*.sav' -ErrorAction SilentlyContinue | Where-Object {
+            $base = $_.BaseName
+            $base -eq $SaveA -or $base -eq $SaveB -or $base -like "$SaveA*" -or $base -like "$SaveB*"
+          } | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $saveOut $_.Name) -Force
+            "copied scenario save $($_.Name) ($($_.Length) bytes) from $($_.DirectoryName)"
+          }
+        }
+      }
+    } catch { "copy scenario saves out failed: $($_.Exception.Message)" }
   }
   try {
     Get-WinEvent -LogName Application -MaxEvents 30 -ErrorAction SilentlyContinue | Where-Object { $_.LevelDisplayName -eq 'Error' } | ForEach-Object { "$($_.TimeCreated) $($_.ProviderName): $($_.Message)" } | Set-Content "$out\app_errors.txt" -Encoding UTF8
   } catch { }
+  if ($steamStarted) {
+    try {
+      $steamShutdownSw = [System.Diagnostics.Stopwatch]::StartNew()
+      Start-Process -FilePath 'C:\steamlab\steam.exe' -ArgumentList '-shutdown' -WorkingDirectory 'C:\steamlab' -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null
+      while ($steamShutdownSw.Elapsed.TotalSeconds -lt 30) {
+        Start-Sleep -Milliseconds 500
+        if (-not (Get-Process -Name steam -ErrorAction SilentlyContinue)) { break }
+      }
+      $steamLeft = @(Get-Process -Name steam -ErrorAction SilentlyContinue)
+      $timings.steam_shutdown_seconds = [math]::Round($steamShutdownSw.Elapsed.TotalSeconds, 2)
+      if ($steamLeft.Count -gt 0) { "warning: steam still running after -shutdown: $($steamLeft.Id -join ',')" }
+      else { "steam shut down cleanly in $($timings.steam_shutdown_seconds)s" }
+    } catch { "steam shutdown failed: $($_.Exception.Message)" }
+  }
   $timings.total_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
   Write-BootStatus $status
   try { Stop-Transcript | Out-Null } catch { }

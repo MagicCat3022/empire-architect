@@ -10,14 +10,17 @@ import argparse
 from datetime import datetime, timezone
 import ctypes
 from ctypes import wintypes
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import time
+import urllib.request
 import uuid
 import zipfile
 import xml.sax.saxutils
@@ -36,7 +39,41 @@ DESKTOP = "eac-stellaris-lab"
 LAB_SANDBOX_ROOT = r"C:\lab"
 SANDBOX_USER_DIR = r"C:\Users\WDAGUtilityAccount\Documents\Paradox Interactive\Stellaris"
 LAB_MOD_ID = "eac_stellaris_lab"
+CASE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+# Session mode: keep the load hook observability only; case effect files run their own build.
+SCENARIO_DATE_EFFECT = r'''every_country = {
+	limit = { is_ai = no }
+	clear_variable = lab_scenario_days
+	export_trigger_value_to_variable = {
+		trigger = days_passed
+		variable = lab_scenario_days
+	}
+	log = "LAB_SCENARIO_DATE|\\[This.lab_scenario_days]"
+}
+'''
+SESSION_EVENTS = """namespace = eac_lab
+
+# Load hook: no scope. Fires on single-player save load; verified for the user's MP save loaded through single player.
+event = {
+\tid = eac_lab.1
+\thide_window = yes
+\tis_triggered_only = yes
+
+\timmediate = {
+\t\tlog = "LAB_HOOK|on_single_player_save_game_load"
+\t}
+}
+"""
+SESSION_ON_ACTIONS = """on_single_player_save_game_load = {
+\tevents = {
+\t\teac_lab.1
+\t}
+}
+"""
 BOOT_TEMPLATE = HERE / "boot_sandbox.ps1"
+BOOT_STEAM_SETUP_TEMPLATE = HERE / "boot_steam_setup.ps1"
+STEAM_SANDBOX_ROOT = r"C:\steamlab"
+STEAM_SETUP_URL = "https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe"
 SANDBOX_PROCS = {
     "windowssandbox.exe",
     "windowssandboxclient.exe",
@@ -64,10 +101,49 @@ def parse_args():
     ap.add_argument("--game-dir", type=Path, default=DEFAULT_GAME_DIR, help="Stellaris install folder (mounted read-only)")
     ap.add_argument("--workshop-dir", type=Path, default=DEFAULT_WORKSHOP_DIR, help="Steam workshop content/281990 folder (mounted read-only)")
     ap.add_argument("--lab-root", type=Path, default=DEFAULT_LAB_ROOT, help="host folder mapped to C:\\lab and kept between runs")
-    ap.add_argument("--game-timeout", type=int, default=480, help="seconds boot.ps1 waits for LAB_DONE (default 480)")
-    ap.add_argument("--keep-required-dlcs", action="store_true", help="do not clear required_dlcs in the lab save copy (default clears it because the sandbox has no Steam DLC)")
+    ap.add_argument("--keep-required-dlcs", action="store_true", help="do not clear required_dlcs in the lab save copy (default clears it because the default run has no Steam DLC)")
+    ap.add_argument("--game-timeout", type=int, default=480, help="seconds boot.ps1 waits for the pilot marker (default 480)")
     ap.add_argument("--timeout", type=int, default=660, help="seconds the host waits for sandbox completion (default 660)")
-    return ap.parse_args()
+    ap.add_argument("--session", action="store_true", help="boot one sandbox, load the case file's save once, then run each case effect file from the in-game console")
+    ap.add_argument("--cases", type=Path, default=None, help="case definition JSON for --session ({save, cases:[{id, build, planet?}]})")
+    ap.add_argument("--case-files-dir", type=Path, default=None, help="folder with lab_case_<id>.txt effect files (default: search next to --cases)")
+    ap.add_argument("--case-timeout", type=int, default=120, help="seconds to wait for LAB_CASE_END|<id> per case (default 120)")
+    ap.add_argument("--debug-mode", action="store_true", help="pass -debug_mode to stellaris.exe (needed for the in-game console)")
+    ap.add_argument("--check-second-instance", action="store_true", help="launch one second stellaris.exe inside the sandbox and record its exit")
+    ap.add_argument("--diagnostic-shots", action="store_true", help="save console screenshots around the first session case")
+    ap.add_argument("--accept-startup-info", action="store_true", help="click the startup patch-notes 'Don't show again' checkbox before Close to measure its persisted setting")
+    ap.add_argument("--fixtures-root", type=Path, default=None, help="override fixture output root for --session (default: parse_log.js default tools/stellaris_lab/fixtures)")
+    ap.add_argument("--scenario-days", type=int, default=0, help="optional --session scenario with no build: load the save, advance this many days with fast_forward, save as --save-a, reload it, save as --save-b, copy both saves to out/saves")
+    ap.add_argument("--save-a", default="lab_scenario_a", help="first scenario save name (default lab_scenario_a); requires --scenario-days")
+    ap.add_argument("--save-b", default="lab_scenario_b", help="second scenario save name (default lab_scenario_b); requires --scenario-days")
+    ap.add_argument("--extra-mod", action="append", type=Path, default=[], metavar="PATH", help="local mod folder or .mod descriptor copied into the lab mod list; repeatable")
+    ap.add_argument("--steam", action="store_true", help="opt-in Steam mode: mount C:\\steamlab and start the lab Steam client (default: no Steam, no-DLC game)")
+    ap.add_argument("--setup-steam", action="store_true", help="one-time visible sandbox run to install Steam and log in once; waits for Remember me and sets offline mode")
+    ap.add_argument("--setup-timeout", type=int, default=1800, help="seconds setup mode waits for the user to log in to Steam (default 1800)")
+    args = ap.parse_args()
+    if args.scenario_days < 0:
+        ap.error("--scenario-days must be positive")
+    if getattr(args, "extra_mod", None):
+        for extra in args.extra_mod:
+            if not Path(extra).expanduser().exists():
+                ap.error(f"--extra-mod path not found: {extra}")
+    if args.scenario_days:
+        if not args.session:
+            ap.error("--scenario-days requires --session")
+        if args.cases:
+            ap.error("--scenario-days is a no-build scenario and cannot be combined with --cases")
+        for flag, name in (("--save-a", args.save_a), ("--save-b", args.save_b)):
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,60}", name):
+                ap.error(f"{flag} name {name!r} must match [A-Za-z0-9][A-Za-z0-9_.-]{{0,60}}")
+        if args.save_a.lower() == args.save_b.lower():
+            ap.error("--save-a and --save-b must be different names")
+    elif args.session and not args.cases:
+        ap.error("--session requires --cases <case file JSON> (or --scenario-days N)")
+    if args.cases and not args.session:
+        ap.error("--cases requires --session")
+    if args.setup_steam and (args.session or args.cases):
+        ap.error("--setup-steam cannot be combined with --session/--cases")
+    return args
 
 
 # --- Win32 process and window helpers -------------------------------------------------
@@ -246,6 +322,13 @@ def launch_on_hidden_desktop(wsb_path):
     kernel32.CloseHandle(pi.hThread)
     kernel32.CloseHandle(pi.hProcess)
     return desktop, int(pi.dwProcessId), cmd
+
+
+def launch_on_user_desktop(wsb_path):
+    """Start WindowsSandbox.exe visibly on the user's desktop for the one-time Steam login."""
+    cmd = [str(WINDOWS_SANDBOX), str(wsb_path)]
+    proc = subprocess.Popen(cmd, close_fds=True)
+    return int(proc.pid), f'"{WINDOWS_SANDBOX}" "{wsb_path}"'
 
 
 class HostMonitor:
@@ -728,6 +811,86 @@ def rewrite_mod_descriptor(text, workshop_dir):
     return rewritten, raw, new_path
 
 
+def resolve_extra_mods(paths, lab_root):
+    """Copy local mod folders into the lab mod list; each entry is copied at prepare time."""
+    entries = []
+    used = set()
+    lab_mod_root = (lab_root / "mod").resolve()
+    for raw in paths or []:
+        path = Path(raw).expanduser().resolve()
+        if not path.exists():
+            raise SystemExit(f"extra mod not found: {raw}")
+        descriptor_text = None
+        base_name = None
+        if path.is_file():
+            if path.suffix.lower() != ".mod":
+                raise SystemExit(f"extra mod must be a folder or .mod descriptor: {raw}")
+            text = path.read_text(encoding="utf-8-sig")
+            match = re.search(r'(?m)^(\s*path\s*=\s*")([^"]*)(")', text)
+            if not match:
+                raise SystemExit(f"extra mod descriptor has no path= entry: {path}")
+            content = Path(match.group(2))
+            if not content.is_absolute():
+                content = (path.parent / content).resolve()
+            if not content.is_dir():
+                raise SystemExit(f"extra mod path does not exist: {match.group(2)} ({path})")
+            descriptor_text = text
+            base_name = path.stem
+        elif path.is_dir():
+            content = path
+            candidate = next((p for p in (
+                path.parent / f"{path.name}.mod",
+                path.with_suffix(".mod"),
+                path / "descriptor.mod",
+            ) if p.is_file()), None)
+            if candidate is not None:
+                text = candidate.read_text(encoding="utf-8-sig")
+                if re.search(r'(?m)^\s*path\s*=\s*"', text):
+                    descriptor_text = text
+                    base_name = path.name if candidate == path / "descriptor.mod" else candidate.stem
+            if base_name is None:
+                base_name = path.name
+        else:
+            raise SystemExit(f"extra mod not found: {raw}")
+        slug = re.sub(r"[^A-Za-z0-9_]+", "_", base_name).strip("_") or "mod"
+        install = f"local_{slug}"[:60]
+        suffix = 2
+        while install.lower() in used or install == LAB_MOD_ID:
+            install = f"local_{slug[:52]}_{suffix}"
+            suffix += 1
+        used.add(install.lower())
+        content_resolved = content.resolve()
+        if content_resolved == lab_mod_root or lab_mod_root in content_resolved.parents:
+            raise SystemExit(f"extra mod content is inside the lab mod folder: {raw}")
+        sandbox_path = f"C:/lab/mod/{install}"
+        if descriptor_text is None:
+            descriptor_text = (
+                'version="0.1"\ntags={\n\t"Utilities"\n}\n'
+                f'name="{base_name}"\n'
+                'supported_version="v4.6.2"\n'
+                'path="PLACEHOLDER"\n'
+            )
+        if re.search(r'(?m)^\s*path\s*=\s*"[^"]*"', descriptor_text):
+            descriptor_text = re.sub(
+                r'(?m)^(\s*path\s*=\s*")[^"]*(")',
+                lambda m: m.group(1) + sandbox_path + m.group(2),
+                descriptor_text,
+                count=1,
+            )
+        else:
+            descriptor_text = descriptor_text.rstrip() + f'\npath="{sandbox_path}"\n'
+        entries.append({
+            "name": base_name,
+            "install": install,
+            "descriptor_name": f"{install}.mod",
+            "source": str(path),
+            "content": str(content_resolved),
+            "descriptor": descriptor_text,
+            "sandbox_path": sandbox_path,
+        })
+    return entries
+
+
 def collect_user_mods(user_dir, workshop_dir):
     dlc_path = user_dir / "dlc_load.json"
     if not dlc_path.is_file():
@@ -793,12 +956,40 @@ def make_sandbox_settings(user_dir):
     return text, {"volumes_zeroed": muted, "volume_keys": VOLUME_KEYS, "display_index": 0}
 
 
-def make_wsb(args, lab, game_timeout):
+def make_wsb(args, lab, game_timeout=None, setup_timeout=None, session=None):
     esc = xml.sax.saxutils.escape
     game = esc(str(args.game_dir))
     workshop = esc(str(args.workshop_dir))
     labp = esc(str(lab))
-    logon = f"powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 -GameTimeout {int(game_timeout)}"
+    steam = esc(str(lab / "steam"))
+    if setup_timeout is not None:
+        logon = f"powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot_steam_setup.ps1 -Timeout {int(setup_timeout)}"
+        steam_folder = f"\n    <MappedFolder><HostFolder>{steam}</HostFolder><SandboxFolder>C:\\steamlab</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>"
+    else:
+        boot_args = [f"-GameTimeout {int(game_timeout)}"]
+        if session is not None:
+            scenario = bool(session.get("scenario"))
+            boot_args.append("-Session")
+            if scenario:
+                boot_args.append("-Scenario")
+                boot_args.append(f"-ScenarioDays {int(session['scenario_days'])}")
+                boot_args.append(f'-SaveA "{session["save_a"]}"')
+                boot_args.append(f'-SaveB "{session["save_b"]}"')
+            else:
+                boot_args.append(f'-Cases "{session["case_ids_csv"]}"')
+                boot_args.append(f"-CaseTimeout {int(args.case_timeout)}")
+            if args.debug_mode or scenario:
+                boot_args.append("-DebugMode")
+            if args.check_second_instance:
+                boot_args.append("-CheckSecondInstance")
+            if args.diagnostic_shots or scenario:
+                boot_args.append("-Shots")
+            if args.accept_startup_info:
+                boot_args.append("-AcceptStartupInfo")
+        if getattr(args, "steam", False):
+            boot_args.append("-UseSteam")
+        logon = "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 " + " ".join(boot_args)
+        steam_folder = f"\n    <MappedFolder><HostFolder>{steam}</HostFolder><SandboxFolder>C:\\steamlab</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>" if getattr(args, "steam", False) else ""
     return f"""<Configuration>
   <vGPU>Enable</vGPU>
   <Networking>Enable</Networking>
@@ -809,7 +1000,7 @@ def make_wsb(args, lab, game_timeout):
   <MappedFolders>
     <MappedFolder><HostFolder>{game}</HostFolder><SandboxFolder>C:\\Stellaris</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>{workshop}</HostFolder><SandboxFolder>C:\\workshop</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
-    <MappedFolder><HostFolder>{labp}</HostFolder><SandboxFolder>C:\\lab</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>{labp}</HostFolder><SandboxFolder>C:\\lab</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>{steam_folder}
   </MappedFolders>
   <LogonCommand><Command>{logon}</Command></LogonCommand>
 </Configuration>
@@ -833,6 +1024,222 @@ def choose_save(user_dir, explicit):
         return info, "newest MACHINE save including mp* folders (single-player picker fallback)"
 
 
+def load_case_document(path):
+    path = Path(path)
+    if not path.is_file():
+        raise SystemExit(f"case file not found: {path}")
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception as exc:
+        raise SystemExit(f"case file is not valid JSON: {path}: {exc}")
+    if not isinstance(doc, dict) or not doc.get("save"):
+        raise SystemExit(f"case file needs a non-empty 'save' key: {path}")
+    cases = doc.get("cases")
+    if not isinstance(cases, list) or not cases:
+        raise SystemExit(f"case file needs a non-empty 'cases' list: {path}")
+    seen = set()
+    for case in cases:
+        if not isinstance(case, dict):
+            raise SystemExit(f"case entry must be an object: {path}")
+        cid = str(case.get("id") or "").strip()
+        if not CASE_ID_RE.match(cid):
+            raise SystemExit(f"case id {cid!r} must match [A-Za-z0-9_.-]+: {path}")
+        if cid in seen:
+            raise SystemExit(f"duplicate case id {cid!r}: {path}")
+        seen.add(cid)
+    return doc
+
+
+def resolve_case_save(save_key, args):
+    """Resolve the case file's save key under the user's save games folder."""
+    key = str(save_key).strip().replace("\\", "/")
+    save_root = args.user_dir / "save games"
+    candidates = []
+    p = Path(key)
+    if p.is_absolute() or p.is_file():
+        candidates.append(p)
+    candidates.extend([save_root / key, save_root / (key + ".sav")])
+    for candidate in candidates:
+        if candidate.is_file():
+            return run_lab.inspect_save(candidate), f"case file save key {key!r}"
+    matches = []
+    if save_root.is_dir():
+        low = key.lower()
+        for sav in save_root.rglob("*.sav"):
+            rel = sav.relative_to(save_root).with_suffix("").as_posix().lower()
+            if rel == low or sav.stem.lower() == low:
+                matches.append(sav)
+            elif not low.endswith(".sav") and rel.endswith("/" + low):
+                matches.append(sav)
+    if not matches:
+        raise SystemExit(f"case save {save_key!r} not found under {save_root}")
+    matches.sort(key=lambda sav: sav.stat().st_mtime, reverse=True)
+    if len(matches) > 1:
+        print(f"NOTE: {len(matches)} saves match {save_key!r}; using newest: {matches[0]}")
+    return run_lab.inspect_save(matches[0]), f"case file save key {save_key!r}"
+
+
+def find_case_effect_file(cases_path, case, files_dir=None):
+    cid = case["id"]
+    wanted = f"lab_case_{cid}.txt"
+    if case.get("file"):
+        candidate = Path(case["file"])
+        if not candidate.is_absolute():
+            candidate = (cases_path.parent / candidate).resolve()
+        if not candidate.is_file():
+            raise SystemExit(f"case {cid}: effect file not found: {candidate}")
+        return candidate
+    roots = []
+    if files_dir is not None:
+        roots.append(Path(files_dir))
+    else:
+        roots.extend([
+            cases_path.parent / "effects",
+            cases_path.parent / "case_files",
+            cases_path.parent / "files",
+            cases_path.parent,
+        ])
+    for root in roots:
+        candidate = root / wanted
+        if candidate.is_file():
+            return candidate
+    search_root = Path(files_dir) if files_dir is not None else cases_path.parent
+    if search_root.is_dir():
+        found = sorted(search_root.rglob(wanted), key=lambda item: (len(item.parts), str(item)))
+        if found:
+            return found[0]
+    raise SystemExit(f"case {cid}: {wanted} not found (searched {search_root})")
+
+
+def build_session_plan(args, case_doc, cases_path):
+    cases_path = Path(cases_path).resolve()
+    entries = []
+    for case in case_doc["cases"]:
+        entries.append({
+            "id": case["id"],
+            "effect_name": f"lab_case_{case['id']}.txt",
+            "build": case.get("build") or {},
+            "planet": case.get("planet"),
+        })
+    return {
+        "cases_file": str(cases_path),
+        "save_key": case_doc.get("save"),
+        "cases": entries,
+        "case_ids": [entry["id"] for entry in entries],
+        "case_ids_csv": ",".join(entry["id"] for entry in entries),
+    }
+
+
+def build_scenario_plan(args):
+    """Scenario mode: no build cases; fast-forward, save, reload, save again, copy saves."""
+    return {
+        "scenario": True,
+        "scenario_days": int(args.scenario_days),
+        "save_a": args.save_a,
+        "save_b": args.save_b,
+        "cases_file": None,
+        "save_key": None,
+        "cases": [],
+        "case_ids": [],
+        "case_ids_csv": "",
+    }
+
+
+def parse_loginusers(path):
+    path = Path(path)
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}, {}
+    accounts = {}
+    depth = 0
+    current = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("//"):
+            continue
+        if line == "{":
+            depth += 1
+            continue
+        if line == "}":
+            if depth == 2:
+                current = None
+            depth = max(0, depth - 1)
+            continue
+        if depth == 1:
+            account_match = re.match(r'^"(\d{17})"$', line)
+            if account_match:
+                current = account_match.group(1)
+                accounts[current] = {}
+                continue
+        match = re.match(r'^"((?:[^"\\]|\\.)*)"\s+"((?:[^"\\]|\\.)*)"\s*$', line)
+        if not match:
+            continue
+        key, value = match.groups()
+        if depth == 2 and current:
+            accounts[current][key] = value
+    return text, accounts
+
+
+def steam_state(lab):
+    lab = Path(lab)
+    steam_dir = lab / "steam"
+    login_path = steam_dir / "config" / "loginusers.vdf"
+    _text, accounts = parse_loginusers(login_path)
+    remembered = [
+        steam_id for steam_id, fields in accounts.items()
+        if fields.get("RememberPassword") == "1"
+    ]
+    offline = [
+        steam_id for steam_id in remembered
+        if accounts[steam_id].get("WantsOfflineMode") == "1"
+        and accounts[steam_id].get("SkipOfflineModeWarning") == "1"
+    ]
+    return {
+        "host_dir": str(steam_dir),
+        "sandbox_dir": STEAM_SANDBOX_ROOT,
+        "installed": (steam_dir / "steam.exe").is_file(),
+        "setup_installer": str(lab / "SteamSetup.exe"),
+        "loginusers_present": login_path.is_file(),
+        "remembered_accounts": len(remembered),
+        "offline_configured": bool(remembered) and len(offline) == len(remembered),
+    }
+
+
+def ensure_steam_setup(lab, dry_run=False):
+    setup_path = Path(lab) / "SteamSetup.exe"
+    info = {
+        "path": str(setup_path),
+        "url": STEAM_SETUP_URL,
+        "present": setup_path.is_file(),
+        "downloaded": False,
+        "bytes": None,
+        "sha256": None,
+    }
+    if setup_path.is_file():
+        data = setup_path.read_bytes()
+        info.update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        return info
+    if dry_run:
+        return info
+    if setup_path.parent.exists() is False:
+        setup_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = setup_path.with_name("SteamSetup.exe.download")
+    request = urllib.request.Request(STEAM_SETUP_URL, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response, tmp.open("wb") as out_file:
+            shutil.copyfileobj(response, out_file)
+        if tmp.stat().st_size < 500_000:
+            raise RuntimeError(f"download too small: {tmp.stat().st_size} bytes")
+        tmp.replace(setup_path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    data = setup_path.read_bytes()
+    info.update(present=True, downloaded=True, bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    return info
+
+
 def find_lab_script_docs(lab_root):
     candidates = [lab_root / "out" / "logs" / "script_documentation"]
     history = lab_root / "history"
@@ -845,7 +1252,7 @@ def find_lab_script_docs(lab_root):
     return run_lab.find_script_docs(*candidates)
 
 
-def collect_plan(args, save_info, save_source):
+def collect_plan(args, save_info, save_source, session=None):
     if not WINDOWS_SANDBOX.is_file():
         raise SystemExit(f"WindowsSandbox.exe not found: {WINDOWS_SANDBOX}")
     if not (args.game_dir / "stellaris.exe").is_file():
@@ -855,26 +1262,42 @@ def collect_plan(args, save_info, save_source):
     if not BOOT_TEMPLATE.is_file():
         raise SystemExit(f"boot template not found: {BOOT_TEMPLATE}")
     check_lab_root(args.lab_root, args.user_dir, args.game_dir, args.workshop_dir)
+    if getattr(args, "steam", False):
+        steam = steam_state(args.lab_root)
+        if not args.dry_run:
+            if not steam["installed"]:
+                raise SystemExit("Steam is not installed in the lab; run: python tools/stellaris_lab/run_sandbox.py --setup-steam")
+            if not steam["remembered_accounts"]:
+                raise SystemExit("No remembered Steam login in the lab; run: python tools/stellaris_lab/run_sandbox.py --setup-steam")
+            if not (args.lab_root / "steam").is_dir():
+                raise SystemExit(f"lab Steam folder missing: {args.lab_root / 'steam'}")
+    else:
+        steam = {"enabled": False, "host_dir": str(args.lab_root / "steam"), "sandbox_dir": STEAM_SANDBOX_ROOT, "installed": (args.lab_root / "steam" / "steam.exe").is_file(), "remembered_accounts": 0, "offline_configured": False}
 
     user_dlc, user_mods = collect_user_mods(args.user_dir, args.workshop_dir)
+    extra_mods = resolve_extra_mods(getattr(args, "extra_mod", []) or [], args.lab_root)
     planner_data = run_lab.load_planner_data(REPO / "planner" / "data.js")
     mod_roots = [Path(mod["old_path"]) for mod in user_mods]
     script_docs = find_lab_script_docs(args.lab_root)
     script, counts = run_lab.generated_script(planner_data, args.game_dir, mod_roots, script_docs)
     settings_text, settings_info = make_sandbox_settings(args.user_dir)
     runtime_sources = select_runtime_dlls(SYSTEM32)
-    wsb = make_wsb(args, args.lab_root, args.game_timeout)
+    wsb = make_wsb(args, args.lab_root, args.game_timeout, session=session)
     return {
         "user_dlc": user_dlc,
         "user_mods": user_mods,
+        "extra_mods": extra_mods,
         "planner_data": planner_data,
         "generated_script": script,
         "generated_counts": counts,
+        "script_docs": str(script_docs) if script_docs else None,
         "settings_text": settings_text,
         "settings_info": settings_info,
         "runtime_sources": runtime_sources,
         "wsb": wsb,
         "save_source": save_source,
+        "steam": steam,
+        "session": session,
     }
 
 
@@ -891,6 +1314,20 @@ def archive_previous_out(lab):
     target.mkdir(parents=True, exist_ok=True)
     shutil.move(str(out), str(target / "out"))
     return str(target / "out")
+
+
+def read_required_dlcs(src):
+    """Read required_dlcs from a save zip without modifying it."""
+    with zipfile.ZipFile(src) as zf:
+        for entry in ("meta", "gamestate"):
+            try:
+                text = zf.read(entry).decode("utf-8", errors="replace")
+            except KeyError:
+                continue
+            match = re.search(r"(?ms)^required_dlcs=\s*\{.*?^\}", text)
+            if match:
+                return re.findall(r'"([^"]+)"', match.group(0))
+    return []
 
 
 def copy_lab_save(src, dst):
@@ -914,10 +1351,12 @@ def copy_lab_save(src, dst):
 def prepare_lab(args, save_info, plan, previous_out):
     lab = args.lab_root
     lab.mkdir(parents=True, exist_ok=True)
+    if getattr(args, "steam", False):
+        (lab / "steam").mkdir(parents=True, exist_ok=True)
     mod_dir = lab / "mod"
     if mod_dir.exists():
         shutil.rmtree(mod_dir)
-    for sub in (mod_dir, lab / "save games", lab / "out"):
+    for sub in (mod_dir, lab / "save games", lab / "out", lab / "cases"):
         if sub.exists() and sub.is_dir():
             shutil.rmtree(sub)
     mod_dir.mkdir(parents=True, exist_ok=True)
@@ -928,11 +1367,47 @@ def prepare_lab(args, save_info, plan, previous_out):
 
     for mod in plan["user_mods"]:
         (mod_dir / mod["name"]).write_text(mod["text"], encoding="utf-8")
+    for mod in plan.get("extra_mods", []):
+        shutil.copytree(mod["content"], mod_dir / mod["install"], dirs_exist_ok=True)
+        (mod_dir / mod["descriptor_name"]).write_text(mod["descriptor"], encoding="utf-8")
     lab_mod = mod_dir / LAB_MOD_ID
     shutil.copytree(run_lab.LAB_MOD_SRC, lab_mod, dirs_exist_ok=True)
     effects_dir = lab_mod / "common" / "scripted_effects"
     effects_dir.mkdir(parents=True, exist_ok=True)
     (effects_dir / "eac_lab_generated.txt").write_text(plan["generated_script"], encoding="utf-8")
+    session = plan.get("session")
+    if session:
+        (lab_mod / "events" / "eac_lab_events.txt").write_text(SESSION_EVENTS, encoding="utf-8")
+        (lab_mod / "common" / "on_actions" / "eac_lab_on_actions.txt").write_text(SESSION_ON_ACTIONS, encoding="utf-8")
+        cases_dir = lab / "cases"
+        cases_dir.mkdir(parents=True, exist_ok=True)
+        if session.get("scenario"):
+            (cases_dir / "lab_scenario_date.txt").write_text(SCENARIO_DATE_EFFECT, encoding="utf-8")
+            plan["staged_cases"] = []
+            (lab / "out" / "case_plan.json").write_text(json.dumps(session, indent=2), encoding="utf-8")
+        else:
+            make_cases = HERE / "make_cases.js"
+            if args.case_files_dir is None and make_cases.is_file():
+                make_cmd = ["node", str(make_cases), "--out", str(cases_dir), "--cases", session["cases_file"]]
+                if plan.get("script_docs"):
+                    make_cmd += ["--script-docs", plan["script_docs"]]
+                proc = subprocess.run(make_cmd, cwd=str(REPO), capture_output=True, text=True)
+                if proc.returncode != 0:
+                    raise RuntimeError(f"make_cases.js failed: {(proc.stderr or proc.stdout).strip()}")
+                plan["make_cases_output"] = proc.stdout.strip()
+                (lab / "out" / "make_cases.json").write_text(proc.stdout, encoding="utf-8")
+            staged = []
+            for case in session["cases"]:
+                staged_path = cases_dir / case["effect_name"]
+                if not staged_path.is_file():
+                    source = find_case_effect_file(Path(session["cases_file"]), case, args.case_files_dir)
+                    shutil.copy2(source, staged_path)
+                case["sha256"] = hashlib.sha256(staged_path.read_bytes()).hexdigest()
+                case["staged_bytes"] = staged_path.stat().st_size
+                case["effect_path"] = str(staged_path)
+                staged.append(case["effect_name"])
+            plan["staged_cases"] = staged
+            (lab / "out" / "case_plan.json").write_text(json.dumps(session, indent=2), encoding="utf-8")
     lab_user_posix = SANDBOX_USER_DIR.replace("\\", "/")
     descriptor = (
         'version="0.1"\ntags={\n\t"Utilities"\n}\nname="EaC Stellaris Lab"\n'
@@ -940,7 +1415,8 @@ def prepare_lab(args, save_info, plan, previous_out):
     )
     (mod_dir / f"{LAB_MOD_ID}.mod").write_text(descriptor, encoding="utf-8")
 
-    enabled = list(plan["user_dlc"].get("enabled_mods") or []) + [f"mod/{LAB_MOD_ID}.mod"]
+    extra_refs = [f"mod/{mod['descriptor_name']}" for mod in plan.get("extra_mods", [])]
+    enabled = list(plan["user_dlc"].get("enabled_mods") or []) + extra_refs + [f"mod/{LAB_MOD_ID}.mod"]
     dlc_out = {
         "enabled_mods": enabled,
         "disabled_dlcs": list(plan["user_dlc"].get("disabled_dlcs") or []),
@@ -951,14 +1427,16 @@ def prepare_lab(args, save_info, plan, previous_out):
     dest_dir = lab / "save games" / "lab_ref"
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_name = save_info["path"].name
-    if args.keep_required_dlcs:
+    if getattr(args, "keep_required_dlcs", False):
         shutil.copy2(save_info["path"], dest_dir / dest_name)
         plan["save_prep"] = {"stripped": False, "removed_required_dlcs": [], "rewritten_entries": []}
+        print("Lab save copy: byte-for-byte copy; required_dlcs preserved (--keep-required-dlcs); original save untouched")
     else:
         plan["save_prep"] = copy_lab_save(save_info["path"], dest_dir / dest_name)
         if plan["save_prep"]["stripped"]:
-            print(f"Lab save copy: cleared required_dlcs ({len(plan['save_prep']['removed_required_dlcs'])} DLC names) in "
-                  f"{', '.join(plan['save_prep']['rewritten_entries'])}; original save not modified")
+            print(f"Lab save copy: cleared required_dlcs ({len(plan['save_prep']['removed_required_dlcs'])} DLC names) in the copy only; original save untouched")
+        else:
+            print("Lab save copy: byte-for-byte copy; no required_dlcs to clear; original save untouched")
     stem = Path(dest_name).stem
     continue_game = {
         "title": f"save games/lab_ref/{stem}",
@@ -971,14 +1449,39 @@ def prepare_lab(args, save_info, plan, previous_out):
 
 
 def print_dry_run(args, save_info, save_source, plan, running):
+    required = read_required_dlcs(save_info["path"])
+    steam = plan["steam"]
+    session = plan.get("session")
     print(f"Lab root (host, mapped to C:\\lab): {args.lab_root}")
     print(f"Lab root persistence: runtime DLLs, mod/, save games/lab_ref/, settings.txt, dlc_load.json, continue_game.json, boot.ps1, sandbox.wsb, out/, history/")
     print(f"Read-only mounts: {args.game_dir} -> C:\\Stellaris, {args.workshop_dir} -> C:\\workshop")
-    print(f"Selected save ({save_source}): {save_info['path']} (name={save_info['name']!r}, date={save_info['date']!r}, portrait={save_info['portrait']!r}, machine={save_info['machine']})")
-    if args.keep_required_dlcs:
-        print("Lab save copy: keeps required_dlcs unchanged (--keep-required-dlcs)")
+    if getattr(args, "steam", False):
+        print(f"Writable mount: {steam['host_dir']} -> C:\\steamlab (persistent lab Steam client, opt-in --steam)")
+        print(f"Lab Steam: installed={steam['installed']}, remembered_accounts={steam['remembered_accounts']}, offline_configured={steam['offline_configured']}")
+        if not steam["installed"] or not steam["remembered_accounts"]:
+            print("Steam setup needed: python -X utf8 tools/stellaris_lab/run_sandbox.py --setup-steam (visible sandbox, one Steam login)")
     else:
-        print("Lab save copy: clears required_dlcs in meta and gamestate (the sandbox has no Steam DLC; original save untouched)")
+        print("Steam: OFF (default no-Steam no-DLC mode; the lab Steam is not mounted or started, DLC table records a no-DLC game)")
+    print(f"Selected save ({save_source}): {save_info['path']} (name={save_info['name']!r}, date={save_info['date']!r}, portrait={save_info['portrait']!r}, machine={save_info['machine']})")
+    if getattr(args, "keep_required_dlcs", False):
+        print(f"Lab save copy: byte-for-byte copy; required_dlcs preserved ({len(required)} DLC names); original save untouched")
+    else:
+        print(f"Lab save copy: required_dlcs cleared in the copy only ({len(required)} DLC names: {', '.join(required) or 'none'}) so the no-DLC game can load it; original save untouched")
+    for mod in plan.get("extra_mods", []):
+        print(f"Extra local mod: {mod['source']} -> C:\\lab\\mod\\{mod['install']} (enabled as mod/{mod['descriptor_name']})")
+    if session and session.get("scenario"):
+        print(f"Scenario flow (no build cases): one sandbox boot with -continuelastsave -debug_mode; load save once; console `fast_forward {session['scenario_days']}`; save as {session['save_a']!r}; reload that save; save as {session['save_b']!r}; copy both saves to out/saves/ (scenario timings in boot_status.json)")
+    elif session:
+        print(f"Session cases ({len(session['cases'])}) from {session['cases_file']}:")
+        for case in session["cases"]:
+            source = case.get("effect_path") or (
+                f"{case.get('sha256', '')[:12]}... from {case['effect_path']}"
+                if case.get("sha256") and case.get("effect_path")
+                else "generated by make_cases.js or copied at prepare time"
+            )
+            print(f"  {case['id']}: {case['effect_name']} ({source})")
+        print(f"Session flow: one sandbox boot; game started once with {('-debug_mode ' if args.debug_mode else '')}-continuelastsave; save loaded once; then console `effect_file lab_case_<id>.txt` per case; waits LAB_CASE_END|<id> (timeout {args.case_timeout}s); per-case timings in boot_status.json")
+        print("Session lab mod: events/on_actions reduced to the load hook log line (LAB_HOOK); cases carry LAB_CASE_BEGIN|<id> ... LAB_CASE_END|<id>")
     print(f"Planner generated script counts: {plan['generated_counts']}")
     print(f"Runtime DLLs copied from {SYSTEM32} into {args.lab_root / 'runtime'} ({len(plan['runtime_sources'])}): " + ", ".join(p.name for p in plan["runtime_sources"]))
     print(f"Settings: {plan['settings_info']['volumes_zeroed']} volume keys muted, display_index=0, fullScreen=no, borderless=no, {SANDBOX_WIDTH}x{SANDBOX_HEIGHT}")
@@ -988,10 +1491,37 @@ def print_dry_run(args, save_info, save_source, plan, running):
     print(f"  lab mod: C:\\Users\\WDAGUtilityAccount\\...\\mod\\{LAB_MOD_ID} (added last to dlc_load.json)")
     print("Files written on real run: boot.ps1, settings.txt, dlc_load.json, continue_game.json, mod/<descriptors + lab mod + generated effects>, save games/lab_ref/<save>, runtime/*.dll, sandbox.wsb")
     print("Previous out/ is moved to history/<timestamp>/out before each real run.")
-    print(f"LogonCommand: powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 -GameTimeout {args.game_timeout}")
+    if session:
+        if session.get("scenario"):
+            session_flags = (
+                f"-Session -Scenario -ScenarioDays {int(session['scenario_days'])} "
+                f'-SaveA "{session["save_a"]}" -SaveB "{session["save_b"]}" -DebugMode -Shots'
+            )
+        else:
+            session_flags = f"-Session -Cases \"{session['case_ids_csv']}\" -CaseTimeout {int(args.case_timeout)}"
+            if args.debug_mode:
+                session_flags += " -DebugMode"
+            if args.diagnostic_shots:
+                session_flags += " -Shots"
+        if args.check_second_instance:
+            session_flags += " -CheckSecondInstance"
+        if args.accept_startup_info:
+            session_flags += " -AcceptStartupInfo"
+        print(f"LogonCommand: powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 -GameTimeout {args.game_timeout} {session_flags}")
+    else:
+        print(f"LogonCommand: powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 -GameTimeout {args.game_timeout}")
+    if getattr(args, "steam", False):
+        print("Run boot starts C:\\steamlab\\steam.exe -silent (offline via loginusers.vdf WantsOfflineMode=1), waits for the client, then starts stellaris.exe")
+    else:
+        print("Run boot does not start Steam; starts stellaris.exe directly")
     print(f"Sandbox launch: \"{WINDOWS_SANDBOX}\" \"{args.lab_root / 'sandbox.wsb'}\" on hidden desktop {DESKTOP} via CreateDesktopW + CreateProcessW")
     print("Window handling: check for sandbox windows on the user's desktop; minimize each once on first sighting; never call SetForegroundWindow")
-    print(f"Waiting: boot.ps1 waits for LAB_DONE in C:\\Users\\WDAGUtilityAccount\\...\\logs\\game.log up to {args.game_timeout}s, stops on stall at 60s; host waits for out/DONE and sandbox exit up to {args.timeout}s")
+    if session and session.get("scenario"):
+        print(f"Waiting: boot.ps1 waits for LAB_HOOK|on_single_player_save_game_load up to {args.game_timeout}s, advances {session['scenario_days']} days, saves {session['save_a']!r}, reloads it, saves {session['save_b']!r}, copies both saves to out/saves, then writes out/DONE; host waits up to {args.timeout}s")
+    elif session:
+        print(f"Waiting: boot.ps1 waits for LAB_HOOK|on_single_player_save_game_load up to {args.game_timeout}s, then runs each case via console and waits for LAB_CASE_END|<id> up to {args.case_timeout}s per case; host waits for out/DONE and sandbox exit up to {args.timeout}s")
+    else:
+        print(f"Waiting: boot.ps1 waits for LAB_DONE in C:\\Users\\WDAGUtilityAccount\\...\\logs\\game.log up to {args.game_timeout}s, stops on stall at 60s; host waits for out/DONE and sandbox exit up to {args.timeout}s")
     print("Host audio: Core Audio peak meter samples baseline and during run (default render endpoint + active render endpoints + sessions by PID); written to out/audio.json")
     print("Stuck cleanup: terminate only WindowsSandboxRemoteSession/WindowsSandboxServer PIDs that appear after launch; never touch pre-existing processes")
     print("Outputs: <lab-root>/out/{logs/game.log, logs/error.log, boot.log, boot_status.json, host_events.txt, audio.json, run_info.json, screenshots, DONE}")
@@ -1053,12 +1583,312 @@ def read_json(path):
         return None
 
 
+class EventLog:
+    def __init__(self):
+        self.started = time.monotonic()
+        self.events = []
+
+    def elapsed(self):
+        return time.monotonic() - self.started
+
+    def add_event(self, text):
+        self.events.append(f"{self.elapsed():6.1f}s {text}")
+
+
+def print_setup_dry_run(args, running, installer, steam):
+    print("Steam setup mode: VISIBLE Windows Sandbox on the user's desktop (no hidden desktop).")
+    print(f"Setup timeout: {args.setup_timeout}s for the user to log in to Steam")
+    print(f"Installer: {installer['path']} present={installer['present']} sha256={installer['sha256']}")
+    if not installer["present"]:
+        print(f"Would download {installer['url']} if missing on a real run")
+    print(f"Mapped Steam folder: {Path(args.lab_root) / 'steam'} -> C:\\steamlab (writable, persistent)")
+    print("Boot: install Steam silently if missing (SteamSetup.exe /S /D=C:\\steamlab), start the Steam GUI, wait for a RememberPassword=1 account, shut Steam down, set WantsOfflineMode=1 and SkipOfflineModeWarning=1 in loginusers.vdf, end sandbox. It does not launch Stellaris.")
+    print(f"Current Steam state: installed={steam['installed']}, remembered_accounts={steam['remembered_accounts']}, offline_configured={steam['offline_configured']}")
+    print(f"Sandbox launch: \"{WINDOWS_SANDBOX}\" \"{args.lab_root / 'setup_steam.wsb'}\" visibly on the user's desktop")
+    if running:
+        print(f"DRY RUN note: a real setup run would refuse because Windows Sandbox is already running: {running}")
+    else:
+        print("Dry-run safety check: no Windows Sandbox process is running")
+    print("DRY RUN: no files written, no sandbox launched")
+
+
+def run_setup_mode(args, running):
+    lab = args.lab_root
+    if not WINDOWS_SANDBOX.is_file():
+        raise SystemExit(f"WindowsSandbox.exe not found: {WINDOWS_SANDBOX}")
+    if not BOOT_STEAM_SETUP_TEMPLATE.is_file():
+        raise SystemExit(f"setup boot template not found: {BOOT_STEAM_SETUP_TEMPLATE}")
+    check_lab_root(lab, args.user_dir, args.game_dir, args.workshop_dir)
+    try:
+        installer = ensure_steam_setup(lab, args.dry_run)
+    except Exception as exc:
+        if args.dry_run:
+            print(f"DRY RUN error: SteamSetup.exe missing and download unavailable: {exc}")
+            return 2
+        raise SystemExit(f"SteamSetup.exe download failed: {exc}")
+    steam = steam_state(lab)
+    if args.dry_run:
+        print_setup_dry_run(args, running, installer, steam)
+        return 0
+    if running:
+        print("Refusing to launch: Windows Sandbox is already running (PIDs: "
+              + ", ".join(f"{name} {pid}" for name, pid in running) + ").", file=sys.stderr)
+        return 1
+    baseline_procs = process_snapshot()
+    baseline_pids = {pid for _name, pid in baseline_procs}
+    if any(name in SANDBOX_PROCS for name, _pid in baseline_procs):
+        raise SystemExit("Refusing to launch: a Windows Sandbox process appeared before launch.")
+    lab.mkdir(parents=True, exist_ok=True)
+    (lab / "steam").mkdir(parents=True, exist_ok=True)
+    build_runtime(lab)
+    setup_out = lab / "setup_out"
+    if setup_out.exists():
+        shutil.rmtree(setup_out)
+    setup_out.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(BOOT_STEAM_SETUP_TEMPLATE, lab / "boot_steam_setup.ps1")
+    wsb_path = lab / "setup_steam.wsb"
+    wsb_path.write_text(make_wsb(args, lab, setup_timeout=args.setup_timeout), encoding="utf-8")
+    pre_launch = running_sandbox_processes()
+    if pre_launch:
+        print("Refusing to launch: Windows Sandbox started while preparing (PIDs: "
+              + ", ".join(f"{name} {pid}" for name, pid in pre_launch) + ").", file=sys.stderr)
+        return 1
+
+    log = EventLog()
+    launch_time = log.started
+    status = "launch_failed"
+    sandbox_pid = None
+    launch_cmd = f'"{WINDOWS_SANDBOX}" "{wsb_path}"'
+    done_seen_at = None
+    exit_deadline = None
+    cleanup_terminated = []
+    try:
+        sandbox_pid, launch_cmd = launch_on_user_desktop(wsb_path)
+        launch_time = time.monotonic()
+        log.started = launch_time
+        log.add_event(f"started visible WindowsSandbox.exe pid {sandbox_pid}: {launch_cmd}")
+        print(f"Launched WindowsSandbox.exe PID {sandbox_pid} visibly on the user's desktop: {launch_cmd}")
+        last_report = 0.0
+        while True:
+            now = time.monotonic()
+            elapsed = now - launch_time
+            procs = process_snapshot()
+            sandbox_now = [(name, pid) for name, pid in procs if name in SANDBOX_PROCS]
+            if (setup_out / "DONE").is_file() and done_seen_at is None:
+                done_seen_at = elapsed
+                log.add_event(f"{elapsed:6.1f}s setup_out/DONE seen")
+                print(f"{elapsed:6.1f}s setup_out/DONE seen")
+                exit_deadline = now + 60
+            if done_seen_at is not None and not sandbox_now:
+                status = "done"
+                log.add_event(f"{elapsed:6.1f}s sandbox processes exited")
+                break
+            if done_seen_at is None and not sandbox_now and elapsed > 3.0:
+                status = "sandbox_exited_without_done"
+                log.add_event(f"{elapsed:6.1f}s sandbox processes exited without setup_out/DONE")
+                break
+            if done_seen_at is not None and exit_deadline and now > exit_deadline:
+                status = "done_exit_timeout"
+                log.add_event(f"{elapsed:6.1f}s sandbox still running after DONE; stopping new service PIDs")
+                cleanup_terminated = terminate_new_sandbox_services(baseline_pids, log)
+                break
+            if done_seen_at is None and elapsed > args.setup_timeout + 120:
+                status = "timeout"
+                log.add_event(f"{elapsed:6.1f}s host timeout without setup_out/DONE; stopping new service PIDs")
+                cleanup_terminated = terminate_new_sandbox_services(baseline_pids, log)
+                break
+            if elapsed - last_report >= 15:
+                mode = "waiting for user login" if not (setup_out / "DONE").is_file() else "finishing"
+                print(f"{elapsed:6.1f}s setup {mode}; sandbox PIDs: {sandbox_now or 'none'}", flush=True)
+                log.add_event(f"{elapsed:6.1f}s running; sandbox PIDs: {sandbox_now or 'none'}")
+                last_report = elapsed
+            time.sleep(0.2)
+        if status in ("timeout", "done_exit_timeout"):
+            wait_until = time.monotonic() + 15
+            while time.monotonic() < wait_until:
+                if not any(name in SANDBOX_PROCS for name, _pid in process_snapshot()):
+                    break
+                time.sleep(0.2)
+    except Exception as exc:
+        status = f"launch_error: {exc}"
+        log.add_event(f"launch/monitor error: {exc}")
+        print(f"Steam setup launch error: {exc}", file=sys.stderr)
+    finally:
+        remaining = [(name, pid) for name, pid in process_snapshot() if name in SANDBOX_PROCS]
+        if remaining and status.startswith("launch"):
+            cleanup_terminated.extend(terminate_new_sandbox_services(baseline_pids, log))
+        log.add_event(f"setup status {status}; remaining sandbox PIDs: {remaining or 'none'}; host elapsed {time.monotonic() - launch_time:.1f}s")
+        (setup_out / "host_events.txt").write_text("\n".join(log.events), encoding="utf-8")
+
+    setup_status = read_json(setup_out / "setup_status.json")
+    final_steam = steam_state(lab)
+    setup_ok = (
+        status in ("done", "done_after_cleanup")
+        and isinstance(setup_status, dict)
+        and setup_status.get("status") == "ready"
+        and final_steam["installed"]
+        and final_steam["remembered_accounts"] > 0
+        and final_steam["offline_configured"]
+    )
+    if status == "done_exit_timeout" and not [(name, pid) for name, pid in process_snapshot() if name in SANDBOX_PROCS]:
+        status = "done_after_cleanup"
+        setup_ok = (
+            isinstance(setup_status, dict)
+            and setup_status.get("status") == "ready"
+            and final_steam["installed"]
+            and final_steam["remembered_accounts"] > 0
+            and final_steam["offline_configured"]
+        )
+    info = {
+        "success": bool(setup_ok),
+        "status": status,
+        "visible_window": True,
+        "sandbox_pid": sandbox_pid,
+        "launch_command": launch_cmd,
+        "wsb": str(wsb_path),
+        "setup_timeout_seconds": args.setup_timeout,
+        "installer": installer,
+        "setup_status": setup_status,
+        "steam_after": final_steam,
+        "cleanup_terminated": cleanup_terminated,
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+    }
+    (setup_out / "setup_info.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+    print("Steam setup summary:")
+    print(json.dumps({
+        "success": bool(setup_ok),
+        "status": status,
+        "steam_after": final_steam,
+        "setup_status": setup_status,
+        "outputs": str(setup_out),
+    }, indent=2))
+    return 0 if setup_ok else 1
+
+
+def game_version_from_log(text):
+    match = re.search(r"Game Version:\s*(.+?)\s*$", text, re.M)
+    return match.group(1).strip() if match else ""
+
+
+def mod_list_hash(plan):
+    h = hashlib.sha256()
+    for mod in sorted(plan["user_mods"], key=lambda item: item["name"]):
+        h.update(mod["name"].encode("utf-8"))
+        h.update(b"\0")
+        h.update(mod["text"].encode("utf-8"))
+        h.update(b"\0")
+    h.update(b"lab_mod\0")
+    h.update(LAB_MOD_ID.encode("utf-8"))
+    h.update(b"\0")
+    h.update(hashlib.sha256(plan["generated_script"].encode("utf-8")).digest())
+    return h.hexdigest()
+
+
+def write_case_slices(out, game_log_path):
+    parse_js = HERE / "parse_log.js"
+    if not parse_js.is_file():
+        return {"ok": False, "skipped": "parse_log.js missing"}
+    script = r"""
+const fs = require('node:fs');
+const path = require('node:path');
+const { splitCases } = require(process.argv[1]);
+const text = fs.readFileSync(process.argv[2], 'utf8');
+const result = splitCases(text);
+const dir = process.argv[3];
+fs.mkdirSync(dir, { recursive: true });
+  const written = [];
+for (const item of result.cases) {
+  fs.writeFileSync(path.join(dir, item.id + '.log'), item.text);
+  written.push({ id: item.id, lines: item.lines.length, complete: item.complete, startLine: item.startLine, endLine: item.endLine });
+}
+fs.writeFileSync(path.join(dir, 'split_cases.json'), JSON.stringify({ errors: result.errors, cases: written }, null, 2));
+console.log(JSON.stringify({ ok: result.errors.length === 0 && written.every(item => item.complete), cases: written, errors: result.errors }));
+"""
+    proc = subprocess.run(
+        ["node", "-e", script, str(parse_js), str(game_log_path), str(out / "case_logs")],
+        cwd=str(REPO), capture_output=True, text=True,
+    )
+    data = {"returncode": proc.returncode}
+    try:
+        data.update(json.loads(proc.stdout.strip().splitlines()[-1]))
+    except Exception:
+        data["stdout"] = proc.stdout.strip()[:2000]
+    if proc.stderr.strip():
+        data["stderr"] = proc.stderr.strip()[:2000]
+    return data
+
+
+def write_session_fixtures(args, plan, out, game_log_path, game_log_text):
+    session = plan.get("session")
+    if not session or session.get("scenario"):
+        return None
+    slices = write_case_slices(out, game_log_path)
+    meta = {
+        "gameVersion": game_version_from_log(game_log_text),
+        "modListHash": mod_list_hash(plan),
+        "dlcNote": "no-DLC game",
+        "save": session["save_key"],
+        "steam": bool(getattr(args, "steam", False)),
+    }
+    meta_path = out / "fixture_meta.json"
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    parse_js = HERE / "parse_log.js"
+    cmd = [
+        "node", str(parse_js),
+        "--log", str(game_log_path),
+        "--save", str(session["save_key"]),
+        "--meta", str(meta_path),
+        "--cases", session["cases_file"],
+    ]
+    if getattr(args, "fixtures_root", None):
+        cmd += ["--fixtures-root", str(args.fixtures_root)]
+    proc = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True)
+    fixtures = {"returncode": proc.returncode, "meta": meta, "command": cmd}
+    try:
+        fixtures["result"] = json.loads(proc.stdout.strip()) if proc.stdout.strip() else None
+    except Exception:
+        fixtures["stdout"] = proc.stdout.strip()[:4000]
+    if proc.stderr.strip():
+        fixtures["stderr"] = proc.stderr.strip()[:4000]
+    fixtures["ok"] = proc.returncode == 0 and isinstance(fixtures.get("result"), dict) and bool(fixtures["result"].get("ok"))
+    return {"slices": slices, "parse": fixtures, "ok": bool(fixtures["ok"] and slices.get("ok"))}
+
+
 def main():
     args = parse_args()
     running = running_sandbox_processes()
+    if args.setup_steam:
+        return run_setup_mode(args, running)
     try:
-        save_info, save_source = choose_save(args.user_dir, args.save)
-        plan = collect_plan(args, save_info, save_source)
+        session = None
+        if args.session:
+            if args.scenario_days:
+                if args.save is not None:
+                    save_path = Path(args.save)
+                    if not save_path.is_absolute() and not save_path.is_file():
+                        candidate = args.user_dir / "save games" / args.save
+                        if candidate.is_file():
+                            save_path = candidate
+                        elif candidate.with_suffix(candidate.suffix + ".sav").is_file():
+                            save_path = candidate.with_suffix(candidate.suffix + ".sav")
+                        elif not candidate.suffix and candidate.with_suffix(".sav").is_file():
+                            save_path = candidate.with_suffix(".sav")
+                    save_info = run_lab.find_save(args.user_dir, save_path)
+                    save_source = f"explicit --save (scenario): {args.save}"
+                else:
+                    save_info, save_source = choose_save(args.user_dir, None)
+                session = build_scenario_plan(args)
+            else:
+                case_doc = load_case_document(args.cases)
+                if args.save is not None:
+                    save_info = run_lab.find_save(args.user_dir, args.save)
+                    save_source = "explicit --save (session override)"
+                else:
+                    save_info, save_source = resolve_case_save(case_doc["save"], args)
+                session = build_session_plan(args, case_doc, args.cases)
+        else:
+            save_info, save_source = choose_save(args.user_dir, args.save)
+        plan = collect_plan(args, save_info, save_source, session=session)
     except SystemExit as exc:
         if args.dry_run:
             print(f"DRY RUN error: {exc}")
@@ -1205,10 +2035,67 @@ def main():
     lab_done = "LAB_DONE" in lab_log["counts"]
     done_marker = (out / "DONE").is_file()
     final_remaining = [(name, pid) for name, pid in process_snapshot() if name in SANDBOX_PROCS]
-    success = lab_done and done_marker and status in ("done", "done_after_cleanup") and not final_remaining
+    session_plan = plan.get("session")
+    session_info = None
+    if session_plan and session_plan.get("scenario"):
+        boot_scenario = (boot_status or {}).get("scenario") or {}
+        save_root = out / "saves"
+        save_files = sorted(str(p.relative_to(out)) for p in save_root.rglob("*.sav")) if save_root.is_dir() else []
+        done_a = bool(boot_scenario.get("save_a_file")) and any(p.endswith(boot_scenario["save_a_file"]) for p in save_files)
+        done_b = bool(boot_scenario.get("save_b_file")) and any(p.endswith(boot_scenario["save_b_file"]) for p in save_files)
+        scenario_ok = bool(
+            boot_scenario.get("status") == "done"
+            and boot_scenario.get("reload_hook_seen")
+            and done_a and done_b
+            and len(save_files) >= 2
+        )
+        session_info = {
+            "scenario": True,
+            "scenario_days": session_plan["scenario_days"],
+            "save_a": session_plan["save_a"],
+            "save_b": session_plan["save_b"],
+            "debug_mode": True,
+            "console": (boot_status or {}).get("console"),
+            "boot": boot_scenario,
+            "save_files": save_files,
+            "save_a_copied": done_a,
+            "save_b_copied": done_b,
+            "case_ids": [],
+            "case_begins": {},
+            "case_ends": {},
+            "all_case_ends": scenario_ok,
+        }
+        primary_ok = scenario_ok
+    elif session_plan:
+        case_ids = session_plan["case_ids"]
+        ends = {cid: f"LAB_CASE_END|{cid}" in game_log_text for cid in case_ids}
+        begins = {cid: f"LAB_CASE_BEGIN|{cid}" in game_log_text for cid in case_ids}
+        all_ends = all(ends.values())
+        boot_cases = (boot_status or {}).get("cases") or []
+        session_info = {
+            "cases_file": session_plan["cases_file"],
+            "save_key": session_plan["save_key"],
+            "case_ids": case_ids,
+            "case_begins": begins,
+            "case_ends": ends,
+            "all_case_ends": all_ends,
+            "debug_mode": bool(args.debug_mode),
+            "console": (boot_status or {}).get("console"),
+            "case_timings": boot_cases,
+            "second_instance": (boot_status or {}).get("second_instance"),
+            "staged_cases": plan.get("staged_cases", []),
+            "effects": [
+                {"id": c["id"], "effect_name": c["effect_name"], "sha256": c["sha256"]}
+                for c in session_plan["cases"]
+            ],
+        }
+        primary_ok = all_ends
+    else:
+        primary_ok = lab_done
+    success = primary_ok and done_marker and status in ("done", "done_after_cleanup") and not final_remaining
     if status == "done_exit_timeout" and not final_remaining:
         status = "done_after_cleanup"
-        success = lab_done and done_marker
+        success = primary_ok and done_marker
 
     run_info = {
         "status": status,
@@ -1222,6 +2109,9 @@ def main():
         "boot_command": f"powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 -GameTimeout {args.game_timeout}",
         "wsb": str(lab / "sandbox.wsb"),
         "lab_root": str(lab),
+        "steam": plan["steam"],
+        "steam_after": steam_state(lab),
+        "session": session_info,
         "save": {
             "path": str(save_info["path"]),
             "name": save_info["name"],
@@ -1237,6 +2127,10 @@ def main():
         "mod_mappings": [
             {"name": m["name"], "old_path": m["old_path"], "new_path": m["new_path"]}
             for m in plan["user_mods"]
+        ],
+        "extra_mods": [
+            {"source": m["source"], "install": m["install"], "descriptor": m["descriptor_name"], "sandbox_path": m["sandbox_path"]}
+            for m in plan.get("extra_mods", [])
         ],
         "settings": plan["settings_info"],
         "previous_out": previous_out,
@@ -1260,11 +2154,39 @@ def main():
         "cleanup_terminated": cleanup_terminated,
         "finished_at": datetime.now(timezone.utc).isoformat(),
     }
+    if session_info is not None:
+        session_fixtures = write_session_fixtures(args, plan, out, game_log_path, game_log_text)
+        run_info["fixtures"] = session_fixtures
+        (out / "run_info.json").write_text(json.dumps(run_info, indent=2), encoding="utf-8")
+        brief_fixtures = {"ok": bool(session_fixtures and session_fixtures.get("ok")) if session_fixtures else None}
+        if session_fixtures:
+            brief_fixtures["slices"] = {k: v for k, v in (session_fixtures.get("slices") or {}).items() if k in ("ok", "cases", "errors")}
+            brief_fixtures["parse"] = (session_fixtures.get("parse") or {}).get("result")
+    else:
+        session_fixtures = None
+        brief_fixtures = None
     (out / "run_info.json").write_text(json.dumps(run_info, indent=2), encoding="utf-8")
     brief = {
         "status": status,
         "success": bool(success),
         "lab_done": lab_done,
+        "session": None if not session_info else (
+            {
+                "scenario": True,
+                "days": session_info["scenario_days"],
+                "save_a": session_info["save_a"],
+                "save_b": session_info["save_b"],
+                "boot": session_info["boot"],
+                "save_files": session_info["save_files"],
+            }
+            if session_info.get("scenario") else {
+                "cases": len(session_info["case_ids"]),
+                "all_case_ends": session_info["all_case_ends"],
+                "case_timings": session_info["case_timings"],
+                "second_instance": session_info["second_instance"],
+                "console": session_info["console"],
+            }
+        ),
         "save": run_info["save"],
         "host_timings": run_info["host_timings"],
         "boot_timings": (boot_status or {}).get("timings"),
@@ -1283,6 +2205,7 @@ def main():
             "new_session_peak_max": audio_summary["new_session_peak_max"],
             "sandbox_audio_detected": audio_summary["sandbox_audio_detected"],
         },
+        "fixtures": brief_fixtures,
         "outputs": str(out),
         "run_info": str(out / "run_info.json"),
     }

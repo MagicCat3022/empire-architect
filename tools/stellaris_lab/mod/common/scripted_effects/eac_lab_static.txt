@@ -1,3 +1,9 @@
+eac_lab_reset_state = {
+	remove_country_flag = eac_lab_built
+	remove_country_flag = eac_lab_done
+	clear_variables = lab_
+}
+
 eac_lab_run_build = {
 	save_event_target_as = lab_country
 	log = "LAB_START"

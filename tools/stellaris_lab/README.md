@@ -67,12 +67,16 @@ host workshop folder   -> C:\workshop   (read-only)
 host lab root          -> C:\lab        (read-write)
 ```
 
-The lab root defaults to `C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox`. The sandbox
-has no Steam. Its stock WSL/Windows image lacks the VC++ runtime and DirectX 9 DLLs, so the
-runner copies 12 release DLLs from the host `C:\Windows\System32` through `C:\lab\runtime` and
-`boot.ps1` copies them one at a time into the sandbox's `System32` before starting the game:
-`msvcp140*.dll` and `vcruntime140*.dll` (release variants only), `concrt140.dll`,
-`d3dx9_43.dll`, `d3dcompiler_43.dll`, `xinput1_3.dll`. The copy takes a fraction of a second.
+The lab root defaults to `C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox`. By default
+the sandbox starts `stellaris.exe` directly without Steam and without DLC. `--steam` is an
+opt-in mode that mounts the persistent lab Steam folder (`<lab-root>/steam`) as `C:\steamlab`
+and starts the offline Steam client before the game; `--setup-steam` is the one-time visible
+sandbox used to sign in and configure offline mode. Its stock WSL/Windows image lacks the VC++
+runtime and DirectX 9 DLLs, so the runner copies 12 release DLLs from the host
+`C:\Windows\System32` through `C:\lab\runtime` and `boot.ps1` copies them one at a time into
+the sandbox's `System32` before starting the game: `msvcp140*.dll` and `vcruntime140*.dll`
+(release variants only), `concrt140.dll`, `d3dx9_43.dll`, `d3dcompiler_43.dll`,
+`xinput1_3.dll`. The copy takes a fraction of a second.
 
 ### Sandbox user folder and save copy
 
@@ -134,10 +138,79 @@ monthly pulse can log country resources; it retries Space up to three times if `
 not appeared. On finish it saves the shader cache, copies logs/crashes/screenshots to `C:\lab\out`,
 writes `boot_status.json`, creates `out/DONE`, and runs `Stop-Computer -Force`.
 
-Startup is slow without Steam: observed runs take about 4 to 5 minutes from game start to the
-main menu, then a few seconds for the prepared load. The load event fires around 258 to 284
-seconds after game start; after `boot.ps1` sends Space to unpause, the first monthly pulse logs
-country resources and `LAB_DONE`.
+Startup is slow without Steam: observed runs take about 220 to 280 seconds from game start to
+the main menu, mostly script/data loading (`logs/setup.log`) and menu initialization. The
+prepared save load takes roughly 10 to 23 seconds including the UI clicks. The startup patch
+notes modal has a "Don't show again" checkbox; the script clicks Close each run and does not
+depend on a persisted setting. `--diagnostic-shots` saves screenshots (`-Shots` in the boot
+script); normal runs and session runs skip screenshots unless requested.
+
+## Session mode
+
+`--session` boots the sandbox and starts the game once (`-continuelastsave`), loads the
+selected save once, then runs one effect file per case from the in-game console. `-debug_mode`
+is required for the console; the game passes it when `--debug-mode` is given (scenario mode
+passes it automatically).
+
+```
+python -X utf8 tools/stellaris_lab/run_sandbox.py \
+  --session \
+  --cases tools/stellaris_lab/cases/machine_mp.json \
+  --debug-mode
+```
+
+- Case definitions are JSON files under `tools/stellaris_lab/cases/` (one per save class):
+  `{ "save": "<save key>", "cases": [ { "id", "build", "planet"? } ] }`.
+- Each case is one effect file `lab_case_<id>.txt` copied to the sandbox Stellaris user folder
+  root. The console command `effect_file lab_case_<id>.txt` runs it. Every file logs
+  `LAB_CASE_BEGIN|<id>` first and `LAB_CASE_END|<id>` last; everything between belongs to the
+  case. `make_cases.js` generates the effect files from the case JSON (with script-documentation
+  key validation) unless `--case-files-dir` supplies existing files. Copy `--cases` next to
+  prebuilt effect files to use them without `make_cases.js`.
+- The session lab mod keeps only the load-hook event (`LAB_HOOK|on_single_player_save_game_load`)
+  and no build application; each case effect file owns its build. `boot.ps1` logs per-case
+  timings in `boot_status.json` and waits up to `--case-timeout` seconds per case for
+  `LAB_CASE_END|<id>`.
+- After all cases end, `run_sandbox.py` splits `game.log` per case and calls
+  `node tools/stellaris_lab/parse_log.js --log ... --save <key> --meta ... --cases <json>`
+  to write engine facts to `tools/stellaris_lab/fixtures/<save>/<case id>.json` (override with
+  `--fixtures-root`). The fixtures include the game version, mod-list hash, and DLC table.
+- Label engine-only DLC values as engine-reported: `LAB_DLC|<name>|yes` is what the engine
+  reports, not proof of account ownership (see DLC state below).
+
+Observed timing with two probe cases: game start to menu idle about 222 s, save load hook about
+246 s after game start, each following console case about 3 to 5 s including log flush, total
+sandbox run about 277 s. Reusing one boot is what makes 11 cases affordable (about 45 s of
+cases plus one startup).
+
+### Scenario mode (no build)
+
+`--scenario-days N` is an optional session mode that applies no build cases:
+
+```
+python -X utf8 tools/stellaris_lab/run_sandbox.py \
+  --session --scenario-days 30 \
+  --save "mpgothmommy33_-1405523258/2242.08.27.sav" \
+  --save-a lab_before --save-b lab_after \
+  --debug-mode
+```
+
+It boots once, loads the selected save, uses the console `fast_forward N` command (with
+`lab_scenario_date.txt` logging `days_passed` until the target day is reached), pauses with
+`game_paused true`, opens the in-game Save dialog and saves under `--save-a`, reloads that save
+through the in-game Load dialog (waiting for a second `LAB_HOOK`), saves under `--save-b`, and
+copies both saves to `<lab-root>/out/saves/`. `--save-a`/`--save-b` default to
+`lab_scenario_a`/`lab_scenario_b`. The scenario uses `-debug_mode` automatically because it
+uses console commands. Pass `--save` to choose the save (accepts a save path or a key under
+the user's `save games` folder); without it the normal save picker runs.
+`boot_status.json` records scenario dates, save file names/sizes, steps, and the reload hook.
+
+### Extra local mod
+
+`--extra-mod PATH` (repeatable) copies a local mod folder or `.mod` descriptor into
+`<lab-root>/mod/local_<slug>` and enables it in `dlc_load.json` ahead of the lab mod. The
+original local folder is only read; the sandbox sees the copy at `C:/lab/mod/local_<slug>`.
+Use it with session or scenario runs when a local mod must be in the mod list.
 
 ## Runtime persistent state
 
@@ -180,21 +253,23 @@ Nothing needs to be rebuilt by hand between runs.
 
 ## DLC state without Steam
 
-The sandbox has no Steam client. The game logs `dlc.cpp:1517 Could not find item in store
-backend`, and DLC ownership cannot be equated with the user's Steam licenses. Every run still
-queries all 35 DLC display names found in the game's `dlc/*/*.dlc` files with `host_has_dlc` and
-logs `LAB_DLC|<name>|yes|no` plus `LAB_DLC_QUERIED|35`.
+The default sandbox has no Steam client. The game logs `dlc.cpp:1517 Could not find item in
+store backend`, and DLC ownership cannot be equated with the user's Steam licenses. Every run
+still queries all 35 DLC display names found in the game's `dlc/*/*.dlc` files with
+`host_has_dlc` and logs `LAB_DLC|<name>|yes|no` plus `LAB_DLC_QUERIED|35`. Treat those values
+as engine (`LAB_DLC`) facts, not account ownership.
 
-In the observed sandbox runs, `host_has_dlc` returned `yes` for exactly four names:
-`Arachnoid Portrait Pack`, `Humanoids Species Pack`, `Synthetic Dawn Story Pack`, `Utopia`.
-It returned `no` for the other 31, including `The Machine Age`, `Federations`, `Galactic
-Paragons`, `Overlord`, `Ancient Relics Story Pack`, `Apocalypse`, `Megacorp`, `Nemesis`,
-`Biogenesis`, `Willpower`, and `First Contact Story Pack`. Those four `yes` names are also the
+The account owns only the base game and Horizon Signal. In observed default runs, the engine
+reported `yes` for four names: `Arachnoid Portrait Pack`, `Humanoids Species Pack`, `Synthetic
+Dawn Story Pack`, `Utopia`. Report any engine-only `yes` as **wrapper-reported, not owned**:
+the game folder contains third-party DLC/Steam wrappers, and those four names are also the
 names the engine reports as "referencing an unknown DLC" during script validation (16 lines
-attributed to `eac_lab_log_dlc_checks`: four names, two probes per name, in two event call
-sites), and the same errors appear in vanilla/EaC scripts with no lab mod. Treat DLC
-availability inside the sandbox as **engine-reported only, not Steam ownership**. The full map
-is saved in `run_info.json` under `lab_markers.dlc`.
+attributed to `eac_lab_log_dlc_checks`). It returned `no` for the other 31, including `The
+Machine Age`, `Federations`, `Galactic Paragons`, `Overlord`, `Ancient Relics Story Pack`,
+`Apocalypse`, `Megacorp`, `Nemesis`, `Biogenesis`, `Willpower`, and `First Contact Story
+Pack`. Report account-owned DLC separately from engine facts; do not modify, configure,
+bypass, or troubleshoot the wrappers. The full engine map is saved in `run_info.json` under
+`lab_markers.dlc`.
 
 ## Log records written by the lab mod
 
