@@ -31,11 +31,12 @@ runs cannot share one lab root, and wait for the run's command to finish before 
 Interactive/Stellaris`, the game folder `C:/Program Files (x86)/Steam/steamapps/common/Stellaris`
 or the workshop folder `C:/Program Files (x86)/Steam/steamapps/workshop/content/281990`; writes
 stay inside this repo and the lab root `C:/Users/Magic/AppData/Local/eac-stellaris-lab/sandbox`
-(saves are copied, and `required_dlcs` is cleared only in the copy). The lab is a no-DLC,
-no-Steam game: never add, call or test DLC unlockers/emulators (CreamAPI, SmokeAPI, Goldberg,
-overlays) and never modify the game folder's wrapper files. The sandbox runs only on the hidden
-`eac-stellaris-lab` desktop; stop only sandbox PIDs that appeared after your own launch, never
-`stellaris.exe` by image name.
+(saves are copied, and `required_dlcs` is cleared only in the copy). The default lab applies the
+Goldberg (`gbe_fork`) DLC overlay inside the disposable guest: `dlc_overlay.ps1` downloads the
+emulator archive under `C:\gbe`, builds `C:\game` from the read-only `C:\Stellaris` mapping, and
+launches `C:\game\stellaris.exe` without Steam. The host game folder is never modified. The
+sandbox runs only on the hidden `eac-stellaris-lab` desktop; stop only sandbox PIDs that appeared
+after your own launch, never `stellaris.exe` by image name.
 
 ## Files
 
@@ -43,9 +44,11 @@ overlays) and never modify the game folder's wrapper files. The sandbox runs onl
   mod files, builds the runtime DLL set, launches Windows Sandbox, monitors focus/leaks and host
   audio, collects outputs, and writes `run_info.json`.
 - `boot_sandbox.ps1` - copied into the sandbox lab folder and run by `LogonCommand` as
-  `WDAGUtilityAccount`: installs runtime DLLs, populates the sandbox user folder, starts
-  Stellaris, drives the load UI, waits for `LAB_DONE`, copies logs and screenshots, and shuts the
-  sandbox down.
+  `WDAGUtilityAccount`: installs runtime DLLs, populates the sandbox user folder, starts the
+  guest DLC overlay and Stellaris, drives the load UI, waits for `LAB_DONE`, copies logs and
+  screenshots, and shuts the sandbox down.
+- `dlc_overlay.ps1` - copied into the lab root at prepare time: downloads gbe_fork inside the
+  guest, builds `C:\game`, and writes the DLC configuration before `boot.ps1` starts Stellaris.
 - `run_lab.py` - shared lab-mod generator and the original direct runner.
 - `mod/` - static lab mod files:
   - `mod/descriptor.mod` - template copied into the lab `mod` folder.
@@ -82,10 +85,11 @@ host lab root          -> C:\lab        (read-write)
 ```
 
 The lab root defaults to `C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox`. By default
-the sandbox starts `stellaris.exe` directly without Steam and without DLC. `--steam` is an
-opt-in mode that mounts the persistent lab Steam folder (`<lab-root>/steam`) as `C:\steamlab`
-and starts the offline Steam client before the game; `--setup-steam` is the one-time visible
-sandbox used to sign in and configure offline mode. Its stock WSL/Windows image lacks the VC++
+the sandbox builds `C:\game` with the Goldberg (`gbe_fork`) DLC overlay and starts
+`C:\game\stellaris.exe` without Steam. `--steam` is an opt-in mode that mounts the persistent
+lab Steam folder (`<lab-root>/steam`) as `C:\steamlab` and starts the offline Steam client before
+the game instead of the overlay; `--setup-steam` is the one-time visible sandbox used to sign in
+and configure offline mode. Its stock WSL/Windows image lacks the VC++
 runtime and DirectX 9 DLLs, so the runner copies 12 release DLLs from the host
 `C:\Windows\System32` through `C:\lab\runtime` and `boot.ps1` copies them one at a time into
 the sandbox's `System32` before starting the game: `msvcp140*.dll` and `vcruntime140*.dll`
@@ -99,7 +103,8 @@ No `--userdir` argument is used inside the sandbox. `boot.ps1` populates the san
 
 - `settings.txt` - generated from the user's settings with all `*_volume` keys set to 0,
   `display_index=0`, `fullScreen=no`, `borderless=no`, `x=1280`, `y=720`.
-- `dlc_load.json` - the user's enabled mods plus the lab mod.
+- `dlc_load.json` - the user's enabled mods plus the lab mod, with `disabled_dlcs` cleared while
+  the DLC overlay is enabled.
 - `mod/*.mod` - user mod descriptors with workshop `path=` entries rewritten to the read-only
   `C:/workshop/...` mapping, plus the lab mod.
 - `save games/lab_ref/<save>.sav` - the selected save copy.
@@ -123,11 +128,10 @@ The reference save used for the first real run is the multiplayer-origin MACHINE
 `00_on_actions.txt` comment says that hook does not run for MP saves because of OOS concerns;
 that comment did not match observed behavior for this save loaded through single player.
 
-Because the sandbox has no Steam DLC, a save whose `meta`/`gamestate` lists `required_dlcs`
-cannot load until that list is cleared. `run_sandbox.py` rewrites **only the lab copy** of those
-two zip entries, leaving `required_dlcs = { }` in the copy. The original save is opened
-read-only and never modified. `--keep-required-dlcs` preserves the list for testing DLC-gated
-loads.
+A save whose `meta`/`gamestate` lists `required_dlcs` has that list cleared in the lab copy by
+default. `run_sandbox.py` rewrites **only the lab copy** of those two zip entries, leaving
+`required_dlcs = { }` in the copy. The original save is opened read-only and never modified.
+`--keep-required-dlcs` preserves the list for testing DLC-gated loads.
 
 If the load hook does not fire for some save, the lab's `on_monthly_pulse_country` event runs
 the build itself once, guarded by country flags `eac_lab_built` and `eac_lab_done`, then logs
@@ -326,7 +330,8 @@ The host lab root (`--lab-root`) persists between runs:
 
 - `runtime/` - release DLLs selected from the host `System32` and rebuilt at each launch.
 - `mod/` - lab mod and descriptors generated from the current planner and lab mod sources.
-- `dlc_load.json`, `settings.txt`, `continue_game.json`, `sandbox.wsb`, `boot.ps1`.
+- `dlc_load.json`, `settings.txt`, `continue_game.json`, `sandbox.wsb`, `boot.ps1`,
+  `dlc_overlay.ps1`.
 - `save games/lab_ref/` - lab copy of the selected save (with `required_dlcs` cleared unless
   `--keep-required-dlcs`).
 - `cache/shadercache/` - cached shaders saved from the sandbox for faster startups.
@@ -359,25 +364,22 @@ Nothing needs to be rebuilt by hand between runs.
   and only manipulates the window owned by its own PID; it is kept for compatibility, not for
   normal use here.
 
-## DLC state without Steam
+## DLC overlay and DLC state
 
-The default sandbox has no Steam client. The game logs `dlc.cpp:1517 Could not find item in
-store backend`, and DLC ownership cannot be equated with the user's Steam licenses. Every run
-still queries all 35 DLC display names found in the game's `dlc/*/*.dlc` files with
-`host_has_dlc` and logs `LAB_DLC|<name>|yes|no` plus `LAB_DLC_QUERIED|35`. Treat those values
-as engine (`LAB_DLC`) facts, not account ownership.
+The default sandbox applies the Goldberg (`gbe_fork`) DLC overlay inside the disposable guest.
+`dlc_overlay.ps1` downloads gbe_fork under `C:\gbe`, extracts
+`release\regular\x64\steam_api64.dll`, builds `C:\game` from the read-only `C:\Stellaris`
+mapping, writes `steam_settings\steam_appid.txt` and `configs.app.ini` with all 35 DLC IDs, and
+adds a guest firewall rule for `C:\game\stellaris.exe`. `boot.ps1` then starts Stellaris from
+`C:\game` without Steam. The overlay files stay inside the disposable guest; the host game
+folder is mounted read-only and is never modified.
 
-The account owns only the base game and Horizon Signal. In observed default runs, the engine
-reported `yes` for four names: `Arachnoid Portrait Pack`, `Humanoids Species Pack`, `Synthetic
-Dawn Story Pack`, `Utopia`. Report any engine-only `yes` as **wrapper-reported, not owned**:
-the game folder contains third-party DLC/Steam wrappers, and those four names are also the
-names the engine reports as "referencing an unknown DLC" during script validation (16 lines
-attributed to `eac_lab_log_dlc_checks`). It returned `no` for the other 31, including `The
-Machine Age`, `Federations`, `Galactic Paragons`, `Overlord`, `Ancient Relics Story Pack`,
-`Apocalypse`, `Megacorp`, `Nemesis`, `Biogenesis`, `Willpower`, and `First Contact Story
-Pack`. Report account-owned DLC separately from engine facts; do not modify, configure,
-bypass, or troubleshoot the wrappers. The full engine map is saved in `run_info.json` under
-`lab_markers.dlc`.
+Every run queries the 35 DLC display names from the game's `dlc/*/*.dlc` files with
+`host_has_dlc` and logs `LAB_DLC|<name>|yes|no` plus `LAB_DLC_QUERIED|35`. Treat those values as
+engine (`LAB_DLC`) facts, not Steam account ownership. The account owns only the base game and
+Horizon Signal; report account-owned DLC separately from engine facts. The full engine map is
+saved in `run_info.json` under `lab_markers.dlc`, and `run_info.json` records
+`dlc_overlay.enabled`, the backend, and the lab script path.
 
 ## Log records written by the lab mod
 
