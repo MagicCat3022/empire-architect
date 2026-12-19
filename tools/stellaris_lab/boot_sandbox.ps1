@@ -616,7 +616,15 @@ public static class SandboxUi {
   Copy-Item 'C:\lab\dlc_load.json' (Join-Path $udd 'dlc_load.json') -Force
   Copy-Item 'C:\lab\continue_game.json' (Join-Path $udd 'continue_game.json') -Force
   if (Test-Path 'C:\lab\mod') {
-    Copy-Item 'C:\lab\mod\*' (Join-Path $udd 'mod') -Recurse -Force
+    # Copies the descriptors and the mod folders they place in this user folder (the lab mod).
+    # Local and user mods have C:/lab/mod paths and are copied to C:\mods below.
+    $uddMod = Join-Path $udd 'mod'
+    $uddModPattern = '(?i)path\s*=\s*"' + [regex]::Escape($uddMod.Replace('\', '/')) + '/([^"/]+)"'
+    foreach ($descriptor in @(Get-ChildItem -LiteralPath 'C:\lab\mod' -Filter '*.mod' -File)) {
+      Copy-Item -LiteralPath $descriptor.FullName -Destination $uddMod -Force
+      $m = [regex]::Match([System.IO.File]::ReadAllText($descriptor.FullName), $uddModPattern)
+      if ($m.Success) { Copy-Item -LiteralPath (Join-Path 'C:\lab\mod' $m.Groups[1].Value) -Destination $uddMod -Recurse -Force }
+    }
   }
   if (Test-Path 'C:\lab\save games') {
     Copy-Item 'C:\lab\save games\*' (Join-Path $udd 'save games') -Recurse -Force
