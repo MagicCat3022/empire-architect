@@ -506,22 +506,22 @@ public static class SandboxUi {
     "Steam client ready at $($timings.steam_ready_seconds)s (startup $($timings.steam_startup_seconds)s; steam=$steamSeen webhelper=$webSeen remembered=$remembered offline=$offline)"
   } else {
     $timings.steam_enabled = $false
-    "Steam: opt-in not enabled; using the guest DLC overlay"
+    "Steam: opt-in not enabled; using guest DLC setup"
   }
 
   $gameExe = 'C:\Stellaris\stellaris.exe'
   $gameDir = 'C:\Stellaris'
   if (-not $UseSteam) {
-    $overlaySw = [System.Diagnostics.Stopwatch]::StartNew()
-    $overlayScript = 'C:\lab\dlc_overlay.ps1'
-    if (-not (Test-Path -LiteralPath $overlayScript)) { throw "DLC overlay script missing: $overlayScript" }
-    $overlayResult = & $overlayScript -Source 'C:\Stellaris' -Overlay 'C:\game' -Tools 'C:\lab\tools'
-    $overlayResult | ForEach-Object { "DLC overlay: $_" }
-    if (-not (Test-Path -LiteralPath 'C:\game\stellaris.exe')) { throw 'DLC overlay did not produce C:\game\stellaris.exe' }
+    $setupSw = [System.Diagnostics.Stopwatch]::StartNew()
+    $setupScript = 'C:\lab\dlc_setup.ps1'
+    if (-not (Test-Path -LiteralPath $setupScript)) { throw "DLC setup script missing: $setupScript" }
+    $setupResult = & $setupScript -Source 'C:\Stellaris' -GameDir 'C:\game' -Tools 'C:\lab\tools'
+    $setupResult | ForEach-Object { "DLC setup: $_" }
+    if (-not (Test-Path -LiteralPath 'C:\game\stellaris.exe')) { throw 'DLC setup did not produce C:\game\stellaris.exe' }
     $gameExe = 'C:\game\stellaris.exe'
     $gameDir = 'C:\game'
-    $overlaySw.Stop()
-    $timings.dlc_overlay_seconds = [math]::Round($overlaySw.Elapsed.TotalSeconds, 2)
+    $setupSw.Stop()
+    $timings.dlc_setup_seconds = [math]::Round($setupSw.Elapsed.TotalSeconds, 2)
   }
 
   $logPath = Join-Path $udd 'logs\game.log'

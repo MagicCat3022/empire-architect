@@ -1,6 +1,6 @@
 param(
   [string]$Source = 'C:\Stellaris',
-  [string]$Overlay = 'C:\game',
+  [string]$GameDir = 'C:\game',
   [string]$Tools = 'C:\lab\tools'
 )
 
@@ -10,37 +10,37 @@ if (-not (Test-Path -LiteralPath (Join-Path $Source 'stellaris.exe') -PathType L
   throw "stellaris.exe not found under $Source"
 }
 
-# Build the Goldberg emulator inside the disposable guest. Host antivirus quarantines its archive.
-$gbeUrl = 'https://github.com/Detanup01/gbe_fork/releases/download/release-2026_09_27/emu-win-release-vs22.7z'
-$gbeRoot = 'C:\gbe'
-$gbeArchive = Join-Path $gbeRoot 'emu-win-release-vs22.7z'
-$gbeExtract = Join-Path $gbeRoot 'extract'
-$gbeDll = Join-Path $gbeExtract 'release\regular\x64\steam_api64.dll'
-if (-not (Test-Path -LiteralPath $gbeDll -PathType Leaf)) {
-  New-Item -ItemType Directory -Force -Path $gbeRoot | Out-Null
+# Build the DLC support files inside the disposable guest. Host antivirus quarantines the archive.
+$dlcKitUrl = 'https://github.com/Detanup01/gbe_fork/releases/download/release-2026_09_27/emu-win-release-vs22.7z'
+$dlcKitRoot = 'C:\dlc_setup'
+$dlcKitArchive = Join-Path $dlcKitRoot 'emu-win-release-vs22.7z'
+$dlcKitExtract = Join-Path $dlcKitRoot 'extract'
+$dlcKitDll = Join-Path $dlcKitExtract 'release\regular\x64\steam_api64.dll'
+if (-not (Test-Path -LiteralPath $dlcKitDll -PathType Leaf)) {
+  New-Item -ItemType Directory -Force -Path $dlcKitRoot | Out-Null
   $wc = New-Object System.Net.WebClient
   try {
     $wc.Headers.Add('User-Agent', 'Stellaris-Lab')
-    $wc.DownloadFile($gbeUrl, $gbeArchive)
+    $wc.DownloadFile($dlcKitUrl, $dlcKitArchive)
   } finally {
     $wc.Dispose()
   }
   $sevenZip = Join-Path $Tools '7z.exe'
   if (Test-Path -LiteralPath $sevenZip -PathType Leaf) {
-    & $sevenZip x -y "-o$gbeExtract" $gbeArchive | Out-Null
+    & $sevenZip x -y "-o$dlcKitExtract" $dlcKitArchive | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "7z extraction failed with exit code $LASTEXITCODE" }
   } else {
-    New-Item -ItemType Directory -Force -Path $gbeExtract | Out-Null
-    & tar.exe -xf $gbeArchive -C $gbeExtract
+    New-Item -ItemType Directory -Force -Path $dlcKitExtract | Out-Null
+    & tar.exe -xf $dlcKitArchive -C $dlcKitExtract
     if ($LASTEXITCODE -ne 0) { throw "tar extraction failed with exit code $LASTEXITCODE" }
   }
 }
-if (-not (Test-Path -LiteralPath $gbeDll -PathType Leaf)) {
-  throw "Goldberg steam_api64.dll not found after extraction: $gbeDll"
+if (-not (Test-Path -LiteralPath $dlcKitDll -PathType Leaf)) {
+  throw "DLC setup steam_api64.dll not found after extraction: $dlcKitDll"
 }
 
-if (Test-Path -LiteralPath $Overlay) {
-  Get-ChildItem -LiteralPath $Overlay -Force | ForEach-Object {
+if (Test-Path -LiteralPath $GameDir) {
+  Get-ChildItem -LiteralPath $GameDir -Force | ForEach-Object {
     if ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
       & cmd.exe /c rmdir "`"$($_.FullName)`"" | Out-Null
     } elseif ($_.PSIsContainer) {
@@ -49,26 +49,26 @@ if (Test-Path -LiteralPath $Overlay) {
       Remove-Item -LiteralPath $_.FullName -Force
     }
   }
-  Remove-Item -LiteralPath $Overlay -Force
+  Remove-Item -LiteralPath $GameDir -Force
 }
-New-Item -ItemType Directory -Force -Path $Overlay | Out-Null
+New-Item -ItemType Directory -Force -Path $GameDir | Out-Null
 
 $rootCopied = 0
 Get-ChildItem -LiteralPath $Source -File | Where-Object { $_.Name -notmatch '^launcher-installer-' } | ForEach-Object {
-  Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Overlay $_.Name) -Force
+  Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $GameDir $_.Name) -Force
   $rootCopied++
 }
 
 $linked = 0
 Get-ChildItem -LiteralPath $Source -Directory | ForEach-Object {
-  $link = Join-Path $Overlay $_.Name
+  $link = Join-Path $GameDir $_.Name
   New-Item -ItemType Junction -Path $link -Target $_.FullName -ErrorAction Stop | Out-Null
   $linked++
 }
 
-Copy-Item -LiteralPath $gbeDll -Destination (Join-Path $Overlay 'steam_api64.dll') -Force
+Copy-Item -LiteralPath $dlcKitDll -Destination (Join-Path $GameDir 'steam_api64.dll') -Force
 
-$settingsDir = Join-Path $Overlay 'steam_settings'
+$settingsDir = Join-Path $GameDir 'steam_settings'
 New-Item -ItemType Directory -Force -Path $settingsDir | Out-Null
 Set-Content -LiteralPath (Join-Path $settingsDir 'steam_appid.txt') -Value '281990' -Encoding ASCII
 
@@ -88,17 +88,17 @@ foreach ($id in ($dlcs.Keys | Sort-Object { [int]$_ })) {
 }
 Set-Content -LiteralPath (Join-Path $settingsDir 'configs.app.ini') -Value $configLines -Encoding ASCII
 
-$exe = Join-Path $Overlay 'stellaris.exe'
-if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "overlay stellaris.exe missing: $exe" }
-if (-not (Test-Path -LiteralPath (Join-Path $Overlay 'dlc'))) { throw "overlay dlc junction missing" }
+$exe = Join-Path $GameDir 'stellaris.exe'
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "DLC setup stellaris.exe missing: $exe" }
+if (-not (Test-Path -LiteralPath (Join-Path $GameDir 'dlc'))) { throw "DLC setup dlc junction missing" }
 if ($dlcs.Count -lt 1) { throw 'no DLC metadata found under dlc/*/*.dlc' }
 
 try {
-  & netsh.exe advfirewall firewall add rule name='Stellaris lab DLC overlay' dir=in action=allow program="$exe" enable=yes profile=any | Out-Null
-  if ($LASTEXITCODE -ne 0) { Write-Output "DLC_OVERLAY firewall rule exit=$LASTEXITCODE" }
-  else { Write-Output "DLC_OVERLAY firewall rule added for $exe" }
+  & netsh.exe advfirewall firewall add rule name='Stellaris lab DLC setup' dir=in action=allow program="$exe" enable=yes profile=any | Out-Null
+  if ($LASTEXITCODE -ne 0) { Write-Output "DLC_SETUP firewall rule exit=$LASTEXITCODE" }
+  else { Write-Output "DLC_SETUP firewall rule added for $exe" }
 } catch {
-  Write-Output "DLC_OVERLAY firewall rule failed: $($_.Exception.Message)"
+  Write-Output "DLC_SETUP firewall rule failed: $($_.Exception.Message)"
 }
 
-Write-Output "DLC_OVERLAY|exe=$exe|root_files=$rootCopied|junctions=$linked|backend=Goldberg|dlcs=$($dlcs.Count)"
+Write-Output "DLC_SETUP|exe=$exe|root_files=$rootCopied|junctions=$linked|mode=guest|dlcs=$($dlcs.Count)"

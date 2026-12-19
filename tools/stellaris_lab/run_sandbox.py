@@ -71,7 +71,7 @@ SESSION_ON_ACTIONS = """on_single_player_save_game_load = {
 }
 """
 BOOT_TEMPLATE = HERE / "boot_sandbox.ps1"
-DLC_OVERLAY_TEMPLATE = HERE / "dlc_overlay.ps1"
+DLC_SETUP_TEMPLATE = HERE / "dlc_setup.ps1"
 BOOT_STEAM_SETUP_TEMPLATE = HERE / "boot_steam_setup.ps1"
 STEAM_SANDBOX_ROOT = r"C:\steamlab"
 STEAM_SETUP_URL = "https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe"
@@ -119,7 +119,7 @@ def parse_args():
     ap.add_argument("--save-a", default="lab_scenario_a", help="first scenario save name (default lab_scenario_a); requires --scenario-days")
     ap.add_argument("--save-b", default="lab_scenario_b", help="second scenario save name (default lab_scenario_b); requires --scenario-days")
     ap.add_argument("--extra-mod", action="append", type=Path, default=[], metavar="PATH", help="local mod folder or .mod descriptor copied into the lab mod list; repeatable")
-    ap.add_argument("--steam", action="store_true", help="opt-in Steam mode: mount C:\\steamlab and start the lab Steam client instead of the default DLC overlay")
+    ap.add_argument("--steam", action="store_true", help="opt-in Steam mode: mount C:\\steamlab and start the lab Steam client instead of the default guest DLC setup")
     ap.add_argument("--setup-steam", action="store_true", help="one-time visible sandbox run to install Steam and log in once; waits for Remember me and sets offline mode")
     ap.add_argument("--setup-timeout", type=int, default=1800, help="seconds setup mode waits for the user to log in to Steam (default 1800)")
     args = ap.parse_args()
@@ -1269,8 +1269,8 @@ def collect_plan(args, save_info, save_source, session=None):
         raise SystemExit(f"workshop folder not found: {args.workshop_dir}")
     if not BOOT_TEMPLATE.is_file():
         raise SystemExit(f"boot template not found: {BOOT_TEMPLATE}")
-    if not DLC_OVERLAY_TEMPLATE.is_file():
-        raise SystemExit(f"DLC overlay template not found: {DLC_OVERLAY_TEMPLATE}")
+    if not DLC_SETUP_TEMPLATE.is_file():
+        raise SystemExit(f"DLC setup template not found: {DLC_SETUP_TEMPLATE}")
     check_lab_root(args.lab_root, args.user_dir, args.game_dir, args.workshop_dir)
     if getattr(args, "steam", False):
         steam = steam_state(args.lab_root)
@@ -1314,7 +1314,7 @@ def collect_plan(args, save_info, save_source, session=None):
         "save_source": save_source,
         "steam": steam,
         "session": session,
-        "dlc_overlay_enabled": not getattr(args, "steam", False),
+        "dlc_setup_enabled": not getattr(args, "steam", False),
     }
 
 
@@ -1386,7 +1386,7 @@ def prepare_lab(args, save_info, plan, previous_out):
 
     runtime_info = build_runtime(lab)
     shutil.copy2(BOOT_TEMPLATE, lab / "boot.ps1")
-    shutil.copy2(DLC_OVERLAY_TEMPLATE, lab / "dlc_overlay.ps1")
+    shutil.copy2(DLC_SETUP_TEMPLATE, lab / "dlc_setup.ps1")
 
     for mod in plan["user_mods"]:
         (mod_dir / mod["name"]).write_text(mod["text"], encoding="utf-8")
@@ -1440,7 +1440,7 @@ def prepare_lab(args, save_info, plan, previous_out):
 
     extra_refs = [f"mod/{mod['descriptor_name']}" for mod in plan.get("extra_mods", [])]
     enabled = list(plan["user_dlc"].get("enabled_mods") or []) + extra_refs + [f"mod/{LAB_MOD_ID}.mod"]
-    disabled_dlcs = [] if plan.get("dlc_overlay_enabled") else list(plan["user_dlc"].get("disabled_dlcs") or [])
+    disabled_dlcs = [] if plan.get("dlc_setup_enabled") else list(plan["user_dlc"].get("disabled_dlcs") or [])
     dlc_out = {
         "enabled_mods": enabled,
         "disabled_dlcs": disabled_dlcs,
@@ -1477,7 +1477,7 @@ def print_dry_run(args, save_info, save_source, plan, running):
     steam = plan["steam"]
     session = plan.get("session")
     print(f"Lab root (host, mapped to C:\\lab): {args.lab_root}")
-    print(f"Lab root persistence: runtime DLLs, mod/, save games/lab_ref/, settings.txt, dlc_load.json, continue_game.json, boot.ps1, dlc_overlay.ps1, sandbox.wsb, out/, history/")
+    print(f"Lab root persistence: runtime DLLs, mod/, save games/lab_ref/, settings.txt, dlc_load.json, continue_game.json, boot.ps1, dlc_setup.ps1, sandbox.wsb, out/, history/")
     print(f"Read-only mounts: {args.game_dir} -> C:\\Stellaris, {args.workshop_dir} -> C:\\workshop")
     print(f"Script documentation: {plan.get('script_docs') or 'not found (make_cases.js needs --script-docs <dir>)'}")
     if getattr(args, "steam", False):
@@ -1486,7 +1486,7 @@ def print_dry_run(args, save_info, save_source, plan, running):
         if not steam["installed"] or not steam["remembered_accounts"]:
             print("Steam setup needed: python -X utf8 tools/stellaris_lab/run_sandbox.py --setup-steam (visible sandbox, one Steam login)")
     else:
-        print("Steam: OFF (DLC overlay enabled; the guest builds C:\\game with gbe_fork and runs C:\\game\\stellaris.exe without Steam)")
+        print("Steam: OFF (guest DLC setup enabled; the guest builds C:\\game and runs C:\\game\\stellaris.exe without Steam)")
     print(f"Selected save ({save_source}): {save_info['path']} (name={save_info['name']!r}, date={save_info['date']!r}, portrait={save_info['portrait']!r}, machine={save_info['machine']})")
     if getattr(args, "keep_required_dlcs", False):
         print(f"Lab save copy: byte-for-byte copy; required_dlcs preserved ({len(required)} DLC names); original save untouched")
@@ -1514,7 +1514,7 @@ def print_dry_run(args, save_info, save_source, plan, running):
     for mod in plan["user_mods"]:
         print(f"  {mod['name']}: {mod['old_path']} -> {mod['new_path']}")
     print(f"  lab mod: C:\\Users\\WDAGUtilityAccount\\...\\mod\\{LAB_MOD_ID} (added last to dlc_load.json)")
-    print("Files written on real run: boot.ps1, dlc_overlay.ps1, settings.txt, dlc_load.json, continue_game.json, mod/<descriptors + lab mod + generated effects>, save games/lab_ref/<save>, runtime/*.dll, sandbox.wsb")
+    print("Files written on real run: boot.ps1, dlc_setup.ps1, settings.txt, dlc_load.json, continue_game.json, mod/<descriptors + lab mod + generated effects>, save games/lab_ref/<save>, runtime/*.dll, sandbox.wsb")
     print("Previous out/ is moved to history/<timestamp>/out before each real run.")
     if session:
         if session.get("scenario"):
@@ -1538,7 +1538,7 @@ def print_dry_run(args, save_info, save_source, plan, running):
     if getattr(args, "steam", False):
         print("Run boot starts C:\\steamlab\\steam.exe -silent (offline via loginusers.vdf WantsOfflineMode=1), waits for the client, then starts stellaris.exe")
     else:
-        print("Run boot builds C:\\game from read-only C:\\Stellaris, downloads gbe_fork inside the guest, and starts C:\\game\\stellaris.exe without Steam")
+        print("Run boot builds C:\\game from read-only C:\\Stellaris, prepares guest DLC support, and starts C:\\game\\stellaris.exe without Steam")
     print(f"Sandbox launch: \"{WINDOWS_SANDBOX}\" \"{args.lab_root / 'sandbox.wsb'}\" on hidden desktop {DESKTOP} via CreateDesktopW + CreateProcessW")
     print("Window handling: check for sandbox windows on the user's desktop; minimize each once on first sighting; never call SetForegroundWindow")
     if session and session.get("scenario"):
@@ -1851,7 +1851,7 @@ def write_session_fixtures(args, plan, out, game_log_path, game_log_text):
     meta = {
         "gameVersion": game_version_from_log(game_log_text),
         "modListHash": mod_list_hash(plan),
-        "dlcNote": "Goldberg DLC overlay (gbe_fork)" if plan.get("dlc_overlay_enabled") else "no-DLC game",
+        "dlcNote": "Guest DLC enabled" if plan.get("dlc_setup_enabled") else "no-DLC game",
         "save": session["save_key"],
         "steam": bool(getattr(args, "steam", False)),
     }
@@ -2146,10 +2146,10 @@ def main():
         "lab_root": str(lab),
         "steam": plan["steam"],
         "steam_after": steam_state(lab),
-        "dlc_overlay": {
-            "enabled": bool(plan.get("dlc_overlay_enabled")),
-            "backend": "gbe_fork (Goldberg)" if plan.get("dlc_overlay_enabled") else None,
-            "script": str(lab / "dlc_overlay.ps1"),
+        "dlc_setup": {
+            "enabled": bool(plan.get("dlc_setup_enabled")),
+            "mode": "guest" if plan.get("dlc_setup_enabled") else None,
+            "script": str(lab / "dlc_setup.ps1"),
         },
         "session": session_info,
         "save": {

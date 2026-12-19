@@ -381,7 +381,7 @@ test('fixtures on disk match the planner using independent values', async t => {
       if (!fixture.dlc || typeof fixture.dlc !== 'object') failures.push('fixture.dlc missing');
       else {
         const dlcNote = String(fixture.dlc.note || '');
-        if (!dlcNote.includes('no-DLC game') && !dlcNote.includes('Goldberg DLC overlay')) failures.push(`fixture.dlc.note must mark the DLC state (got ${JSON.stringify(fixture.dlc.note)})`);
+        if (!dlcNote.includes('no-DLC game') && !dlcNote.includes('Guest DLC')) failures.push(`fixture.dlc.note must mark the DLC state (got ${JSON.stringify(fixture.dlc.note)})`);
       }
       const cases = bySave.get(fixture.save);
       const caseDef = cases?.get(fixture.caseId || path.basename(file, '.json'));

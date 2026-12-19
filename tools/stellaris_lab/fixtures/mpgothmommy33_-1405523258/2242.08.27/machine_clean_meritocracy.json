@@ -42,7 +42,7 @@
       "Willpower": true
     },
     "queried": 35,
-    "note": "Goldberg DLC overlay (gbe_fork)",
+    "note": "Guest DLC enabled",
     "source": "LAB_DLC (host_has_dlc)"
   },
   "parsed": {

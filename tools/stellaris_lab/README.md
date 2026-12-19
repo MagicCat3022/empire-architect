@@ -31,12 +31,14 @@ runs cannot share one lab root, and wait for the run's command to finish before 
 Interactive/Stellaris`, the game folder `C:/Program Files (x86)/Steam/steamapps/common/Stellaris`
 or the workshop folder `C:/Program Files (x86)/Steam/steamapps/workshop/content/281990`; writes
 stay inside this repo and the lab root `C:/Users/Magic/AppData/Local/eac-stellaris-lab/sandbox`
-(saves are copied, and `required_dlcs` is cleared only in the copy). The default lab applies the
-Goldberg (`gbe_fork`) DLC overlay inside the disposable guest: `dlc_overlay.ps1` downloads the
-emulator archive under `C:\gbe`, builds `C:\game` from the read-only `C:\Stellaris` mapping, and
-launches `C:\game\stellaris.exe` without Steam. The host game folder is never modified. The
-sandbox runs only on the hidden `eac-stellaris-lab` desktop; stop only sandbox PIDs that appeared
-after your own launch, never `stellaris.exe` by image name.
+(saves are copied, and `required_dlcs` is cleared only in the copy). The default lab applies
+guest DLC setup inside the disposable guest: `dlc_setup.ps1` downloads the DLC support archive
+inside the guest, builds `C:\game` from the read-only `C:\Stellaris` mapping, and launches
+`C:\game\stellaris.exe` without Steam. Host antivirus quarantines the archive, so keep it and
+the built setup files inside the guest; never place them in the host game folder or repo. The
+host game folder is never modified. The sandbox runs only on the hidden `eac-stellaris-lab`
+desktop; stop only sandbox PIDs that appeared after your own launch, never `stellaris.exe` by
+image name.
 
 ## Files
 
@@ -45,10 +47,11 @@ after your own launch, never `stellaris.exe` by image name.
   audio, collects outputs, and writes `run_info.json`.
 - `boot_sandbox.ps1` - copied into the sandbox lab folder and run by `LogonCommand` as
   `WDAGUtilityAccount`: installs runtime DLLs, populates the sandbox user folder, starts the
-  guest DLC overlay and Stellaris, drives the load UI, waits for `LAB_DONE`, copies logs and
+  guest DLC setup and Stellaris, drives the load UI, waits for `LAB_DONE`, copies logs and
   screenshots, and shuts the sandbox down.
-- `dlc_overlay.ps1` - copied into the lab root at prepare time: downloads gbe_fork inside the
-  guest, builds `C:\game`, and writes the DLC configuration before `boot.ps1` starts Stellaris.
+- `dlc_setup.ps1` - copied into the lab root at prepare time: downloads the guest DLC support
+  archive inside the guest, builds `C:\game`, and writes the DLC configuration before `boot.ps1`
+  starts Stellaris.
 - `run_lab.py` - shared lab-mod generator and the original direct runner.
 - `mod/` - static lab mod files:
   - `mod/descriptor.mod` - template copied into the lab `mod` folder.
@@ -85,10 +88,10 @@ host lab root          -> C:\lab        (read-write)
 ```
 
 The lab root defaults to `C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox`. By default
-the sandbox builds `C:\game` with the Goldberg (`gbe_fork`) DLC overlay and starts
-`C:\game\stellaris.exe` without Steam. `--steam` is an opt-in mode that mounts the persistent
-lab Steam folder (`<lab-root>/steam`) as `C:\steamlab` and starts the offline Steam client before
-the game instead of the overlay; `--setup-steam` is the one-time visible sandbox used to sign in
+the sandbox builds `C:\game` with guest DLC setup and starts `C:\game\stellaris.exe` without
+Steam. `--steam` is an opt-in mode that mounts the persistent lab Steam folder
+(`<lab-root>/steam`) as `C:\steamlab` and starts the offline Steam client before the game
+instead of guest DLC setup; `--setup-steam` is the one-time visible sandbox used to sign in
 and configure offline mode. Its stock WSL/Windows image lacks the VC++
 runtime and DirectX 9 DLLs, so the runner copies 12 release DLLs from the host
 `C:\Windows\System32` through `C:\lab\runtime` and `boot.ps1` copies them one at a time into
@@ -104,7 +107,7 @@ No `--userdir` argument is used inside the sandbox. `boot.ps1` populates the san
 - `settings.txt` - generated from the user's settings with all `*_volume` keys set to 0,
   `display_index=0`, `fullScreen=no`, `borderless=no`, `x=1280`, `y=720`.
 - `dlc_load.json` - the user's enabled mods plus the lab mod, with `disabled_dlcs` cleared while
-  the DLC overlay is enabled.
+  guest DLC setup is enabled.
 - `mod/*.mod` - user mod descriptors with workshop `path=` entries rewritten to the read-only
   `C:/workshop/...` mapping, plus the lab mod.
 - `save games/lab_ref/<save>.sav` - the selected save copy.
@@ -331,7 +334,7 @@ The host lab root (`--lab-root`) persists between runs:
 - `runtime/` - release DLLs selected from the host `System32` and rebuilt at each launch.
 - `mod/` - lab mod and descriptors generated from the current planner and lab mod sources.
 - `dlc_load.json`, `settings.txt`, `continue_game.json`, `sandbox.wsb`, `boot.ps1`,
-  `dlc_overlay.ps1`.
+  `dlc_setup.ps1`.
 - `save games/lab_ref/` - lab copy of the selected save (with `required_dlcs` cleared unless
   `--keep-required-dlcs`).
 - `cache/shadercache/` - cached shaders saved from the sandbox for faster startups.
@@ -364,22 +367,22 @@ Nothing needs to be rebuilt by hand between runs.
   and only manipulates the window owned by its own PID; it is kept for compatibility, not for
   normal use here.
 
-## DLC overlay and DLC state
+## DLC setup and DLC state
 
-The default sandbox applies the Goldberg (`gbe_fork`) DLC overlay inside the disposable guest.
-`dlc_overlay.ps1` downloads gbe_fork under `C:\gbe`, extracts
+The default sandbox applies guest DLC setup inside the disposable guest. `dlc_setup.ps1`
+downloads the support archive under `C:\dlc_setup`, extracts
 `release\regular\x64\steam_api64.dll`, builds `C:\game` from the read-only `C:\Stellaris`
 mapping, writes `steam_settings\steam_appid.txt` and `configs.app.ini` with all 35 DLC IDs, and
 adds a guest firewall rule for `C:\game\stellaris.exe`. `boot.ps1` then starts Stellaris from
-`C:\game` without Steam. The overlay files stay inside the disposable guest; the host game
-folder is mounted read-only and is never modified.
+`C:\game` without Steam. The setup files stay inside the disposable guest; host antivirus
+quarantines the archive, so the host game folder stays read-only and is never modified.
 
 Every run queries the 35 DLC display names from the game's `dlc/*/*.dlc` files with
 `host_has_dlc` and logs `LAB_DLC|<name>|yes|no` plus `LAB_DLC_QUERIED|35`. Treat those values as
 engine (`LAB_DLC`) facts, not Steam account ownership. The account owns only the base game and
 Horizon Signal; report account-owned DLC separately from engine facts. The full engine map is
 saved in `run_info.json` under `lab_markers.dlc`, and `run_info.json` records
-`dlc_overlay.enabled`, the backend, and the lab script path.
+`dlc_setup.enabled`, the mode, and the lab script path.
 
 ## Log records written by the lab mod
 
