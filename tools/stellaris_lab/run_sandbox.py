@@ -833,6 +833,18 @@ def choose_save(user_dir, explicit):
         return info, "newest MACHINE save including mp* folders (single-player picker fallback)"
 
 
+def find_lab_script_docs(lab_root):
+    candidates = [lab_root / "out" / "logs" / "script_documentation"]
+    history = lab_root / "history"
+    if history.is_dir():
+        candidates.extend(
+            item / "out" / "logs" / "script_documentation"
+            for item in sorted(history.iterdir(), key=lambda path: path.name, reverse=True)
+            if item.is_dir()
+        )
+    return run_lab.find_script_docs(*candidates)
+
+
 def collect_plan(args, save_info, save_source):
     if not WINDOWS_SANDBOX.is_file():
         raise SystemExit(f"WindowsSandbox.exe not found: {WINDOWS_SANDBOX}")
@@ -846,7 +858,9 @@ def collect_plan(args, save_info, save_source):
 
     user_dlc, user_mods = collect_user_mods(args.user_dir, args.workshop_dir)
     planner_data = run_lab.load_planner_data(REPO / "planner" / "data.js")
-    script, counts = run_lab.generated_script(planner_data, args.game_dir)
+    mod_roots = [Path(mod["old_path"]) for mod in user_mods]
+    script_docs = find_lab_script_docs(args.lab_root)
+    script, counts = run_lab.generated_script(planner_data, args.game_dir, mod_roots, script_docs)
     settings_text, settings_info = make_sandbox_settings(args.user_dir)
     runtime_sources = select_runtime_dlls(SYSTEM32)
     wsb = make_wsb(args, args.lab_root, args.game_timeout)

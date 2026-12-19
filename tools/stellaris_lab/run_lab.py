@@ -209,6 +209,292 @@ def render_trigger(rows, indent="\t\t\t"):
     return out
 
 
+def _mask_script(text):
+    """Return text with comments and quoted strings blanked, preserving offsets."""
+    out = list(text)
+    quote = False
+    escape = False
+    comment = False
+    for i, ch in enumerate(text):
+        if comment:
+            if ch == "\n":
+                comment = False
+            else:
+                out[i] = " "
+            continue
+        if quote:
+            if ch != "\n":
+                out[i] = " "
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                quote = False
+            continue
+        if ch == '"':
+            quote = True
+            out[i] = " "
+        elif ch == "#":
+            comment = True
+            out[i] = " "
+    return "".join(out)
+
+
+def _script_layout(text):
+    masked = _mask_script(text)
+    depths = [0] * (len(masked) + 1)
+    depth = 0
+    for i, ch in enumerate(masked):
+        depths[i] = depth
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("unbalanced closing brace")
+    if depth != 0:
+        raise ValueError("unbalanced opening brace")
+    return masked, depths
+
+
+def _top_level_blocks(masked, depths):
+    blocks = []
+    pattern = re.compile(r'(?m)^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*\{')
+    for match in pattern.finditer(masked):
+        if depths[match.start()] != 0:
+            continue
+        open_idx = masked.find("{", match.start())
+        if open_idx < 0 or depths[open_idx] != 0:
+            continue
+        target_depth = 1
+        close_idx = None
+        for idx in range(open_idx + 1, len(masked)):
+            if masked[idx] == "}" and depths[idx] == target_depth:
+                close_idx = idx
+                break
+        if close_idx is None:
+            raise ValueError(f"unmatched opening brace for {match.group(1)}")
+        blocks.append((match.group(1), open_idx, close_idx))
+    return blocks
+
+
+def _direct_child_blocks(text, masked, depths, open_idx, close_idx, names):
+    parent_depth = depths[open_idx]
+    child_depth = parent_depth + 1
+    pattern = re.compile(
+        r"(?<![A-Za-z0-9_])(" + "|".join(re.escape(name) for name in names) + r")[ \t]*=[ \t]*\{"
+    )
+    segment = masked[open_idx + 1:close_idx]
+    result = {}
+    for match in pattern.finditer(segment):
+        open_abs = open_idx + 1 + segment.find("{", match.start())
+        if depths[open_abs] != child_depth:
+            continue
+        close_abs = None
+        for idx in range(open_abs + 1, close_idx):
+            if masked[idx] == "}" and depths[idx] == child_depth + 1:
+                close_abs = idx
+                break
+        if close_abs is None:
+            raise ValueError(f"unmatched opening brace for {match.group(1)}")
+        result[match.group(1)] = text[open_abs + 1:close_abs]
+    return result
+
+
+def _ascension_perk_blocks(sources):
+    """Read common/ascension_perks in load order; the last definition wins per perk and block."""
+    blocks = {}
+    for root in sources:
+        folder = Path(root) / "common" / "ascension_perks"
+        if not folder.is_dir():
+            continue
+        for file in sorted(folder.glob("*.txt")):
+            text = file.read_text(encoding="utf-8-sig", errors="replace")
+            try:
+                masked, depths = _script_layout(text)
+                definitions = _top_level_blocks(masked, depths)
+            except ValueError as exc:
+                raise SystemExit(f"Script brace error in {file}: {exc}")
+            for name, open_idx, close_idx in definitions:
+                children = _direct_child_blocks(
+                    text, masked, depths, open_idx, close_idx, ("potential", "possible")
+                )
+                entry = {}
+                for kind, body in children.items():
+                    entry[kind] = {"body": body, "source": str(file)}
+                blocks[name] = entry
+    return blocks
+
+
+def collect_ascension_probes(data, sources):
+    gates = data.get("ascensionGates") or {}
+    pairs = []
+    for flag, gate in gates.items():
+        seen = set()
+        for perk in gate.get("perks") or []:
+            pid = perk.get("id")
+            if not pid or pid in seen:
+                continue
+            seen.add(pid)
+            pairs.append((flag, pid))
+    blocks = _ascension_perk_blocks(sources)
+    probes = []
+    missing = []
+    for flag, pid in pairs:
+        entry = blocks.get(pid) or {}
+        for kind in ("potential", "possible"):
+            block = entry.get(kind)
+            if not block:
+                missing.append(f"{flag}:{pid} ({kind})")
+                continue
+            probes.append({
+                "flag": flag,
+                "perk": pid,
+                "kind": kind,
+                "body": block["body"],
+                "source": block["source"],
+            })
+    if missing:
+        raise SystemExit("Ascension entry perk blocks missing: " + "; ".join(missing))
+    return pairs, probes
+
+
+def enabled_mod_roots(user_dir):
+    """Return enabled mod roots in dlc_load.json order, read from the host descriptors."""
+    user_dir = Path(user_dir)
+    dlc_path = user_dir / "dlc_load.json"
+    data = json.loads(dlc_path.read_text(encoding="utf-8-sig"))
+    roots = []
+    for mod_ref in data.get("enabled_mods") or []:
+        rel = str(mod_ref).replace("\\", "/")
+        if not rel.startswith("mod/"):
+            raise SystemExit(f"unexpected enabled mod path in dlc_load.json: {mod_ref}")
+        src = user_dir / rel
+        if not src.is_file():
+            src = user_dir / "mod" / Path(rel).name
+        if not src.is_file():
+            raise SystemExit(f"enabled mod descriptor not found: {src}")
+        text = src.read_text(encoding="utf-8-sig")
+        match = re.search(r'(?m)^\s*path\s*=\s*"([^"]+)"', text)
+        if not match:
+            raise SystemExit(f"enabled mod descriptor has no path= entry: {src}")
+        roots.append(Path(match.group(1)))
+    return roots
+
+
+def find_script_docs(*candidates):
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        path = Path(candidate)
+        if (path / "triggers.log").is_file() and (path / "scopes.log").is_file():
+            return path
+    return None
+
+
+def _script_doc_names(path):
+    names = set()
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        match = re.match(r"^([a-z][a-z0-9_]*)\s+(?:-|=|<|>|<=|>=|\()", line)
+        if match:
+            names.add(match.group(1))
+    return names
+
+
+def _loaded_scripted_triggers(sources):
+    triggers = {}
+    for root in sources:
+        folder = Path(root) / "common" / "scripted_triggers"
+        if not folder.is_dir():
+            continue
+        for file in sorted(folder.glob("*.txt")):
+            text = file.read_text(encoding="utf-8-sig", errors="replace")
+            try:
+                masked, depths = _script_layout(text)
+                definitions = _top_level_blocks(masked, depths)
+            except ValueError as exc:
+                raise SystemExit(f"Script brace error in {file}: {exc}")
+            for name, open_idx, close_idx in definitions:
+                triggers[name] = text[open_idx + 1:close_idx]
+    return triggers
+
+
+_TRIGGER_KEY_RE = re.compile(
+    r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*(?:>=|<=|=|>|<)"
+)
+_NON_TRIGGER_KEYS = {
+    "not", "nor", "and", "or", "if", "else_if", "else", "limit", "custom_tooltip",
+    "fail_text", "success_text", "text", "trigger", "value", "situation",
+}
+
+
+def _trigger_keys(body):
+    return [match.group(1) for match in _TRIGGER_KEY_RE.finditer(_mask_script(body))]
+
+
+def validate_ascension_probes(probes, sources, docs_dir):
+    docs_dir = Path(docs_dir)
+    triggers = _script_doc_names(docs_dir / "triggers.log")
+    scopes = _script_doc_names(docs_dir / "scopes.log")
+    scripted = _loaded_scripted_triggers(sources)
+    engine_keys = set()
+    scope_keys = set()
+    scripted_used = set()
+    visited = set()
+    unknown = {}
+
+    def walk(body, origin):
+        for key in _trigger_keys(body):
+            lower = key.lower()
+            if lower in _NON_TRIGGER_KEYS:
+                continue
+            if lower in triggers:
+                engine_keys.add(lower)
+                continue
+            if lower in scopes:
+                scope_keys.add(lower)
+                continue
+            if key in scripted:
+                scripted_used.add(key)
+                if key not in visited:
+                    visited.add(key)
+                    walk(scripted[key], f"{origin}->{key}")
+                continue
+            unknown.setdefault(key, []).append(origin)
+
+    for probe in probes:
+        origin = f"{probe['flag']}/{probe['perk']}/{probe['kind']}"
+        walk(probe["body"], origin)
+    return {
+        "checked": True,
+        "docs": str(docs_dir),
+        "documented_trigger_keys": sorted(engine_keys),
+        "documented_scope_keys": sorted(scope_keys),
+        "scripted_triggers_resolved": sorted(scripted_used),
+        "unknown_keys": {key: sorted(set(values)) for key, values in sorted(unknown.items())},
+    }
+
+
+def _render_ascension_probe(probe):
+    marker = f"LAB_ASCENSION_{probe['kind'].upper()}|{probe['flag']}|{probe['perk']}"
+    body = probe["body"]
+    return [
+        "\tif = {",
+        "\t\tlimit = {" + body + "}",
+        f'\t\tlog = "{marker}|yes"',
+        "\t}",
+        "\tif = {",
+        "\t\tlimit = {",
+        "\t\t\tNOT = {",
+        "\t\t\t\tAND = {" + body + "}",
+        "\t\t\t}",
+        "\t\t}",
+        f'\t\tlog = "{marker}|no"',
+        "\t}",
+    ]
+
+
 def collect_ascension_perks(data, game_dir):
     perks = set()
     for gate in (data.get("ascensionGates") or {}).values():
@@ -242,10 +528,21 @@ def planner_job_ids(data):
     return sorted(eid for eid, entry in entries.items() if entry.get("kind") == "job" and re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", eid))
 
 
-def generated_script(data, game_dir):
+def generated_script(data, game_dir, mod_roots=(), script_docs=None):
     entries = data.get("entries") or {}
     job_ids = planner_job_ids(data)
-    flags = list((data.get("ascensionGates") or {}).keys())
+    gates = data.get("ascensionGates") or {}
+    sources = [Path(game_dir), REPO] + [Path(root) for root in mod_roots]
+    ascension_pairs, probes = collect_ascension_probes(data, sources)
+    if script_docs is None:
+        validation = {"checked": False, "reason": "script_documentation not found"}
+    else:
+        validation = validate_ascension_probes(probes, sources, script_docs)
+        if validation["unknown_keys"]:
+            raise SystemExit(
+                "Unknown keys in generated ascension probes: "
+                + ", ".join(sorted(validation["unknown_keys"]))
+            )
     perks = collect_ascension_perks(data, game_dir)
     dlc_names = collect_dlc_names(game_dir)
 
@@ -282,9 +579,8 @@ def generated_script(data, game_dir):
     lines.append("")
 
     lines.append("eac_lab_log_ascension_checks = {")
-    for flag in flags:
-        lines.append(f'\tif = {{ limit = {{ has_country_flag = {flag} }} log = "LAB_ASCENSION_FLAG|{flag}|yes" }}')
-        lines.append(f'\tif = {{ limit = {{ NOT = {{ has_country_flag = {flag} }} }} log = "LAB_ASCENSION_FLAG|{flag}|no" }}')
+    for probe in probes:
+        lines.extend(_render_ascension_probe(probe))
     for perk in perks:
         lines.append(f'\tif = {{ limit = {{ has_ascension_perk = {perk} }} log = "LAB_ASCENSION_PERK|{perk}" }}')
     lines.append(f'\tlog = "LAB_ASCENSION_PERKS_QUERIED|{len(perks)}"')
@@ -316,7 +612,18 @@ def generated_script(data, game_dir):
         ])
     lines.append("}")
     lines.append("")
-    return "\n".join(lines), {"jobs": len(job_ids), "flags": len(flags), "perks": len(perks), "swap_variants": variant_count, "dlc": len(dlc_names)}
+    return "\n".join(lines), {
+        "jobs": len(job_ids),
+        "ascension_paths": len(gates),
+        "ascension_pairs": len(ascension_pairs),
+        "ascension_potential_probes": sum(1 for probe in probes if probe["kind"] == "potential"),
+        "ascension_possible_probes": sum(1 for probe in probes if probe["kind"] == "possible"),
+        "ascension_blocks": len(probes),
+        "perks": len(perks),
+        "swap_variants": variant_count,
+        "dlc": len(dlc_names),
+        "key_validation": validation,
+    }
 
 
 def make_settings(source_text, width=960, height=540):
@@ -409,7 +716,12 @@ def prepare_lab(args, save_info, planner_data, game_dir):
     shutil.copytree(LAB_MOD_SRC, lab_mod, dirs_exist_ok=True)
     effects_dir = lab_mod / "common" / "scripted_effects"
     effects_dir.mkdir(parents=True, exist_ok=True)
-    script, counts = generated_script(planner_data, game_dir)
+    mod_roots = enabled_mod_roots(user_dir)
+    script_docs = find_script_docs(
+        lab / "logs" / "script_documentation",
+        OUT_DIR / "logs" / "script_documentation",
+    )
+    script, counts = generated_script(planner_data, game_dir, mod_roots, script_docs)
     (effects_dir / "eac_lab_generated.txt").write_text(script, encoding="utf-8")
     print(f"   generated lab script: {counts}")
 

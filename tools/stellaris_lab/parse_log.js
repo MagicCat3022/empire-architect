@@ -14,7 +14,7 @@ function parseLog(text) {
     planets: {},
     planetOrder: [],
     swaps: {},
-    ascension: { flags: {}, perks: [], perksQueried: null },
+    ascension: { potential: {}, possible: {}, perks: [], perksQueried: null },
     dlc: {},
     dlcQueried: null,
     resources: {},
@@ -102,8 +102,13 @@ function parseLog(text) {
           if (!list.includes(a[2])) list.push(a[2]);
         }
         break;
-      case 'LAB_ASCENSION_FLAG':
-        if (a[0]) parsed.ascension.flags[a[0]] = a[1] === 'yes';
+      case 'LAB_ASCENSION_POTENTIAL':
+      case 'LAB_ASCENSION_POSSIBLE':
+        if (a[0] && a[1]) {
+          const kind = marker === 'LAB_ASCENSION_POTENTIAL' ? 'potential' : 'possible';
+          const byPerk = parsed.ascension[kind][a[0]] || (parsed.ascension[kind][a[0]] = {});
+          byPerk[a[1]] = a[2] === 'yes';
+        }
         break;
       case 'LAB_ASCENSION_PERK':
         if (a[0] && !parsed.ascension.perks.includes(a[0])) parsed.ascension.perks.push(a[0]);

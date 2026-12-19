@@ -37,7 +37,7 @@ function round(value) {
   return Number(Number(value).toFixed(6));
 }
 
-function compare(parsed, { strict = false } = {}) {
+function compare(parsed) {
   const { DATA, Economy, Views, Governments } = loadPlanner();
   const { jobCounts, resolveActiveVariant } = require('./parse_log.js');
   const unlocks = Views.unlocks(machine);
@@ -53,8 +53,30 @@ function compare(parsed, { strict = false } = {}) {
     picks: [],
     variants: [],
     addedJobs: [],
-    ascension: { available: available.map(item => ({ path: item.path, choice: item.choice, flag: item.flag })), cards: cards.map(card => ({ path: card.path, choice: card.choice, flag: card.flag, governments: card.governments.map(g => g.id), variantId: card.variantId })), engine: parsed.ascension },
-    economy: { engineResources: parsed.resources, plannerNet: economies(economy), rows: [] },
+    ascension: {
+      available: available.map(item => ({ path: item.path, choice: item.choice, flag: item.flag })),
+      cards: cards.map(card => ({
+        path: card.path,
+        choice: card.choice,
+        flag: card.flag,
+        governments: card.governments.map(g => g.id),
+        variantId: card.variantId,
+      })),
+      paths: [],
+      note: '',
+      engine: {
+        potential: parsed.ascension.potential,
+        possible: parsed.ascension.possible,
+        perks: parsed.ascension.perks,
+        perksQueried: parsed.ascension.perksQueried,
+      },
+    },
+    economy: {
+      engineResources: parsed.resources,
+      derivedPlannerNet: economies(economy),
+      derivedPlannerNetNote: 'Economy.calculate ran with engine job counts from the log; its numbers are derived, not independent comparisons.',
+      rows: [],
+    },
     issues,
   };
 
@@ -89,30 +111,71 @@ function compare(parsed, { strict = false } = {}) {
   }
   for (const item of addedJobs) {
     const pops = counts[item.id] || 0;
-    report.addedJobs.push({ id: item.id, planned: true, observedPops: pops });
+    report.addedJobs.push({ id: item.id, planned: true, enginePresent: pops > 0, observedPops: pops });
     if (pops && !DATA.entries[item.id]) issues.push(`added job ${item.id} missing from DATA`);
   }
 
-  const flagKeys = Object.keys(DATA.ascensionGates || {});
-  for (const flag of flagKeys) {
-    if (!(flag in parsed.ascension.flags)) issues.push(`ascension flag ${flag} was not probed`);
-  }
-  for (const item of available) {
-    if (!(item.flag in parsed.ascension.flags)) issues.push(`available ascension flag ${item.flag} was not probed`);
-  }
-  for (const [flag, active] of Object.entries(parsed.ascension.flags)) {
-    if (active && !available.some(item => item.flag === flag)) {
-      issues.push(`engine reports active ascension flag ${flag}, planner does not list it as available`);
+  const gates = DATA.ascensionGates || {};
+  const potentialMap = parsed.ascension.potential || {};
+  const possibleMap = parsed.ascension.possible || {};
+  const plannerAvailableFlags = new Set(available.map(item => item.flag));
+  for (const [flag, gate] of Object.entries(gates)) {
+    const entryPerks = [];
+    const seen = new Set();
+    for (const perk of gate.perks || []) {
+      if (!perk?.id || seen.has(perk.id)) continue;
+      seen.add(perk.id);
+      const potential = potentialMap[flag] && Object.prototype.hasOwnProperty.call(potentialMap[flag], perk.id)
+        ? potentialMap[flag][perk.id] : undefined;
+      const possible = possibleMap[flag] && Object.prototype.hasOwnProperty.call(possibleMap[flag], perk.id)
+        ? possibleMap[flag][perk.id] : undefined;
+      if (potential === undefined) issues.push(`ascension potential probe missing for ${flag}/${perk.id}`);
+      if (possible === undefined) issues.push(`ascension possible probe missing for ${flag}/${perk.id}`);
+      entryPerks.push({
+        perk: perk.id,
+        potential: potential === undefined ? null : potential,
+        possible: possible === undefined ? null : possible,
+      });
+    }
+    const enginePotential = entryPerks.some(perk => perk.potential === true);
+    const enginePossible = entryPerks.some(perk => perk.possible === true);
+    const engineSelectable = entryPerks.some(perk => perk.potential === true && perk.possible === true);
+    const plannerAvailable = plannerAvailableFlags.has(flag);
+    const meta = cards.find(card => card.flag === flag) || available.find(item => item.flag === flag);
+    report.ascension.paths.push({
+      flag,
+      path: meta?.path || '',
+      choice: meta?.choice || '',
+      plannerAvailable,
+      entryPerks,
+      enginePotential,
+      enginePossible,
+      engineSelectable,
+    });
+    if (plannerAvailable && !enginePotential) {
+      issues.push(`ascension path ${flag}: planner-available but no engine-potential entry perk`);
+    }
+    if (enginePotential && !plannerAvailable) {
+      issues.push(`ascension path ${flag}: engine-potential but not planner-available`);
     }
   }
+  const heldPerks = parsed.ascension.perks || [];
+  report.ascension.note = heldPerks.includes('ap_synthetic_age')
+    ? "Save already holds ap_synthetic_age; other perks' potential blocks may exclude it. Engine potential and possible answers are reported as probed."
+    : 'Engine potential and possible answers are reported as probed.';
   if (!cards.length) issues.push('Governments.ascensionCards returned no cards');
 
-  const rows = economy.jobs.map(row => ({ id: row.id, variant: row.variant || '', pops: row.pops, net: row.net }));
-  report.economy.rows = rows;
-  for (const [job, observed] of Object.entries(counts)) {
+  report.economy.rows = economy.jobs.map(row => ({
+    kind: 'job',
+    id: row.id,
+    variant: row.variant || '',
+    derivedPops: row.pops,
+    derivedNet: row.net,
+    derived: true,
+  }));
+  for (const [job] of Object.entries(counts)) {
     const row = economy.jobs.find(item => item.id === job);
     if (!row) continue;
-    if (row.pops !== observed) issues.push(`job ${job}: planner pops ${row.pops} != engine ${observed}`);
     const base = variantBases.find(item => item.base === job);
     if (base && base.active && row.variant && row.variant !== base.active) {
       issues.push(`job ${job}: Economy variant ${row.variant} != Views active ${base.active}`);
@@ -122,17 +185,15 @@ function compare(parsed, { strict = false } = {}) {
   for (const [resource, logged] of Object.entries(parsed.resources)) {
     if (!(resource in economy.net)) continue;
     const planned = round(economy.net[resource]);
-    const pairwise = {
+    report.economy.rows.push({
+      kind: 'resource',
       resource,
       engineProduce: logged.produce,
       engineIncome: logged.income,
-      plannerNet: planned,
-      incomeDelta: round(logged.income - planned),
-    };
-    report.economy.rows.push({ kind: 'resource', ...pairwise });
-    if (strict && Math.abs(pairwise.incomeDelta) > 1e-6) {
-      issues.push(`resource ${resource}: engine income ${logged.income} != planner net ${planned}`);
-    }
+      derivedPlannerNet: planned,
+      engineMinusDerivedPlannerNet: round(logged.income - planned),
+      derived: true,
+    });
   }
   report.ok = issues.length === 0;
   return report;
@@ -148,7 +209,7 @@ if (require.main === module) {
   const { parseLog } = require('./parse_log.js');
   const file = process.argv[2] || path.join(__dirname, 'sample_game.log');
   const parsed = parseLog(fs.readFileSync(file, 'utf8'));
-  const report = compare(parsed, { strict: path.basename(file) === 'sample_game.log' });
+  const report = compare(parsed);
   console.log(JSON.stringify(report, null, 2));
   process.exit(report.ok ? 0 : 1);
 }

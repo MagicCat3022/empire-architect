@@ -10,7 +10,7 @@ const { compare, expectedPicks, loadPlanner, machine } = require('./compare.js')
 const logPath = process.env.LAB_LOG || path.join(__dirname, 'sample_game.log');
 const isSample = !process.env.LAB_LOG;
 const parsed = parseLog(fs.readFileSync(logPath, 'utf8'));
-const report = compare(parsed, { strict: isSample });
+const report = compare(parsed);
 const { DATA, Views, Governments } = loadPlanner();
 
 test('parser reads the lab markers and completes', () => {
@@ -57,30 +57,66 @@ test('observed jobs match Views.unlocks active variants', () => {
   assert.deepEqual(report.issues.filter(issue => issue.includes('swap')), []);
 });
 
-test('ascension probes cover available paths and cards', () => {
+test('ascension probes cover every entry perk and compare both directions', () => {
   const available = Governments.availableAscensions(machine);
   assert.ok(available.length > 0);
-  for (const item of available) assert.ok(item.flag in parsed.ascension.flags, `flag ${item.flag} probed`);
-  for (const flag of Object.keys(DATA.ascensionGates)) assert.ok(flag in parsed.ascension.flags, `gate ${flag} probed`);
+  for (const [flag, gate] of Object.entries(DATA.ascensionGates)) {
+    for (const perk of gate.perks || []) {
+      assert.ok(parsed.ascension.potential[flag] && perk.id in parsed.ascension.potential[flag], `potential probe ${flag}/${perk.id}`);
+      assert.ok(parsed.ascension.possible[flag] && perk.id in parsed.ascension.possible[flag], `possible probe ${flag}/${perk.id}`);
+    }
+  }
   const cards = Governments.ascensionCards(machine);
   assert.equal(cards.length, 4);
   if (isSample) {
-    assert.ok(Object.values(parsed.ascension.flags).every(value => value === false));
+    assert.deepEqual(
+      report.ascension.paths.filter(path => path.enginePotential).map(path => path.flag).sort(),
+      available.map(item => item.flag).sort(),
+    );
+    assert.deepEqual(report.issues.filter(issue => issue.includes('ascension')), []);
   }
-  assert.deepEqual(report.issues.filter(issue => issue.includes('ascension')), []);
 });
 
-test('economy job rows and resources agree on the sample log', () => {
+test('ascension comparison flags each direction independently', () => {
+  const extra = JSON.parse(JSON.stringify(parsed));
+  extra.ascension.potential.bio_purity.ap_engineered_evolution = true;
+  const extraReport = compare(extra);
+  assert.ok(extraReport.issues.some(issue =>
+    issue.includes('bio_purity') && issue.includes('engine-potential but not planner-available')));
+
+  const missing = JSON.parse(JSON.stringify(parsed));
+  const flag = Governments.availableAscensions(machine)[0].flag;
+  for (const perk of Object.keys(missing.ascension.potential[flag] || {})) missing.ascension.potential[flag][perk] = false;
+  const missingReport = compare(missing);
+  assert.ok(missingReport.issues.some(issue =>
+    issue.includes(flag) && issue.includes('planner-available but no engine-potential')));
+});
+
+test('engine job counts are not compared back to derived planner pops', () => {
+  const altered = JSON.parse(JSON.stringify(parsed));
+  altered.planets['Syn Prime'].jobs.bureaucrat = 999;
+  const out = compare(altered);
+  assert.equal(out.issues.some(issue => issue.includes('planner pops') || issue.includes('engine 999')), false);
+  const row = out.economy.rows.find(item => item.kind === 'job' && item.id === 'bureaucrat');
+  assert.equal(row.derivedPops, 999);
+  assert.equal(row.derived, true);
+});
+
+test('economy rows are labeled derived and sample resources agree', () => {
+  assert.equal(report.economy.derivedPlannerNetNote.includes('derived'), true);
   assert.equal(report.economy.rows.some(row => row.kind === 'resource'), true);
+  assert.ok(report.economy.rows.every(row => row.derived === true));
+  assert.ok(report.economy.rows.some(row => row.kind === 'job'));
   const shared = report.economy.rows.filter(row => row.kind === 'resource');
   if (isSample) {
     assert.equal(shared.length, 5, 'sample compares unity, trade, consumer_goods, engineering_research, influence');
-    for (const row of shared) assert.ok(Math.abs(row.incomeDelta) < 1e-6, `${row.resource} delta ${row.incomeDelta}`);
+    for (const row of shared) {
+      assert.ok(Math.abs(row.engineMinusDerivedPlannerNet) < 1e-6, `${row.resource} derived delta ${row.engineMinusDerivedPlannerNet}`);
+    }
     assert.deepEqual(report.issues, []);
   } else {
-    // Real logs include base empire income, so the plan and engine can differ; the
-    // job rows and resource deltas are still reported for inspection.
-    assert.ok(report.economy.rows.some(row => row.kind === 'job'));
+    // Real logs include base empire income, so derived planner numbers are reported for inspection.
+    assert.ok(shared.length > 0);
   }
   assert.equal(report.ok, isSample ? true : report.ok);
 });

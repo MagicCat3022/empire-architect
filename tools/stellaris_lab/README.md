@@ -210,7 +210,8 @@ LAB_APPLIED
 LAB_BUILT
 LAB_MONTHLY|on_monthly_pulse_country
 LAB_RESOURCE|<resource>|<produce>|<income>
-LAB_ASCENSION_FLAG|<flag>|<yes|no>
+LAB_ASCENSION_POTENTIAL|<flag>|<perk id>|<yes|no>
+LAB_ASCENSION_POSSIBLE|<flag>|<perk id>|<yes|no>
 LAB_ASCENSION_PERK|<perk id>
 LAB_ASCENSION_PERKS_QUERIED|<count>
 LAB_DLC|<name>|yes|no
@@ -231,6 +232,18 @@ Apply effects (`set_origin`, `clear_ethos`, `country_add_ethic` x3, `change_gove
 event. The build logs all owned planets, swap probes, pop groups, DLC probes, ascension probes
 and job counts, then logs `LAB_BUILT`. The monthly event logs country resources and `LAB_DONE`.
 
+Ascension availability probes use each path's entry perks from `DATA.ascensionGates`. The
+generator extracts each perk's `potential` and `possible` blocks verbatim, in load order, from
+`common/ascension_perks` in the game folder, the EaC mod, and every enabled workshop mod
+(`dlc_load.json` order, last definition wins). Each block is emitted with a positive and a
+`NOT = { AND = { ... } }` negative form (`LAB_ASCENSION_POTENTIAL` and
+`LAB_ASCENSION_POSSIBLE`). Before writing the script, every trigger key in the extracted blocks
+and their scripted-trigger definitions is checked against the game's
+`logs/script_documentation/triggers.log` and `scopes.log`; the result is recorded in
+`generated_counts.key_validation` and `run_info.json`. Paths the save already holds (for example
+`ap_synthetic_age`) are still reported by the engine as probed; their other entry-perk
+`potential` blocks may exclude them.
+
 `LAB_COUNTRY_JOB` logs exact country job totals with `num_assigned_jobs` exported to a variable
 in country scope; `LAB_JOB_PRESENT` records which jobs exist on each planet. Planet-scope
 `export_trigger_value_to_variable` and script-value `set_variable` for `num_assigned_jobs` both
@@ -239,9 +252,10 @@ left the variable unset, so the lab uses country-scope totals plus planet presen
 still accepts legacy `LAB_JOB` and `LAB_POPJOB` lines from `sample_game.log`.
 
 Per-job resource output is not logged directly: the script documentation exposes country
-`export_resource_produce_to_variable` and `export_resource_income_to_variable`. Per-job output
-is compared through `Economy.calculate` job rows and the logged country totals after the first
-monthly pulse.
+`export_resource_produce_to_variable` and `export_resource_income_to_variable`. `compare.js`
+runs `Economy.calculate` with the engine job counts from the log; those planner numbers are
+labeled `derived` (not independent comparisons) and the engine's country resource totals are
+reported alongside them after the first monthly pulse.
 
 Swap active-name resolution uses the planner's own order and weight: the mod probes each
 `bureaucrat`/`politician` variant's `trigger` as a yes/no scripted trigger in planet scope, and
@@ -266,13 +280,19 @@ or set `LAB_LOG` for the test file:
 LAB_LOG=<path-to-game.log> node --test tools/stellaris_lab/compare.test.js
 ```
 
-`compare.js` checks the nine build picks, compares country job totals and active swaps with
-`Views.unlocks`, checks available ascension paths and cards from `Governments`, and compares
-engine country resource income with `Economy.calculate(...).net` for resources the planner
-models. On the sample log all shared resource incomes match exactly and the test passes. On a
-real log strict resource equality is disabled because engine income includes empire base
-income, living costs, and effects the planner excludes; the report still shows per-resource
-deltas and job rows. A non-zero exit code means `report.ok` is false (issues are listed in the
-JSON). `parse_log.js` sums country job totals for `jobCounts` and falls back to per-planet
-`LAB_JOB` counts when a log has no `LAB_COUNTRY_JOB` lines; swap probes still run on every planet
-with the base job present.
+`compare.js` checks the nine build picks, checks active swaps against `Views.unlocks`
+independently, checks that every engine-observed job has a planner job entry and economy row
+(coverage), and reports planner added jobs with engine presence (`enginePresent`,
+`observedPops`). Planner economy outputs calculated with engine job counts are labeled
+`derived` (`derivedPops`, `derivedNet`, `derivedPlannerNet`, `derived`) rather than compared
+back to the engine counts. Ascension checks both directions: every planner-available path must
+have an engine-true entry-perk `potential`, and every engine-true entry-perk path must be
+planner-available; the report lists each path's entry perks with engine `potential` and
+`possible` answers and notes when the save already holds `ap_synthetic_age`. A non-zero exit
+code means `report.ok` is false (issues are listed in the JSON). On the sample log the shared
+resource rows match the derived planner net exactly and the test passes; real logs include
+empire base income, living costs, and effects the planner excludes, so those row deltas are
+informational only. `parse_log.js` reads `LAB_ASCENSION_POTENTIAL`/`LAB_ASCENSION_POSSIBLE`
+into `ascension.potential`/`ascension.possible`, sums country job totals for `jobCounts`, and
+falls back to per-planet `LAB_JOB` counts when a log has no `LAB_COUNTRY_JOB` lines; swap probes
+still run on every planet with the base job present.
