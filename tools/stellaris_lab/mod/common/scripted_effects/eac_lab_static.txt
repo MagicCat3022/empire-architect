@@ -1,7 +1,21 @@
 eac_lab_reset_state = {
 	remove_country_flag = eac_lab_built
 	remove_country_flag = eac_lab_done
+	remove_country_flag = artist_building_patron
 	clear_variables = lab_
+}
+
+# Removes every civic so each case applies its build from the same empty list.
+# force_remove_civic_by_index is 1-based; index 0 is an invalid civic reference.
+eac_lab_clear_civics = {
+	if = { limit = { civics_count > 0 } force_remove_civic_by_index = 1 }
+	if = { limit = { civics_count > 0 } force_remove_civic_by_index = 1 }
+	if = { limit = { civics_count > 0 } force_remove_civic_by_index = 1 }
+	if = { limit = { civics_count > 0 } force_remove_civic_by_index = 1 }
+	if = { limit = { civics_count > 0 } force_remove_civic_by_index = 1 }
+	if = { limit = { civics_count > 0 } force_remove_civic_by_index = 1 }
+	if = { limit = { civics_count > 0 } force_remove_civic_by_index = 1 }
+	if = { limit = { civics_count > 0 } force_remove_civic_by_index = 1 }
 }
 
 eac_lab_run_build = {

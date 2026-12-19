@@ -4,9 +4,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseLog, splitCases, buildFixture, jobCounts, resolveActiveVariant } = require('./parse_log.js');
+const { parseLog, splitCases, buildFixture, resolveActiveVariant } = require('./parse_log.js');
 const { loadPlanner } = require('./compare.js');
-const { loadCasesFile, caseFiles, buildFromCase, collectDlcGates } = require('./make_cases.js');
+const { loadCasesFile, caseFiles, buildFromCase, renderCaseEffect } = require('./make_cases.js');
 
 const repoDir = __dirname;
 const fixturesRoot = path.join(repoDir, 'fixtures');
@@ -14,6 +14,9 @@ const expectedFile = path.join(fixturesRoot, 'expected-differences.json');
 const expected = JSON.parse(fs.readFileSync(expectedFile, 'utf8'));
 const planner = loadPlanner();
 const { DATA, Economy, Views, Governments, Rules } = planner;
+// Base jobs whose variant triggers the mod's generated eac_lab_log_swap_probes
+// evaluates (see run_lab.py generated_script).
+const PROBED_VARIANT_BASES = ['bureaucrat', 'politician'];
 
 function allCaseFiles() {
   return caseFiles().map(file => ({ file, data: loadCasesFile(file) }));
@@ -57,9 +60,18 @@ function allowedEntryFor(caseId, issue) {
   }) || null;
 }
 
+function referencePlanetName(parsed) {
+  if (parsed.refPlanet && parsed.planets?.[parsed.refPlanet]) return parsed.refPlanet;
+  const order = parsed.planetOrder || [];
+  if (order.length === 1 && parsed.planets?.[order[0]]) return order[0];
+  return null;
+}
+
 // Compare only independent values: engine facts stored in the fixture against
 // values the planner computes from the case build (Views, Governments, Economy).
-// Economy numbers computed from engine job counts are labelled derived.
+// Only the case's reference planet is compared; other planets and country-level
+// job totals are not isolated by the per-case reset. Economy numbers computed
+// from engine job counts are labelled derived.
 function compareFixture(fixture, caseDef) {
   const build = buildFromCase(caseDef);
   const parsed = fixture.parsed || fixture;
@@ -88,44 +100,49 @@ function compareFixture(fixture, caseDef) {
     if (engine !== 'yes') addIssue(issues, { check: 'pick', kind, id, expected: 'yes', engine });
   }
 
-  // Active job variants: Views.unlocks says which variant the build selects;
-  // engine swap probes say which variant triggers are true on each planet.
-  const unlocks = Views.unlocks(build);
-  const bases = unlocks.groups.find(group => group.kind === 'variant')?.bases || [];
+  // Active job variants: the mod's generated swap probes evaluate the game's
+  // variant triggers on the reference planet for these base jobs. The planner
+  // resolves the same bases against the case's colony build (case build plus the
+  // planet's buildings).
+  const planetName = referencePlanetName(parsed);
+  const planet = planetName ? parsed.planets[planetName] : null;
+  if (!planetName) addIssue(issues, { check: 'marker', marker: 'refPlanet' });
+  const planetDef = caseDef.planet || {};
+  const colonyBuild = { ...build, buildings: { ...(planetDef.buildings || {}) } };
+  const unlocks = Views.unlocks(colonyBuild);
   const variantObservations = [];
-  for (const base of bases) {
-    const planets = (parsed.planetOrder || []).filter(name => {
-      const planet = parsed.planets?.[name];
-      return planet?.jobsPresent?.[base.base] || (planet?.jobs?.[base.base] || 0) > 0;
-    });
-    for (const planet of planets) {
-      const engine = resolveActiveVariant(parsed, DATA, planet, base.base);
-      const observation = { base: base.base, planet, planner: base.active || null, engine: engine || null };
+  if (planet) {
+    for (const probedBase of PROBED_VARIANT_BASES) {
+      const entry = DATA.entries[probedBase];
+      if (!entry || entry.kind !== 'job') continue;
+      const planner = Economy.resolveVariant(entry, colonyBuild).active || null;
+      const engine = resolveActiveVariant(parsed, DATA, planetName, probedBase) || null;
+      const observation = { base: probedBase, planet: planetName, planner, engine };
       variantObservations.push(observation);
-      if ((base.active || null) !== (engine || null)) {
-        addIssue(issues, {
-          check: 'variant', base: base.base, planet,
-          planner: base.active || null, engine: engine || null,
-        });
+      if (planner !== engine) {
+        addIssue(issues, { check: 'variant', base: probedBase, planet: planetName, planner, engine });
       }
     }
-    if (!planets.length) info.notes.push(`no planet with base job ${base.base} present; swap not observed`);
   }
   info.variants = variantObservations;
 
-  // Added jobs unlocked by the build, with engine presence reported (not every
-  // unlocked job has to be employed on the current planet).
+  // Added jobs unlocked by the colony build, with engine presence reported on
+  // the reference planet (not every unlocked job has to be employed there).
   const addedJobs = unlocks.groups.find(group => group.kind === 'job')?.items || [];
-  const counts = jobCounts(parsed);
+  const counts = {};
+  for (const [job, pops] of Object.entries(planet?.jobs || {})) {
+    if (pops) counts[job] = pops;
+  }
   info.addedJobs = addedJobs.map(item => ({
     id: item.id,
     enginePresent: (counts[item.id] || 0) > 0,
     observedPops: counts[item.id] || 0,
   }));
 
-  // Job coverage: every engine-observed job must exist in planner DATA and have
-  // an Economy row. Economy numbers computed from engine counts are derived.
-  const economy = Economy.calculate({ ...build, jobs: counts });
+  // Job coverage: every engine-observed reference-planet job must exist in
+  // planner DATA and have an Economy row. Economy numbers computed from engine
+  // counts are derived.
+  const economy = Economy.calculate({ ...colonyBuild, jobs: counts });
   for (const [job, pops] of Object.entries(counts)) {
     if (!pops) continue;
     if (!DATA.entries[job] || DATA.entries[job].kind !== 'job') {
@@ -199,48 +216,114 @@ function listFixtures(dir) {
   return out;
 }
 
-test('expected differences cover every DLC-gated pick in the case files', () => {
-  const failures = [];
-  for (const { file, data } of allCaseFiles()) {
-    for (const caseDef of data.cases) {
-      const build = buildFromCase(caseDef);
-      const gated = new Map();
-      for (const [kind, id] of expectedPickList(build)) {
-        const entry = DATA.entries[id];
-        const gates = collectDlcGates(entry, DATA);
-        if (gates.length) gated.set(id, [...new Set(gates.map(gate => gate.dlc))].sort());
-      }
-      const expectedCase = expected.cases?.[caseDef.id];
-      const expectedGated = expectedCase?.gatedPicks || {};
-      for (const [id, dlc] of gated) {
-        if (!expectedGated[id]) failures.push(`${path.basename(file)} ${caseDef.id}: pick ${id} is DLC-gated (${dlc.join(', ')}) but expected-differences has no gatedPicks entry`);
-        else {
-          const recorded = [...(expectedGated[id].dlc || [])].sort();
-          if (JSON.stringify(recorded) !== JSON.stringify(dlc)) failures.push(`${path.basename(file)} ${caseDef.id}: ${id} DLC gates ${recorded.join(', ')} != planner ${dlc.join(', ')}`);
-        }
-      }
-      for (const id of Object.keys(expectedGated)) {
-        if (!gated.has(id)) failures.push(`${path.basename(file)} ${caseDef.id}: expected-differences lists ${id} as DLC-gated but it is not`);
-      }
-      if (gated.size && !(expectedCase?.allowed || []).length) {
-        failures.push(`${caseDef.id}: DLC-gated picks have no allowed expected differences`);
-      }
-    }
-  }
-  assert.deepEqual(failures, []);
-});
-
-test('expected differences only cover DLC-gated cases with reasons', () => {
+test('expected differences entries carry reasons', () => {
   const failures = [];
   for (const [caseId, entry] of Object.entries(expected.cases || {})) {
-    for (const [id, gated] of Object.entries(entry.gatedPicks || {})) {
-      if (!gated.reason || !gated.dlc?.length) failures.push(`${caseId}.${id}: gatedPicks needs dlc and reason`);
-    }
     for (const allowed of entry.allowed || []) {
       if (!allowed.reason) failures.push(`${caseId}: allowed ${JSON.stringify(allowed)} has no reason`);
     }
   }
   assert.deepEqual(failures, []);
+});
+
+test('parseLog records the reference planet from LAB_PLANET_BEGIN', () => {
+  const parsed = parseLog([
+    'LAB_CASE_BEGIN|ref_test',
+    'LAB_PLANET_BEGIN|Ref Prime',
+    'LAB_PLANET|Ref Prime',
+    'LAB_PLANET|Other',
+    'LAB_JOB_PRESENT|Ref Prime|miner',
+    'LAB_CASE_END|ref_test',
+  ].join('\n'));
+  assert.equal(parsed.refPlanet, 'Ref Prime');
+});
+
+test('renderCaseEffect resets country and colony state before applying the case build', () => {
+  const caseDef = {
+    id: 'sequence_test',
+    planet: { buildings: { building_mining_districts_1: 1, building_artist_patron: 1 }, popGroups: [{ size: 100 }] },
+    build: {
+      authority: 'auth_oligarchic',
+      ethics: ['ethic_fanatic_spiritualist', 'ethic_authoritarian', 'ethic_socialism'],
+      civics: ['civic_divine_council', 'civic_harmonious_hierarchy', 'civic_corvee_system'],
+      origin: 'origin_great_mosaic',
+    },
+  };
+  const text = renderCaseEffect(caseDef);
+  const at = needle => {
+    const index = text.indexOf(needle);
+    assert.notEqual(index, -1, `missing ${needle}`);
+    return index;
+  };
+  const order = [
+    at('eac_lab_reset_state = yes'),
+    at('log = "LAB_CASE_BEGIN|sequence_test"'),
+    at('eac_lab_clear_civics = yes'),
+    at('set_origin = origin_default'),
+    at('clear_ethos = yes'),
+    at('country_add_ethic = ethic_fanatic_spiritualist'),
+    at('set_origin = origin_great_mosaic'),
+    at('civic = civic_corvee_system'),
+    at('log = "LAB_COUNTRY|'),
+    at('log = "LAB_APPLIED"'),
+    at('eac_lab_planet_reset = yes'),
+    at('set_country_flag = artist_building_patron'),
+    at('eac_lab_planet_add_building = { BUILDING = building_artist_patron }'),
+    at('eac_lab_planet_add_pop_group = { SIZE = 100 ETHIC = ethic_fanatic_spiritualist }'),
+    at('eac_lab_log_planet_probe = yes'),
+    at('log = "LAB_CASE_END|sequence_test"'),
+  ];
+  for (let i = 1; i < order.length; i++) assert.ok(order[i - 1] < order[i], `effect lines out of order at index ${i}`);
+  assert.ok(!text.includes('every_owned_colony'), 'case effect must not run colony-wide check_planet_employment');
+});
+
+test('compareFixture ignores fields the per-case reset does not isolate', () => {
+  const caseDef = caseIndex().get('mpgothmommy33_-1405523258/2242.08.27')?.get('machine_user');
+  assert.ok(caseDef, 'machine_user case exists');
+  const fixturePath = path.join(fixturesRoot, 'mpgothmommy33_-1405523258', '2242.08.27', 'machine_user.json');
+  assert.ok(fs.existsSync(fixturePath), 'machine_user fixture exists');
+  const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+  const baseline = compareFixture(fixture, caseDef);
+  const refName = referencePlanetName(fixture.parsed);
+  assert.ok(refName, 'fixture has a reference planet');
+
+  const mutated = JSON.parse(JSON.stringify(fixture));
+  mutated.parsed.country.name = 'Other Country';
+  mutated.parsed.country.species = 'OTHER_SPECIES';
+  mutated.parsed.country.government = 'Some Other Government';
+  mutated.parsed.country.origin = 'some_other_origin';
+  mutated.parsed.countryJobs = { miner: 999999, unknown_job: 12345 };
+  mutated.parsed.planets[refName].popgroups = [{ species: 'OTHER_SPECIES', pops: 1 }];
+  for (const name of Object.keys(mutated.parsed.planets)) {
+    if (name === refName) continue;
+    mutated.parsed.planets[name].popgroups = [{ species: 'OTHER_SPECIES', pops: 77 }];
+    mutated.parsed.planets[name].jobs = { unknown_job: 555 };
+    mutated.parsed.planets[name].jobsPresent = { unknown_job: true };
+    delete mutated.parsed.swaps[name];
+  }
+  const result = compareFixture(mutated, caseDef);
+  assert.deepEqual(result.issues, baseline.issues);
+});
+
+test('compareFixture reports a changed pick and reference-planet swap', () => {
+  const caseDef = caseIndex().get('mpgothmommy33_-1405523258/2242.08.27')?.get('machine_user');
+  assert.ok(caseDef, 'machine_user case exists');
+  const fixturePath = path.join(fixturesRoot, 'mpgothmommy33_-1405523258', '2242.08.27', 'machine_user.json');
+  assert.ok(fs.existsSync(fixturePath), 'machine_user fixture exists');
+  const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+  const baseline = compareFixture(fixture, caseDef);
+  const refName = referencePlanetName(fixture.parsed);
+  const observed = baseline.info.variants.find(item => item.engine);
+  assert.ok(observed, 'machine_user has an engine swap observation on the reference planet');
+
+  const mutated = JSON.parse(JSON.stringify(fixture));
+  const [pickId] = Object.keys(mutated.parsed.picks);
+  assert.ok(pickId, 'fixture has at least one pick');
+  mutated.parsed.picks[pickId].value = 'no';
+  mutated.parsed.swaps[refName][observed.base] = [];
+  const result = compareFixture(mutated, caseDef);
+  assert.ok(result.issues.some(issue => issue.check === 'pick' && issue.id === pickId), 'changed pick is reported');
+  assert.ok(result.issues.some(issue => issue.check === 'variant' && issue.base === observed.base), 'changed reference-planet swap is reported');
 });
 
 test('wrapped sample log passes the independent fixture comparison', () => {

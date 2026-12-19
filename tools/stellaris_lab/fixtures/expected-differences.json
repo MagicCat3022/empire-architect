@@ -1,132 +1,107 @@
 {
-  "note": "Known differences in the Windows Sandbox lab. The lab Steam account owns only base Stellaris and Horizon Signal, so the engine runs a no-DLC game: host_has_dlc/has_dlc gates are false even when the game folder contains third-party wrappers (labelled wrapper-reported, not owned). Planner DATA still evaluates the full reference builds. Every allowed issue below is explicit and carries its reason; anything else fails fixtures.test.js.",
-  "dlcGates": {
-    "origin_great_mosaic": {
-      "triggers": ["has_force_of_will_dlc"],
-      "dlc": ["Willpower"],
-      "reason": "origin_great_mosaic playable requires has_force_of_will_dlc (host_has_dlc = Willpower); the no-DLC lab refuses or omits it."
-    },
-    "civic_superstitious_beliefs": {
-      "triggers": ["has_shroud_dlc"],
-      "dlc": ["Shadows of the Shroud"],
-      "reason": "civic_superstitious_beliefs playable requires has_shroud_dlc (host_has_dlc = Shadows of the Shroud); the no-DLC lab refuses or omits it."
-    },
-    "civic_machine_cult_machine": {
-      "triggers": ["has_shroud_dlc_and_machine_age"],
-      "dlc": ["Shadows of the Shroud", "The Machine Age"],
-      "reason": "civic_machine_cult_machine playable requires has_shroud_dlc_and_machine_age (host_has_dlc = Shadows of the Shroud and The Machine Age); the no-DLC lab refuses or omits it."
-    }
-  },
+  "note": "Known engine-vs-planner differences for the session fixtures. Each case resets country and colony state before applying its build, so fixtures are compared only on markers, country species class, build picks, probed variant bases (bureaucrat, politician) on the reference planet, and ascension availability. Entries here have evidence recorded in tools/stellaris_lab/README.md; anything not listed is an unexplained difference and fails the fixture test.",
   "cases": {
     "machine_user": {
-      "gatedPicks": {
-        "origin_great_mosaic": { "triggers": ["has_force_of_will_dlc"], "dlc": ["Willpower"], "reason": "origin_great_mosaic playable requires has_force_of_will_dlc (Willpower DLC); no-DLC game." },
-        "civic_superstitious_beliefs": { "triggers": ["has_shroud_dlc"], "dlc": ["Shadows of the Shroud"], "reason": "civic_superstitious_beliefs playable requires has_shroud_dlc (Shadows of the Shroud DLC); no-DLC game." },
-        "civic_machine_cult_machine": { "triggers": ["has_shroud_dlc_and_machine_age"], "dlc": ["Shadows of the Shroud", "The Machine Age"], "reason": "civic_machine_cult_machine playable requires has_shroud_dlc_and_machine_age (Shadows of the Shroud + The Machine Age DLC); no-DLC game." }
-      },
       "allowed": [
-        { "check": "pick", "id": "origin_great_mosaic", "engine": "no", "reason": "DLC-gated origin (has_force_of_will_dlc / Willpower) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_superstitious_beliefs", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc / Shadows of the Shroud) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_machine_cult_machine", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc_and_machine_age / Shadows of the Shroud + The Machine Age) is refused in the no-DLC game." },
-        { "check": "pick", "engine": "no", "reason": "Build includes DLC-gated picks; change_government may reject or partially apply the set in the no-DLC game, so other picks in this case can be absent." },
-        { "check": "variant", "base": "bureaucrat", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "variant", "base": "politician", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "ascension", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine ascension probes can differ from Governments.availableAscensions." }
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
       ]
     },
     "machine_ethic_fanatic_coop": {
-      "gatedPicks": {
-        "origin_great_mosaic": { "triggers": ["has_force_of_will_dlc"], "dlc": ["Willpower"], "reason": "origin_great_mosaic playable requires has_force_of_will_dlc (Willpower DLC); no-DLC game." },
-        "civic_superstitious_beliefs": { "triggers": ["has_shroud_dlc"], "dlc": ["Shadows of the Shroud"], "reason": "civic_superstitious_beliefs playable requires has_shroud_dlc (Shadows of the Shroud DLC); no-DLC game." },
-        "civic_machine_cult_machine": { "triggers": ["has_shroud_dlc_and_machine_age"], "dlc": ["Shadows of the Shroud", "The Machine Age"], "reason": "civic_machine_cult_machine playable requires has_shroud_dlc_and_machine_age (Shadows of the Shroud + The Machine Age DLC); no-DLC game." }
-      },
       "allowed": [
-        { "check": "pick", "id": "origin_great_mosaic", "engine": "no", "reason": "DLC-gated origin (has_force_of_will_dlc / Willpower) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_superstitious_beliefs", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc / Shadows of the Shroud) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_machine_cult_machine", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc_and_machine_age / Shadows of the Shroud + The Machine Age) is refused in the no-DLC game." },
-        { "check": "pick", "engine": "no", "reason": "Build includes DLC-gated picks; change_government may reject or partially apply the set in the no-DLC game, so other picks in this case can be absent." },
-        { "check": "variant", "base": "bureaucrat", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "variant", "base": "politician", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "ascension", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine ascension probes can differ from Governments.availableAscensions." }
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
       ]
     },
     "machine_civic_meritocracy": {
-      "gatedPicks": {
-        "origin_great_mosaic": { "triggers": ["has_force_of_will_dlc"], "dlc": ["Willpower"], "reason": "origin_great_mosaic playable requires has_force_of_will_dlc (Willpower DLC); no-DLC game." },
-        "civic_superstitious_beliefs": { "triggers": ["has_shroud_dlc"], "dlc": ["Shadows of the Shroud"], "reason": "civic_superstitious_beliefs playable requires has_shroud_dlc (Shadows of the Shroud DLC); no-DLC game." },
-        "civic_machine_cult_machine": { "triggers": ["has_shroud_dlc_and_machine_age"], "dlc": ["Shadows of the Shroud", "The Machine Age"], "reason": "civic_machine_cult_machine playable requires has_shroud_dlc_and_machine_age (Shadows of the Shroud + The Machine Age DLC); no-DLC game." }
-      },
       "allowed": [
-        { "check": "pick", "id": "origin_great_mosaic", "engine": "no", "reason": "DLC-gated origin (has_force_of_will_dlc / Willpower) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_superstitious_beliefs", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc / Shadows of the Shroud) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_machine_cult_machine", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc_and_machine_age / Shadows of the Shroud + The Machine Age) is refused in the no-DLC game." },
-        { "check": "pick", "engine": "no", "reason": "Build includes DLC-gated picks; change_government may reject or partially apply the set in the no-DLC game, so other picks in this case can be absent." },
-        { "check": "variant", "base": "bureaucrat", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "variant", "base": "politician", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "ascension", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine ascension probes can differ from Governments.availableAscensions." }
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
       ]
     },
     "machine_civic_corvee": {
-      "gatedPicks": {
-        "origin_great_mosaic": { "triggers": ["has_force_of_will_dlc"], "dlc": ["Willpower"], "reason": "origin_great_mosaic playable requires has_force_of_will_dlc (Willpower DLC); no-DLC game." },
-        "civic_machine_cult_machine": { "triggers": ["has_shroud_dlc_and_machine_age"], "dlc": ["Shadows of the Shroud", "The Machine Age"], "reason": "civic_machine_cult_machine playable requires has_shroud_dlc_and_machine_age (Shadows of the Shroud + The Machine Age DLC); no-DLC game." }
-      },
       "allowed": [
-        { "check": "pick", "id": "origin_great_mosaic", "engine": "no", "reason": "DLC-gated origin (has_force_of_will_dlc / Willpower) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_machine_cult_machine", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc_and_machine_age / Shadows of the Shroud + The Machine Age) is refused in the no-DLC game." },
-        { "check": "pick", "engine": "no", "reason": "Build includes DLC-gated picks; change_government may reject or partially apply the set in the no-DLC game, so other picks in this case can be absent." },
-        { "check": "variant", "base": "bureaucrat", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "variant", "base": "politician", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "ascension", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine ascension probes can differ from Governments.availableAscensions." }
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
       ]
     },
     "machine_civic_theocracy": {
-      "gatedPicks": {
-        "origin_great_mosaic": { "triggers": ["has_force_of_will_dlc"], "dlc": ["Willpower"], "reason": "origin_great_mosaic playable requires has_force_of_will_dlc (Willpower DLC); no-DLC game." },
-        "civic_superstitious_beliefs": { "triggers": ["has_shroud_dlc"], "dlc": ["Shadows of the Shroud"], "reason": "civic_superstitious_beliefs playable requires has_shroud_dlc (Shadows of the Shroud DLC); no-DLC game." },
-        "civic_machine_cult_machine": { "triggers": ["has_shroud_dlc_and_machine_age"], "dlc": ["Shadows of the Shroud", "The Machine Age"], "reason": "civic_machine_cult_machine playable requires has_shroud_dlc_and_machine_age (Shadows of the Shroud + The Machine Age DLC); no-DLC game." }
-      },
       "allowed": [
-        { "check": "pick", "id": "origin_great_mosaic", "engine": "no", "reason": "DLC-gated origin (has_force_of_will_dlc / Willpower) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_superstitious_beliefs", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc / Shadows of the Shroud) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_machine_cult_machine", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc_and_machine_age / Shadows of the Shroud + The Machine Age) is refused in the no-DLC game." },
-        { "check": "pick", "engine": "no", "reason": "Build includes DLC-gated picks; change_government may reject or partially apply the set in the no-DLC game, so other picks in this case can be absent." },
-        { "check": "variant", "base": "bureaucrat", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "variant", "base": "politician", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "ascension", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine ascension probes can differ from Governments.availableAscensions." }
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
       ]
     },
     "machine_civic_ascensionists": {
-      "gatedPicks": {
-        "origin_great_mosaic": { "triggers": ["has_force_of_will_dlc"], "dlc": ["Willpower"], "reason": "origin_great_mosaic playable requires has_force_of_will_dlc (Willpower DLC); no-DLC game." },
-        "civic_superstitious_beliefs": { "triggers": ["has_shroud_dlc"], "dlc": ["Shadows of the Shroud"], "reason": "civic_superstitious_beliefs playable requires has_shroud_dlc (Shadows of the Shroud DLC); no-DLC game." }
-      },
       "allowed": [
-        { "check": "pick", "id": "origin_great_mosaic", "engine": "no", "reason": "DLC-gated origin (has_force_of_will_dlc / Willpower) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_superstitious_beliefs", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc / Shadows of the Shroud) is refused in the no-DLC game." },
-        { "check": "pick", "engine": "no", "reason": "Build includes DLC-gated picks; change_government may reject or partially apply the set in the no-DLC game, so other picks in this case can be absent." },
-        { "check": "variant", "base": "bureaucrat", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "variant", "base": "politician", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "ascension", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine ascension probes can differ from Governments.availableAscensions." }
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
       ]
     },
     "machine_origin_early_space": {
-      "gatedPicks": {
-        "civic_superstitious_beliefs": { "triggers": ["has_shroud_dlc"], "dlc": ["Shadows of the Shroud"], "reason": "civic_superstitious_beliefs playable requires has_shroud_dlc (Shadows of the Shroud DLC); no-DLC game." },
-        "civic_machine_cult_machine": { "triggers": ["has_shroud_dlc_and_machine_age"], "dlc": ["Shadows of the Shroud", "The Machine Age"], "reason": "civic_machine_cult_machine playable requires has_shroud_dlc_and_machine_age (Shadows of the Shroud + The Machine Age DLC); no-DLC game." }
-      },
       "allowed": [
-        { "check": "pick", "id": "civic_superstitious_beliefs", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc / Shadows of the Shroud) is refused in the no-DLC game." },
-        { "check": "pick", "id": "civic_machine_cult_machine", "engine": "no", "reason": "DLC-gated civic (has_shroud_dlc_and_machine_age / Shadows of the Shroud + The Machine Age) is refused in the no-DLC game." },
-        { "check": "pick", "engine": "no", "reason": "Build includes DLC-gated picks; change_government may reject or partially apply the set in the no-DLC game, so other picks in this case can be absent." },
-        { "check": "variant", "base": "bureaucrat", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "variant", "base": "politician", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine swap probes can differ from Views.unlocks." },
-        { "check": "ascension", "reason": "DLC-gated picks in this build may be refused in the no-DLC game, so engine ascension probes can differ from Governments.availableAscensions." }
+        { "check": "pick", "kind": "civic", "id": "civic_superstitious_beliefs", "engine": "no", "reason": "eac_lab_clear_civics clears all civics, then change_government rejects origin_primitive_player_early_space_age with a civics list ('Result origin ... is not valid'), leaving 0 civics; origin, authority and ethics still apply." },
+        { "check": "pick", "kind": "civic", "id": "civic_divine_council", "engine": "no", "reason": "eac_lab_clear_civics clears all civics, then change_government rejects origin_primitive_player_early_space_age with a civics list ('Result origin ... is not valid'), leaving 0 civics; origin, authority and ethics still apply." },
+        { "check": "pick", "kind": "civic", "id": "civic_harmonious_hierarchy", "engine": "no", "reason": "eac_lab_clear_civics clears all civics, then change_government rejects origin_primitive_player_early_space_age with a civics list ('Result origin ... is not valid'), leaving 0 civics; origin, authority and ethics still apply." },
+        { "check": "pick", "kind": "civic", "id": "civic_machine_cult_machine", "engine": "no", "reason": "eac_lab_clear_civics clears all civics, then change_government rejects origin_primitive_player_early_space_age with a civics list ('Result origin ... is not valid'), leaving 0 civics; origin, authority and ethics still apply." },
+        { "check": "variant", "base": "bureaucrat", "reason": "0 civics applied for early_space, so civic-dependent bureaucrat--superstitious_beliefs_priest is inactive; ethics-only bureaucrat--priest probe is true." },
+        { "check": "variant", "base": "politician", "reason": "0 civics applied for early_space, so civic-dependent politician--sacred_noble is inactive." },
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
       ]
     },
-    "machine_clean_default": { "gatedPicks": {}, "allowed": [] },
-    "machine_clean_meritocracy": { "gatedPicks": {}, "allowed": [] },
-    "machine_clean_dictatorial": { "gatedPicks": {}, "allowed": [] },
-    "machine_clean_democratic": { "gatedPicks": {}, "allowed": [] }
+    "machine_clean_default": {
+      "allowed": [
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
+      ]
+    },
+    "machine_clean_meritocracy": {
+      "allowed": [
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
+      ]
+    },
+    "machine_clean_dictatorial": {
+      "allowed": [
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
+      ]
+    },
+    "machine_clean_democratic": {
+      "allowed": [
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
+      ]
+    },
+    "machine_artist_patron": {
+      "allowed": [
+        { "check": "ascension", "flag": "synth_physical", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "synth_virtual", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential probe is false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "transcendent_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." },
+        { "check": "ascension", "flag": "corporeal_government", "reason": "Save holds ap_synthetic_age; vanilla 00_ascension_paths.txt potential excludes countries holding it, so the engine potential and possible probes are false while the planner evaluates the case build without the save's perk." }
+      ]
+    }
   }
 }

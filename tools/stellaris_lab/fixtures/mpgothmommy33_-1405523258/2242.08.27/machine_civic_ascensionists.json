@@ -1,0 +1,524 @@
+{
+  "caseId": "machine_civic_ascensionists",
+  "save": "mpgothmommy33_-1405523258/2242.08.27",
+  "gameVersion": "Corona Borealis v4.6.2",
+  "modListHash": "379c96abecdc85b22005e4dcaf5cd2b953e8eaa4b6d0c6267d41504970250c9e",
+  "dlc": {
+    "table": {
+      "Ancient Relics Story Pack": false,
+      "Anniversary Portraits": false,
+      "Apocalypse": false,
+      "Aquatics Species Pack": false,
+      "Arachnoid Portrait Pack": true,
+      "Astral Planes": false,
+      "BioGenesis": false,
+      "Cosmic Storms": false,
+      "Creatures of the Void Portrait Pack": false,
+      "Distant Stars Story Pack": false,
+      "Federations": false,
+      "First Contact Story Pack": false,
+      "Galactic Paragons": false,
+      "Grand Archive": false,
+      "Horizon Signal": false,
+      "Humanoids Species Pack": true,
+      "Infernals Species Pack": false,
+      "Leviathans Story Pack": false,
+      "Lithoids Species Pack": false,
+      "Megacorp": false,
+      "Necroids Species Pack": false,
+      "Nemesis": false,
+      "Nomads": false,
+      "Overlord": false,
+      "Paradox Account Sign-up Bonus": false,
+      "Plantoids Species Pack": false,
+      "Rick The Cube Species Portrait": false,
+      "Shadows of the Shroud": false,
+      "Stargazer Species Portrait": false,
+      "Symbols of Domination": false,
+      "Synthetic Dawn Story Pack": true,
+      "The Machine Age": false,
+      "Toxoids Species Pack": false,
+      "Utopia": true,
+      "Willpower": false
+    },
+    "queried": 35,
+    "note": "no-DLC game",
+    "source": "LAB_DLC (host_has_dlc)"
+  },
+  "parsed": {
+    "started": true,
+    "done": true,
+    "hook": false,
+    "applied": true,
+    "caseId": "machine_civic_ascensionists",
+    "caseBegun": true,
+    "caseComplete": true,
+    "country": {
+      "name": "Goth Mommy :3",
+      "species": "mommy",
+      "class": "MACHINE",
+      "government": "Great Houses",
+      "origin": "Great Mosaic"
+    },
+    "picks": {
+      "origin_great_mosaic": {
+        "kind": "origin",
+        "value": "yes"
+      },
+      "auth_oligarchic": {
+        "kind": "authority",
+        "value": "yes"
+      },
+      "ethic_fanatic_spiritualist": {
+        "kind": "ethic",
+        "value": "yes"
+      },
+      "ethic_authoritarian": {
+        "kind": "ethic",
+        "value": "yes"
+      },
+      "ethic_socialism": {
+        "kind": "ethic",
+        "value": "yes"
+      },
+      "civic_superstitious_beliefs": {
+        "kind": "civic",
+        "value": "yes"
+      },
+      "civic_divine_council": {
+        "kind": "civic",
+        "value": "yes"
+      },
+      "civic_harmonious_hierarchy": {
+        "kind": "civic",
+        "value": "yes"
+      },
+      "civic_ascensionists": {
+        "kind": "civic",
+        "value": "yes"
+      }
+    },
+    "planets": {
+      "RELIC": {
+        "name": "RELIC",
+        "popgroups": [
+          {
+            "species": "mommy",
+            "pops": 2300
+          },
+          {
+            "species": "kitten",
+            "pops": 2645
+          },
+          {
+            "species": "mommy",
+            "pops": 741
+          },
+          {
+            "species": "mommy",
+            "pops": 5234
+          },
+          {
+            "species": "mommy",
+            "pops": 1253
+          }
+        ],
+        "jobs": {},
+        "jobsPresent": {
+          "artisan": true,
+          "biologist": true,
+          "bureaucrat": true,
+          "civilian": true,
+          "culture_worker": true,
+          "enforcer": true,
+          "engineer": true,
+          "foundry": true,
+          "miner": true,
+          "physicist": true,
+          "politician": true,
+          "roboticist": true,
+          "technician": true
+        },
+        "popjobs": []
+      },
+      "A02": {
+        "name": "A02",
+        "popgroups": [
+          {
+            "species": "mommy",
+            "pops": 2364
+          },
+          {
+            "species": "mommy",
+            "pops": 324
+          },
+          {
+            "species": "mommy",
+            "pops": 648
+          },
+          {
+            "species": "kitten",
+            "pops": 342
+          },
+          {
+            "species": "kitten",
+            "pops": 114
+          }
+        ],
+        "jobs": {},
+        "jobsPresent": {
+          "biologist": true,
+          "civilian": true,
+          "culture_worker": true,
+          "enforcer": true,
+          "engineer": true,
+          "physicist": true,
+          "politician": true,
+          "roboticist": true
+        },
+        "popjobs": []
+      },
+      "A03": {
+        "name": "A03",
+        "popgroups": [
+          {
+            "species": "mommy",
+            "pops": 1235
+          },
+          {
+            "species": "kitten",
+            "pops": 438
+          },
+          {
+            "species": "mommy",
+            "pops": 1500
+          },
+          {
+            "species": "mommy",
+            "pops": 304
+          },
+          {
+            "species": "mommy",
+            "pops": 988
+          },
+          {
+            "species": "kitten",
+            "pops": 412
+          }
+        ],
+        "jobs": {},
+        "jobsPresent": {
+          "bureaucrat": true,
+          "civilian": true,
+          "culture_worker": true,
+          "enforcer": true,
+          "miner": true,
+          "politician": true,
+          "roboticist": true
+        },
+        "popjobs": []
+      },
+      "A04": {
+        "name": "A04",
+        "popgroups": [
+          {
+            "species": "mommy",
+            "pops": 98
+          },
+          {
+            "species": "mommy",
+            "pops": 2
+          }
+        ],
+        "jobs": {},
+        "jobsPresent": {
+          "artisan": true,
+          "enforcer": true,
+          "politician": true,
+          "roboticist": true
+        },
+        "popjobs": []
+      }
+    },
+    "planetOrder": [
+      "RELIC",
+      "A02",
+      "A03",
+      "A04"
+    ],
+    "refPlanet": "A04",
+    "swaps": {
+      "RELIC": {
+        "politician": [
+          "politician--noble",
+          "politician--high_priest",
+          "politician--sacred_noble",
+          "politician--superstitious_beliefs_high_priest"
+        ],
+        "bureaucrat": [
+          "bureaucrat--priest",
+          "bureaucrat--superstitious_beliefs_priest"
+        ]
+      },
+      "A02": {
+        "politician": [
+          "politician--noble",
+          "politician--high_priest",
+          "politician--sacred_noble",
+          "politician--superstitious_beliefs_high_priest"
+        ],
+        "bureaucrat": [
+          "bureaucrat--priest",
+          "bureaucrat--superstitious_beliefs_priest"
+        ]
+      },
+      "A03": {
+        "politician": [
+          "politician--noble",
+          "politician--high_priest",
+          "politician--sacred_noble",
+          "politician--superstitious_beliefs_high_priest"
+        ],
+        "bureaucrat": [
+          "bureaucrat--priest",
+          "bureaucrat--superstitious_beliefs_priest"
+        ]
+      },
+      "A04": {
+        "politician": [
+          "politician--noble",
+          "politician--high_priest",
+          "politician--sacred_noble",
+          "politician--superstitious_beliefs_high_priest"
+        ],
+        "bureaucrat": [
+          "bureaucrat--priest",
+          "bureaucrat--superstitious_beliefs_priest"
+        ]
+      }
+    },
+    "ascension": {
+      "potential": {
+        "cyber_individualist": {
+          "ap_the_flesh_is_weak": false
+        },
+        "cyber_collectivist": {
+          "ap_the_flesh_is_weak": false
+        },
+        "cyber_hive_volitional": {
+          "ap_organo_machine_interfacing": false
+        },
+        "cyber_hive_integrated": {
+          "ap_organo_machine_interfacing": false
+        },
+        "driven_memory_aggregator": {
+          "ap_organo_machine_interfacing_assimilator": false
+        },
+        "driven_neural_chorus": {
+          "ap_organo_machine_interfacing_assimilator": false
+        },
+        "synth_physical": {
+          "ap_synthetic_evolution": false,
+          "ap_synthetic_age": false
+        },
+        "synth_virtual": {
+          "ap_synthetic_evolution": false,
+          "ap_synthetic_age": false
+        },
+        "bio_purity": {
+          "ap_engineered_evolution": false
+        },
+        "bio_cloning": {
+          "ap_engineered_evolution": false
+        },
+        "bio_mutation": {
+          "ap_engineered_evolution": false
+        },
+        "transcendent_government": {
+          "ap_mind_over_matter": false
+        },
+        "corporeal_government": {
+          "ap_mind_over_matter": false
+        }
+      },
+      "possible": {
+        "cyber_individualist": {
+          "ap_the_flesh_is_weak": false
+        },
+        "cyber_collectivist": {
+          "ap_the_flesh_is_weak": false
+        },
+        "cyber_hive_volitional": {
+          "ap_organo_machine_interfacing": true
+        },
+        "cyber_hive_integrated": {
+          "ap_organo_machine_interfacing": true
+        },
+        "driven_memory_aggregator": {
+          "ap_organo_machine_interfacing_assimilator": false
+        },
+        "driven_neural_chorus": {
+          "ap_organo_machine_interfacing_assimilator": false
+        },
+        "synth_physical": {
+          "ap_synthetic_evolution": true,
+          "ap_synthetic_age": true
+        },
+        "synth_virtual": {
+          "ap_synthetic_evolution": true,
+          "ap_synthetic_age": true
+        },
+        "bio_purity": {
+          "ap_engineered_evolution": false
+        },
+        "bio_cloning": {
+          "ap_engineered_evolution": false
+        },
+        "bio_mutation": {
+          "ap_engineered_evolution": false
+        },
+        "transcendent_government": {
+          "ap_mind_over_matter": false
+        },
+        "corporeal_government": {
+          "ap_mind_over_matter": false
+        }
+      },
+      "perks": [
+        "ap_arcology_project",
+        "ap_imperial_prerogative",
+        "ap_synthetic_age",
+        "ap_technological_ascendancy"
+      ],
+      "perksQueried": 50
+    },
+    "dlc": {
+      "Ancient Relics Story Pack": false,
+      "Anniversary Portraits": false,
+      "Apocalypse": false,
+      "Aquatics Species Pack": false,
+      "Arachnoid Portrait Pack": true,
+      "Astral Planes": false,
+      "BioGenesis": false,
+      "Cosmic Storms": false,
+      "Creatures of the Void Portrait Pack": false,
+      "Distant Stars Story Pack": false,
+      "Federations": false,
+      "First Contact Story Pack": false,
+      "Galactic Paragons": false,
+      "Grand Archive": false,
+      "Horizon Signal": false,
+      "Humanoids Species Pack": true,
+      "Infernals Species Pack": false,
+      "Leviathans Story Pack": false,
+      "Lithoids Species Pack": false,
+      "Megacorp": false,
+      "Necroids Species Pack": false,
+      "Nemesis": false,
+      "Nomads": false,
+      "Overlord": false,
+      "Paradox Account Sign-up Bonus": false,
+      "Plantoids Species Pack": false,
+      "Rick The Cube Species Portrait": false,
+      "Shadows of the Shroud": false,
+      "Stargazer Species Portrait": false,
+      "Symbols of Domination": false,
+      "Synthetic Dawn Story Pack": true,
+      "The Machine Age": false,
+      "Toxoids Species Pack": false,
+      "Utopia": true,
+      "Willpower": false
+    },
+    "dlcQueried": 35,
+    "resources": {
+      "energy": {
+        "produce": 931.10766,
+        "income": 420.63178
+      },
+      "minerals": {
+        "produce": 547.34991,
+        "income": 294.28769
+      },
+      "food": {
+        "produce": 0,
+        "income": 0
+      },
+      "consumer_goods": {
+        "produce": 349.28865,
+        "income": 30.28229
+      },
+      "alloys": {
+        "produce": 118.49671,
+        "income": 70.16024
+      },
+      "influence": {
+        "produce": 5.75,
+        "income": 5.75
+      },
+      "unity": {
+        "produce": 1218.49304,
+        "income": 1144.09304
+      },
+      "trade": {
+        "produce": 279.17403,
+        "income": 66.55711
+      },
+      "physics_research": {
+        "produce": 81.57746,
+        "income": 81.57746
+      },
+      "society_research": {
+        "produce": 94.62746,
+        "income": 94.62746
+      },
+      "engineering_research": {
+        "produce": 186.54768,
+        "income": 186.54768
+      },
+      "volatile_motes": {
+        "produce": 0,
+        "income": 0
+      },
+      "exotic_gases": {
+        "produce": 0,
+        "income": 0
+      },
+      "rare_crystals": {
+        "produce": 5.67221,
+        "income": 5.67221
+      },
+      "sr_living_metal": {
+        "produce": 8.24835,
+        "income": 5.28559
+      },
+      "sr_zro": {
+        "produce": 0,
+        "income": 0
+      },
+      "sr_dark_matter": {
+        "produce": 0.7,
+        "income": 0.7
+      },
+      "nanites": {
+        "produce": 2.1,
+        "income": 2.1
+      }
+    },
+    "countryJobs": {
+      "artisan": 1163,
+      "biologist": 824,
+      "bureaucrat": 1360,
+      "civilian": 5022,
+      "culture_worker": 900,
+      "enforcer": 1728,
+      "engineer": 824,
+      "foundry": 900,
+      "miner": 1900,
+      "physicist": 824,
+      "politician": 2663,
+      "roboticist": 934,
+      "technician": 1900
+    },
+    "lineCount": 390
+  }
+}

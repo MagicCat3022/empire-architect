@@ -57,7 +57,7 @@
       "name": "Goth Mommy :3",
       "species": "mommy",
       "class": "MACHINE",
-      "government": "Great Houses",
+      "government": "Holy Tribunal",
       "origin": "Great Mosaic"
     },
     "picks": {
@@ -126,7 +126,6 @@
         "jobs": {},
         "jobsPresent": {
           "artisan": true,
-          "bio_trophy": true,
           "biologist": true,
           "bureaucrat": true,
           "civilian": true,
@@ -134,7 +133,6 @@
           "enforcer": true,
           "engineer": true,
           "foundry": true,
-          "machine_spirit_techno_priest": true,
           "miner": true,
           "physicist": true,
           "politician": true,
@@ -148,34 +146,32 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 2478
+            "pops": 2364
           },
           {
             "species": "mommy",
-            "pops": 552
+            "pops": 210
           },
           {
             "species": "mommy",
-            "pops": 306
-          },
-          {
-            "species": "kitten",
-            "pops": 114
+            "pops": 762
           },
           {
             "species": "kitten",
             "pops": 342
+          },
+          {
+            "species": "kitten",
+            "pops": 114
           }
         ],
         "jobs": {},
         "jobsPresent": {
-          "bio_trophy_processing": true,
           "biologist": true,
           "civilian": true,
           "culture_worker": true,
           "enforcer": true,
           "engineer": true,
-          "machine_spirit_techno_priest": true,
           "physicist": true,
           "politician": true,
           "roboticist": true
@@ -187,11 +183,11 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 1647
+            "pops": 1100
           },
           {
             "species": "kitten",
-            "pops": 850
+            "pops": 157
           },
           {
             "species": "mommy",
@@ -199,21 +195,27 @@
           },
           {
             "species": "mommy",
-            "pops": 596
+            "pops": 450
           },
           {
             "species": "mommy",
-            "pops": 284
+            "pops": 977
+          },
+          {
+            "species": "kitten",
+            "pops": 547
+          },
+          {
+            "species": "kitten",
+            "pops": 146
           }
         ],
         "jobs": {},
         "jobsPresent": {
-          "bio_trophy": true,
           "bureaucrat": true,
           "civilian": true,
           "culture_worker": true,
           "enforcer": true,
-          "machine_spirit_techno_priest": true,
           "miner": true,
           "politician": true,
           "roboticist": true
@@ -225,28 +227,17 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 400
+            "pops": 98
           },
           {
             "species": "mommy",
-            "pops": 324
-          },
-          {
-            "species": "mommy",
-            "pops": 32
-          },
-          {
-            "species": "mommy",
-            "pops": 24
+            "pops": 2
           }
         ],
         "jobs": {},
         "jobsPresent": {
           "artisan": true,
-          "civilian": true,
-          "colonist": true,
           "enforcer": true,
-          "miner": true,
           "politician": true,
           "roboticist": true
         },
@@ -259,6 +250,7 @@
       "A03",
       "A04"
     ],
+    "refPlanet": "A04",
     "swaps": {
       "RELIC": {
         "politician": [
@@ -513,24 +505,20 @@
       }
     },
     "countryJobs": {
-      "artisan": 1300,
-      "bio_trophy": 3140,
-      "bio_trophy_processing": 228,
+      "artisan": 1163,
       "biologist": 824,
       "bureaucrat": 1360,
-      "civilian": 1835,
-      "colonist": 100,
+      "civilian": 5648,
       "culture_worker": 900,
-      "enforcer": 1751,
+      "enforcer": 1728,
       "engineer": 824,
       "foundry": 900,
-      "machine_spirit_techno_priest": 469,
-      "miner": 2200,
+      "miner": 1900,
       "physicist": 824,
-      "politician": 2067,
-      "roboticist": 1000,
+      "politician": 2037,
+      "roboticist": 934,
       "technician": 1900
     },
-    "lineCount": 418
+    "lineCount": 387
   }
 }

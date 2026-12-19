@@ -126,7 +126,6 @@
         "jobs": {},
         "jobsPresent": {
           "artisan": true,
-          "bio_trophy": true,
           "biologist": true,
           "bureaucrat": true,
           "civilian": true,
@@ -134,7 +133,6 @@
           "enforcer": true,
           "engineer": true,
           "foundry": true,
-          "machine_spirit_techno_priest": true,
           "miner": true,
           "physicist": true,
           "politician": true,
@@ -148,30 +146,32 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 2478
+            "pops": 2364
           },
           {
             "species": "mommy",
-            "pops": 666
+            "pops": 324
           },
           {
             "species": "mommy",
-            "pops": 192
+            "pops": 648
           },
           {
             "species": "kitten",
-            "pops": 228
+            "pops": 342
+          },
+          {
+            "species": "kitten",
+            "pops": 114
           }
         ],
         "jobs": {},
         "jobsPresent": {
-          "bio_trophy_processing": true,
           "biologist": true,
           "civilian": true,
           "culture_worker": true,
           "enforcer": true,
           "engineer": true,
-          "machine_spirit_techno_priest": true,
           "physicist": true,
           "politician": true,
           "roboticist": true
@@ -183,11 +183,11 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 1647
+            "pops": 1100
           },
           {
             "species": "kitten",
-            "pops": 850
+            "pops": 157
           },
           {
             "species": "mommy",
@@ -195,21 +195,27 @@
           },
           {
             "species": "mommy",
-            "pops": 742
+            "pops": 596
           },
           {
             "species": "mommy",
-            "pops": 138
+            "pops": 831
+          },
+          {
+            "species": "kitten",
+            "pops": 547
+          },
+          {
+            "species": "kitten",
+            "pops": 146
           }
         ],
         "jobs": {},
         "jobsPresent": {
-          "bio_trophy": true,
           "bureaucrat": true,
           "civilian": true,
           "culture_worker": true,
           "enforcer": true,
-          "machine_spirit_techno_priest": true,
           "miner": true,
           "politician": true,
           "roboticist": true
@@ -221,28 +227,17 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 400
+            "pops": 98
           },
           {
             "species": "mommy",
-            "pops": 326
-          },
-          {
-            "species": "mommy",
-            "pops": 34
-          },
-          {
-            "species": "mommy",
-            "pops": 80
+            "pops": 2
           }
         ],
         "jobs": {},
         "jobsPresent": {
           "artisan": true,
-          "civilian": true,
-          "colonist": true,
           "enforcer": true,
-          "miner": true,
           "politician": true,
           "roboticist": true
         },
@@ -255,6 +250,7 @@
       "A03",
       "A04"
     ],
+    "refPlanet": "A04",
     "swaps": {
       "RELIC": {
         "politician": [
@@ -517,24 +513,20 @@
       }
     },
     "countryJobs": {
-      "artisan": 1300,
-      "bio_trophy": 3140,
-      "bio_trophy_processing": 114,
+      "artisan": 1163,
       "biologist": 824,
       "bureaucrat": 1360,
-      "civilian": 1379,
-      "colonist": 100,
+      "civilian": 5022,
       "culture_worker": 900,
-      "enforcer": 1753,
+      "enforcer": 1728,
       "engineer": 824,
       "foundry": 900,
-      "machine_spirit_techno_priest": 469,
-      "miner": 2200,
+      "miner": 1900,
       "physicist": 824,
-      "politician": 2695,
-      "roboticist": 1000,
+      "politician": 2663,
+      "roboticist": 934,
       "technician": 1900
     },
-    "lineCount": 426
+    "lineCount": 395
   }
 }

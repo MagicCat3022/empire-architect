@@ -110,6 +110,16 @@
         "civics": ["civic_meritocracy", "civic_pleasure_seekers", "civic_ascensionists"],
         "origin": "origin_default"
       }
+    },
+    {
+      "id": "machine_artist_patron",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1, "building_artist_patron": 1 }, "popGroups": [ { "size": 400 } ] },
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_divine_council", "civic_harmonious_hierarchy", "civic_corvee_system"],
+        "origin": "origin_default"
+      }
     }
   ]
 }

@@ -25,6 +25,7 @@ function parseLog(text) {
     picks: {},
     planets: {},
     planetOrder: [],
+    refPlanet: null,
     swaps: {},
     ascension: { potential: {}, possible: {}, perks: [], perksQueried: null },
     dlc: {},
@@ -88,6 +89,9 @@ function parseLog(text) {
         break;
       case 'LAB_PLANET':
         if (a[0]) planetOf(engineText(a[0]));
+        break;
+      case 'LAB_PLANET_BEGIN':
+        if (a[0]) parsed.refPlanet = engineText(a[0]);
         break;
       case 'LAB_POPGROUP':
         if (a[0]) {

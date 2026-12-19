@@ -207,6 +207,7 @@ test('probe script effects and triggers are documented and cover planner job/bui
     'trigger', 'parameters', 'variable', 'rounded', 'which', 'value',
     'job', 'resource', 'type', 'building', 'district_type', 'ignore_cap',
     'modifier', 'days', 'species', 'size', 'effect', 'percentage', 'pop_group',
+    'class', 'homeworld', 'ethic',
   ]);
   const unknown = [];
   for (const key of scriptKeys(probeText)) {

@@ -246,10 +246,10 @@ function validateCase(caseDef, planner, docs, modEffects) {
 
   // Validate every raw effect/trigger key that the generated script uses.
   const usedEffects = [
-    'every_country', 'is_ai', 'eac_lab_reset_state', 'log', 'save_event_target_as',
-    'set_origin', 'clear_ethos', 'country_add_ethic', 'change_government', 'has_origin',
-    'NOT', 'has_authority', 'has_ethic', 'has_civic', 'every_owned_colony',
-    'check_planet_employment', 'every_owned_planet', 'every_owned_pop_group',
+    'every_country', 'is_ai', 'eac_lab_reset_state', 'eac_lab_clear_civics', 'log', 'save_event_target_as',
+    'set_origin', 'clear_ethos', 'country_add_ethic', 'change_government', 'has_origin', 'set_country_flag',
+    'NOT', 'has_authority', 'has_ethic', 'has_civic',
+    'every_owned_planet', 'every_owned_pop_group',
     'export_trigger_value_to_variable', 'eac_lab_log_dlc_checks', 'eac_lab_log_ascension_checks',
     'eac_lab_log_country_jobs', 'eac_lab_log_swap_probes', 'eac_lab_log_planet_jobs',
     'eac_lab_log_country_resources', 'if', 'limit',
@@ -290,13 +290,18 @@ function renderCaseEffect(caseDef) {
     '\teac_lab_reset_state = yes',
     `\tlog = "LAB_CASE_BEGIN|${id}"`,
     '\tsave_event_target_as = lab_country',
-    `\tlog = "LAB_COUNTRY|${escapeBracket('This.GetName')}|${escapeBracket('This.GetSpeciesName')}|${escapeBracket('This.GetSpeciesClass')}|${escapeBracket('This.GetGovernmentName')}|${escapeBracket('This.GetOriginName')}"`,
     '\tlog = "LAB_APPLY"',
-    `\tset_origin = ${b.origin}`,
+    '\teac_lab_clear_civics = yes',
+    '\tset_origin = origin_default',
     '\tclear_ethos = yes',
   ];
   for (const ethic of b.ethics || []) lines.push(`\tcountry_add_ethic = ${ethic}`);
   lines.push(
+    '\tchange_government = {',
+    `\t\tauthority = ${b.authority}`,
+    '\t\tcooldown = no',
+    '\t}',
+    `\tset_origin = ${b.origin}`,
     '\tchange_government = {',
     `\t\tauthority = ${b.authority}`,
     '\t\tremove_invalid_civics = yes',
@@ -304,7 +309,7 @@ function renderCaseEffect(caseDef) {
     '\t\tcivics = {',
   );
   for (const civic of b.civics || []) lines.push(`\t\t\tcivic = ${civic}`);
-  lines.push('\t\t}', '\t}', `\tif = { limit = { has_origin = ${b.origin} } log = "LAB_PICK|origin|${b.origin}|yes" }`);
+  lines.push('\t\t}', '\t}', `\tlog = "LAB_COUNTRY|${escapeBracket('This.GetName')}|${escapeBracket('This.GetSpeciesName')}|${escapeBracket('This.GetSpeciesClass')}|${escapeBracket('This.GetGovernmentName')}|${escapeBracket('This.GetOriginName')}"`, `\tif = { limit = { has_origin = ${b.origin} } log = "LAB_PICK|origin|${b.origin}|yes" }`);
   lines.push(`\tif = { limit = { NOT = { has_origin = ${b.origin} } } log = "LAB_PICK|origin|${b.origin}|no" }`);
   lines.push(`\tif = { limit = { has_authority = ${b.authority} } log = "LAB_PICK|authority|${b.authority}|yes" }`);
   lines.push(`\tif = { limit = { NOT = { has_authority = ${b.authority} } } log = "LAB_PICK|authority|${b.authority}|no" }`);
@@ -320,6 +325,7 @@ function renderCaseEffect(caseDef) {
   if (caseDef.planet) {
     const planet = caseDef.planet;
     lines.push('\teac_lab_planet_reset = yes');
+    if (planet.buildings && planet.buildings.building_artist_patron) lines.push('\tset_country_flag = artist_building_patron');
     if (planet.class) lines.push(`\teac_lab_planet_set_class = { CLASS = ${planet.class} }`);
     if (planet.size !== undefined) lines.push(`\teac_lab_planet_set_size = { SIZE = ${planet.size} }`);
     if (planet.designation) lines.push(`\teac_lab_planet_set_designation = { DESIGNATION = ${planet.designation} }`);
@@ -331,16 +337,14 @@ function renderCaseEffect(caseDef) {
     for (const [building, count] of Object.entries(planet.buildings || {})) {
       for (let i = 0; i < count; i++) lines.push(`\teac_lab_planet_add_building = { BUILDING = ${building} }`);
     }
+    const popEthic = (b.ethics || [])[0] || 'ethic_fanatic_spiritualist';
     for (const group of planet.popGroups || []) {
       const size = typeof group === 'number' ? group : (group.size ?? group.pops ?? group.count);
-      lines.push(`\teac_lab_planet_add_pop_group = { SIZE = ${size} }`);
+      lines.push(`\teac_lab_planet_add_pop_group = { SIZE = ${size} ETHIC = ${popEthic} }`);
     }
     lines.push('\teac_lab_log_planet_probe = yes');
   }
   lines.push(
-    '\tevery_owned_colony = {',
-    '\t\tcheck_planet_employment = yes',
-    '\t}',
     '\teac_lab_log_dlc_checks = yes',
     '\teac_lab_log_ascension_checks = yes',
     '\teac_lab_log_country_jobs = yes',

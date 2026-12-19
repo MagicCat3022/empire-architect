@@ -58,7 +58,7 @@
       "species": "mommy",
       "class": "MACHINE",
       "government": "Great Houses",
-      "origin": "Prosperous Unification"
+      "origin": "Great Mosaic"
     },
     "picks": {
       "origin_great_mosaic": {
@@ -126,7 +126,6 @@
         "jobs": {},
         "jobsPresent": {
           "artisan": true,
-          "bio_trophy": true,
           "biologist": true,
           "bureaucrat": true,
           "civilian": true,
@@ -134,7 +133,6 @@
           "enforcer": true,
           "engineer": true,
           "foundry": true,
-          "machine_spirit_techno_priest": true,
           "miner": true,
           "physicist": true,
           "politician": true,
@@ -148,30 +146,32 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 2478
+            "pops": 2364
           },
           {
             "species": "mommy",
-            "pops": 666
+            "pops": 324
           },
           {
             "species": "mommy",
-            "pops": 192
+            "pops": 648
           },
           {
             "species": "kitten",
-            "pops": 228
+            "pops": 342
+          },
+          {
+            "species": "kitten",
+            "pops": 114
           }
         ],
         "jobs": {},
         "jobsPresent": {
-          "bio_trophy_processing": true,
           "biologist": true,
           "civilian": true,
           "culture_worker": true,
           "enforcer": true,
           "engineer": true,
-          "machine_spirit_techno_priest": true,
           "physicist": true,
           "politician": true,
           "roboticist": true
@@ -183,11 +183,11 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 1647
+            "pops": 1254
           },
           {
             "species": "kitten",
-            "pops": 850
+            "pops": 457
           },
           {
             "species": "mommy",
@@ -199,17 +199,19 @@
           },
           {
             "species": "mommy",
-            "pops": 138
+            "pops": 531
+          },
+          {
+            "species": "kitten",
+            "pops": 393
           }
         ],
         "jobs": {},
         "jobsPresent": {
-          "bio_trophy": true,
           "bureaucrat": true,
           "civilian": true,
           "culture_worker": true,
           "enforcer": true,
-          "machine_spirit_techno_priest": true,
           "miner": true,
           "politician": true,
           "roboticist": true
@@ -221,28 +223,21 @@
         "popgroups": [
           {
             "species": "mommy",
-            "pops": 400
+            "pops": 73
           },
           {
             "species": "mommy",
-            "pops": 328
+            "pops": 26
           },
           {
             "species": "mommy",
-            "pops": 37
-          },
-          {
-            "species": "mommy",
-            "pops": 140
+            "pops": 1
           }
         ],
         "jobs": {},
         "jobsPresent": {
-          "artisan": true,
-          "civilian": true,
           "colonist": true,
           "enforcer": true,
-          "miner": true,
           "politician": true,
           "roboticist": true
         },
@@ -255,6 +250,7 @@
       "A03",
       "A04"
     ],
+    "refPlanet": "A04",
     "swaps": {
       "RELIC": {
         "politician": [
@@ -517,24 +513,21 @@
       }
     },
     "countryJobs": {
-      "artisan": 1300,
-      "bio_trophy": 3140,
-      "bio_trophy_processing": 114,
+      "artisan": 1100,
       "biologist": 824,
       "bureaucrat": 1360,
-      "civilian": 1530,
-      "colonist": 100,
+      "civilian": 5113,
+      "colonist": 73,
       "culture_worker": 900,
-      "enforcer": 1664,
+      "enforcer": 1637,
       "engineer": 824,
       "foundry": 900,
-      "machine_spirit_techno_priest": 469,
-      "miner": 2200,
+      "miner": 1900,
       "physicist": 824,
-      "politician": 2698,
-      "roboticist": 1000,
+      "politician": 2662,
+      "roboticist": 925,
       "technician": 1900
     },
-    "lineCount": 427
+    "lineCount": 395
   }
 }

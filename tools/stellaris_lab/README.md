@@ -198,38 +198,75 @@ flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock \
 - Label engine-only DLC values as engine-reported: `LAB_DLC|<name>|yes` is what the engine
   reports, not proof of account ownership (see DLC state below).
 
-Measured on 2026-12-19 with the 11 cases in `cases/machine_mp.json` plus a trailing copy of
-`machine_user` (`machine_user_repeat`, 12 cases): host wall 332 s; boot total 304.19 s;
-runtime copy 0.13 s, cache copy 0.80 s, userdir prepare 0.99 s, boot prepare 2.61 s, game start
-3.05 s; save-load hook 229.53 s after game start; fixed load wait 6 s (console input from
-235.58 s); cases done 300.25 s after game start (302.87 s boot elapsed, including host exit).
-All 12 `LAB_CASE_END` lines were present, the 11 fixtures were written, and the fixture parse
-returned `ok: true` with no split errors. The reverse-order 11-case run took wall 332 s, load
-hook 226.54 s after game start, boot total 304.73 s. Per-case times below are from send to
-`LAB_CASE_END`, including log flush:
+### Per-case isolation (2026-12-19)
 
-| case | sent (s after game start) | duration (s) |
-|---|---|---|
-| machine_user | 237.62 | 5.38 |
-| machine_ethic_fanatic_coop | 243.25 | 5.39 |
-| machine_civic_meritocracy | 248.86 | 4.98 |
-| machine_civic_corvee | 254.05 | 4.28 |
-| machine_civic_theocracy | 258.55 | 4.87 |
-| machine_civic_ascensionists | 263.63 | 4.85 |
-| machine_origin_early_space | 268.68 | 5.62 |
-| machine_clean_default | 274.50 | 6.75 |
-| machine_clean_meritocracy | 281.46 | 4.29 |
-| machine_clean_dictatorial | 285.96 | 4.53 |
-| machine_clean_democratic | 290.70 | 4.31 |
-| machine_user_repeat (check only) | 295.22 | 4.98 |
+Each case effect file resets country and colony state before applying its build, so cases are
+independent of order:
 
-State isolation across cases is not clean yet: `machine_user` first and `machine_user_repeat`
-last in the same session are not identical (`parsed.country.government` Great Houses vs
-Theocratic Republic; `countryJobs` civilian 1530 vs 5022, miner 2200 vs 1900, colonist 100 vs 91,
-bio_trophy/machine_spirit_techno_priest present vs missing; pop-group counts and planet
-`jobsPresent` differ), and all 11 fixtures differ between forward and reverse case order. Treat
-per-case engine values as carrying leftover build/state from earlier cases until the lab mod
-resets state between cases.
+- Country: `eac_lab_reset_state` clears lab flags/variables and `artist_building_patron`;
+  `eac_lab_clear_civics` removes every civic with `force_remove_civic_by_index = 1` (1-based;
+  index 0 is invalid) while `civics_count > 0`; `set_origin = origin_default`; `clear_ethos`;
+  `country_add_ethic` for the case ethics; `change_government` for the authority with an empty
+  civic list; `set_origin` for the case origin; `change_government` with the case civics.
+  `LAB_COUNTRY`, the `LAB_PICK` checks and `LAB_APPLIED` run after this sequence.
+- Colony: `eac_lab_planet_reset` selects the first owned non-capital colony (A04) and removes
+  its buildings, districts, deposits, modifiers and armies. It creates a throwaway random
+  non-machine species flagged `set_species_flag = eac_lab_marker` and a 100-pop group of that
+  species, then kills every pop group without the marker species flag. The case pop group is
+  created afterwards with the explicit case ethos; the probe kills the marker species' pop
+  groups by species flag after the case pops exist, then calls `check_planet_employment` on the
+  reference planet only. Pop-group flags cannot be used for this: the engine rebuilds pop
+  groups and loses pop-group flags when employment/buildings are recalculated (diag4: keeper
+  flag present after kill, absent after adding a district/building/pop group).
+
+Leak causes fixed (FastLab2 / diag runs; evidence under
+`C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox\tmp_accept\diag\` and `history/`):
+
+- The old keeper pop group used `owner_main_species`; `create_pop_group` merged it with
+  existing groups of the same species/ethos/category, so the keeper flag landed on a huge
+  merged group and killing non-keepers left about 28% extra pops; A04 shrank 0.9284x per case.
+  `machine_user` repeated last differed from itself in `countryJobs`, pop-group splits and
+  presence of bio_trophy/machine_spirit_techno_priest.
+- The old case effect logged `LAB_COUNTRY` before applying the build and `change_government`
+  validated against the leftover origin. `early_space` failed (`change_government` rejects
+  civics under `origin_primitive_player_early_space_age`: "Result origin ... is not valid"),
+  leaving 0 civics and prior authority/ethics to leak into later cases. In the FastLab2
+  forward/reverse run all 11 fixtures differed by order.
+- Country-wide `every_owned_colony check_planet_employment` perturbed jobs on RELIC/A02/A03;
+  the case now calls it on the reference planet only.
+- Order-only differences that remain outside the compared fields: pop-group split sizes and
+  species counts on A02/A03/A04/RELIC, `countryJobs` totals, and reference-planet `jobsPresent`
+  `artisan` vs `colonist` (9 of 12 cases differ forward vs reverse). A04 pop totals are exact
+  (100; 400 for the artist case).
+
+Approach comparison:
+
+- State reset + marker species (chosen): one sandbox boot and one save load per session, each
+  case runs through the console `effect_file`. Forward 13-case run (12 canonical cases plus
+  `machine_user_repeat`): host launch-to-done 314.08 s, launch-to-sandbox-exit 328.64 s; boot
+  total 303.23 s; save load hook 223.64 s after game start; console input 229.68 s; cases done
+  299.26 s (67.5 s for 13 cases, 4.04-6.14 s per case; machine_user 5.45 s, artist patron
+  5.08 s). Reverse 12-case run: host 320.88 s / 335.35 s; boot total 309.83 s; save load hook
+  222.69 s; cases 230.79-305.71 s (3.99-9.92 s per case).
+- Reloading the original save between cases (rejected): the in-game Load dialog works (about
+  56-61 s), but after reload the console/`effect_file` dispatch does not execute (old
+  `boot_sandbox` retried 3 times, no post-reload case markers, while `LAB_HOOK` still logged
+  to `game.log`). A save->load->save also changes about 100 pop groups and 190 job splits
+  (desync session, same date and tick), so per-case reload would cost about 600 s or more for
+  12 cases and still need state reset.
+
+Compared fixture fields (`fixtures.test.js`): markers (`started`, `applied`, `done`,
+`caseComplete`, `caseId`), `country.class = MACHINE`, build picks, probed active variants
+(`bureaucrat`, `politician` on the reference planet using the case build plus the planet's
+buildings), and ascension availability probes; `LAB_PLANET_BEGIN` names the reference planet.
+Not compared: pop-group splits, `countryJobs`, non-reference planets, `jobsPresent` (reported
+as `addedJobs`/notes only), and resources (shown as derived).
+
+Forward/reverse identity on compared fields: all 12 canonical cases identical (markers,
+`country.class`, picks, `refPlanet`, reference-planet `bureaucrat`/`politician` swaps and
+resolved variants, ascension, DLC table, resources). `machine_user` equals
+`machine_user_repeat` on the same fields and differs only in pop-group splits and
+`countryJobs` (22 differing JSON fields, all in those groups plus `lineCount`/`caseId`).
 
 ### Scenario mode (no build)
 
@@ -363,6 +400,7 @@ LAB_ASCENSION_PERKS_QUERIED|<count>
 LAB_DLC|<name>|yes|no
 LAB_DLC_QUERIED|<count>
 LAB_PLANET|<planet name>
+LAB_PLANET_BEGIN|<reference planet name>
 LAB_SWAP|<planet>|<base job>|<variant id>
 LAB_JOB_PRESENT|<planet>|<job key>
 LAB_COUNTRY_JOB|<job key>|<pops>
@@ -422,13 +460,25 @@ Or just the comparison against the sample log:
 node --test tools/stellaris_lab/compare.test.js
 ```
 
-Measured 2026-12-19 against the 11 fixtures from the session run: 35 tests, 30 pass, 5 fail.
-The four clean-case fixtures (`machine_clean_default`, `machine_clean_democratic`,
-`machine_clean_dictatorial`, `machine_clean_meritocracy`) report unexpected differences:
-planner-available ascension paths with engine `potential:false` (`synth_physical`,
-`synth_virtual`, `transcendent_government`, `corporeal_government`), plus for
-`machine_clean_democratic` the planner variant `civilian--fe_hedonist` on RELIC/A02/A03 where
-the engine reported none; `expected-differences.json` does not cover them yet.
+Measured 2026-12-19 against the 12 regenerated fixtures: 39 tests, 39 pass, 0 fail across
+`compare.test.js`, `compare_planet.test.js` and `fixtures.test.js`. Known differences in
+`expected-differences.json`, each with its reason:
+
+- All 12 cases: ascension potential/possible probes are false for `synth_physical`,
+  `synth_virtual`, `transcendent_government` and `corporeal_government` because the save holds
+  `ap_synthetic_age` (vanilla `00_ascension_paths.txt` potential excludes countries holding it),
+  while the planner evaluates the case build without that perk.
+- `machine_origin_early_space`: its four civic picks are `no` (`change_government` rejects
+  civics under `origin_primitive_player_early_space_age`, leaving 0 civics), so probed variants
+  on A04 are `bureaucrat--priest` instead of `bureaucrat--superstitious_beliefs_priest` and
+  politician null instead of `politician--sacred_noble`.
+
+No unexplained differences remain in the fixture comparison. The
+`civilian--fe_hedonist` unlock of `machine_clean_democratic` is outside probe coverage (swap
+probes cover `bureaucrat` and `politician` only). Artist Patron case
+(`machine_artist_patron`, planet building `building_artist_patron`, 400 pops): engine and
+planner agree on `bureaucrat--culture_worker` (weight 30 beats `bureaucrat--priest` weight 5)
+and `politician--sacred_noble`; `culture_worker` is present on A04.
 
 Fixture capture runs automatically after a session run; to rebuild the fixture JSON from an
 existing log and meta:
