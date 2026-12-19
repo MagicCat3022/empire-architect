@@ -1,4 +1,4 @@
-"""Serves the planner folder over HTTP with gzip and browser caching.
+"""Serves the planner folder over HTTP with zstd or gzip and browser caching.
 
 Usage: python planner/serve.py [--port 8765] [--bind 127.0.0.1]
 """
@@ -10,14 +10,20 @@ import io
 import os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from compression import zstd
 from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 COMPRESSIBLE = {".html", ".js", ".css", ".svg", ".json"}
 DAY = "public, max-age=86400"
 
-# (path, mtime_ns) -> gzip bytes.
-_gzip_cache: dict[tuple[str, int], bytes] = {}
+ENCODERS = {
+    "zstd": lambda data: zstd.compress(data, level=19),
+    "gzip": lambda data: gzip.compress(data, compresslevel=9),
+}
+
+# (path, encoding) -> (mtime_ns, compressed bytes).
+_cache: dict[tuple[str, str], tuple[int, bytes]] = {}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -31,11 +37,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         path = self.translate_path(self.path)
-        if (
-            os.path.splitext(path)[1] not in COMPRESSIBLE
-            or "gzip" not in self.headers.get("Accept-Encoding", "")
-            or not os.path.isfile(path)
-        ):
+        accepted = {t.split(";")[0].strip() for t in self.headers.get("Accept-Encoding", "").split(",")}
+        encoding = next((e for e in ENCODERS if e in accepted), None)
+        if encoding is None or os.path.splitext(path)[1] not in COMPRESSIBLE or not os.path.isfile(path):
             return super().send_head()
 
         st = os.stat(path)
@@ -50,16 +54,16 @@ class Handler(SimpleHTTPRequestHandler):
             except (TypeError, ValueError):
                 pass
 
-        key = (path, st.st_mtime_ns)
-        body = _gzip_cache.get(key)
-        if body is None:
+        key = (path, encoding)
+        cached = _cache.get(key)
+        if cached is None or cached[0] != st.st_mtime_ns:
             with open(path, "rb") as f:
-                body = gzip.compress(f.read(), compresslevel=6)
-            _gzip_cache[key] = body
+                cached = _cache[key] = (st.st_mtime_ns, ENCODERS[encoding](f.read()))
+        body = cached[1]
 
         self.send_response(200)
         self.send_header("Content-Type", self.guess_type(path))
-        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Encoding", encoding)
         self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Last-Modified", self.date_time_string(int(st.st_mtime)))
