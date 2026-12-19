@@ -7,6 +7,11 @@ const path = require('node:path');
 // carries an engine prefix, so the parser looks for LAB_ anywhere in the line.
 // Records after the marker are pipe-delimited, e.g. LAB_JOB|Planet Name|bureaucrat|100.
 // Case files wrap their records in LAB_CASE_BEGIN|<id> ... LAB_CASE_END|<id>.
+// The engine prefixes localized text with a backslash, e.g. LAB_PLANET|\A02.
+function engineText(value) {
+  return String(value ?? '').replace(/^\\/, '');
+}
+
 function parseLog(text) {
   const parsed = {
     started: false,
@@ -66,11 +71,11 @@ function parseLog(text) {
         break;
       case 'LAB_COUNTRY':
         parsed.country = {
-          name: a[0] || '',
-          species: a[1] || '',
-          class: (a[2] || '').toUpperCase(),
-          government: a[3] || '',
-          origin: a[4] || '',
+          name: engineText(a[0]),
+          species: engineText(a[1]),
+          class: engineText(a[2]).toUpperCase(),
+          government: engineText(a[3]),
+          origin: engineText(a[4]),
         };
         break;
       case 'LAB_APPLY':
@@ -82,11 +87,11 @@ function parseLog(text) {
         parsed.applied = true;
         break;
       case 'LAB_PLANET':
-        if (a[0]) planetOf(a[0]);
+        if (a[0]) planetOf(engineText(a[0]));
         break;
       case 'LAB_POPGROUP':
         if (a[0]) {
-          planetOf(a[0]).popgroups.push({ species: a[1] || '', pops: Number(a[2]) });
+          planetOf(engineText(a[0])).popgroups.push({ species: engineText(a[1]), pops: Number(engineText(a[2])) });
         }
         break;
       case 'LAB_JOB_PRESENT':
@@ -108,10 +113,10 @@ function parseLog(text) {
         break;
       case 'LAB_POPJOB':
         if (a[0] && a[1]) {
-          planetOf(a[0]).popjobs.push({
+          planetOf(engineText(a[0])).popjobs.push({
             job: a[1],
-            species: a[2] || '',
-            groupPops: Number(a[3]),
+            species: engineText(a[2]),
+            groupPops: Number(engineText(a[3])),
           });
         }
         break;

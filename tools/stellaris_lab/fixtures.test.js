@@ -131,7 +131,8 @@ function compareFixture(fixture, caseDef) {
     if (!DATA.entries[job] || DATA.entries[job].kind !== 'job') {
       addIssue(issues, { check: 'engineJob', job, pops });
     }
-    if (!economy.jobs.some(row => row.id === job)) {
+    // Swap aliases such as culture_worker fold into their base job's row.
+    if (!Economy.rowFor(economy, job)) {
       addIssue(issues, { check: 'economyCoverage', job });
     }
   }

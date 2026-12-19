@@ -107,7 +107,8 @@ function compare(parsed) {
 
   for (const [job, pops] of Object.entries(counts)) {
     if (!DATA.entries[job] || DATA.entries[job].kind !== 'job') issues.push(`engine job ${job} is not a planner job entry`);
-    if (!economy.jobs.some(row => row.id === job)) issues.push(`Economy.calculate has no row for observed job ${job}`);
+    // Swap aliases such as culture_worker fold into their base job's row.
+    if (!Economy.rowFor(economy, job)) issues.push(`Economy.calculate has no row for observed job ${job}`);
   }
   for (const item of addedJobs) {
     const pops = counts[item.id] || 0;

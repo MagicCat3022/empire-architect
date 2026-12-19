@@ -25,6 +25,24 @@ test('parser reads the lab markers and completes', () => {
   assert.ok(Object.keys(parsed.resources).length >= 18);
 });
 
+test('parser strips the engine backslash prefix from localized values', () => {
+  const text = [
+    '[x] LAB_COUNTRY|\\Goth Mommy :3|\\mommy|\\Machine|\\Great Houses|\\Prosperous Unification',
+    '[x] LAB_PLANET|\\A02',
+    '[x] LAB_POPGROUP|\\A02|\\mommy|\\2300',
+  ].join('\n');
+  const out = parseLog(text);
+  assert.deepEqual(out.country, {
+    name: 'Goth Mommy :3',
+    species: 'mommy',
+    class: 'MACHINE',
+    government: 'Great Houses',
+    origin: 'Prosperous Unification',
+  });
+  assert.deepEqual(out.planetOrder, ['A02']);
+  assert.deepEqual(out.planets.A02.popgroups, [{ species: 'mommy', pops: 2300 }]);
+});
+
 test('all nine reference build picks are present after apply', () => {
   assert.equal(expectedPicks.length, 9);
   for (const [kind, id] of expectedPicks) {
