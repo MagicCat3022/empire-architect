@@ -1,0 +1,2296 @@
+# Stellaris lab planet probes.
+# Country-scope helpers select and reset one owned reference colony and apply a case planet block.
+# eac_lab_log_planet_probe runs in country scope and logs LAB_PLANET_* records for the flagged colony.
+# The public setup helpers run in country scope and act on the flagged reference colony.
+
+eac_lab_planet_reset = {
+	# Re-select the first owned non-capital colony (capital fallback) and mark it for this case.
+	every_owned_planet = {
+		remove_planet_flag = eac_lab_ref_planet
+	}
+	remove_global_flag = eac_lab_ref_selected
+	every_owned_planet = {
+		limit = { is_capital = no }
+		if = {
+			limit = { NOT = { has_global_flag = eac_lab_ref_selected } }
+			set_planet_flag = eac_lab_ref_planet
+			set_global_flag = eac_lab_ref_selected
+		}
+	}
+	if = {
+		limit = { NOT = { has_global_flag = eac_lab_ref_selected } }
+		every_owned_planet = {
+			if = {
+				limit = { NOT = { has_global_flag = eac_lab_ref_selected } }
+				set_planet_flag = eac_lab_ref_planet
+				set_global_flag = eac_lab_ref_selected
+			}
+		}
+	}
+	remove_global_flag = eac_lab_ref_selected
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		remove_all_buildings = yes
+		remove_all_districts = yes
+		clear_deposits = yes
+		clear_planet_modifiers = yes
+		remove_all_armies = yes
+		remove_planet_flag = eac_lab_new_pops_added
+		# Keep one fresh pop group so killing old groups never leaves a zero-pop colony.
+		every_owned_pop_group = {
+			remove_pop_group_flag = eac_lab_keeper
+		}
+		create_pop_group = {
+			species = owner_main_species
+			size = 100
+			effect = {
+				set_pop_group_flag = eac_lab_keeper
+			}
+		}
+		every_owned_pop_group = {
+			limit = { NOT = { has_pop_group_flag = eac_lab_keeper } }
+			kill_pop_group = {
+				pop_group = this
+				percentage = 1
+			}
+		}
+	}
+}
+
+eac_lab_planet_set_class = {
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		change_pc = $CLASS$
+	}
+}
+
+eac_lab_planet_set_size = {
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		set_planet_size = $SIZE$
+	}
+}
+
+eac_lab_planet_set_designation = {
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		set_colony_type = $DESIGNATION$
+	}
+}
+
+eac_lab_planet_add_district = {
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		add_district = {
+			district_type = $DISTRICT$
+			ignore_cap = yes
+		}
+	}
+}
+
+eac_lab_planet_add_building = {
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		add_building = {
+			building = $BUILDING$
+		}
+	}
+}
+
+eac_lab_planet_add_modifier = {
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		add_modifier = {
+			modifier = $MODIFIER$
+			days = -1
+		}
+	}
+}
+
+eac_lab_planet_add_deposit = {
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		add_deposit = $DEPOSIT$
+	}
+}
+
+eac_lab_planet_add_pop_group = {
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		create_pop_group = {
+			species = owner_main_species
+			size = $SIZE$
+		}
+		set_planet_flag = eac_lab_new_pops_added
+	}
+}
+
+eac_lab_planet_probe_job = {
+	if = {
+		limit = { num_assigned_jobs = { job = $JOB$ value > 0 } }
+		log = "LAB_PLANET_JOB_PRESENT|$JOB$"
+		clear_variable = lab_p_count
+		export_trigger_value_to_variable = {
+			trigger = num_assigned_jobs
+			parameters = { job = $JOB$ }
+			variable = lab_p_count
+		}
+		if = {
+			limit = { is_variable_set = lab_p_count }
+			log = "LAB_PLANET_JOB|$JOB$|\\[This.lab_p_count]"
+		}
+	}
+}
+
+eac_lab_planet_probe_building = {
+	if = {
+		limit = { num_buildings = { type = $BUILDING$ value > 0 } }
+		log = "LAB_PLANET_BUILDING_PRESENT|$BUILDING$"
+		clear_variable = lab_p_count
+		export_trigger_value_to_variable = {
+			trigger = num_buildings
+			parameters = { type = $BUILDING$ }
+			variable = lab_p_count
+		}
+		if = {
+			limit = { is_variable_set = lab_p_count }
+			log = "LAB_PLANET_BUILDING|$BUILDING$|\\[This.lab_p_count]"
+		}
+	}
+}
+
+eac_lab_planet_probe_district = {
+	if = {
+		limit = { num_districts = { type = $DISTRICT$ value > 0 } }
+		log = "LAB_PLANET_DISTRICT_PRESENT|$DISTRICT$"
+		clear_variable = lab_p_count
+		export_trigger_value_to_variable = {
+			trigger = num_districts
+			parameters = { type = $DISTRICT$ }
+			variable = lab_p_count
+		}
+		if = {
+			limit = { is_variable_set = lab_p_count }
+			log = "LAB_PLANET_DISTRICT|$DISTRICT$|\\[This.lab_p_count]"
+		}
+	}
+}
+
+eac_lab_planet_probe_modifier = {
+	if = {
+		limit = { has_planet_modifier = $MODIFIER$ }
+		log = "LAB_PLANET_MODIFIER|$MODIFIER$"
+	}
+}
+
+eac_lab_planet_probe_designation = {
+	if = {
+		limit = { has_designation = $DESIGNATION$ }
+		log = "LAB_PLANET_DESIGNATION|$DESIGNATION$"
+	}
+}
+
+eac_lab_planet_probe_class = {
+	if = {
+		limit = { is_planet_class = $CLASS$ }
+		log = "LAB_PLANET_CLASS|$CLASS$"
+	}
+}
+
+eac_lab_planet_probe_balance = {
+	if = {
+		limit = { planet_resource_compare = { resource = $RESOURCE$ value >= $THRESHOLD$ type = balance } }
+		log = "LAB_PLANET_RESOURCE_BALANCE|$RESOURCE$|$THRESHOLD$"
+	}
+}
+
+eac_lab_planet_probe_produces = {
+	if = {
+		limit = { planet_resource_compare = { resource = $RESOURCE$ value >= $THRESHOLD$ type = produces } }
+		log = "LAB_PLANET_RESOURCE_PRODUCES|$RESOURCE$|$THRESHOLD$"
+	}
+}
+
+eac_lab_planet_probe_upkeep = {
+	if = {
+		limit = { planet_resource_compare = { resource = $RESOURCE$ value >= $THRESHOLD$ type = upkeep } }
+		log = "LAB_PLANET_RESOURCE_UPKEEP|$RESOURCE$|$THRESHOLD$"
+	}
+}
+
+eac_lab_log_planet_probe = {
+	remove_global_flag = eac_lab_probe_found
+	every_owned_planet = {
+		limit = { has_planet_flag = eac_lab_ref_planet }
+		set_global_flag = eac_lab_probe_found
+		if = {
+			limit = { has_planet_flag = eac_lab_new_pops_added }
+			every_owned_pop_group = {
+				limit = { has_pop_group_flag = eac_lab_keeper }
+				kill_pop_group = {
+					pop_group = this
+					percentage = 1
+				}
+			}
+			remove_planet_flag = eac_lab_new_pops_added
+		}
+		check_planet_employment = yes
+		save_event_target_as = eac_lab_planet
+		log = "LAB_PLANET_BEGIN|\\[This.GetName]"
+		owner = {
+			log = "LAB_PLANET_OWNER|\\[This.GetSpeciesClass]|\\[This.GetGovernmentName]"
+		}
+		every_owned_pop_group = {
+			clear_variable = lab_p_group_size
+			export_trigger_value_to_variable = {
+				trigger = pop_group_size
+				variable = lab_p_group_size
+				rounded = yes
+			}
+			log = "LAB_PLANET_POPGROUP|\\[This.GetSpeciesName]|\\[This.lab_p_group_size]"
+		}
+		eac_lab_planet_probe_class = { CLASS = pc_a_star }
+		eac_lab_planet_probe_class = { CLASS = pc_ai }
+		eac_lab_planet_probe_class = { CLASS = pc_alpine }
+		eac_lab_planet_probe_class = { CLASS = pc_arctic }
+		eac_lab_planet_probe_class = { CLASS = pc_arid }
+		eac_lab_planet_probe_class = { CLASS = pc_ark }
+		eac_lab_planet_probe_class = { CLASS = pc_asteroid }
+		eac_lab_planet_probe_class = { CLASS = pc_astral_scar }
+		eac_lab_planet_probe_class = { CLASS = pc_b_star }
+		eac_lab_planet_probe_class = { CLASS = pc_barren }
+		eac_lab_planet_probe_class = { CLASS = pc_barren_cold }
+		eac_lab_planet_probe_class = { CLASS = pc_black_hole }
+		eac_lab_planet_probe_class = { CLASS = pc_broken }
+		eac_lab_planet_probe_class = { CLASS = pc_city }
+		eac_lab_planet_probe_class = { CLASS = pc_continental }
+		eac_lab_planet_probe_class = { CLASS = pc_cosmogenesis_world }
+		eac_lab_planet_probe_class = { CLASS = pc_crystal_asteroid }
+		eac_lab_planet_probe_class = { CLASS = pc_crystal_habitat }
+		eac_lab_planet_probe_class = { CLASS = pc_cutholoid }
+		eac_lab_planet_probe_class = { CLASS = pc_cybrex }
+		eac_lab_planet_probe_class = { CLASS = pc_desert }
+		eac_lab_planet_probe_class = { CLASS = pc_egg_cracked }
+		eac_lab_planet_probe_class = { CLASS = pc_f_star }
+		eac_lab_planet_probe_class = { CLASS = pc_frozen }
+		eac_lab_planet_probe_class = { CLASS = pc_g_star }
+		eac_lab_planet_probe_class = { CLASS = pc_gaia }
+		eac_lab_planet_probe_class = { CLASS = pc_gas_giant }
+		eac_lab_planet_probe_class = { CLASS = pc_gray_goo }
+		eac_lab_planet_probe_class = { CLASS = pc_habitat }
+		eac_lab_planet_probe_class = { CLASS = pc_habitat_shielded }
+		eac_lab_planet_probe_class = { CLASS = pc_hive }
+		eac_lab_planet_probe_class = { CLASS = pc_ice_asteroid }
+		eac_lab_planet_probe_class = { CLASS = pc_infested }
+		eac_lab_planet_probe_class = { CLASS = pc_junk }
+		eac_lab_planet_probe_class = { CLASS = pc_k_star }
+		eac_lab_planet_probe_class = { CLASS = pc_m_giant_star }
+		eac_lab_planet_probe_class = { CLASS = pc_m_star }
+		eac_lab_planet_probe_class = { CLASS = pc_machine }
+		eac_lab_planet_probe_class = { CLASS = pc_machine_broken }
+		eac_lab_planet_probe_class = { CLASS = pc_molten }
+		eac_lab_planet_probe_class = { CLASS = pc_nanotech }
+		eac_lab_planet_probe_class = { CLASS = pc_neutron_star }
+		eac_lab_planet_probe_class = { CLASS = pc_nuked }
+		eac_lab_planet_probe_class = { CLASS = pc_ocean }
+		eac_lab_planet_probe_class = { CLASS = pc_protostar }
+		eac_lab_planet_probe_class = { CLASS = pc_pulsar }
+		eac_lab_planet_probe_class = { CLASS = pc_rare_crystal_asteroid }
+		eac_lab_planet_probe_class = { CLASS = pc_relic }
+		eac_lab_planet_probe_class = { CLASS = pc_rift_star }
+		eac_lab_planet_probe_class = { CLASS = pc_ringworld_habitable }
+		eac_lab_planet_probe_class = { CLASS = pc_ringworld_habitable_damaged }
+		eac_lab_planet_probe_class = { CLASS = pc_ringworld_seam }
+		eac_lab_planet_probe_class = { CLASS = pc_ringworld_seam_damaged }
+		eac_lab_planet_probe_class = { CLASS = pc_ringworld_shielded }
+		eac_lab_planet_probe_class = { CLASS = pc_ringworld_tech }
+		eac_lab_planet_probe_class = { CLASS = pc_ringworld_tech_damaged }
+		eac_lab_planet_probe_class = { CLASS = pc_savannah }
+		eac_lab_planet_probe_class = { CLASS = pc_shattered }
+		eac_lab_planet_probe_class = { CLASS = pc_shattered_2 }
+		eac_lab_planet_probe_class = { CLASS = pc_shattered_ring_habitable }
+		eac_lab_planet_probe_class = { CLASS = pc_shielded }
+		eac_lab_planet_probe_class = { CLASS = pc_shrouded }
+		eac_lab_planet_probe_class = { CLASS = pc_t_star }
+		eac_lab_planet_probe_class = { CLASS = pc_toxic }
+		eac_lab_planet_probe_class = { CLASS = pc_toxoid_star }
+		eac_lab_planet_probe_class = { CLASS = pc_tropical }
+		eac_lab_planet_probe_class = { CLASS = pc_tundra }
+		eac_lab_planet_probe_class = { CLASS = pc_volcanic }
+		eac_lab_planet_probe_class = { CLASS = pc_warden_guardian }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_arkship_fortress_knights }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_bureau }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_bureau_hive }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_bureau_machine }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_bureau_spiritualist }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_extraction }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_factory }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_foundry }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_hive }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_machine }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_nomad }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_nomad_factory }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_nomad_foundry }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_nomad_trade }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_capital_trade }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_city }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_contingency }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_cosmogenesis_world }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ecu_factory }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ecu_foundry }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ecu_industrial }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ecu_mix }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ecu_research }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_factory }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_farming }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_fe_capital }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_fe_colony }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_fortress }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_foundry }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_generator }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_bureau }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_bureau_hive }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_bureau_machine }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_bureau_spiritualist }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_energy }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_factory }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_farming }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_fortress }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_foundry }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_gestalt_farming }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_industrial }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_mining }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_research }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_habitat_trade }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_hiv }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_hiv_foundry }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_hive }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_industrial }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_infested }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_mac_factory }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_mac_foundry }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_mining }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nanotech_world }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nexus }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_bureau }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_bureau_hive }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_bureau_machine }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_bureau_spiritualist }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_city }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_factory }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_farming }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_fortress }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_foundry }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_generator }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_hive }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_industrial }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_nexus }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_research }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_nomad_trophy_machine }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_penal }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pleasure }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_atomic }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_bronze }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_early_space }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_industrial }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_iron }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_machine }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_medieval }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_renaissance }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_steam }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_pre_ftl_stone }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_research }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_resort }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ring_farming }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ring_generator }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ring_research }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_ring_trade }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_slave }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_trade_machine }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_trophy_machine }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_capital }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_farming }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_forge }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_fortress }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_generator }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_mining }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_nest }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_refinery }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_tech }
+		eac_lab_planet_probe_designation = { DESIGNATION = col_wilderness_unification }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_abundant_geothermal_activity }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_ancient_automation }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_ancient_factory }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_ancient_forgeworld }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_ancient_weapon }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_arc_furnace_1 }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_arc_furnace_2 }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_arc_furnace_3 }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_arc_furnace_4 }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_asteroid_belt }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_asteroid_impacts }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_atmospheric_aphrodisiac }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_atmospheric_hallucinogen }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_bleak }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_calamitous_quartile }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_carbon_world }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_chthonian_planet }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_dangerous_wildlife }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_docile_fauna }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_dyson_swarm_1 }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_dyson_swarm_2 }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_dyson_swarm_3 }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_extensive_moon_system }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_favorable_trine }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_geothermic_metallurgy }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_harvested_resources_mining }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_hazardous_weather }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_high_gravity }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_hyper_ecosystem }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_hypertransmissible_virus }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_hypertransmissible_virus_gestalt }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_low_gravity }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_lush }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_mineral_poor }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_mineral_rich }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_mobile }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_natural_beauty }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_null }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_obsessional_directive }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_obsidian_lakes }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_obsidian_lakes_volcanic }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_payback_debris_field }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_radiant_luminary }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_rich_mircoflora }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_robot_workers }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_shroud_portal }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_shroud_portal_gestalt }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_shroudfall }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_stationary }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_stratovents }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_strong_magnetic_field }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_subterranean_wildlife }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_tidal_locked }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_titanic_life }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_ultra_rich }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_unaligned_shields }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_unplugged_battlefield }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_unstable_tectonics }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_asteroid_belt }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_asteroid_impacts }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_critters }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_crystal_lake }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_hollow_planet }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_lavafall }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_mineral_poor }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_mineral_rich }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_subterranean }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_volcanic_ultra_rich }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_waning_luminary }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_weak_magnetic_field }
+		eac_lab_planet_probe_modifier = { MODIFIER = pm_wild_storms }
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = planet_size
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|planet_size|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = planet_stability
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|planet_stability|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = planet_crime
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|planet_crime|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = planet_devastation
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|planet_devastation|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = free_housing
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|free_housing|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = num_housing
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|num_housing|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = total_amenities
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|total_amenities|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = free_amenities
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|free_amenities|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = free_jobs
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|free_jobs|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = num_unemployed
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|num_unemployed|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = num_modifiers
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|num_modifiers|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = num_deposits
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|num_deposits|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = count_owned_pop_amount
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|total_pops|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = num_buildings
+			parameters = { type = any }
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|num_buildings|\\[This.lab_p_value]"
+		}
+		clear_variable = lab_p_value
+		export_trigger_value_to_variable = {
+			trigger = num_districts
+			parameters = { type = any }
+			variable = lab_p_value
+		}
+		if = {
+			limit = { is_variable_set = lab_p_value }
+			log = "LAB_PLANET_VALUE|num_districts|\\[This.lab_p_value]"
+		}
+		eac_lab_planet_probe_job = { JOB = agri_drone }
+		eac_lab_planet_probe_job = { JOB = aid_worker }
+		eac_lab_planet_probe_job = { JOB = aid_worker_drone }
+		eac_lab_planet_probe_job = { JOB = alien_hunter }
+		eac_lab_planet_probe_job = { JOB = alloy_drone }
+		eac_lab_planet_probe_job = { JOB = angler }
+		eac_lab_planet_probe_job = { JOB = archaeo_drone }
+		eac_lab_planet_probe_job = { JOB = archaeo_unit }
+		eac_lab_planet_probe_job = { JOB = archaeoengineers }
+		eac_lab_planet_probe_job = { JOB = archivist }
+		eac_lab_planet_probe_job = { JOB = ark_deep_sleep }
+		eac_lab_planet_probe_job = { JOB = ark_gardener }
+		eac_lab_planet_probe_job = { JOB = ark_harvester }
+		eac_lab_planet_probe_job = { JOB = ark_harvester_gestalt }
+		eac_lab_planet_probe_job = { JOB = ark_waystation_trader }
+		eac_lab_planet_probe_job = { JOB = ark_waystation_trader_gestalt }
+		eac_lab_planet_probe_job = { JOB = artificer }
+		eac_lab_planet_probe_job = { JOB = artificer_prison_worker }
+		eac_lab_planet_probe_job = { JOB = artisan }
+		eac_lab_planet_probe_job = { JOB = artisan_drone }
+		eac_lab_planet_probe_job = { JOB = artisan_prison_worker }
+		eac_lab_planet_probe_job = { JOB = assimilation }
+		eac_lab_planet_probe_job = { JOB = astral_drone }
+		eac_lab_planet_probe_job = { JOB = astral_researcher }
+		eac_lab_planet_probe_job = { JOB = astral_unit }
+		eac_lab_planet_probe_job = { JOB = astrogarbage_collector }
+		eac_lab_planet_probe_job = { JOB = astrogarbage_collector_gestalt }
+		eac_lab_planet_probe_job = { JOB = astrometeorologist }
+		eac_lab_planet_probe_job = { JOB = astrometeorologist_hive }
+		eac_lab_planet_probe_job = { JOB = astrometeorologist_industrialist }
+		eac_lab_planet_probe_job = { JOB = astrometeorologist_machine }
+		eac_lab_planet_probe_job = { JOB = augmentor }
+		eac_lab_planet_probe_job = { JOB = augmentor_drone }
+		eac_lab_planet_probe_job = { JOB = bath_attendant }
+		eac_lab_planet_probe_job = { JOB = bath_attendant_hive }
+		eac_lab_planet_probe_job = { JOB = bath_attendant_individual_machine }
+		eac_lab_planet_probe_job = { JOB = bath_attendant_machine }
+		eac_lab_planet_probe_job = { JOB = battle_thrall }
+		eac_lab_planet_probe_job = { JOB = bio_trophy }
+		eac_lab_planet_probe_job = { JOB = bio_trophy_processing }
+		eac_lab_planet_probe_job = { JOB = bio_trophy_unemployment }
+		eac_lab_planet_probe_job = { JOB = bio_trophy_unprocessing }
+		eac_lab_planet_probe_job = { JOB = biologist }
+		eac_lab_planet_probe_job = { JOB = biotechnologist }
+		eac_lab_planet_probe_job = { JOB = brain_drone_biologist }
+		eac_lab_planet_probe_job = { JOB = brain_drone_engineer }
+		eac_lab_planet_probe_job = { JOB = brain_drone_physicist }
+		eac_lab_planet_probe_job = { JOB = broken_shackles_scavenger }
+		eac_lab_planet_probe_job = { JOB = bureaucrat }
+		eac_lab_planet_probe_job = { JOB = calculator_biologist }
+		eac_lab_planet_probe_job = { JOB = calculator_engineer }
+		eac_lab_planet_probe_job = { JOB = calculator_physicist }
+		eac_lab_planet_probe_job = { JOB = captain }
+		eac_lab_planet_probe_job = { JOB = catalytic_drone }
+		eac_lab_planet_probe_job = { JOB = catalytic_technician }
+		eac_lab_planet_probe_job = { JOB = catalytic_technician_prison_worker }
+		eac_lab_planet_probe_job = { JOB = cave_cleaner }
+		eac_lab_planet_probe_job = { JOB = cave_cleaner_gestalt }
+		eac_lab_planet_probe_job = { JOB = chemist }
+		eac_lab_planet_probe_job = { JOB = chemist_drone }
+		eac_lab_planet_probe_job = { JOB = chief_navigator }
+		eac_lab_planet_probe_job = { JOB = chief_security_officer }
+		eac_lab_planet_probe_job = { JOB = chief_supply_officer }
+		eac_lab_planet_probe_job = { JOB = chronicle_drone }
+		eac_lab_planet_probe_job = { JOB = civilian }
+		eac_lab_planet_probe_job = { JOB = clerk }
+		eac_lab_planet_probe_job = { JOB = clip_maximizer }
+		eac_lab_planet_probe_job = { JOB = colonist }
+		eac_lab_planet_probe_job = { JOB = commandante }
+		eac_lab_planet_probe_job = { JOB = commandante_pirate }
+		eac_lab_planet_probe_job = { JOB = commandante_pirate_offworld }
+		eac_lab_planet_probe_job = { JOB = commanding_officer }
+		eac_lab_planet_probe_job = { JOB = coordinator }
+		eac_lab_planet_probe_job = { JOB = corporate_researcher }
+		eac_lab_planet_probe_job = { JOB = corrupt_bureaucrat }
+		eac_lab_planet_probe_job = { JOB = corrupt_drone }
+		eac_lab_planet_probe_job = { JOB = corrupt_entertainer }
+		eac_lab_planet_probe_job = { JOB = corrupt_gladiator }
+		eac_lab_planet_probe_job = { JOB = corrupt_healthcare }
+		eac_lab_planet_probe_job = { JOB = corrupt_lawyer }
+		eac_lab_planet_probe_job = { JOB = corrupt_manager }
+		eac_lab_planet_probe_job = { JOB = corrupt_priest }
+		eac_lab_planet_probe_job = { JOB = corrupt_researcher }
+		eac_lab_planet_probe_job = { JOB = criminal }
+		eac_lab_planet_probe_job = { JOB = crisis_purge }
+		eac_lab_planet_probe_job = { JOB = cruise_crew_overseer }
+		eac_lab_planet_probe_job = { JOB = cruise_crew_overseer_drone }
+		eac_lab_planet_probe_job = { JOB = cruise_passenger }
+		eac_lab_planet_probe_job = { JOB = cruise_passenger_unemployment }
+		eac_lab_planet_probe_job = { JOB = crystal_miner }
+		eac_lab_planet_probe_job = { JOB = crystal_mining_drone }
+		eac_lab_planet_probe_job = { JOB = culture_worker }
+		eac_lab_planet_probe_job = { JOB = culture_worker_gestalt }
+		eac_lab_planet_probe_job = { JOB = cyberdome_duelist }
+		eac_lab_planet_probe_job = { JOB = cyberdome_spectator }
+		eac_lab_planet_probe_job = { JOB = dark_matter_technician }
+		eac_lab_planet_probe_job = { JOB = death_chronicler }
+		eac_lab_planet_probe_job = { JOB = deep_miner }
+		eac_lab_planet_probe_job = { JOB = deviant_drone }
+		eac_lab_planet_probe_job = { JOB = dimensional_portal_researcher }
+		eac_lab_planet_probe_job = { JOB = dimensional_portal_researcher_gestalt }
+		eac_lab_planet_probe_job = { JOB = disconnected_drone }
+		eac_lab_planet_probe_job = { JOB = drone_energy_thrall }
+		eac_lab_planet_probe_job = { JOB = drone_sand_caretaker }
+		eac_lab_planet_probe_job = { JOB = drone_sand_whisperer }
+		eac_lab_planet_probe_job = { JOB = drone_space_junk_collector }
+		eac_lab_planet_probe_job = { JOB = drone_wrangler }
+		eac_lab_planet_probe_job = { JOB = druid }
+		eac_lab_planet_probe_job = { JOB = duelist }
+		eac_lab_planet_probe_job = { JOB = dystopian_enforcer }
+		eac_lab_planet_probe_job = { JOB = dystopian_telepath }
+		eac_lab_planet_probe_job = { JOB = educator }
+		eac_lab_planet_probe_job = { JOB = energy_thrall }
+		eac_lab_planet_probe_job = { JOB = enforcer }
+		eac_lab_planet_probe_job = { JOB = engineer }
+		eac_lab_planet_probe_job = { JOB = entertainer }
+		eac_lab_planet_probe_job = { JOB = entrepreneur }
+		eac_lab_planet_probe_job = { JOB = evaluator }
+		eac_lab_planet_probe_job = { JOB = event_purge }
+		eac_lab_planet_probe_job = { JOB = executive }
+		eac_lab_planet_probe_job = { JOB = experiment_engineer }
+		eac_lab_planet_probe_job = { JOB = experiment_engineer_drone }
+		eac_lab_planet_probe_job = { JOB = extradimensional_research_unit }
+		eac_lab_planet_probe_job = { JOB = fabricator }
+		eac_lab_planet_probe_job = { JOB = farmer }
+		eac_lab_planet_probe_job = { JOB = fe_acolyte_artisan }
+		eac_lab_planet_probe_job = { JOB = fe_acolyte_farm }
+		eac_lab_planet_probe_job = { JOB = fe_acolyte_generator }
+		eac_lab_planet_probe_job = { JOB = fe_acolyte_mine }
+		eac_lab_planet_probe_job = { JOB = fe_archivist }
+		eac_lab_planet_probe_job = { JOB = fe_augur }
+		eac_lab_planet_probe_job = { JOB = fe_guardian_bot }
+		eac_lab_planet_probe_job = { JOB = fe_hedonist }
+		eac_lab_planet_probe_job = { JOB = fe_maintenance_bot }
+		eac_lab_planet_probe_job = { JOB = fe_overseer }
+		eac_lab_planet_probe_job = { JOB = fe_protector }
+		eac_lab_planet_probe_job = { JOB = fe_sky_cardinal }
+		eac_lab_planet_probe_job = { JOB = fe_xeno_keeper }
+		eac_lab_planet_probe_job = { JOB = fe_xeno_ward }
+		eac_lab_planet_probe_job = { JOB = fotd_protectors }
+		eac_lab_planet_probe_job = { JOB = foundry }
+		eac_lab_planet_probe_job = { JOB = foundry_prison_worker }
+		eac_lab_planet_probe_job = { JOB = gas_extraction_drone }
+		eac_lab_planet_probe_job = { JOB = gas_extractor }
+		eac_lab_planet_probe_job = { JOB = gas_plant_engineer }
+		eac_lab_planet_probe_job = { JOB = gas_plant_engineer_gestalt }
+		eac_lab_planet_probe_job = { JOB = gas_refiner }
+		eac_lab_planet_probe_job = { JOB = gas_refiner_drone }
+		eac_lab_planet_probe_job = { JOB = general_striker }
+		eac_lab_planet_probe_job = { JOB = genomic_drone }
+		eac_lab_planet_probe_job = { JOB = genomic_researcher }
+		eac_lab_planet_probe_job = { JOB = geoengineer }
+		eac_lab_planet_probe_job = { JOB = gestation_drone }
+		eac_lab_planet_probe_job = { JOB = gladiator }
+		eac_lab_planet_probe_job = { JOB = government_employee }
+		eac_lab_planet_probe_job = { JOB = haruspex }
+		eac_lab_planet_probe_job = { JOB = head_ambassador }
+		eac_lab_planet_probe_job = { JOB = head_commander }
+		eac_lab_planet_probe_job = { JOB = head_preacher }
+		eac_lab_planet_probe_job = { JOB = head_researcher }
+		eac_lab_planet_probe_job = { JOB = head_trader }
+		eac_lab_planet_probe_job = { JOB = healthcare }
+		eac_lab_planet_probe_job = { JOB = hedonist }
+		eac_lab_planet_probe_job = { JOB = high_priest }
+		eac_lab_planet_probe_job = { JOB = historical_curator }
+		eac_lab_planet_probe_job = { JOB = hive_basic_agri_drone }
+		eac_lab_planet_probe_job = { JOB = hive_basic_agri_drone_lithoid }
+		eac_lab_planet_probe_job = { JOB = hive_sustenance_drone }
+		eac_lab_planet_probe_job = { JOB = hive_sustenance_drone_lithoid }
+		eac_lab_planet_probe_job = { JOB = hunted_pre_sapient }
+		eac_lab_planet_probe_job = { JOB = hunted_pre_sapient_lithoid }
+		eac_lab_planet_probe_job = { JOB = hunter_gatherer }
+		eac_lab_planet_probe_job = { JOB = hunter_gatherer_lithoid }
+		eac_lab_planet_probe_job = { JOB = identity_designer }
+		eac_lab_planet_probe_job = { JOB = intelligence_officer }
+		eac_lab_planet_probe_job = { JOB = knight }
+		eac_lab_planet_probe_job = { JOB = knight_commander }
+		eac_lab_planet_probe_job = { JOB = labour_hero }
+		eac_lab_planet_probe_job = { JOB = livestock }
+		eac_lab_planet_probe_job = { JOB = livestock_infernal }
+		eac_lab_planet_probe_job = { JOB = livestock_lithoid }
+		eac_lab_planet_probe_job = { JOB = livestock_zoo_animal }
+		eac_lab_planet_probe_job = { JOB = livestock_zoo_animal_infernal }
+		eac_lab_planet_probe_job = { JOB = livestock_zoo_animal_lithoid }
+		eac_lab_planet_probe_job = { JOB = livestock_zoo_beast }
+		eac_lab_planet_probe_job = { JOB = livestock_zoo_beast_infernal }
+		eac_lab_planet_probe_job = { JOB = livestock_zoo_beast_lithoid }
+		eac_lab_planet_probe_job = { JOB = logistics_drone }
+		eac_lab_planet_probe_job = { JOB = low_tech_bureaucrat }
+		eac_lab_planet_probe_job = { JOB = low_tech_farmer }
+		eac_lab_planet_probe_job = { JOB = low_tech_laborer }
+		eac_lab_planet_probe_job = { JOB = low_tech_manager }
+		eac_lab_planet_probe_job = { JOB = low_tech_miner }
+		eac_lab_planet_probe_job = { JOB = low_tech_priest }
+		eac_lab_planet_probe_job = { JOB = low_tech_researcher }
+		eac_lab_planet_probe_job = { JOB = low_tech_technician }
+		eac_lab_planet_probe_job = { JOB = low_tech_warrior }
+		eac_lab_planet_probe_job = { JOB = machine_basic_agri_drone }
+		eac_lab_planet_probe_job = { JOB = machine_nurse }
+		eac_lab_planet_probe_job = { JOB = machine_spirit_techno_priest }
+		eac_lab_planet_probe_job = { JOB = maintenance_drone }
+		eac_lab_planet_probe_job = { JOB = manager }
+		eac_lab_planet_probe_job = { JOB = manufactorium_complex_drone }
+		eac_lab_planet_probe_job = { JOB = manufactorium_scraper }
+		eac_lab_planet_probe_job = { JOB = manufactorium_scraper_drone }
+		eac_lab_planet_probe_job = { JOB = manufactorium_specialist }
+		eac_lab_planet_probe_job = { JOB = mercenary }
+		eac_lab_planet_probe_job = { JOB = merchant }
+		eac_lab_planet_probe_job = { JOB = mind_thrall }
+		eac_lab_planet_probe_job = { JOB = mind_thrall_drone }
+		eac_lab_planet_probe_job = { JOB = miner }
+		eac_lab_planet_probe_job = { JOB = mineral_diver }
+		eac_lab_planet_probe_job = { JOB = mineral_diver_drone }
+		eac_lab_planet_probe_job = { JOB = mining_drone }
+		eac_lab_planet_probe_job = { JOB = mortal_initiate }
+		eac_lab_planet_probe_job = { JOB = mote_harvester }
+		eac_lab_planet_probe_job = { JOB = mote_harvesting_drone }
+		eac_lab_planet_probe_job = { JOB = munitions_decommissioner }
+		eac_lab_planet_probe_job = { JOB = munitions_decommissioning_drone }
+		eac_lab_planet_probe_job = { JOB = munitions_decommissioning_unit }
+		eac_lab_planet_probe_job = { JOB = munitions_decommissioning_unit_lithoid }
+		eac_lab_planet_probe_job = { JOB = myrmeku_power_farmer }
+		eac_lab_planet_probe_job = { JOB = myrmeku_power_farmer_gestalt }
+		eac_lab_planet_probe_job = { JOB = nanotech_research_unit }
+		eac_lab_planet_probe_job = { JOB = nanotech_researcher }
+		eac_lab_planet_probe_job = { JOB = nation_state_civilian }
+		eac_lab_planet_probe_job = { JOB = naturalist }
+		eac_lab_planet_probe_job = { JOB = necro_apprentice }
+		eac_lab_planet_probe_job = { JOB = necromancer }
+		eac_lab_planet_probe_job = { JOB = neural_chip }
+		eac_lab_planet_probe_job = { JOB = noble }
+		eac_lab_planet_probe_job = { JOB = none }
+		eac_lab_planet_probe_job = { JOB = nuclear_technician }
+		eac_lab_planet_probe_job = { JOB = numistic_priest }
+		eac_lab_planet_probe_job = { JOB = observator_drone }
+		eac_lab_planet_probe_job = { JOB = odd_factory_drone }
+		eac_lab_planet_probe_job = { JOB = odd_factory_worker }
+		eac_lab_planet_probe_job = { JOB = offspring_drone }
+		eac_lab_planet_probe_job = { JOB = offworld_prospector }
+		eac_lab_planet_probe_job = { JOB = offworld_prospector_drone }
+		eac_lab_planet_probe_job = { JOB = organic_battery }
+		eac_lab_planet_probe_job = { JOB = organic_exhibit }
+		eac_lab_planet_probe_job = { JOB = organizer }
+		eac_lab_planet_probe_job = { JOB = overlord_academic }
+		eac_lab_planet_probe_job = { JOB = overlord_academic_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_arborist }
+		eac_lab_planet_probe_job = { JOB = overlord_arborist_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_beholder }
+		eac_lab_planet_probe_job = { JOB = overlord_beholder_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_bio_trophy }
+		eac_lab_planet_probe_job = { JOB = overlord_bio_trophy_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_breeder }
+		eac_lab_planet_probe_job = { JOB = overlord_breeder_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_catalytic_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_catalytic_technician }
+		eac_lab_planet_probe_job = { JOB = overlord_fabricator }
+		eac_lab_planet_probe_job = { JOB = overlord_foundry_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_healthcare }
+		eac_lab_planet_probe_job = { JOB = overlord_knight }
+		eac_lab_planet_probe_job = { JOB = overlord_knight_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_manager }
+		eac_lab_planet_probe_job = { JOB = overlord_metallurgist }
+		eac_lab_planet_probe_job = { JOB = overlord_mortal_initiate }
+		eac_lab_planet_probe_job = { JOB = overlord_mortal_initiate_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_naturalist }
+		eac_lab_planet_probe_job = { JOB = overlord_necromancer }
+		eac_lab_planet_probe_job = { JOB = overlord_necromancer_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_offspring_drone_feeder }
+		eac_lab_planet_probe_job = { JOB = overlord_offspring_drone_feeder_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_propagandist }
+		eac_lab_planet_probe_job = { JOB = overlord_propagandist_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_ranger }
+		eac_lab_planet_probe_job = { JOB = overlord_ranger_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_reassigner }
+		eac_lab_planet_probe_job = { JOB = overlord_reassigner_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_recruiter }
+		eac_lab_planet_probe_job = { JOB = overlord_recruiter_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_replicator }
+		eac_lab_planet_probe_job = { JOB = overlord_spawning_drone }
+		eac_lab_planet_probe_job = { JOB = overlord_spawning_drone_lithoid }
+		eac_lab_planet_probe_job = { JOB = overlord_trader }
+		eac_lab_planet_probe_job = { JOB = overlord_trader_drone }
+		eac_lab_planet_probe_job = { JOB = patrol_drone }
+		eac_lab_planet_probe_job = { JOB = pearl_diver }
+		eac_lab_planet_probe_job = { JOB = peasant }
+		eac_lab_planet_probe_job = { JOB = peasant_lithoid }
+		eac_lab_planet_probe_job = { JOB = physician_drone }
+		eac_lab_planet_probe_job = { JOB = physicist }
+		eac_lab_planet_probe_job = { JOB = pirate_combat_instructor }
+		eac_lab_planet_probe_job = { JOB = pirate_quartermaster }
+		eac_lab_planet_probe_job = { JOB = planetary_guard }
+		eac_lab_planet_probe_job = { JOB = politician }
+		eac_lab_planet_probe_job = { JOB = polytechnic_drone }
+		eac_lab_planet_probe_job = { JOB = polytechnic_mentor }
+		eac_lab_planet_probe_job = { JOB = pre_sapient }
+		eac_lab_planet_probe_job = { JOB = pre_sapient_nascent }
+		eac_lab_planet_probe_job = { JOB = preacher }
+		eac_lab_planet_probe_job = { JOB = primitive_administrator }
+		eac_lab_planet_probe_job = { JOB = primitive_bureaucrat }
+		eac_lab_planet_probe_job = { JOB = primitive_entertainer }
+		eac_lab_planet_probe_job = { JOB = primitive_farmer }
+		eac_lab_planet_probe_job = { JOB = primitive_foundry }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_brain_drone }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_cerebellum_drone }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_factory_drone }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_farmer }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_maintenance_drone }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_miner }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_spawning_drone }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_synapse_drone }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_synapse_drone_2 }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_technician }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_warrior }
+		eac_lab_planet_probe_job = { JOB = primitive_hive_warrior_2 }
+		eac_lab_planet_probe_job = { JOB = primitive_laborer }
+		eac_lab_planet_probe_job = { JOB = primitive_machine_calculator }
+		eac_lab_planet_probe_job = { JOB = primitive_machine_factory_drone }
+		eac_lab_planet_probe_job = { JOB = primitive_machine_farmer }
+		eac_lab_planet_probe_job = { JOB = primitive_machine_miner }
+		eac_lab_planet_probe_job = { JOB = primitive_machine_technician }
+		eac_lab_planet_probe_job = { JOB = primitive_miner }
+		eac_lab_planet_probe_job = { JOB = primitive_noble }
+		eac_lab_planet_probe_job = { JOB = primitive_patrol_drone }
+		eac_lab_planet_probe_job = { JOB = primitive_priest }
+		eac_lab_planet_probe_job = { JOB = primitive_priest_2 }
+		eac_lab_planet_probe_job = { JOB = primitive_replicator }
+		eac_lab_planet_probe_job = { JOB = primitive_researcher }
+		eac_lab_planet_probe_job = { JOB = primitive_researcher_2 }
+		eac_lab_planet_probe_job = { JOB = primitive_roboticist }
+		eac_lab_planet_probe_job = { JOB = primitive_technician }
+		eac_lab_planet_probe_job = { JOB = primitive_warrior }
+		eac_lab_planet_probe_job = { JOB = primitive_warrior_2 }
+		eac_lab_planet_probe_job = { JOB = principal_pilot }
+		eac_lab_planet_probe_job = { JOB = production_overseer }
+		eac_lab_planet_probe_job = { JOB = professor }
+		eac_lab_planet_probe_job = { JOB = puddle_technician }
+		eac_lab_planet_probe_job = { JOB = puddle_technician_drone }
+		eac_lab_planet_probe_job = { JOB = purge }
+		eac_lab_planet_probe_job = { JOB = purge_labor_camps }
+		eac_lab_planet_probe_job = { JOB = purge_lithoid }
+		eac_lab_planet_probe_job = { JOB = purge_matrix }
+		eac_lab_planet_probe_job = { JOB = purge_processing }
+		eac_lab_planet_probe_job = { JOB = purge_processing_infernal }
+		eac_lab_planet_probe_job = { JOB = purge_processing_lithoid }
+		eac_lab_planet_probe_job = { JOB = purge_processing_robot }
+		eac_lab_planet_probe_job = { JOB = purge_robot }
+		eac_lab_planet_probe_job = { JOB = purge_sacrifice }
+		eac_lab_planet_probe_job = { JOB = ranger }
+		eac_lab_planet_probe_job = { JOB = ratling_scavenger }
+		eac_lab_planet_probe_job = { JOB = reassigner }
+		eac_lab_planet_probe_job = { JOB = replicator }
+		eac_lab_planet_probe_job = { JOB = researcher }
+		eac_lab_planet_probe_job = { JOB = resort_worker }
+		eac_lab_planet_probe_job = { JOB = robot_caretaker }
+		eac_lab_planet_probe_job = { JOB = roboticist }
+		eac_lab_planet_probe_job = { JOB = sand_caretaker }
+		eac_lab_planet_probe_job = { JOB = sand_whisperer }
+		eac_lab_planet_probe_job = { JOB = scrap_miner }
+		eac_lab_planet_probe_job = { JOB = scrap_miner_drone }
+		eac_lab_planet_probe_job = { JOB = servant }
+		eac_lab_planet_probe_job = { JOB = ship_logistics_officer }
+		eac_lab_planet_probe_job = { JOB = ship_weapons_officer }
+		eac_lab_planet_probe_job = { JOB = shroud_trader }
+		eac_lab_planet_probe_job = { JOB = skywatcher }
+		eac_lab_planet_probe_job = { JOB = skywatcher_drone }
+		eac_lab_planet_probe_job = { JOB = slave_master }
+		eac_lab_planet_probe_job = { JOB = slave_orderly }
+		eac_lab_planet_probe_job = { JOB = slave_overseer }
+		eac_lab_planet_probe_job = { JOB = slave_toiler }
+		eac_lab_planet_probe_job = { JOB = slave_unemployment }
+		eac_lab_planet_probe_job = { JOB = slave_unprocessing }
+		eac_lab_planet_probe_job = { JOB = solarpunk_anarchist }
+		eac_lab_planet_probe_job = { JOB = soldier }
+		eac_lab_planet_probe_job = { JOB = space_junk_collector }
+		eac_lab_planet_probe_job = { JOB = space_time_anomaly_researcher }
+		eac_lab_planet_probe_job = { JOB = space_time_anomaly_researcher_gestalt }
+		eac_lab_planet_probe_job = { JOB = spawning_drone }
+		eac_lab_planet_probe_job = { JOB = spe_colonist }
+		eac_lab_planet_probe_job = { JOB = special_operations_commander }
+		eac_lab_planet_probe_job = { JOB = squire }
+		eac_lab_planet_probe_job = { JOB = stasis_warden }
+		eac_lab_planet_probe_job = { JOB = stasis_warden_drone }
+		eac_lab_planet_probe_job = { JOB = steward }
+		eac_lab_planet_probe_job = { JOB = steward_anarchy }
+		eac_lab_planet_probe_job = { JOB = steward_pirate }
+		eac_lab_planet_probe_job = { JOB = steward_pirate_anarchy }
+		eac_lab_planet_probe_job = { JOB = steward_pirate_offworld }
+		eac_lab_planet_probe_job = { JOB = storm_chanter }
+		eac_lab_planet_probe_job = { JOB = storm_dancer }
+		eac_lab_planet_probe_job = { JOB = storm_technician }
+		eac_lab_planet_probe_job = { JOB = stratovent_refiner }
+		eac_lab_planet_probe_job = { JOB = stratovent_refiner_minerals }
+		eac_lab_planet_probe_job = { JOB = stratovent_refiner_upg }
+		eac_lab_planet_probe_job = { JOB = stratovent_researcher }
+		eac_lab_planet_probe_job = { JOB = synapse_drone }
+		eac_lab_planet_probe_job = { JOB = technician }
+		eac_lab_planet_probe_job = { JOB = technician_drone }
+		eac_lab_planet_probe_job = { JOB = technophant }
+		eac_lab_planet_probe_job = { JOB = telepath }
+		eac_lab_planet_probe_job = { JOB = telepath_drone }
+		eac_lab_planet_probe_job = { JOB = templar }
+		eac_lab_planet_probe_job = { JOB = test_subject }
+		eac_lab_planet_probe_job = { JOB = test_subject_drone }
+		eac_lab_planet_probe_job = { JOB = the_elder }
+		eac_lab_planet_probe_job = { JOB = titan_hunter }
+		eac_lab_planet_probe_job = { JOB = trader }
+		eac_lab_planet_probe_job = { JOB = transcend }
+		eac_lab_planet_probe_job = { JOB = transference_drone }
+		eac_lab_planet_probe_job = { JOB = transference_volunteer }
+		eac_lab_planet_probe_job = { JOB = translucer }
+		eac_lab_planet_probe_job = { JOB = translucer_drone }
+		eac_lab_planet_probe_job = { JOB = treasure_gatherer }
+		eac_lab_planet_probe_job = { JOB = treasure_gatherer_gestalt }
+		eac_lab_planet_probe_job = { JOB = tribe_speaker }
+		eac_lab_planet_probe_job = { JOB = turtle_miner }
+		eac_lab_planet_probe_job = { JOB = turtle_miner_gestalt }
+		eac_lab_planet_probe_job = { JOB = uav_dispatcher }
+		eac_lab_planet_probe_job = { JOB = underground_contact_drone }
+		eac_lab_planet_probe_job = { JOB = underground_railroad_conductor }
+		eac_lab_planet_probe_job = { JOB = underground_trade_worker }
+		eac_lab_planet_probe_job = { JOB = unifier }
+		eac_lab_planet_probe_job = { JOB = urban_engineer }
+		eac_lab_planet_probe_job = { JOB = warden }
+		eac_lab_planet_probe_job = { JOB = warrior_drone }
+		eac_lab_planet_probe_job = { JOB = wealth_preacher }
+		eac_lab_planet_probe_job = { JOB = wilderness_maintenance_drone }
+		eac_lab_planet_probe_job = { JOB = wrangler }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_animal }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_animal_lithoid }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_animal_lithoid_nascent }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_animal_nascent }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_beast }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_beast_lithoid }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_beast_lithoid_nascent }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_beast_nascent }
+		eac_lab_planet_probe_job = { JOB = xeno_zoo_keeper }
+		eac_lab_planet_probe_job = { JOB = xenobiologist }
+		eac_lab_planet_probe_job = { JOB = xenoranger }
+		eac_lab_planet_probe_building = { BUILDING = aesthetic_wonders_holomuseum }
+		eac_lab_planet_probe_building = { BUILDING = building_abandoned_gene_clinic }
+		eac_lab_planet_probe_building = { BUILDING = building_adakkaria_patriotic_institute }
+		eac_lab_planet_probe_building = { BUILDING = building_advanced_storm_attraction_center }
+		eac_lab_planet_probe_building = { BUILDING = building_advanced_storm_repellent_center }
+		eac_lab_planet_probe_building = { BUILDING = building_advanced_storm_resistant_production }
+		eac_lab_planet_probe_building = { BUILDING = building_affluence_center }
+		eac_lab_planet_probe_building = { BUILDING = building_affluence_emporium }
+		eac_lab_planet_probe_building = { BUILDING = building_ai_emporium }
+		eac_lab_planet_probe_building = { BUILDING = building_akx_worm_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_alpha_hub }
+		eac_lab_planet_probe_building = { BUILDING = building_amphitheater_of_the_mind }
+		eac_lab_planet_probe_building = { BUILDING = building_amusement_megaplex }
+		eac_lab_planet_probe_building = { BUILDING = building_ancient_control_center }
+		eac_lab_planet_probe_building = { BUILDING = building_ancient_cryo_chamber }
+		eac_lab_planet_probe_building = { BUILDING = building_ancient_hive_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_ancient_palace }
+		eac_lab_planet_probe_building = { BUILDING = building_ancient_ward_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_ancient_ward_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_archaeo_refinery }
+		eac_lab_planet_probe_building = { BUILDING = building_archaeostudies_faculty }
+		eac_lab_planet_probe_building = { BUILDING = building_artist_patron }
+		eac_lab_planet_probe_building = { BUILDING = building_astral_siphon_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_astral_siphon_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_astral_siphon_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_astrometeorology_observation_center }
+		eac_lab_planet_probe_building = { BUILDING = building_augmentation_bazaars }
+		eac_lab_planet_probe_building = { BUILDING = building_augmentation_bazaars_branch }
+		eac_lab_planet_probe_building = { BUILDING = building_augmentation_center }
+		eac_lab_planet_probe_building = { BUILDING = building_autochthon_monument }
+		eac_lab_planet_probe_building = { BUILDING = building_autocurating_vault }
+		eac_lab_planet_probe_building = { BUILDING = building_automation_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_automation_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_automation_farmer_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_automation_farmer_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_automation_miner_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_automation_miner_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_automation_technician_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_automation_technician_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_avatar_chamber_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_avatar_chamber_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_avatar_chamber_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_avatar_chamber_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_baol_organic_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_battlement_of_steel }
+		eac_lab_planet_probe_building = { BUILDING = building_betharian_power_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_bio_furnace }
+		eac_lab_planet_probe_building = { BUILDING = building_bio_reactor }
+		eac_lab_planet_probe_building = { BUILDING = building_bio_reactor_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_bio_reprocessing_facilities }
+		eac_lab_planet_probe_building = { BUILDING = building_bioelectric_stimulator_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_bioelectric_stimulator_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_bioelectric_stimulator_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_bioelectric_stimulator_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_biofuel_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_biolab_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_biolab_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_biolab_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_brain_node_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_brain_node_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_brain_node_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_brain_node_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_bureaucratic_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_bureaucratic_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_bureaucratic_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_capital_wilderness }
+		eac_lab_planet_probe_building = { BUILDING = building_carceral_test_facility }
+		eac_lab_planet_probe_building = { BUILDING = building_center_of_guidance }
+		eac_lab_planet_probe_building = { BUILDING = building_chamber_of_silence }
+		eac_lab_planet_probe_building = { BUILDING = building_chemical_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_churning_stomach }
+		eac_lab_planet_probe_building = { BUILDING = building_churning_tunnels_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_churning_tunnels_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_churning_tunnels_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_churning_tunnels_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_citadel_of_faith }
+		eac_lab_planet_probe_building = { BUILDING = building_citadel_uplink }
+		eac_lab_planet_probe_building = { BUILDING = building_class_3_singularity }
+		eac_lab_planet_probe_building = { BUILDING = building_class_4_singularity }
+		eac_lab_planet_probe_building = { BUILDING = building_clear_thought_clinic }
+		eac_lab_planet_probe_building = { BUILDING = building_climate_control }
+		eac_lab_planet_probe_building = { BUILDING = building_clone_army_clone_vat }
+		eac_lab_planet_probe_building = { BUILDING = building_clone_vats }
+		eac_lab_planet_probe_building = { BUILDING = building_colony_shelter }
+		eac_lab_planet_probe_building = { BUILDING = building_colony_shelter_wilderness }
+		eac_lab_planet_probe_building = { BUILDING = building_colossal_monument }
+		eac_lab_planet_probe_building = { BUILDING = building_colosseum }
+		eac_lab_planet_probe_building = { BUILDING = building_colosseum_branch }
+		eac_lab_planet_probe_building = { BUILDING = building_commensal_clearing_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_commensal_clearing_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_commensal_clearing_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_commensal_clearing_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_commercial_forum }
+		eac_lab_planet_probe_building = { BUILDING = building_commercial_megaplex }
+		eac_lab_planet_probe_building = { BUILDING = building_commercial_zone }
+		eac_lab_planet_probe_building = { BUILDING = building_communal_housing }
+		eac_lab_planet_probe_building = { BUILDING = building_communal_housing_large }
+		eac_lab_planet_probe_building = { BUILDING = building_composer_sanctum }
+		eac_lab_planet_probe_building = { BUILDING = building_contained_ecosphere }
+		eac_lab_planet_probe_building = { BUILDING = building_coordinated_fulfillment_center_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_coordinated_fulfillment_center_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_corporate_clinics }
+		eac_lab_planet_probe_building = { BUILDING = building_corporate_embassy }
+		eac_lab_planet_probe_building = { BUILDING = building_corporate_forum }
+		eac_lab_planet_probe_building = { BUILDING = building_corporate_heritage_museum }
+		eac_lab_planet_probe_building = { BUILDING = building_corporate_monument }
+		eac_lab_planet_probe_building = { BUILDING = building_corporate_site }
+		eac_lab_planet_probe_building = { BUILDING = building_corporate_vault }
+		eac_lab_planet_probe_building = { BUILDING = building_cradle_of_rebirth }
+		eac_lab_planet_probe_building = { BUILDING = building_cradle_sanctum }
+		eac_lab_planet_probe_building = { BUILDING = building_criminal_headquarters }
+		eac_lab_planet_probe_building = { BUILDING = building_crude_huts }
+		eac_lab_planet_probe_building = { BUILDING = building_cryovault }
+		eac_lab_planet_probe_building = { BUILDING = building_crystal_growth }
+		eac_lab_planet_probe_building = { BUILDING = building_crystal_mines }
+		eac_lab_planet_probe_building = { BUILDING = building_crystal_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_crystal_plant_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_cyberdome }
+		eac_lab_planet_probe_building = { BUILDING = building_deep_space_scanner }
+		eac_lab_planet_probe_building = { BUILDING = building_deployment_post }
+		eac_lab_planet_probe_building = { BUILDING = building_dimensional_fabricator }
+		eac_lab_planet_probe_building = { BUILDING = building_dimensional_replicator }
+		eac_lab_planet_probe_building = { BUILDING = building_disinformation_center }
+		eac_lab_planet_probe_building = { BUILDING = building_dread_encampment }
+		eac_lab_planet_probe_building = { BUILDING = building_drone_megastorage }
+		eac_lab_planet_probe_building = { BUILDING = building_drone_storage }
+		eac_lab_planet_probe_building = { BUILDING = building_early_spaceport }
+		eac_lab_planet_probe_building = { BUILDING = building_early_spaceport_launch }
+		eac_lab_planet_probe_building = { BUILDING = building_eater_sanctum }
+		eac_lab_planet_probe_building = { BUILDING = building_ecotourism_center }
+		eac_lab_planet_probe_building = { BUILDING = building_elite_academy }
+		eac_lab_planet_probe_building = { BUILDING = building_embassy }
+		eac_lab_planet_probe_building = { BUILDING = building_empyrean_shrine }
+		eac_lab_planet_probe_building = { BUILDING = building_energy_grid }
+		eac_lab_planet_probe_building = { BUILDING = building_energy_nexus }
+		eac_lab_planet_probe_building = { BUILDING = building_engineering_facility_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_engineering_facility_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_engineering_facility_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_executive_retreat }
+		eac_lab_planet_probe_building = { BUILDING = building_expanded_warren }
+		eac_lab_planet_probe_building = { BUILDING = building_experimentation_chambers_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_experimentation_chambers_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_experimentation_chambers_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_factory_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_factory_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_factory_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_factory_angler_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_factory_angler_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_factory_angler_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_factory_efficiency_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_factory_upkeep_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fallout_shelter }
+		eac_lab_planet_probe_building = { BUILDING = building_farming_districts_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_farming_districts_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_farming_districts_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_farming_districts_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_administration_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_administration_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_administration_hive_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_administration_hive_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_administration_machine_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_administration_machine_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_assembly_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_assembly_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_clinic_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_clinic_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_dome }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_entertainment_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_entertainment_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_fortress }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_lab_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_lab_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_market_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_market_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_mine_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_mine_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_security_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_security_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_silo_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_silo_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_sky_dome }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_stronghold }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_temple_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_temple_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_fe_xeno_zoo }
+		eac_lab_planet_probe_building = { BUILDING = building_fighting_pit }
+		eac_lab_planet_probe_building = { BUILDING = building_food_conglomerate }
+		eac_lab_planet_probe_building = { BUILDING = building_food_processing_center }
+		eac_lab_planet_probe_building = { BUILDING = building_food_processing_facility }
+		eac_lab_planet_probe_building = { BUILDING = building_forever_cruise_crew_industry }
+		eac_lab_planet_probe_building = { BUILDING = building_forever_cruise_crew_resources }
+		eac_lab_planet_probe_building = { BUILDING = building_forever_cruise_crew_service }
+		eac_lab_planet_probe_building = { BUILDING = building_forever_cruise_passenger_consumer_goods }
+		eac_lab_planet_probe_building = { BUILDING = building_forever_cruise_passenger_research }
+		eac_lab_planet_probe_building = { BUILDING = building_forever_cruise_passenger_unity }
+		eac_lab_planet_probe_building = { BUILDING = building_forge_of_the_fellowship }
+		eac_lab_planet_probe_building = { BUILDING = building_fortress }
+		eac_lab_planet_probe_building = { BUILDING = building_foundry_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_foundry_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_foundry_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_foundry_efficiency_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_foundry_upkeep_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_gaiaseeders_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_gaiaseeders_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_gaiaseeders_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_gaiaseeders_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_gaiaseeders_pc_gaia }
+		eac_lab_planet_probe_building = { BUILDING = building_galactic_memorial_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_galactic_memorial_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_galactic_memorial_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_galactic_navy_academy }
+		eac_lab_planet_probe_building = { BUILDING = building_galactic_stock_exchange }
+		eac_lab_planet_probe_building = { BUILDING = building_galactic_temple }
+		eac_lab_planet_probe_building = { BUILDING = building_galactic_trade_center }
+		eac_lab_planet_probe_building = { BUILDING = building_gas_extractors }
+		eac_lab_planet_probe_building = { BUILDING = building_generator_districts_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_generator_districts_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_generator_districts_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_generator_districts_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_generator_generic }
+		eac_lab_planet_probe_building = { BUILDING = building_genomic_facility }
+		eac_lab_planet_probe_building = { BUILDING = building_golden_academy }
+		eac_lab_planet_probe_building = { BUILDING = building_golden_museum }
+		eac_lab_planet_probe_building = { BUILDING = building_grand_battlements_of_steel }
+		eac_lab_planet_probe_building = { BUILDING = building_grand_cathedral_of_toil }
+		eac_lab_planet_probe_building = { BUILDING = building_grand_concert_hall_of_the_mind }
+		eac_lab_planet_probe_building = { BUILDING = building_grand_embassy }
+		eac_lab_planet_probe_building = { BUILDING = building_grand_forge_of_the_fellowship }
+		eac_lab_planet_probe_building = { BUILDING = building_great_pyramid }
+		eac_lab_planet_probe_building = { BUILDING = building_hab_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_hab_fe_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_hab_major_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_hab_system_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_hall_judgment }
+		eac_lab_planet_probe_building = { BUILDING = building_heritage_museum }
+		eac_lab_planet_probe_building = { BUILDING = building_heritage_site }
+		eac_lab_planet_probe_building = { BUILDING = building_high_society_clubs }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_cluster }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_confluence }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_crude_huts }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_major_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_node }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_primitive_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_primitive_dwellings }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_primitive_factory }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_primitive_farm }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_primitive_mine }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_primitive_node }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_primitive_power_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_stone_palace }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_transcendental_retreat }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_urban_dwellings }
+		eac_lab_planet_probe_building = { BUILDING = building_hive_warren }
+		eac_lab_planet_probe_building = { BUILDING = building_holo_theatres }
+		eac_lab_planet_probe_building = { BUILDING = building_holotemple }
+		eac_lab_planet_probe_building = { BUILDING = building_hydroponics_farm }
+		eac_lab_planet_probe_building = { BUILDING = building_hyper_entertainment_forum }
+		eac_lab_planet_probe_building = { BUILDING = building_hypercomms_forum }
+		eac_lab_planet_probe_building = { BUILDING = building_identity_complex }
+		eac_lab_planet_probe_building = { BUILDING = building_identity_repository }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_church }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_citadel }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_core }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_creche }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_grand_creche }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_greater_creche }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_grid }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_hall }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_high_church }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_institute }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_nexus }
+		eac_lab_planet_probe_building = { BUILDING = building_ideological_sanctum }
+		eac_lab_planet_probe_building = { BUILDING = building_illicit_research_labs }
+		eac_lab_planet_probe_building = { BUILDING = building_imperial_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_imperial_capital_wilderness }
+		eac_lab_planet_probe_building = { BUILDING = building_imperial_concession_port }
+		eac_lab_planet_probe_building = { BUILDING = building_imperial_hive_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_imperial_machine_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_industrial_subsidiary }
+		eac_lab_planet_probe_building = { BUILDING = building_infiltrated_church }
+		eac_lab_planet_probe_building = { BUILDING = building_institute }
+		eac_lab_planet_probe_building = { BUILDING = building_instrument_sanctum }
+		eac_lab_planet_probe_building = { BUILDING = building_junkheap }
+		eac_lab_planet_probe_building = { BUILDING = building_knightly_theme_park }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_cogitator }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_life_support }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_major_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_overclocker }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_preserver }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_reactor }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_resonator }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_stabilisator }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_super_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_lathe_validator }
+		eac_lab_planet_probe_building = { BUILDING = building_league_offices }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_corporate_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_corporate_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_corporate_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_hive_mind_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_hive_mind_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_hive_mind_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_machine_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_machine_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_lifecrypt_machine_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_living_metal_clinic }
+		eac_lab_planet_probe_building = { BUILDING = building_local_union_headquaters }
+		eac_lab_planet_probe_building = { BUILDING = building_low_tech_admin_hub }
+		eac_lab_planet_probe_building = { BUILDING = building_low_tech_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_low_tech_farm }
+		eac_lab_planet_probe_building = { BUILDING = building_low_tech_power_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_low_tech_research_lab }
+		eac_lab_planet_probe_building = { BUILDING = building_low_tech_scrap_refinery }
+		eac_lab_planet_probe_building = { BUILDING = building_luxury_fishing_lodge }
+		eac_lab_planet_probe_building = { BUILDING = building_luxury_residence }
+		eac_lab_planet_probe_building = { BUILDING = building_machine_assembly_complex }
+		eac_lab_planet_probe_building = { BUILDING = building_machine_assembly_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_machine_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_machine_major_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_machine_primitive_assembly_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_machine_primitive_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_machine_primitive_node }
+		eac_lab_planet_probe_building = { BUILDING = building_machine_system_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_maintenance_depot }
+		eac_lab_planet_probe_building = { BUILDING = building_major_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_major_capital_wilderness }
+		eac_lab_planet_probe_building = { BUILDING = building_massive_growth_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_massive_growth_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_massive_growth_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_massive_growth_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_master_archive }
+		eac_lab_planet_probe_building = { BUILDING = building_materiality_engine }
+		eac_lab_planet_probe_building = { BUILDING = building_mecha_monastery }
+		eac_lab_planet_probe_building = { BUILDING = building_medical_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_medical_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_medical_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_mega_reactor_apocalyptic }
+		eac_lab_planet_probe_building = { BUILDING = building_mega_reactor_apocalyptic_nuked }
+		eac_lab_planet_probe_building = { BUILDING = building_memory_core }
+		eac_lab_planet_probe_building = { BUILDING = building_micro_forge }
+		eac_lab_planet_probe_building = { BUILDING = building_military_academy }
+		eac_lab_planet_probe_building = { BUILDING = building_military_contractors }
+		eac_lab_planet_probe_building = { BUILDING = building_mine_generic }
+		eac_lab_planet_probe_building = { BUILDING = building_mineral_purification_hub }
+		eac_lab_planet_probe_building = { BUILDING = building_mineral_purification_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_mining_districts_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_mining_districts_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_mining_districts_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_mining_districts_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_ministry_production }
+		eac_lab_planet_probe_building = { BUILDING = building_mote_aggravator }
+		eac_lab_planet_probe_building = { BUILDING = building_mote_harvesters }
+		eac_lab_planet_probe_building = { BUILDING = building_msi_uplift_center }
+		eac_lab_planet_probe_building = { BUILDING = building_nanite_transmuter }
+		eac_lab_planet_probe_building = { BUILDING = building_nano_forge }
+		eac_lab_planet_probe_building = { BUILDING = building_nanolab_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_nanolab_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_nanotech_cauldron }
+		eac_lab_planet_probe_building = { BUILDING = building_national_park }
+		eac_lab_planet_probe_building = { BUILDING = building_national_park_nomad }
+		eac_lab_planet_probe_building = { BUILDING = building_natural_furnace_0 }
+		eac_lab_planet_probe_building = { BUILDING = building_natural_furnace_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_natural_furnace_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_natural_furnace_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_nature_sanctuary }
+		eac_lab_planet_probe_building = { BUILDING = building_nature_sanctuary_nomad }
+		eac_lab_planet_probe_building = { BUILDING = building_necrophage_elevation_chamber }
+		eac_lab_planet_probe_building = { BUILDING = building_necrophage_house_of_apotheosis }
+		eac_lab_planet_probe_building = { BUILDING = building_network_junction }
+		eac_lab_planet_probe_building = { BUILDING = building_noble_estates }
+		eac_lab_planet_probe_building = { BUILDING = building_nomad_conservatory }
+		eac_lab_planet_probe_building = { BUILDING = building_nourishment_center }
+		eac_lab_planet_probe_building = { BUILDING = building_nourishment_complex }
+		eac_lab_planet_probe_building = { BUILDING = building_nuumismatic_shrine }
+		eac_lab_planet_probe_building = { BUILDING = building_offspring_nest }
+		eac_lab_planet_probe_building = { BUILDING = building_offworld_expedition_hub }
+		eac_lab_planet_probe_building = { BUILDING = building_order_castle }
+		eac_lab_planet_probe_building = { BUILDING = building_order_keep }
+		eac_lab_planet_probe_building = { BUILDING = building_organic_paradise }
+		eac_lab_planet_probe_building = { BUILDING = building_organic_sanctuary }
+		eac_lab_planet_probe_building = { BUILDING = building_overseer_homes }
+		eac_lab_planet_probe_building = { BUILDING = building_ozone_thickener }
+		eac_lab_planet_probe_building = { BUILDING = building_pan_galactic_forum }
+		eac_lab_planet_probe_building = { BUILDING = building_paradise_dome }
+		eac_lab_planet_probe_building = { BUILDING = building_paragon_memory_vaults }
+		eac_lab_planet_probe_building = { BUILDING = building_passenger_dorms }
+		eac_lab_planet_probe_building = { BUILDING = building_passenger_paradise }
+		eac_lab_planet_probe_building = { BUILDING = building_physics_lab_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_physics_lab_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_physics_lab_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_pinniped_sanctuary }
+		eac_lab_planet_probe_building = { BUILDING = building_pirate_haven }
+		eac_lab_planet_probe_building = { BUILDING = building_pirate_haven_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_planetary_carapace }
+		eac_lab_planet_probe_building = { BUILDING = building_planetary_carapace_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_planetary_shield_generator }
+		eac_lab_planet_probe_building = { BUILDING = building_posthumous_employment_center }
+		eac_lab_planet_probe_building = { BUILDING = building_pr_bureau }
+		eac_lab_planet_probe_building = { BUILDING = building_pre_ftl_radio_telescope }
+		eac_lab_planet_probe_building = { BUILDING = building_precinct_house }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_clinic }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_dwellings }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_factory }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_farm }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_mine }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_nuclear_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_nuclear_plant_apocalyptic }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_offices }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_power_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_precinct_house }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_research }
+		eac_lab_planet_probe_building = { BUILDING = building_primitive_synthetics_refinery }
+		eac_lab_planet_probe_building = { BUILDING = building_private_mining_consortium }
+		eac_lab_planet_probe_building = { BUILDING = building_private_research_initiative }
+		eac_lab_planet_probe_building = { BUILDING = building_private_security }
+		eac_lab_planet_probe_building = { BUILDING = building_private_shipyards }
+		eac_lab_planet_probe_building = { BUILDING = building_production_center }
+		eac_lab_planet_probe_building = { BUILDING = building_psi_corps }
+		eac_lab_planet_probe_building = { BUILDING = building_psionic_offices }
+		eac_lab_planet_probe_building = { BUILDING = building_psionic_suppressor }
+		eac_lab_planet_probe_building = { BUILDING = building_public_relations_office }
+		eac_lab_planet_probe_building = { BUILDING = building_ranger_lodge }
+		eac_lab_planet_probe_building = { BUILDING = building_refinery }
+		eac_lab_planet_probe_building = { BUILDING = building_research_efficiency_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_research_lab_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_research_lab_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_research_lab_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_research_upkeep_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_resort_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_resort_major_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_resource_silo }
+		eac_lab_planet_probe_building = { BUILDING = building_robot_assembly_complex }
+		eac_lab_planet_probe_building = { BUILDING = building_robot_assembly_plant }
+		eac_lab_planet_probe_building = { BUILDING = building_sacred_nexus }
+		eac_lab_planet_probe_building = { BUILDING = building_sacrificial_temple_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_sacrificial_temple_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_sacrificial_temple_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_sanctuary_of_toil }
+		eac_lab_planet_probe_building = { BUILDING = building_sensorium_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_sensorium_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_sensorium_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_sentinel_posts }
+		eac_lab_planet_probe_building = { BUILDING = building_shroud_observatory_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_shroud_observatory_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_shroud_observatory_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_simulation_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_simulation_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_simulation_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_slave_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_slave_major_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_slave_processing }
+		eac_lab_planet_probe_building = { BUILDING = building_smuggling_rings }
+		eac_lab_planet_probe_building = { BUILDING = building_solarpunk_gaiaseeder }
+		eac_lab_planet_probe_building = { BUILDING = building_solarpunk_organic_paradise }
+		eac_lab_planet_probe_building = { BUILDING = building_solarpunk_ranger_lodge }
+		eac_lab_planet_probe_building = { BUILDING = building_solarpunk_sapling }
+		eac_lab_planet_probe_building = { BUILDING = building_spawning_pool }
+		eac_lab_planet_probe_building = { BUILDING = building_state_academy }
+		eac_lab_planet_probe_building = { BUILDING = building_stone_palace }
+		eac_lab_planet_probe_building = { BUILDING = building_storm_attraction_center }
+		eac_lab_planet_probe_building = { BUILDING = building_storm_grand_theater }
+		eac_lab_planet_probe_building = { BUILDING = building_storm_holo_theater }
+		eac_lab_planet_probe_building = { BUILDING = building_storm_repellent_center }
+		eac_lab_planet_probe_building = { BUILDING = building_storm_resistant_production }
+		eac_lab_planet_probe_building = { BUILDING = building_storm_summoning_theater }
+		eac_lab_planet_probe_building = { BUILDING = building_stronghold }
+		eac_lab_planet_probe_building = { BUILDING = building_subterranean_cache }
+		eac_lab_planet_probe_building = { BUILDING = building_subversive_shrine }
+		eac_lab_planet_probe_building = { BUILDING = building_supercomputer }
+		eac_lab_planet_probe_building = { BUILDING = building_symbol_harmony }
+		eac_lab_planet_probe_building = { BUILDING = building_symbol_purity }
+		eac_lab_planet_probe_building = { BUILDING = building_syndicate_outreach_office }
+		eac_lab_planet_probe_building = { BUILDING = building_system_capital }
+		eac_lab_planet_probe_building = { BUILDING = building_system_capital_wilderness }
+		eac_lab_planet_probe_building = { BUILDING = building_system_conflux }
+		eac_lab_planet_probe_building = { BUILDING = building_temple }
+		eac_lab_planet_probe_building = { BUILDING = building_temple_of_prosperity }
+		eac_lab_planet_probe_building = { BUILDING = building_tendril_cradle_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_tendril_cradle_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_tendril_cradle_3 }
+		eac_lab_planet_probe_building = { BUILDING = building_tendril_cradle_4 }
+		eac_lab_planet_probe_building = { BUILDING = building_the_beholder }
+		eac_lab_planet_probe_building = { BUILDING = building_the_sanctum_of_augmentation }
+		eac_lab_planet_probe_building = { BUILDING = building_the_united_sanctum_of_augmentation }
+		eac_lab_planet_probe_building = { BUILDING = building_thermal_borehole }
+		eac_lab_planet_probe_building = { BUILDING = building_thermal_borehole_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_toxic_bath }
+		eac_lab_planet_probe_building = { BUILDING = building_toxic_bath_hive }
+		eac_lab_planet_probe_building = { BUILDING = building_toxic_bath_machine }
+		eac_lab_planet_probe_building = { BUILDING = building_transcendental_retreat }
+		eac_lab_planet_probe_building = { BUILDING = building_tribal_council }
+		eac_lab_planet_probe_building = { BUILDING = building_tribal_palace }
+		eac_lab_planet_probe_building = { BUILDING = building_trophy_vault }
+		eac_lab_planet_probe_building = { BUILDING = building_underground_chemists }
+		eac_lab_planet_probe_building = { BUILDING = building_underground_clubs }
+		eac_lab_planet_probe_building = { BUILDING = building_underground_railroad_office }
+		eac_lab_planet_probe_building = { BUILDING = building_union_busting_lawfirm }
+		eac_lab_planet_probe_building = { BUILDING = building_unregulated_factories }
+		eac_lab_planet_probe_building = { BUILDING = building_unregulated_research_labs }
+		eac_lab_planet_probe_building = { BUILDING = building_uplink_node }
+		eac_lab_planet_probe_building = { BUILDING = building_urban_dwellings }
+		eac_lab_planet_probe_building = { BUILDING = building_virtual_entertainment_studios }
+		eac_lab_planet_probe_building = { BUILDING = building_volcanic_forge_1 }
+		eac_lab_planet_probe_building = { BUILDING = building_volcanic_forge_2 }
+		eac_lab_planet_probe_building = { BUILDING = building_volcanic_gas_extractors }
+		eac_lab_planet_probe_building = { BUILDING = building_vultaum_reality_computer }
+		eac_lab_planet_probe_building = { BUILDING = building_waste_reprocessing_center }
+		eac_lab_planet_probe_building = { BUILDING = building_whisperers_sanctum }
+		eac_lab_planet_probe_building = { BUILDING = building_wildcat_miners }
+		eac_lab_planet_probe_building = { BUILDING = building_wilderness_storm_relief }
+		eac_lab_planet_probe_building = { BUILDING = building_wrecking_yards }
+		eac_lab_planet_probe_building = { BUILDING = building_xeno_tourism_agency }
+		eac_lab_planet_probe_building = { BUILDING = building_xeno_zoo }
+		eac_lab_planet_probe_building = { BUILDING = building_zroni_equilibrator }
+		eac_lab_planet_probe_building = { BUILDING = galactic_history_holomuseum }
+		eac_lab_planet_probe_building = { BUILDING = holding_aid_agency }
+		eac_lab_planet_probe_building = { BUILDING = holding_communal_housing_outreach }
+		eac_lab_planet_probe_building = { BUILDING = holding_distributed_processing }
+		eac_lab_planet_probe_building = { BUILDING = holding_dread_outpost }
+		eac_lab_planet_probe_building = { BUILDING = holding_emporium }
+		eac_lab_planet_probe_building = { BUILDING = holding_energy_requisitorium }
+		eac_lab_planet_probe_building = { BUILDING = holding_experimental_crater }
+		eac_lab_planet_probe_building = { BUILDING = holding_franchise_headquarters }
+		eac_lab_planet_probe_building = { BUILDING = holding_garrison }
+		eac_lab_planet_probe_building = { BUILDING = holding_idyllic_bloom }
+		eac_lab_planet_probe_building = { BUILDING = holding_knight_commandery }
+		eac_lab_planet_probe_building = { BUILDING = holding_material_requisitorium }
+		eac_lab_planet_probe_building = { BUILDING = holding_national_park }
+		eac_lab_planet_probe_building = { BUILDING = holding_noble_vacation_homes }
+		eac_lab_planet_probe_building = { BUILDING = holding_offspring_nest }
+		eac_lab_planet_probe_building = { BUILDING = holding_offworld_foundry }
+		eac_lab_planet_probe_building = { BUILDING = holding_orbital_assembly_complex }
+		eac_lab_planet_probe_building = { BUILDING = holding_organic_sanctuary }
+		eac_lab_planet_probe_building = { BUILDING = holding_overlord_vigil_command }
+		eac_lab_planet_probe_building = { BUILDING = holding_parasitic_algorithms }
+		eac_lab_planet_probe_building = { BUILDING = holding_park_ranger_lodge }
+		eac_lab_planet_probe_building = { BUILDING = holding_produce_requisitorium }
+		eac_lab_planet_probe_building = { BUILDING = holding_propaganda_office }
+		eac_lab_planet_probe_building = { BUILDING = holding_recruitment_office }
+		eac_lab_planet_probe_building = { BUILDING = holding_reemployment_center }
+		eac_lab_planet_probe_building = { BUILDING = holding_sacrificial_shrine }
+		eac_lab_planet_probe_building = { BUILDING = holding_satellite_campus }
+		eac_lab_planet_probe_building = { BUILDING = holding_splinter_hive }
+		eac_lab_planet_probe_building = { BUILDING = holding_transcendental_retreat }
+		eac_lab_planet_probe_building = { BUILDING = holding_tree_of_life_sapling }
+		eac_lab_planet_probe_building = { BUILDING = holding_wilderness_glade }
+		eac_lab_planet_probe_building = { BUILDING = hunting_grounds }
+		eac_lab_planet_probe_building = { BUILDING = hunting_grounds_2 }
+		eac_lab_planet_probe_building = { BUILDING = hunting_grounds_3 }
+		eac_lab_planet_probe_building = { BUILDING = primal_arena }
+		eac_lab_planet_probe_building = { BUILDING = primal_arena_2 }
+		eac_lab_planet_probe_building = { BUILDING = primal_arena_3 }
+		eac_lab_planet_probe_building = { BUILDING = symbiosis_nexus }
+		eac_lab_planet_probe_building = { BUILDING = symbiosis_nexus_2 }
+		eac_lab_planet_probe_building = { BUILDING = symbiosis_nexus_3 }
+		eac_lab_planet_probe_building = { BUILDING = wildlife_ranch }
+		eac_lab_planet_probe_building = { BUILDING = wildlife_ranch_2 }
+		eac_lab_planet_probe_building = { BUILDING = wildlife_ranch_3 }
+		eac_lab_planet_probe_building = { BUILDING = wildlife_sanctuary }
+		eac_lab_planet_probe_building = { BUILDING = wildlife_sanctuary_2 }
+		eac_lab_planet_probe_building = { BUILDING = wildlife_sanctuary_3 }
+		eac_lab_planet_probe_building = { BUILDING = xeno_geology_holomuseum }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_administrative }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_arms_industry }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_civilian_industry }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_fortress }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_housing }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_leisure }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_mixed_industry }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_organic_housing }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_research }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_research_engineering }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_research_physics }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_research_society }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_spiritualist }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_trade }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_urban_1 }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_urban_2 }
+		eac_lab_planet_probe_district = { DISTRICT = district_arcology_urban_3 }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_basic }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_basic_society }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_city }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_engine_bypass }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_food }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_forever_cruise }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_forever_cruise_engineering }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_generator }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_generator_physics }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_harvest }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_military }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_military_engineering }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_military_industrial }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_shield_overloader }
+		eac_lab_planet_probe_district = { DISTRICT = district_ark_waystation_trade }
+		eac_lab_planet_probe_district = { DISTRICT = district_battle_thrall }
+		eac_lab_planet_probe_district = { DISTRICT = district_betharian_hive }
+		eac_lab_planet_probe_district = { DISTRICT = district_city }
+		eac_lab_planet_probe_district = { DISTRICT = district_cosmogenesis_goverment }
+		eac_lab_planet_probe_district = { DISTRICT = district_cosmogenesis_world_logic }
+		eac_lab_planet_probe_district = { DISTRICT = district_cosmogenesis_world_science }
+		eac_lab_planet_probe_district = { DISTRICT = district_craglands }
+		eac_lab_planet_probe_district = { DISTRICT = district_crashed_slaver_ship }
+		eac_lab_planet_probe_district = { DISTRICT = district_farming }
+		eac_lab_planet_probe_district = { DISTRICT = district_farming_exotic_gases }
+		eac_lab_planet_probe_district = { DISTRICT = district_farming_society }
+		eac_lab_planet_probe_district = { DISTRICT = district_generator }
+		eac_lab_planet_probe_district = { DISTRICT = district_generator_physics }
+		eac_lab_planet_probe_district = { DISTRICT = district_generator_volatile_motes }
+		eac_lab_planet_probe_district = { DISTRICT = district_geothermal }
+		eac_lab_planet_probe_district = { DISTRICT = district_hab_energy }
+		eac_lab_planet_probe_district = { DISTRICT = district_hab_energy_exotic_gases }
+		eac_lab_planet_probe_district = { DISTRICT = district_hab_energy_volatile_motes }
+		eac_lab_planet_probe_district = { DISTRICT = district_hab_housing }
+		eac_lab_planet_probe_district = { DISTRICT = district_hab_mining }
+		eac_lab_planet_probe_district = { DISTRICT = district_hab_mining_rare_crystals }
+		eac_lab_planet_probe_district = { DISTRICT = district_hab_science }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_1 }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_2 }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_3 }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_administrative }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_energy }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_exotic_gases }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_factory }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_food }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_fortress }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_foundry }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_industrial }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_mining }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_research }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_research_engineering }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_research_physics }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_research_society }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_spawning }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_trade }
+		eac_lab_planet_probe_district = { DISTRICT = district_hive_volatile_motes }
+		eac_lab_planet_probe_district = { DISTRICT = district_hollow_mountains }
+		eac_lab_planet_probe_district = { DISTRICT = district_melting }
+		eac_lab_planet_probe_district = { DISTRICT = district_melting_exotic_gases }
+		eac_lab_planet_probe_district = { DISTRICT = district_mindlink }
+		eac_lab_planet_probe_district = { DISTRICT = district_mining }
+		eac_lab_planet_probe_district = { DISTRICT = district_mining_betharian }
+		eac_lab_planet_probe_district = { DISTRICT = district_mining_engineering }
+		eac_lab_planet_probe_district = { DISTRICT = district_mining_physics }
+		eac_lab_planet_probe_district = { DISTRICT = district_mining_rare_crystals }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_1 }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_2 }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_3 }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_administrative }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_betharian }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_energy }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_exotic_gases }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_factory }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_fortress }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_foundry }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_industrial }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_mining }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_organic_housing }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_rare_crystals }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_research }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_research_engineering }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_research_physics }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_research_society }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_spiritualist }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_trade }
+		eac_lab_planet_probe_district = { DISTRICT = district_nexus_volatile_motes }
+		eac_lab_planet_probe_district = { DISTRICT = district_orchard_forests }
+		eac_lab_planet_probe_district = { DISTRICT = district_orders_demesne }
+		eac_lab_planet_probe_district = { DISTRICT = district_photosynthesis_fields }
+		eac_lab_planet_probe_district = { DISTRICT = district_polytechnic }
+		eac_lab_planet_probe_district = { DISTRICT = district_prison }
+		eac_lab_planet_probe_district = { DISTRICT = district_prison_industrial }
+		eac_lab_planet_probe_district = { DISTRICT = district_rare_crystals_hive }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_1 }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_2 }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_3 }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_hunting_ground }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_museum }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_proving_grounds }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_restoration_enclave }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_spiritual_retreat }
+		eac_lab_planet_probe_district = { DISTRICT = district_resort_zoo }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_administrative }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_energy }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_factory }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_food }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_fortress }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_foundry }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_industrial }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_organic_housing }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_research }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_research_engineering }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_research_physics }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_research_society }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_spiritualist }
+		eac_lab_planet_probe_district = { DISTRICT = district_ring_world_trade }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_city }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_commercial }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_farming }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_generator }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_hive }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_nexus }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_science }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_urban_1 }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_urban_2 }
+		eac_lab_planet_probe_district = { DISTRICT = district_rw_urban_3 }
+		eac_lab_planet_probe_district = { DISTRICT = district_slave }
+		eac_lab_planet_probe_district = { DISTRICT = district_srw_commercial }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = energy THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = minerals THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = food THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = consumer_goods THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = alloys THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = influence THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = unity THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = trade THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = physics_research THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = society_research THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = engineering_research THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = volatile_motes THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = exotic_gases THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = rare_crystals THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_living_metal THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_zro THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = sr_dark_matter THRESHOLD = 5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = -5000 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = -1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = -500 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = -100 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = -10 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = -1 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 0 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 1 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 10 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 50 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 100 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 250 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 500 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 1000 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 2500 }
+		eac_lab_planet_probe_balance = { RESOURCE = nanites THRESHOLD = 5000 }
+		eac_lab_planet_probe_produces = { RESOURCE = energy THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = energy THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = energy THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = energy THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = energy THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = energy THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = minerals THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = minerals THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = minerals THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = minerals THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = minerals THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = minerals THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = food THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = food THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = food THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = food THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = food THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = food THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = consumer_goods THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = consumer_goods THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = consumer_goods THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = consumer_goods THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = consumer_goods THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = consumer_goods THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = alloys THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = alloys THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = alloys THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = alloys THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = alloys THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = alloys THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = influence THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = influence THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = influence THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = influence THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = influence THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = influence THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = unity THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = unity THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = unity THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = unity THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = unity THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = unity THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = trade THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = trade THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = trade THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = trade THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = trade THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = trade THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = physics_research THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = physics_research THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = physics_research THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = physics_research THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = physics_research THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = physics_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = society_research THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = society_research THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = society_research THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = society_research THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = society_research THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = society_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = engineering_research THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = engineering_research THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = engineering_research THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = engineering_research THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = engineering_research THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = engineering_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = volatile_motes THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = volatile_motes THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = volatile_motes THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = volatile_motes THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = volatile_motes THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = volatile_motes THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = exotic_gases THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = exotic_gases THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = exotic_gases THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = exotic_gases THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = exotic_gases THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = exotic_gases THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = rare_crystals THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = rare_crystals THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = rare_crystals THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = rare_crystals THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = rare_crystals THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = rare_crystals THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_living_metal THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_living_metal THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_living_metal THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_living_metal THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_living_metal THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_living_metal THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_zro THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_zro THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_zro THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_zro THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_zro THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_zro THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_dark_matter THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_dark_matter THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_dark_matter THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_dark_matter THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_dark_matter THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = sr_dark_matter THRESHOLD = 1000 }
+		eac_lab_planet_probe_produces = { RESOURCE = nanites THRESHOLD = 0 }
+		eac_lab_planet_probe_produces = { RESOURCE = nanites THRESHOLD = 1 }
+		eac_lab_planet_probe_produces = { RESOURCE = nanites THRESHOLD = 10 }
+		eac_lab_planet_probe_produces = { RESOURCE = nanites THRESHOLD = 100 }
+		eac_lab_planet_probe_produces = { RESOURCE = nanites THRESHOLD = 500 }
+		eac_lab_planet_probe_produces = { RESOURCE = nanites THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = energy THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = energy THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = energy THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = energy THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = energy THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = energy THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = minerals THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = minerals THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = minerals THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = minerals THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = minerals THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = minerals THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = food THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = food THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = food THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = food THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = food THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = food THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = consumer_goods THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = consumer_goods THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = consumer_goods THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = consumer_goods THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = consumer_goods THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = consumer_goods THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = alloys THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = alloys THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = alloys THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = alloys THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = alloys THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = alloys THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = influence THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = influence THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = influence THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = influence THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = influence THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = influence THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = unity THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = unity THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = unity THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = unity THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = unity THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = unity THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = trade THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = trade THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = trade THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = trade THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = trade THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = trade THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = physics_research THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = physics_research THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = physics_research THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = physics_research THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = physics_research THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = physics_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = society_research THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = society_research THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = society_research THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = society_research THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = society_research THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = society_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = engineering_research THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = engineering_research THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = engineering_research THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = engineering_research THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = engineering_research THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = engineering_research THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = volatile_motes THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = volatile_motes THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = volatile_motes THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = volatile_motes THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = volatile_motes THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = volatile_motes THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = exotic_gases THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = exotic_gases THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = exotic_gases THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = exotic_gases THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = exotic_gases THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = exotic_gases THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = rare_crystals THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = rare_crystals THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = rare_crystals THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = rare_crystals THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = rare_crystals THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = rare_crystals THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_living_metal THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_living_metal THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_living_metal THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_living_metal THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_living_metal THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_living_metal THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_zro THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_zro THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_zro THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_zro THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_zro THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_zro THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_dark_matter THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_dark_matter THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_dark_matter THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_dark_matter THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_dark_matter THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = sr_dark_matter THRESHOLD = 1000 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = nanites THRESHOLD = 0 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = nanites THRESHOLD = 1 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = nanites THRESHOLD = 10 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = nanites THRESHOLD = 100 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = nanites THRESHOLD = 500 }
+		eac_lab_planet_probe_upkeep = { RESOURCE = nanites THRESHOLD = 1000 }
+		log = "LAB_PLANET_END|\\[This.GetName]"
+	}
+	if = {
+		limit = { NOT = { has_global_flag = eac_lab_probe_found } }
+		log = "LAB_PLANET_MISSING"
+	}
+	remove_global_flag = eac_lab_probe_found
+}
+
