@@ -111,6 +111,8 @@ def parse_args():
     ap.add_argument("--case-timeout", type=int, default=120, help="seconds per case; the batch waits this times the case count for the last LAB_CASE_END|<id> (default 120)")
     ap.add_argument("--debug-mode", action="store_true", help="pass -debug_mode to stellaris.exe (needed for the in-game console)")
     ap.add_argument("--check-second-instance", action="store_true", help="launch one second stellaris.exe inside the sandbox and record its exit")
+    ap.add_argument("--second-instance-seconds", type=int, default=300, help="seconds --check-second-instance samples the second game before it stops it (default 300)")
+    ap.add_argument("--memory-mb", type=int, default=None, help="sandbox memory in MB, written as MemoryInMB in sandbox.wsb (default: the Windows Sandbox default)")
     ap.add_argument("--diagnostic-shots", action="store_true", help="save console screenshots around the first session case")
     ap.add_argument("--accept-startup-info", action="store_true", help="click the startup patch-notes 'Don't show again' checkbox before Close to measure its persisted setting")
     ap.add_argument("--fixtures-root", type=Path, default=None, help="override fixture output root for --session (default: parse_log.js default tools/stellaris_lab/fixtures)")
@@ -125,6 +127,8 @@ def parse_args():
     args = ap.parse_args()
     if args.scenario_days < 0:
         ap.error("--scenario-days must be positive")
+    if args.second_instance_seconds < 10:
+        ap.error("--second-instance-seconds must be at least 10")
     if getattr(args, "extra_mod", None):
         for extra in args.extra_mod:
             if not Path(extra).expanduser().exists():
@@ -976,6 +980,7 @@ def make_wsb(args, lab, game_timeout=None, setup_timeout=None, session=None):
     workshop = esc(str(args.workshop_dir))
     labp = esc(str(lab))
     steam = esc(str(lab / "steam"))
+    memory = f"\n  <MemoryInMB>{int(args.memory_mb)}</MemoryInMB>" if args.memory_mb else ""
     if setup_timeout is not None:
         logon = f"powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot_steam_setup.ps1 -Timeout {int(setup_timeout)}"
         steam_folder = f"\n    <MappedFolder><HostFolder>{steam}</HostFolder><SandboxFolder>C:\\steamlab</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>"
@@ -996,6 +1001,7 @@ def make_wsb(args, lab, game_timeout=None, setup_timeout=None, session=None):
                 boot_args.append("-DebugMode")
             if args.check_second_instance:
                 boot_args.append("-CheckSecondInstance")
+                boot_args.append(f"-SecondInstanceSeconds {int(args.second_instance_seconds)}")
             if args.diagnostic_shots or scenario:
                 boot_args.append("-Shots")
             if args.accept_startup_info:
@@ -1005,7 +1011,7 @@ def make_wsb(args, lab, game_timeout=None, setup_timeout=None, session=None):
         logon = "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 " + " ".join(boot_args)
         steam_folder = f"\n    <MappedFolder><HostFolder>{steam}</HostFolder><SandboxFolder>C:\\steamlab</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>" if getattr(args, "steam", False) else ""
     return f"""<Configuration>
-  <vGPU>Enable</vGPU>
+  <vGPU>Enable</vGPU>{memory}
   <Networking>Enable</Networking>
   <AudioInput>Disable</AudioInput>
   <VideoInput>Disable</VideoInput>
@@ -1533,25 +1539,9 @@ def print_dry_run(args, save_info, save_source, plan, running):
     print(f"  lab mod: C:\\Users\\WDAGUtilityAccount\\...\\mod\\{LAB_MOD_ID} (added last to dlc_load.json)")
     print("Files written on real run: boot.ps1, dlc_setup.ps1, settings.txt, dlc_load.json, continue_game.json, mod/<descriptors + lab mod + generated effects>, save games/lab_ref/<save>, runtime/*.dll, sandbox.wsb")
     print("Previous out/ is moved to history/<timestamp>/out before each real run.")
-    if session:
-        if session.get("scenario"):
-            session_flags = (
-                f"-Session -Scenario -ScenarioDays {int(session['scenario_days'])} "
-                f'-SaveA "{session["save_a"]}" -SaveB "{session["save_b"]}" -DebugMode -Shots'
-            )
-        else:
-            session_flags = f"-Session -Cases \"{session['case_ids_csv']}\" -CaseTimeout {int(args.case_timeout)}"
-            if args.debug_mode:
-                session_flags += " -DebugMode"
-            if args.diagnostic_shots:
-                session_flags += " -Shots"
-        if args.check_second_instance:
-            session_flags += " -CheckSecondInstance"
-        if args.accept_startup_info:
-            session_flags += " -AcceptStartupInfo"
-        print(f"LogonCommand: powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 -GameTimeout {args.game_timeout} {session_flags}")
-    else:
-        print(f"LogonCommand: powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 -GameTimeout {args.game_timeout}")
+    memory = re.search(r"<MemoryInMB>(\d+)</MemoryInMB>", plan["wsb"])
+    print(f"Sandbox memory: {memory.group(1) + ' MB (MemoryInMB)' if memory else 'Windows Sandbox default (no MemoryInMB)'}")
+    print("LogonCommand: " + xml.sax.saxutils.unescape(re.search(r"<Command>(.*)</Command>", plan["wsb"]).group(1)))
     if getattr(args, "steam", False):
         print("Run boot starts C:\\steamlab\\steam.exe -silent (offline via loginusers.vdf WantsOfflineMode=1), waits for the client, then starts stellaris.exe")
     else:

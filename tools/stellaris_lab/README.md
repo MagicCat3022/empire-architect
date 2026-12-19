@@ -50,8 +50,9 @@ image name.
   guest DLC setup and Stellaris, drives the load UI, waits for `LAB_DONE`, copies logs and
   screenshots, and shuts the sandbox down.
 - `dlc_setup.ps1` - copied into the lab root at prepare time: downloads the guest DLC support
-  archive inside the guest, builds `C:\game`, and writes the DLC configuration before `boot.ps1`
-  starts Stellaris.
+  archive inside the guest, builds `C:\game` (script and data folders copied to the guest disk,
+  the rest linked to the mapping), and writes the DLC configuration before `boot.ps1` starts
+  Stellaris.
 - `run_lab.py` - shared lab-mod generator and the original direct runner.
 - `mod/` - static lab mod files:
   - `mod/descriptor.mod` - template copied into the lab `mod` folder.
@@ -99,6 +100,13 @@ the sandbox's `System32` before starting the game: `msvcp140*.dll` and `vcruntim
 (release variants only), `concrt140.dll`, `d3dx9_43.dll`, `d3dcompiler_43.dll`,
 `xinput1_3.dll`. The copy takes a fraction of a second.
 
+The guest has 4 GB of memory and 16 logical processors by default. `--memory-mb N` writes
+`<MemoryInMB>` into the `.wsb`. A 16 GB guest started the engine no faster (221 s against
+218 s), and host available memory fell to 87 MB during a two-game check with 16 GB, so the
+default stays at 4 GB. Microsoft Defender is not running in the guest (`AMRunningMode` is
+`Not running`, real-time protection off), so Defender exclusions change nothing.
+`boot_status.json` records both under `guest`.
+
 ### Sandbox user folder and save copy
 
 No `--userdir` argument is used inside the sandbox. `boot.ps1` populates the sandbox's default
@@ -109,7 +117,11 @@ No `--userdir` argument is used inside the sandbox. `boot.ps1` populates the san
 - `dlc_load.json` - the user's enabled mods plus the lab mod, with `disabled_dlcs` cleared while
   guest DLC setup is enabled.
 - `mod/*.mod` - user mod descriptors with workshop `path=` entries rewritten to the read-only
-  `C:/workshop/...` mapping, plus the lab mod.
+  `C:/workshop/...` mapping, plus the lab mod. `boot.ps1` then copies every mod that lives on
+  `C:\workshop` or `C:\lab\mod` to `C:\mods\<folder>` on the guest disk and points the guest
+  descriptor there; each mod's `gfx`, `sound` and `music` folders stay on the mapping through
+  junctions. The 7 workshop mods take about 4 s (5376 files, 88 MB); `timings.mod_copy_seconds`
+  and `guest.mod_copy` in `boot_status.json` record it.
 - `save games/lab_ref/<save>.sav` - the selected save copy.
 - `continue_game.json` - points at the copied save for `-continuelastsave`.
 - `shadercache/` - copied from the persistent lab cache when present, then saved back after a run.
@@ -143,9 +155,10 @@ resources and `LAB_DONE`.
 ### Startup UI and hidden desktop
 
 Stellaris 4.6.2 starts behind a patch-notes modal, so `-continuelastsave` alone does not reach
-the loaded game in this environment. `boot.ps1` waits for the game window to go idle, then drives
-the 1280x720 window with client-relative clicks and key events (C# `user32` helpers compiled in
-the script):
+the loaded game in this environment. `boot.ps1` waits until `logs/time.log` reports
+`Startup real time`, which the engine writes once the main menu is up, and the game then uses
+less than 0.2 s of CPU per second for 4 s. It then drives the 1280x720 window with
+client-relative clicks and key events (C# `user32` helpers compiled in the script):
 
 1. Click the startup Close button at client `(1156, 672)`.
 2. If the game did not start loading, click Load Game `(150, 265)`.
@@ -159,12 +172,55 @@ monthly pulse can log country resources; it retries Space up to three times if `
 not appeared. On finish it saves the shader cache, copies logs/crashes/screenshots to `C:\lab\out`,
 writes `boot_status.json`, creates `out/DONE`, and runs `Stop-Computer -Force`.
 
-Startup is slow without Steam: observed runs take about 220 to 280 seconds from game start to
-the main menu, mostly script/data loading (`logs/setup.log`) and menu initialization. The
-prepared save load takes roughly 10 to 23 seconds including the UI clicks. The startup patch
-notes modal has a "Don't show again" checkbox; the script clicks Close each run and does not
-depend on a persisted setting. `--diagnostic-shots` saves screenshots (`-Shots` in the boot
-script); normal runs and session runs skip screenshots unless requested.
+Engine startup takes about 140 seconds from game start to the main menu in the sandbox, against
+56 seconds natively; see [Startup speed](#startup-speed). The prepared save load takes roughly
+10 to 23 seconds including the UI clicks. The startup patch notes modal has a "Don't show again"
+checkbox; the script clicks Close each run and does not depend on a persisted setting.
+`--diagnostic-shots` saves screenshots (`-Shots` in the boot script); normal runs and session
+runs skip screenshots unless requested.
+
+### Startup speed
+
+Engine startup in the sandbox waits mostly on file operations on the mapped folders, not on CPU
+or memory: a mapped-folder startup made 3.28 million non-read file operations and 373,000 reads
+(4.66 GB) while it kept 1.4 of 16 cores busy on average, and a 16 GB guest was no faster. The
+boot therefore copies the folders the engine reads file by file to the guest disk before it
+starts the game:
+
+- `dlc_setup.ps1` copies `common`, `dlc`, `dlc_metadata`, `events`, `fonts`, `interface`,
+  `localisation`, `locales`, `map` and `prescripted_countries` into `C:\game` with
+  `robocopy /MT:16` (5175 files, 1448 MB, about 4 s) and links the other folders, `gfx`,
+  `sound` and `music` among them, with junctions. `DLC_SETUP` in `boot.log` reports
+  `copied_dirs`, `copied_files`, `copied_mb` and `copy_seconds`.
+- `boot.ps1` copies the mods as described under the sandbox user folder (about 4 s).
+
+Measured on 2026-12-19 in the `dlc-session` lab root with the 7 workshop mods. Engine startup is
+`Startup real time` in `logs/time.log`; boot times count from the start of `boot.ps1`.
+
+| Setup | Engine startup | Boot to game start | Boot to save loaded |
+| --- | --- | --- | --- |
+| All folders mapped | 218.0 s | 5.1 s | 245.2 s |
+| All folders mapped, 16 GB guest | 221.3 s | 5.9 s | 248.8 s |
+| Copies (default) | 139.1 s | 14.6 s | 175.4 s |
+
+Three other boots with the default copies started the engine in 143.2 s, 138.5 s and 147.6 s.
+Copying the game and mod `gfx` folders as well (about 2 GB more) gave a 124.4 s engine startup,
+but the copies took 21 s longer, so it was not faster overall, and two of three other boots with
+that variant exited within 2 s of game start with exit code `0xC0000409`.
+
+`boot.ps1` samples the game every 5 s into `out/guest_samples.csv`
+(`seconds,pid,cpu_s,ws_mb,read_ops,read_mb,other_ops,defender_cpu_s,idle_cpu_s,free_mb`) until
+`out/DONE` appears.
+
+Stellaris 4.6.2 sometimes crashes with an access violation in the last seconds of engine
+startup, during the burst of `num_assigned_jobs trigger uses inexistent job maginot_*` and
+deferred-read errors from Gigastructures scripts. All 6 crashes recorded since 2026-12-18 have
+the same call stack (fault at `stellaris.exe+0x3dbacb` or `+0x3de366`, garbage read address).
+Boots with all folders mapped crashed in 2 of 44 starts, 1 of 7 in daytime runs; boots with the
+copies crashed in 4 of 12. The copies are not proven to raise the rate: Fisher's exact test
+against the daytime mapped runs gives p = 0.37. When the game exits before `Startup real time`,
+`boot.ps1` starts it again in the same guest, at most twice; `timings.startup_crash_relaunch_seconds`
+in `boot_status.json` lists the restarts.
 
 ## Session mode
 
@@ -329,14 +385,22 @@ bytes, both zip-meta date `2242.09.27`.
 ### Second-instance check
 
 `--check-second-instance` (session or scenario) starts one extra `stellaris.exe` inside the
-same sandbox 5 s after game start with `--userdir=C:\lab\second_userdir`, samples CPU time,
-working set, `MainWindowTitle` and the PID's windows at 10, 30 and 60 s, saves
-`out/second_instance_t60.png` at 60 s, then terminates it if still alive. Measured 2026-12-19:
-the extra process accepted `--userdir` (wrote `logs/game.log`, settings and cache into
-`<lab-root>/second_userdir`), did not exit and showed no "already running" dialog box; samples
-were 18.34 s CPU / 190.0 MB at 10 s, 59.66 s / 617.9 MB at 30 s, 212.59 s / 740.4 MB at 60 s,
-title `Stellaris`, one SDL_app window. At 60 s it was still on the Stellaris startup loading
-artwork (60% progress bar) and had not reached the main menu; the lab terminated it.
+same sandbox 5 s after game start with `--userdir=C:\second_userdir`, a guest folder that gets
+the first game's `settings.txt`, `dlc_load.json`, mod descriptors and shader cache. It samples
+both games' CPU time and working set, the second game's window title and windows, and guest free
+memory at 10, 30, 60, 120, 180, 240 and 300 s, and stops sampling once the second game's
+`logs/time.log` reports `Startup real time`. `--second-instance-seconds` sets the window
+(default 300). At the end it saves `out/second_instance_end.png`, copies the second game's logs
+to `out/second_instance_logs` and terminates the second game if it is still running.
+`boot_status.json` records the samples and both startup times under `second_instance`.
+
+Measured 2026-12-19 with `--memory-mb 16384` and the game and mod `gfx` folders copied: the
+second game accepted `--userdir`, showed no "already running" dialog box, and both games reached
+the main menu in the same second, the second 189.4 s after its launch and the first 195.9 s after
+game start, against 124.4 s for one game in the same setup. Each game held about 4.4 GB at the
+menu, guest free memory was 4.97 GB at 240 s, and host available memory fell to 87 MB. One game
+already fills the default 4 GB guest (124 MB free at the lowest), so the check needs
+`--memory-mb`.
 
 ### Extra local mod
 
@@ -390,7 +454,8 @@ Nothing needs to be rebuilt by hand between runs.
 The default sandbox applies guest DLC setup inside the disposable guest. `dlc_setup.ps1`
 downloads the support archive under `C:\dlc_setup`, extracts
 `release\regular\x64\steam_api64.dll`, builds `C:\game` from the read-only `C:\Stellaris`
-mapping, writes `steam_settings\steam_appid.txt` and `configs.app.ini` with all 35 DLC IDs, and
+mapping (copies of the folders listed under [Startup speed](#startup-speed), junctions for the
+rest), writes `steam_settings\steam_appid.txt` and `configs.app.ini` with all 35 DLC IDs, and
 adds a guest firewall rule for `C:\game\stellaris.exe`. `boot.ps1` then starts Stellaris from
 `C:\game` without Steam. The setup files stay inside the disposable guest; host antivirus
 quarantines the archive, so the host game folder stays read-only and is never modified.

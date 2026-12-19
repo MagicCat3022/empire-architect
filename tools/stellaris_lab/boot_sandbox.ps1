@@ -6,6 +6,7 @@ param(
   [switch]$DebugMode,
   [switch]$UseSteam,
   [switch]$CheckSecondInstance,
+  [int]$SecondInstanceSeconds = 300,
   [switch]$AcceptStartupInfo,
   [switch]$Shots,
   [switch]$Scenario,
@@ -37,6 +38,7 @@ $caseTimings = @()
 $batchInfo = $null
 $secondInstance = $null
 $secondInstanceDone = $false
+$guestInfo = [ordered]@{}
 $consoleInfo = [ordered]@{
   command = 'effect_file'
   open_key = 'VK_OEM_3 (backquote/tilde)'
@@ -86,6 +88,7 @@ function Write-BootStatus {
       console = $consoleInfo
       scenario = $scenarioInfo
       second_instance = $secondInstance
+      guest = $guestInfo
       timings = $timings
       finished_at = (Get-Date).ToString('o')
     }
@@ -536,6 +539,54 @@ public static class SandboxUi {
 }
 "@
 
+  # Guest resources and Defender state.
+  function Get-DefenderState {
+    try {
+      $mp = Get-MpComputerStatus -ErrorAction Stop
+      return [ordered]@{
+        realtime_protection = [bool]$mp.RealTimeProtectionEnabled
+        on_access_protection = [bool]$mp.OnAccessProtectionEnabled
+        antivirus = [bool]$mp.AntivirusEnabled
+        tamper_protected = [bool]$mp.IsTamperProtected
+        running_mode = [string]$mp.AMRunningMode
+      }
+    } catch { return [ordered]@{ error = $_.Exception.Message } }
+  }
+  try {
+    $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+    $guestInfo.memory_mb = [math]::Round($cs.TotalPhysicalMemory / 1MB)
+    $guestInfo.logical_processors = [int]$cs.NumberOfLogicalProcessors
+  } catch { "guest resource query failed: $($_.Exception.Message)" }
+  $guestInfo.defender = Get-DefenderState
+  "guest: memory=$($guestInfo.memory_mb)MB logical_processors=$($guestInfo.logical_processors) defender: $(($guestInfo.defender.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' ')"
+
+  # Writes one row per stellaris.exe every 5 s until out\DONE: CPU, working set and I/O counters,
+  # with Defender CPU, idle CPU (all processors) and free guest memory. Seconds count from boot start.
+  $sampler = [powershell]::Create()
+  [void]$sampler.AddScript({
+    param([string]$Path, [string]$DonePath, [double]$Offset)
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    [System.IO.File]::WriteAllText($Path, "seconds,pid,cpu_s,ws_mb,read_ops,read_mb,other_ops,defender_cpu_s,idle_cpu_s,free_mb`r`n")
+    while (-not [System.IO.File]::Exists($DonePath)) {
+      $t = [math]::Round($Offset + $sw.Elapsed.TotalSeconds, 1)
+      try {
+        $procs = @(Get-CimInstance Win32_Process -Property Name, ProcessId, KernelModeTime, UserModeTime, WorkingSetSize, ReadOperationCount, ReadTransferCount, OtherOperationCount)
+        $freeMb = [math]::Round((Get-CimInstance Win32_OperatingSystem -Property FreePhysicalMemory).FreePhysicalMemory / 1KB)
+        $idle = @($procs | Where-Object { $_.ProcessId -eq 0 })
+        $defender = @($procs | Where-Object { $_.Name -eq 'MsMpEng.exe' })
+        $idleCpu = if ($idle.Count) { [math]::Round(($idle[0].KernelModeTime + $idle[0].UserModeTime) / 1e7, 1) } else { '' }
+        $defenderCpu = if ($defender.Count) { [math]::Round(($defender[0].KernelModeTime + $defender[0].UserModeTime) / 1e7, 1) } else { '' }
+        $rows = @($procs | Where-Object { $_.Name -eq 'stellaris.exe' } | ForEach-Object {
+          "$t,$($_.ProcessId),$([math]::Round(($_.KernelModeTime + $_.UserModeTime) / 1e7, 1)),$([math]::Round($_.WorkingSetSize / 1MB)),$($_.ReadOperationCount),$([math]::Round($_.ReadTransferCount / 1MB, 1)),$($_.OtherOperationCount),$defenderCpu,$idleCpu,$freeMb"
+        })
+        if ($rows.Count -eq 0) { $rows = @("$t,,,,,,,$defenderCpu,$idleCpu,$freeMb") }
+        [System.IO.File]::AppendAllText($Path, ($rows -join "`r`n") + "`r`n")
+      } catch { }
+      Start-Sleep -Seconds 5
+    }
+  }).AddArgument("$out\guest_samples.csv").AddArgument("$out\DONE").AddArgument($totalSw.Elapsed.TotalSeconds)
+  [void]$sampler.BeginInvoke()
+
   # Copy runtime DLLs before starting the game.
   $runtimeSw = [System.Diagnostics.Stopwatch]::StartNew()
   $copied = 0
@@ -593,6 +644,40 @@ public static class SandboxUi {
   $modCount = @(Get-ChildItem (Join-Path $udd 'mod') -ErrorAction SilentlyContinue).Count
   $saveCount = @(Get-ChildItem (Join-Path $udd 'save games') -Recurse -Filter '*.sav' -ErrorAction SilentlyContinue).Count
   "prepared userdir $udd in $($timings.prepare_userdir_seconds)s (cache copy $($timings.cache_copy_seconds)s); mods=$modCount saves=$saveCount case_files=$caseFileCount"
+
+  # Copies each mod on a mapped folder (C:\workshop or C:\lab\mod) to the guest disk and points its
+  # guest descriptor there. Engine startup is bound by per-file latency on mapped folders; gfx,
+  # sound and music stay on the mapping through junctions.
+  $modCopySw = [System.Diagnostics.Stopwatch]::StartNew()
+  $modCopy = [ordered]@{ mods = 0; files = 0; mb = 0.0; junctions = 0 }
+  foreach ($descriptor in @(Get-ChildItem -LiteralPath (Join-Path $udd 'mod') -Filter '*.mod' -File)) {
+    $text = [System.IO.File]::ReadAllText($descriptor.FullName)
+    $m = [regex]::Match($text, 'path\s*=\s*"(C:/workshop|C:/lab/mod)/([^"/]+)"')
+    if (-not $m.Success) { continue }
+    $src = "$($m.Groups[1].Value)/$($m.Groups[2].Value)".Replace('/', '\')
+    $dst = "C:\mods\$($m.Groups[2].Value)"
+    $assetDirs = @(@('gfx', 'sound', 'music') | Where-Object { Test-Path -LiteralPath (Join-Path $src $_) -PathType Container })
+    $roboArgs = @($src, $dst, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/R:1', '/W:1', '/MT:16')
+    if ($assetDirs.Count) { $roboArgs += '/XD'; $roboArgs += @($assetDirs | ForEach-Object { Join-Path $src $_ }) }
+    $null = & robocopy.exe @roboArgs 2>&1
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit $LASTEXITCODE copying $src to $dst" }
+    $copied = [System.IO.Directory]::GetFiles($dst, '*', [System.IO.SearchOption]::AllDirectories)
+    $modCopy.files += $copied.Count
+    $modCopy.mb += [math]::Round((($copied | ForEach-Object { ([System.IO.FileInfo]$_).Length }) | Measure-Object -Sum).Sum / 1MB, 1)
+    foreach ($assetDir in $assetDirs) {
+      $link = Join-Path $dst $assetDir
+      New-Item -ItemType Directory -Force -Path (Split-Path $link) | Out-Null
+      New-Item -ItemType Junction -Path $link -Target (Join-Path $src $assetDir) -ErrorAction Stop | Out-Null
+      $modCopy.junctions++
+    }
+    [System.IO.File]::WriteAllText($descriptor.FullName, $text.Replace($m.Value, "path=`"C:/mods/$($m.Groups[2].Value)`""), (New-Object System.Text.UTF8Encoding($false)))
+    $modCopy.mods++
+  }
+  $modCopySw.Stop()
+  $modCopy.seconds = [math]::Round($modCopySw.Elapsed.TotalSeconds, 2)
+  $timings.mod_copy_seconds = $modCopy.seconds
+  $guestInfo.mod_copy = $modCopy
+  "mod copy: $($modCopy.mods) mods, $($modCopy.files) files, $($modCopy.mb) MB copied to C:\mods in $($modCopy.seconds)s; $($modCopy.junctions) asset junctions"
 
   if ($UseSteam) {
     # Opt-in Steam mode: start the persistent lab Steam client silently, then wait for it.
@@ -680,6 +765,8 @@ public static class SandboxUi {
   $lastCpu = $null
   $cpuStableSince = $null
   $nextUiCheck = 0.0
+  $menuReady = $false
+  $startupRelaunches = @()
   while ($true) {
     Start-Sleep -Milliseconds 1000
     $elapsed = $gameSw.Elapsed.TotalSeconds
@@ -720,6 +807,23 @@ public static class SandboxUi {
     $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
     if (-not $proc) {
       try { $p.Refresh(); $gameExitCode = $p.ExitCode } catch { }
+      # Stellaris 4.6.2 sometimes crashes with an access violation in the last seconds of engine
+      # startup, while it logs unresolved references in mod scripts. The prepared guest is reused
+      # for up to two more starts.
+      if (-not $menuReady -and $startupRelaunches.Count -lt 2) {
+        $startupRelaunches += [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
+        $timings.startup_crash_relaunch_seconds = $startupRelaunches
+        "game exited during engine startup at $([math]::Round($elapsed, 2))s after game start, exit code $gameExitCode; starting it again ($($startupRelaunches.Count) of 2)"
+        $p = Start-Process $gameExe -ArgumentList $gameArgs -WorkingDirectory $gameDir -PassThru
+        "started game pid $($p.Id) at $($startupRelaunches[-1])s"
+        $gameSw.Restart()
+        $nextLog = 0
+        $stallChecked = $false
+        $lastCpu = $null
+        $cpuStableSince = $null
+        $nextUiCheck = 0.0
+        continue
+      }
       $status = 'game_exited_before_lab_done'
       "game exited before LAB_DONE, exit code $gameExitCode"
       break
@@ -728,9 +832,14 @@ public static class SandboxUi {
       $secondInstanceDone = $true
       $secondProc = $null
       try {
-        $secondSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $secondUserDir = 'C:\lab\second_userdir'
-        New-Item -ItemType Directory -Force -Path $secondUserDir | Out-Null
+        # The second game gets its own guest-local user folder with the first game's settings, mod list and shader cache.
+        $secondUserDir = 'C:\second_userdir'
+        New-Item -ItemType Directory -Force -Path (Join-Path $secondUserDir 'mod') | Out-Null
+        Copy-Item -LiteralPath (Join-Path $udd 'settings.txt'), (Join-Path $udd 'dlc_load.json') -Destination $secondUserDir -Force
+        Copy-Item -Path (Join-Path $udd 'mod\*.mod') -Destination (Join-Path $secondUserDir 'mod') -Force
+        if (Test-Path 'C:\lab\cache\shadercache') { Copy-TreeFast 'C:\lab\cache\shadercache' (Join-Path $secondUserDir 'shadercache') -Clean }
+        $firstTimeLog = Join-Path $udd 'logs\time.log'
+        $secondTimeLog = Join-Path $secondUserDir 'logs\time.log'
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $gameExe
         $psi.Arguments = "--userdir=$secondUserDir"
@@ -738,13 +847,28 @@ public static class SandboxUi {
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
+        $secondLaunchedAt = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+        $secondSw = [System.Diagnostics.Stopwatch]::StartNew()
         $secondProc = [System.Diagnostics.Process]::Start($psi)
         $stdoutTask = $secondProc.StandardOutput.ReadToEndAsync()
         $stderrTask = $secondProc.StandardError.ReadToEndAsync()
+        "second stellaris.exe pid $($secondProc.Id) started at ${secondLaunchedAt}s after game start with --userdir=$secondUserDir; window ${SecondInstanceSeconds}s"
+        $firstStartup = $null
+        $secondStartup = $null
         $samples = @()
-        foreach ($at in @(10, 30, 60)) {
-          $waitMs = [int](($at * 1000) - $secondSw.Elapsed.TotalMilliseconds)
-          if ($waitMs -gt 0) { Start-Sleep -Milliseconds $waitMs }
+        $sampleTimes = @(@(10, 30, 60, 120, 180, 240, 300) | Where-Object { $_ -lt $SecondInstanceSeconds }) + $SecondInstanceSeconds
+        foreach ($at in $sampleTimes) {
+          while ($secondSw.Elapsed.TotalSeconds -lt $at -and -not $secondProc.HasExited) {
+            Start-Sleep -Milliseconds 1000
+            if (-not $firstStartup) {
+              $m = [regex]::Match((Read-GameLog $firstTimeLog), 'Startup real time: (\d+) ms')
+              if ($m.Success) { $firstStartup = [ordered]@{ startup_ms = [int]$m.Groups[1].Value; seen_at_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 1) } }
+            }
+            if (-not $secondStartup) {
+              $m = [regex]::Match((Read-GameLog $secondTimeLog), 'Startup real time: (\d+) ms')
+              if ($m.Success) { $secondStartup = [ordered]@{ startup_ms = [int]$m.Groups[1].Value; seen_at_after_launch_seconds = [math]::Round($secondSw.Elapsed.TotalSeconds, 1) } }
+            }
+          }
           $sample = [ordered]@{
             at_seconds = $at
             wall_seconds = [math]::Round($secondSw.Elapsed.TotalSeconds, 2)
@@ -753,6 +877,9 @@ public static class SandboxUi {
             working_set_mb = $null
             main_window_title = ''
             windows = ''
+            first_cpu_seconds = $null
+            first_working_set_mb = $null
+            free_memory_mb = $null
           }
           if ($secondProc.HasExited) {
             try { $sample.exit_code = $secondProc.ExitCode } catch { }
@@ -767,20 +894,25 @@ public static class SandboxUi {
             } catch { }
             try { $sample.windows = [SandboxUi]::WindowsForPid($secondProc.Id) } catch { }
           }
+          try {
+            $fp = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if ($fp) {
+              $sample.first_cpu_seconds = [math]::Round($fp.CPU, 2)
+              $sample.first_working_set_mb = [math]::Round($fp.WorkingSet64 / 1MB, 1)
+            }
+            $sample.free_memory_mb = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB)
+          } catch { }
           $samples += $sample
-          if ($sample.exited) {
-            "second stellaris.exe pid $($secondProc.Id) at ${at}s: exited exit_code=$($sample.exit_code)"
-          } else {
-            "second stellaris.exe pid $($secondProc.Id) at ${at}s: cpu=$($sample.cpu_seconds)s ws=$($sample.working_set_mb)MB title=[$($sample.main_window_title)] windows=[$($sample.windows)]"
-          }
-          if ($at -eq 60) { Shot 'second_instance_t60' }
+          "second stellaris.exe at ${at}s: exited=$($sample.exited) cpu=$($sample.cpu_seconds)s ws=$($sample.working_set_mb)MB title=[$($sample.main_window_title)]; first game cpu=$($sample.first_cpu_seconds)s ws=$($sample.first_working_set_mb)MB; guest free=$($sample.free_memory_mb)MB; menu reached: first=$([bool]$firstStartup) second=$([bool]$secondStartup)"
+          if ($sample.exited -or $secondStartup) { break }
         }
+        Shot 'second_instance_end'
         $secondExited = [bool]$secondProc.HasExited
         $secondExitCode = $null
         if ($secondExited) {
           try { $secondExitCode = $secondProc.ExitCode } catch { }
         } else {
-          "second stellaris.exe still running at 60s sample; terminating pid $($secondProc.Id) so the session continues"
+          "terminating second stellaris.exe pid $($secondProc.Id) so the session continues"
           try { $secondProc.Kill() } catch { }
           try { [void]$secondProc.WaitForExit(5000) } catch { }
           try { if ($secondProc.HasExited) { $secondExitCode = $secondProc.ExitCode } } catch { }
@@ -789,27 +921,28 @@ public static class SandboxUi {
         $secondStdout = ''
         $secondStderr = ''
         try { $secondStdout = $stdoutTask.Result; $secondStderr = $stderrTask.Result } catch { }
-        $userDirFiles = @()
-        try {
-          $userDirFiles = @(Get-ChildItem -LiteralPath $secondUserDir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 40 | ForEach-Object { $_.FullName.Substring($secondUserDir.Length + 1) })
-        } catch { }
+        try { Copy-TreeFast (Join-Path $secondUserDir 'logs') "$out\second_instance_logs" -Clean } catch { "second instance log copy failed: $($_.Exception.Message)" }
         $secondInstance = [ordered]@{
           first_game_pid = $p.Id
           second_pid = $secondProc.Id
           arguments = "--userdir=$secondUserDir"
           userdir = $secondUserDir
-          launched_at_after_game_start_seconds = [math]::Round($elapsed, 2)
+          launched_at_after_game_start_seconds = $secondLaunchedAt
+          window_seconds = $SecondInstanceSeconds
           samples = $samples
-          screenshot = 'second_instance_t60.png'
+          reached_menu = [bool]$secondStartup
+          startup = $secondStartup
+          first_startup = $firstStartup
+          screenshot = 'second_instance_end.png'
+          logs = 'second_instance_logs'
           exited_before_kill = $secondExited
           exit_code = $secondExitCode
           terminated_by_lab = (-not $secondExited)
           elapsed_ms = [math]::Round($secondSw.Elapsed.TotalMilliseconds, 0)
           stdout = $secondStdout.Trim()
           stderr = $secondStderr.Trim()
-          userdir_files = $userDirFiles
         }
-        "second stellaris.exe summary: exited_before_kill=$secondExited exit_code=$secondExitCode terminated_by_lab=$(-not $secondExited) userdir_files=$($userDirFiles.Count) stdout=[$($secondStdout.Trim())] stderr=[$($secondStderr.Trim())]"
+        "second stellaris.exe summary: reached_menu=$([bool]$secondStartup) startup_ms=$($secondStartup.startup_ms) first_startup_ms=$($firstStartup.startup_ms) exited_before_kill=$secondExited exit_code=$secondExitCode stdout=[$($secondStdout.Trim())] stderr=[$($secondStderr.Trim())]"
       } catch {
         if ($secondProc -and -not $secondProc.HasExited) { try { $secondProc.Kill() } catch { } }
         $secondInstance = [ordered]@{ error = $_.Exception.Message; first_game_pid = $p.Id }
@@ -824,7 +957,9 @@ public static class SandboxUi {
           "ui: found shell dialog [$([SandboxUi]::Title($dlg))], closing"
           [SandboxUi]::CloseWindow($dlg)
         }
-        if (-not $escSent -and $elapsed -ge 150) {
+        # The engine writes 'Startup real time' to time.log once the main menu is up.
+        if (-not $escSent -and -not $menuReady) { $menuReady = (Read-GameLog (Join-Path $udd 'logs\time.log')).Contains('Startup real time') }
+        if (-not $escSent -and $menuReady) {
           $cpuNow = $proc.CPU
           if ($null -ne $lastCpu -and $null -ne $cpuNow) {
             if (($cpuNow - $lastCpu) -lt 0.2) {

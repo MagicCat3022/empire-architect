@@ -59,11 +59,29 @@ Get-ChildItem -LiteralPath $Source -File | Where-Object { $_.Name -notmatch '^la
   $rootCopied++
 }
 
+# The folders the engine reads at startup are copied to the guest disk, because engine startup is
+# bound by per-file latency on the mapped C:\Stellaris. Every other folder is a junction to $Source.
+$copyDirs = @('common', 'dlc', 'dlc_metadata', 'events', 'fonts', 'interface', 'localisation', 'locales', 'map', 'prescripted_countries')
 $linked = 0
+$copiedDirs = 0
+$copiedFiles = 0
+$copiedBytes = 0
+$copySw = New-Object System.Diagnostics.Stopwatch
 Get-ChildItem -LiteralPath $Source -Directory | ForEach-Object {
   $link = Join-Path $GameDir $_.Name
-  New-Item -ItemType Junction -Path $link -Target $_.FullName -ErrorAction Stop | Out-Null
-  $linked++
+  if ($copyDirs -contains $_.Name) {
+    $copySw.Start()
+    $null = & robocopy.exe $_.FullName $link /E /NFL /NDL /NJH /NJS /NP /R:1 /W:1 /MT:16 2>&1
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit $LASTEXITCODE copying $($_.FullName) to $link" }
+    $files = [System.IO.Directory]::GetFiles($link, '*', [System.IO.SearchOption]::AllDirectories)
+    $copySw.Stop()
+    $copiedFiles += $files.Count
+    $copiedBytes += ($files | ForEach-Object { ([System.IO.FileInfo]$_).Length } | Measure-Object -Sum).Sum
+    $copiedDirs++
+  } else {
+    New-Item -ItemType Junction -Path $link -Target $_.FullName -ErrorAction Stop | Out-Null
+    $linked++
+  }
 }
 
 Copy-Item -LiteralPath $dlcKitDll -Destination (Join-Path $GameDir 'steam_api64.dll') -Force
@@ -90,7 +108,7 @@ Set-Content -LiteralPath (Join-Path $settingsDir 'configs.app.ini') -Value $conf
 
 $exe = Join-Path $GameDir 'stellaris.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "DLC setup stellaris.exe missing: $exe" }
-if (-not (Test-Path -LiteralPath (Join-Path $GameDir 'dlc'))) { throw "DLC setup dlc junction missing" }
+if (-not (Test-Path -LiteralPath (Join-Path $GameDir 'dlc'))) { throw "DLC setup dlc folder missing" }
 if ($dlcs.Count -lt 1) { throw 'no DLC metadata found under dlc/*/*.dlc' }
 
 try {
@@ -101,4 +119,4 @@ try {
   Write-Output "DLC_SETUP firewall rule failed: $($_.Exception.Message)"
 }
 
-Write-Output "DLC_SETUP|exe=$exe|root_files=$rootCopied|junctions=$linked|mode=guest|dlcs=$($dlcs.Count)"
+Write-Output "DLC_SETUP|exe=$exe|root_files=$rootCopied|junctions=$linked|copied_dirs=$copiedDirs|copied_files=$copiedFiles|copied_mb=$([math]::Round($copiedBytes / 1MB, 1))|copy_seconds=$([math]::Round($copySw.Elapsed.TotalSeconds, 2))|mode=guest|dlcs=$($dlcs.Count)"
