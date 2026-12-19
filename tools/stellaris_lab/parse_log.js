@@ -1,14 +1,21 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 // Parser for the LAB_* lines the lab mod writes to game.log. Every game.log line
 // carries an engine prefix, so the parser looks for LAB_ anywhere in the line.
 // Records after the marker are pipe-delimited, e.g. LAB_JOB|Planet Name|bureaucrat|100.
+// Case files wrap their records in LAB_CASE_BEGIN|<id> ... LAB_CASE_END|<id>.
 function parseLog(text) {
   const parsed = {
     started: false,
     done: false,
     hook: false,
     applied: false,
+    caseId: null,
+    caseBegun: false,
+    caseComplete: false,
     country: null,
     picks: {},
     planets: {},
@@ -43,6 +50,19 @@ function parseLog(text) {
         break;
       case 'LAB_START':
         parsed.started = true;
+        break;
+      case 'LAB_CASE_BEGIN':
+        parsed.caseId = a[0] || null;
+        parsed.caseBegun = true;
+        parsed.started = true;
+        break;
+      case 'LAB_CASE_END':
+        if (parsed.caseId && a[0] && a[0] !== parsed.caseId) {
+          parsed.caseMismatch = { begun: parsed.caseId, ended: a[0] };
+        }
+        parsed.caseComplete = !a[0] || !parsed.caseId || a[0] === parsed.caseId;
+        if (a[0] && !parsed.caseId) parsed.caseId = a[0];
+        parsed.done = true;
         break;
       case 'LAB_COUNTRY':
         parsed.country = {
@@ -137,6 +157,167 @@ function parseLog(text) {
   return parsed;
 }
 
+function markerOfLine(raw) {
+  const at = raw.indexOf('LAB_');
+  if (at < 0) return null;
+  const parts = raw.slice(at).trim().split('|').map(part => part.trim());
+  return { marker: parts[0], args: parts.slice(1) };
+}
+
+// Split a full game.log into the lines of each case block. BEGIN opens a case and
+// END with the same id closes it; everything between belongs to that case.
+function splitCases(text) {
+  const lines = String(text).split(/\r?\n/);
+  const preambleLines = [];
+  const cases = [];
+  const errors = [];
+  let current = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const parsedMarker = markerOfLine(line);
+    if (!parsedMarker) {
+      if (current) current.lines.push(line);
+      else preambleLines.push(line);
+      continue;
+    }
+    const { marker, args } = parsedMarker;
+    if (marker === 'LAB_CASE_BEGIN') {
+      const id = args[0] || '';
+      if (current) {
+        errors.push({ line: i + 1, message: `LAB_CASE_BEGIN|${id} while case ${current.id || '(none)'} is still open` });
+        current.complete = false;
+        current.endLine = i;
+        current.text = current.lines.join('\n');
+        cases.push(current);
+      }
+      current = { id, startLine: i + 1, endLine: null, lines: [line], complete: false };
+      if (!id) errors.push({ line: i + 1, message: 'LAB_CASE_BEGIN without an id' });
+      continue;
+    }
+    if (marker === 'LAB_CASE_END') {
+      const id = args[0] || '';
+      if (!current) {
+        errors.push({ line: i + 1, message: `LAB_CASE_END|${id} without an open case` });
+        continue;
+      }
+      current.lines.push(line);
+      if (id && current.id && id !== current.id) {
+        errors.push({ line: i + 1, message: `LAB_CASE_END|${id} closes open case ${current.id}` });
+      } else {
+        current.complete = true;
+      }
+      current.endLine = i + 1;
+      if (!id) errors.push({ line: i + 1, message: 'LAB_CASE_END without an id' });
+      current.text = current.lines.join('\n');
+      cases.push(current);
+      current = null;
+      continue;
+    }
+    if (current) current.lines.push(line);
+    else preambleLines.push(line);
+  }
+  if (current) {
+    errors.push({ line: lines.length, message: `case ${current.id || '(none)'} has no LAB_CASE_END` });
+    current.endLine = lines.length;
+    current.text = current.lines.join('\n');
+    cases.push(current);
+  }
+  return { preamble: preambleLines.join('\n'), cases, errors };
+}
+
+function buildFixture(a, b, c) {
+  let caseId;
+  let parsed;
+  let meta;
+  if (typeof a === 'string') {
+    caseId = a;
+    parsed = b;
+    meta = c || {};
+  } else if (a && typeof a === 'object' && a.parsed) {
+    parsed = a.parsed;
+    meta = b || {};
+    caseId = a.id || a.caseId || parsed.caseId || '';
+  } else {
+    parsed = a || {};
+    meta = b || {};
+    caseId = parsed.caseId || meta.caseId || '';
+  }
+  return {
+    caseId: caseId || parsed.caseId || '',
+    save: meta.save || parsed.save || '',
+    gameVersion: meta.gameVersion || '',
+    modListHash: meta.modListHash || '',
+    dlc: {
+      table: parsed.dlc || {},
+      queried: parsed.dlcQueried ?? null,
+      note: meta.dlcNote || 'no-DLC game',
+      source: 'LAB_DLC (host_has_dlc)',
+    },
+    parsed,
+  };
+}
+
+function writeFixtures(options = {}) {
+  const {
+    logText = '',
+    meta = {},
+    fixturesRoot = path.join(__dirname, 'fixtures'),
+    outDir = null,
+    casesPath = null,
+    caseIds = null,
+  } = options;
+  let save = options.save || '';
+  const errors = [];
+  const written = [];
+  const missing = [];
+  let expectedIds = null;
+  if (casesPath) {
+    try {
+      const caseData = JSON.parse(fs.readFileSync(casesPath, 'utf8'));
+      if (Array.isArray(caseData.cases)) expectedIds = caseData.cases.map(item => item.id);
+      if (!save && caseData.save) save = caseData.save;
+    } catch (error) {
+      errors.push(`cannot read cases file ${casesPath}: ${error.message}`);
+      return { ok: false, written, missing, errors };
+    }
+  }
+  if (Array.isArray(caseIds) && caseIds.length) expectedIds = caseIds;
+  const split = splitCases(logText);
+  for (const item of split.errors) errors.push(`line ${item.line}: ${item.message}`);
+  const targetDir = outDir || path.join(fixturesRoot, save || '');
+  if (!outDir && !save) errors.push('save key is required when outDir is not supplied');
+  const seen = new Set();
+  for (const entry of split.cases) {
+    if (!entry.complete) {
+      errors.push(`case ${entry.id || '(none)'} is incomplete`);
+      continue;
+    }
+    if (expectedIds && !expectedIds.includes(entry.id)) continue;
+    if (!entry.id) {
+      errors.push('case without an id cannot be written');
+      continue;
+    }
+    if (seen.has(entry.id)) {
+      errors.push(`duplicate complete case id ${entry.id}`);
+      continue;
+    }
+    seen.add(entry.id);
+    const parsed = parseLog(entry.text);
+    if (!parsed.caseComplete) errors.push(`case ${entry.id} markers are incomplete`);
+    const fixture = buildFixture(entry.id, parsed, { ...meta, save: save || meta.save || '' });
+    fs.mkdirSync(targetDir, { recursive: true });
+    const file = path.join(targetDir, `${entry.id}.json`);
+    fs.writeFileSync(file, `${JSON.stringify(fixture, null, 2)}\n`, 'utf8');
+    written.push(file);
+  }
+  if (expectedIds) {
+    for (const id of expectedIds) if (!seen.has(id)) missing.push(id);
+    for (const id of missing) errors.push(`missing fixture for case ${id}`);
+  }
+  return { ok: errors.length === 0, written, missing, errors, outDir: targetDir };
+}
+
 function jobCounts(parsed) {
   const counts = {};
   if (parsed.countryJobs && Object.keys(parsed.countryJobs).length) {
@@ -179,4 +360,53 @@ function resolveActiveVariant(parsed, DATA, planet, base) {
   return best;
 }
 
-module.exports = { parseLog, jobCounts, resolveActiveVariant };
+function parseArgs(argv) {
+  const args = { log: null, save: '', meta: null, cases: null, out: null, fixturesRoot: null, gameVersion: '', modListHash: '', dlcNote: '' };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--log') args.log = argv[++i];
+    else if (arg === '--save') args.save = argv[++i];
+    else if (arg === '--meta') args.meta = argv[++i];
+    else if (arg === '--cases') args.cases = argv[++i];
+    else if (arg === '--out') args.out = argv[++i];
+    else if (arg === '--fixtures-root') args.fixturesRoot = argv[++i];
+    else if (arg === '--game-version') args.gameVersion = argv[++i];
+    else if (arg === '--mod-list-hash') args.modListHash = argv[++i];
+    else if (arg === '--dlc-note') args.dlcNote = argv[++i];
+    else if (arg === '--help') args.help = true;
+    else if (!args.log && !arg.startsWith('--')) args.log = arg;
+    else throw new Error(`unknown argument: ${arg}`);
+  }
+  return args;
+}
+
+function main(argv = process.argv.slice(2)) {
+  const args = parseArgs(argv);
+  if (args.help) {
+    console.log('Usage: node parse_log.js --log <game.log> [--save <saveKey>] [--meta <meta.json>] [--cases <cases.json>] [--out <dir>] [--fixtures-root <dir>]');
+    return 0;
+  }
+  if (!args.log) throw new Error('--log <game.log> is required');
+  const meta = args.meta ? JSON.parse(fs.readFileSync(args.meta, 'utf8')) : {};
+  if (args.gameVersion) meta.gameVersion = args.gameVersion;
+  if (args.modListHash) meta.modListHash = args.modListHash;
+  if (args.dlcNote) meta.dlcNote = args.dlcNote;
+  const result = writeFixtures({
+    logText: fs.readFileSync(args.log, 'utf8'),
+    save: args.save || meta.save || '',
+    meta,
+    fixturesRoot: args.fixturesRoot || path.join(__dirname, 'fixtures'),
+    outDir: args.out,
+    casesPath: args.cases,
+  });
+  console.log(JSON.stringify(result, null, 2));
+  return result.ok ? 0 : 1;
+}
+
+module.exports = {
+  parseLog, splitCases, buildFixture, writeFixtures, jobCounts, resolveActiveVariant, main,
+};
+
+if (require.main === module) {
+  try { process.exitCode = main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
+}

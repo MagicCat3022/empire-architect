@@ -1,0 +1,104 @@
+{
+  "save": "mpgothmommy33_-1405523258/2242.08.27",
+  "cases": [
+    {
+      "id": "machine_user",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_superstitious_beliefs", "civic_divine_council", "civic_harmonious_hierarchy", "civic_machine_cult_machine"],
+        "origin": "origin_great_mosaic"
+      }
+    },
+    {
+      "id": "machine_ethic_fanatic_coop",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_fanatic_socialism"],
+        "civics": ["civic_superstitious_beliefs", "civic_divine_council", "civic_harmonious_hierarchy", "civic_machine_cult_machine"],
+        "origin": "origin_great_mosaic"
+      }
+    },
+    {
+      "id": "machine_civic_meritocracy",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_superstitious_beliefs", "civic_divine_council", "civic_meritocracy", "civic_machine_cult_machine"],
+        "origin": "origin_great_mosaic"
+      }
+    },
+    {
+      "id": "machine_civic_corvee",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_corvee_system", "civic_divine_council", "civic_harmonious_hierarchy", "civic_machine_cult_machine"],
+        "origin": "origin_great_mosaic"
+      }
+    },
+    {
+      "id": "machine_civic_theocracy",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_superstitious_beliefs", "civic_exalted_priesthood", "civic_harmonious_hierarchy", "civic_machine_cult_machine"],
+        "origin": "origin_great_mosaic"
+      }
+    },
+    {
+      "id": "machine_civic_ascensionists",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_superstitious_beliefs", "civic_divine_council", "civic_harmonious_hierarchy", "civic_ascensionists"],
+        "origin": "origin_great_mosaic"
+      }
+    },
+    {
+      "id": "machine_origin_early_space",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_superstitious_beliefs", "civic_divine_council", "civic_harmonious_hierarchy", "civic_machine_cult_machine"],
+        "origin": "origin_primitive_player_early_space_age"
+      }
+    },
+    {
+      "id": "machine_clean_default",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_divine_council", "civic_harmonious_hierarchy", "civic_corvee_system"],
+        "origin": "origin_default"
+      }
+    },
+    {
+      "id": "machine_clean_meritocracy",
+      "build": {
+        "authority": "auth_oligarchic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_divine_council", "civic_corvee_system", "civic_meritocracy"],
+        "origin": "origin_default"
+      }
+    },
+    {
+      "id": "machine_clean_dictatorial",
+      "build": {
+        "authority": "auth_dictatorial",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
+        "civics": ["civic_harmonious_hierarchy", "civic_corvee_system", "civic_police_state"],
+        "origin": "origin_default"
+      }
+    },
+    {
+      "id": "machine_clean_democratic",
+      "build": {
+        "authority": "auth_democratic",
+        "ethics": ["ethic_fanatic_spiritualist", "ethic_egalitarian", "ethic_socialism"],
+        "civics": ["civic_meritocracy", "civic_pleasure_seekers", "civic_ascensionists"],
+        "origin": "origin_default"
+      }
+    }
+  ]
+}

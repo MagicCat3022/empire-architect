@@ -8,7 +8,7 @@ function loadPlanner() {
   for (const file of ['data.js', 'glossary.js', 'rules.js', 'economy.js', 'connections.js', 'views.js', 'governments.js']) {
     require(path.join(root, file));
   }
-  return { DATA: globalThis.DATA, Economy: globalThis.Economy, Views: globalThis.Views, Governments: globalThis.Governments };
+  return { DATA: globalThis.DATA, Rules: globalThis.Rules, Economy: globalThis.Economy, Views: globalThis.Views, Governments: globalThis.Governments };
 }
 
 const machine = {

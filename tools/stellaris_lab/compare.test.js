@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseLog, jobCounts } = require('./parse_log.js');
+const { parseLog, jobCounts, splitCases, buildFixture, writeFixtures } = require('./parse_log.js');
 const { compare, expectedPicks, loadPlanner, machine } = require('./compare.js');
 
 const logPath = process.env.LAB_LOG || path.join(__dirname, 'sample_game.log');
@@ -119,4 +119,94 @@ test('economy rows are labeled derived and sample resources agree', () => {
     assert.ok(shared.length > 0);
   }
   assert.equal(report.ok, isSample ? true : report.ok);
+});
+
+function wrappedSample(caseIds) {
+  const sample = fs.readFileSync(path.join(__dirname, 'sample_game.log'), 'utf8').trimEnd();
+  const lines = ['[12:00:00][game_application.cpp:1]: [2200.7.1] preamble line ignored by the splitter'];
+  for (const id of caseIds) {
+    lines.push(`[12:00:01][effect_impl.cpp:1]: [2200.7.1] LAB_CASE_BEGIN|${id}`);
+    lines.push(sample);
+    lines.push(`[12:00:01][effect_impl.cpp:1]: [2200.7.1] LAB_CASE_END|${id}`);
+  }
+  return lines.join('\n');
+}
+
+test('splitter separates LAB_CASE blocks and keeps malformed blocks visible', () => {
+  const text = wrappedSample(['machine_user', 'machine_second']);
+  const split = splitCases(text);
+  assert.equal(split.errors.length, 0);
+  assert.equal(split.cases.length, 2);
+  assert.deepEqual(split.cases.map(item => item.id), ['machine_user', 'machine_second']);
+  assert.ok(split.cases.every(item => item.complete));
+  assert.ok(split.cases.every(item => item.text.includes(`LAB_CASE_BEGIN|${item.id}`) && item.text.includes(`LAB_CASE_END|${item.id}`)));
+  assert.ok(split.preamble.includes('preamble line'));
+  const first = parseLog(split.cases[0].text);
+  assert.equal(first.caseId, 'machine_user');
+  assert.equal(first.caseComplete, true);
+  assert.equal(first.started, true);
+  assert.equal(first.done, true);
+  assert.equal(first.picks.origin_great_mosaic.value, 'yes');
+
+  const missingEnd = splitCases('[x] LAB_CASE_BEGIN|open_case\n[x] LAB_DONE');
+  assert.equal(missingEnd.cases.length, 1);
+  assert.equal(missingEnd.cases[0].complete, false);
+  assert.ok(missingEnd.errors.some(error => error.message.includes('no LAB_CASE_END')));
+
+  const mismatched = splitCases('[x] LAB_CASE_BEGIN|one\n[x] LAB_CASE_END|two');
+  assert.equal(mismatched.cases[0].complete, false);
+  assert.ok(mismatched.errors.some(error => error.message.includes('closes open case one')));
+});
+
+test('fixture writer writes one fixture per complete case with metadata and DLC note', () => {
+  const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'stellaris-lab-fixtures-'));
+  try {
+    const logText = wrappedSample(['machine_user', 'machine_second']);
+    const result = writeFixtures({
+      logText,
+      save: 'mpgothmommy33_-1405523258/2242.08.27',
+      meta: { gameVersion: 'v4.6.2', modListHash: 'hash-sample', dlcNote: 'no-DLC game' },
+      fixturesRoot: temp,
+      caseIds: ['machine_user', 'machine_second'],
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(result.missing, []);
+    assert.equal(result.written.length, 2);
+    const dir = path.join(temp, 'mpgothmommy33_-1405523258/2242.08.27');
+    for (const file of result.written) assert.ok(file.startsWith(dir));
+    const first = JSON.parse(fs.readFileSync(path.join(dir, 'machine_user.json'), 'utf8'));
+    assert.equal(first.caseId, 'machine_user');
+    assert.equal(first.save, 'mpgothmommy33_-1405523258/2242.08.27');
+    assert.equal(first.gameVersion, 'v4.6.2');
+    assert.equal(first.modListHash, 'hash-sample');
+    assert.equal(first.dlc.note, 'no-DLC game');
+    assert.equal(first.dlc.source, 'LAB_DLC (host_has_dlc)');
+    assert.equal(first.parsed.caseComplete, true);
+    assert.equal(first.parsed.picks.origin_great_mosaic.value, 'yes');
+
+    const partial = writeFixtures({
+      logText,
+      save: 'mpgothmommy33_-1405523258/2242.08.27',
+      meta: { gameVersion: 'v4.6.2', modListHash: 'hash-sample' },
+      fixturesRoot: temp,
+      caseIds: ['machine_user', 'machine_missing'],
+    });
+    assert.equal(partial.ok, false);
+    assert.deepEqual(partial.missing, ['machine_missing']);
+    assert.ok(partial.errors.some(error => error.includes('machine_missing')));
+    assert.equal(partial.written.length, 1);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('fixture builder labels metadata without mutating the parsed result', () => {
+  const parsed = parseLog(wrappedSample(['machine_user']));
+  const fixture = buildFixture({ id: 'machine_user', parsed }, { save: 's', gameVersion: 'v4.6.2', modListHash: 'h' });
+  assert.equal(fixture.caseId, 'machine_user');
+  assert.equal(fixture.gameVersion, 'v4.6.2');
+  assert.equal(fixture.modListHash, 'h');
+  assert.equal(fixture.dlc.note, 'no-DLC game');
+  assert.equal(fixture.parsed, parsed);
 });
