@@ -3,3 +3,10 @@ on_single_player_save_game_load = {
 		eac_lab.1
 	}
 }
+
+# this = country
+on_monthly_pulse_country = {
+	events = {
+		eac_lab.2
+	}
+}

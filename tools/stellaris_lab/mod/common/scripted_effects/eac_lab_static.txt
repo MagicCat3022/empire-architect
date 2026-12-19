@@ -1,56 +1,125 @@
+eac_lab_run_build = {
+	save_event_target_as = lab_country
+	log = "LAB_START"
+	log = "LAB_COUNTRY|\\[This.GetName]|\\[This.GetSpeciesName]|\\[This.GetSpeciesClass]|\\[This.GetGovernmentName]|\\[This.GetOriginName]"
+	log = "LAB_APPLY"
+
+	set_origin = origin_great_mosaic
+	clear_ethos = yes
+	country_add_ethic = ethic_fanatic_spiritualist
+	country_add_ethic = ethic_authoritarian
+	country_add_ethic = ethic_socialism
+	change_government = {
+		authority = auth_oligarchic
+		remove_invalid_civics = yes
+		cooldown = no
+		civics = {
+			civic = civic_superstitious_beliefs
+			civic = civic_divine_council
+			civic = civic_harmonious_hierarchy
+			civic = civic_machine_cult_machine
+		}
+	}
+
+	if = { limit = { has_origin = origin_great_mosaic } log = "LAB_PICK|origin|origin_great_mosaic|yes" }
+	if = { limit = { NOT = { has_origin = origin_great_mosaic } } log = "LAB_PICK|origin|origin_great_mosaic|no" }
+	if = { limit = { has_authority = auth_oligarchic } log = "LAB_PICK|authority|auth_oligarchic|yes" }
+	if = { limit = { NOT = { has_authority = auth_oligarchic } } log = "LAB_PICK|authority|auth_oligarchic|no" }
+	if = { limit = { has_ethic = ethic_fanatic_spiritualist } log = "LAB_PICK|ethic|ethic_fanatic_spiritualist|yes" }
+	if = { limit = { NOT = { has_ethic = ethic_fanatic_spiritualist } } log = "LAB_PICK|ethic|ethic_fanatic_spiritualist|no" }
+	if = { limit = { has_ethic = ethic_authoritarian } log = "LAB_PICK|ethic|ethic_authoritarian|yes" }
+	if = { limit = { NOT = { has_ethic = ethic_authoritarian } } log = "LAB_PICK|ethic|ethic_authoritarian|no" }
+	if = { limit = { has_ethic = ethic_socialism } log = "LAB_PICK|ethic|ethic_socialism|yes" }
+	if = { limit = { NOT = { has_ethic = ethic_socialism } } log = "LAB_PICK|ethic|ethic_socialism|no" }
+	if = { limit = { has_civic = civic_superstitious_beliefs } log = "LAB_PICK|civic|civic_superstitious_beliefs|yes" }
+	if = { limit = { NOT = { has_civic = civic_superstitious_beliefs } } log = "LAB_PICK|civic|civic_superstitious_beliefs|no" }
+	if = { limit = { has_civic = civic_divine_council } log = "LAB_PICK|civic|civic_divine_council|yes" }
+	if = { limit = { NOT = { has_civic = civic_divine_council } } log = "LAB_PICK|civic|civic_divine_council|no" }
+	if = { limit = { has_civic = civic_harmonious_hierarchy } log = "LAB_PICK|civic|civic_harmonious_hierarchy|yes" }
+	if = { limit = { NOT = { has_civic = civic_harmonious_hierarchy } } log = "LAB_PICK|civic|civic_harmonious_hierarchy|no" }
+	if = { limit = { has_civic = civic_machine_cult_machine } log = "LAB_PICK|civic|civic_machine_cult_machine|yes" }
+	if = { limit = { NOT = { has_civic = civic_machine_cult_machine } } log = "LAB_PICK|civic|civic_machine_cult_machine|no" }
+
+	log = "LAB_APPLIED"
+
+	every_owned_colony = {
+		check_planet_employment = yes
+	}
+
+	eac_lab_log_dlc_checks = yes
+	eac_lab_log_ascension_checks = yes
+	eac_lab_log_country_jobs = yes
+
+	every_owned_planet = {
+		save_event_target_as = lab_planet
+		log = "LAB_PLANET|\\[This.GetName]"
+		eac_lab_log_swap_probes = yes
+		eac_lab_log_planet_jobs = yes
+		every_owned_pop_group = {
+			export_trigger_value_to_variable = {
+				trigger = pop_group_size
+				variable = lab_group_pops
+				rounded = yes
+			}
+			log = "LAB_POPGROUP|\\[event_target:lab_planet.GetName]|\\[This.GetSpeciesName]|\\[This.lab_group_pops]"
+		}
+	}
+	log = "LAB_BUILT"
+}
+
 eac_lab_log_country_resources = {
 	export_resource_produce_to_variable = { resource = energy variable = lab_produce }
 	export_resource_income_to_variable = { resource = energy variable = lab_income }
-	log = "LAB_RESOURCE|energy|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|energy|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = minerals variable = lab_produce }
 	export_resource_income_to_variable = { resource = minerals variable = lab_income }
-	log = "LAB_RESOURCE|minerals|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|minerals|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = food variable = lab_produce }
 	export_resource_income_to_variable = { resource = food variable = lab_income }
-	log = "LAB_RESOURCE|food|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|food|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = consumer_goods variable = lab_produce }
 	export_resource_income_to_variable = { resource = consumer_goods variable = lab_income }
-	log = "LAB_RESOURCE|consumer_goods|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|consumer_goods|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = alloys variable = lab_produce }
 	export_resource_income_to_variable = { resource = alloys variable = lab_income }
-	log = "LAB_RESOURCE|alloys|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|alloys|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = influence variable = lab_produce }
 	export_resource_income_to_variable = { resource = influence variable = lab_income }
-	log = "LAB_RESOURCE|influence|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|influence|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = unity variable = lab_produce }
 	export_resource_income_to_variable = { resource = unity variable = lab_income }
-	log = "LAB_RESOURCE|unity|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|unity|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = trade variable = lab_produce }
 	export_resource_income_to_variable = { resource = trade variable = lab_income }
-	log = "LAB_RESOURCE|trade|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|trade|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = physics_research variable = lab_produce }
 	export_resource_income_to_variable = { resource = physics_research variable = lab_income }
-	log = "LAB_RESOURCE|physics_research|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|physics_research|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = society_research variable = lab_produce }
 	export_resource_income_to_variable = { resource = society_research variable = lab_income }
-	log = "LAB_RESOURCE|society_research|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|society_research|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = engineering_research variable = lab_produce }
 	export_resource_income_to_variable = { resource = engineering_research variable = lab_income }
-	log = "LAB_RESOURCE|engineering_research|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|engineering_research|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = volatile_motes variable = lab_produce }
 	export_resource_income_to_variable = { resource = volatile_motes variable = lab_income }
-	log = "LAB_RESOURCE|volatile_motes|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|volatile_motes|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = exotic_gases variable = lab_produce }
 	export_resource_income_to_variable = { resource = exotic_gases variable = lab_income }
-	log = "LAB_RESOURCE|exotic_gases|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|exotic_gases|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = rare_crystals variable = lab_produce }
 	export_resource_income_to_variable = { resource = rare_crystals variable = lab_income }
-	log = "LAB_RESOURCE|rare_crystals|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|rare_crystals|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = sr_living_metal variable = lab_produce }
 	export_resource_income_to_variable = { resource = sr_living_metal variable = lab_income }
-	log = "LAB_RESOURCE|sr_living_metal|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|sr_living_metal|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = sr_zro variable = lab_produce }
 	export_resource_income_to_variable = { resource = sr_zro variable = lab_income }
-	log = "LAB_RESOURCE|sr_zro|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|sr_zro|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = sr_dark_matter variable = lab_produce }
 	export_resource_income_to_variable = { resource = sr_dark_matter variable = lab_income }
-	log = "LAB_RESOURCE|sr_dark_matter|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|sr_dark_matter|\\[This.lab_produce]|\\[This.lab_income]"
 	export_resource_produce_to_variable = { resource = nanites variable = lab_produce }
 	export_resource_income_to_variable = { resource = nanites variable = lab_income }
-	log = "LAB_RESOURCE|nanites|[This.lab_produce]|[This.lab_income]"
+	log = "LAB_RESOURCE|nanites|\\[This.lab_produce]|\\[This.lab_income]"
 }

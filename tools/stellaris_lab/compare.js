@@ -72,7 +72,7 @@ function compare(parsed, { strict = false } = {}) {
 
   for (const base of variantBases) {
     const entry = { base: base.base, planned: base.active, planets: [] };
-    const planets = parsed.planetOrder.filter(name => parsed.planets[name].jobs[base.base]);
+    const planets = parsed.planetOrder.filter(name => parsed.planets[name].jobsPresent?.[base.base] || parsed.planets[name].jobs[base.base]);
     for (const planet of planets) {
       const engineActive = resolveActiveVariant(parsed, DATA, planet, base.base);
       entry.planets.push({ planet, engine: engineActive });

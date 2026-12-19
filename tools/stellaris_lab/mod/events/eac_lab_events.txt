@@ -1,78 +1,47 @@
 namespace = eac_lab
 
+# Load hook: no scope. Fires on single-player save load; verified for the user's MP save loaded through single player.
 event = {
 	id = eac_lab.1
 	hide_window = yes
 	is_triggered_only = yes
 
 	immediate = {
-		log = "LAB_START"
+		log = "LAB_HOOK|on_single_player_save_game_load"
 		every_country = {
-			limit = { is_ai = no }
-			save_event_target_as = lab_country
-			log = "LAB_COUNTRY|[This.GetName]|[This.GetSpeciesName]|[This.GetSpeciesClass]|[This.GetGovernmentName]|[This.GetOriginName]"
-			log = "LAB_APPLY"
-
-			set_origin = origin_great_mosaic
-			clear_ethos = yes
-			country_add_ethic = ethic_fanatic_spiritualist
-			country_add_ethic = ethic_authoritarian
-			country_add_ethic = ethic_socialism
-			change_government = {
-				authority = auth_oligarchic
-				remove_invalid_civics = yes
-				cooldown = no
-				civics = {
-					civic = civic_superstitious_beliefs
-					civic = civic_divine_council
-					civic = civic_harmonious_hierarchy
-					civic = civic_machine_cult_machine
-				}
+			limit = {
+				is_ai = no
+				NOT = { has_country_flag = eac_lab_done }
 			}
-
-			if = { limit = { has_origin = origin_great_mosaic } log = "LAB_PICK|origin|origin_great_mosaic|yes" }
-			if = { limit = { NOT = { has_origin = origin_great_mosaic } } log = "LAB_PICK|origin|origin_great_mosaic|no" }
-			if = { limit = { has_authority = auth_oligarchic } log = "LAB_PICK|authority|auth_oligarchic|yes" }
-			if = { limit = { NOT = { has_authority = auth_oligarchic } } log = "LAB_PICK|authority|auth_oligarchic|no" }
-			if = { limit = { has_ethic = ethic_fanatic_spiritualist } log = "LAB_PICK|ethic|ethic_fanatic_spiritualist|yes" }
-			if = { limit = { NOT = { has_ethic = ethic_fanatic_spiritualist } } log = "LAB_PICK|ethic|ethic_fanatic_spiritualist|no" }
-			if = { limit = { has_ethic = ethic_authoritarian } log = "LAB_PICK|ethic|ethic_authoritarian|yes" }
-			if = { limit = { NOT = { has_ethic = ethic_authoritarian } } log = "LAB_PICK|ethic|ethic_authoritarian|no" }
-			if = { limit = { has_ethic = ethic_socialism } log = "LAB_PICK|ethic|ethic_socialism|yes" }
-			if = { limit = { NOT = { has_ethic = ethic_socialism } } log = "LAB_PICK|ethic|ethic_socialism|no" }
-			if = { limit = { has_civic = civic_superstitious_beliefs } log = "LAB_PICK|civic|civic_superstitious_beliefs|yes" }
-			if = { limit = { NOT = { has_civic = civic_superstitious_beliefs } } log = "LAB_PICK|civic|civic_superstitious_beliefs|no" }
-			if = { limit = { has_civic = civic_divine_council } log = "LAB_PICK|civic|civic_divine_council|yes" }
-			if = { limit = { NOT = { has_civic = civic_divine_council } } log = "LAB_PICK|civic|civic_divine_council|no" }
-			if = { limit = { has_civic = civic_harmonious_hierarchy } log = "LAB_PICK|civic|civic_harmonious_hierarchy|yes" }
-			if = { limit = { NOT = { has_civic = civic_harmonious_hierarchy } } log = "LAB_PICK|civic|civic_harmonious_hierarchy|no" }
-			if = { limit = { has_civic = civic_machine_cult_machine } log = "LAB_PICK|civic|civic_machine_cult_machine|yes" }
-			if = { limit = { NOT = { has_civic = civic_machine_cult_machine } } log = "LAB_PICK|civic|civic_machine_cult_machine|no" }
-
-			log = "LAB_APPLIED"
-
-			every_owned_colony = {
-				check_planet_employment = yes
-			}
-
-			eac_lab_log_country_resources = yes
-			eac_lab_log_ascension_checks = yes
-
-			every_owned_planet = {
-				save_event_target_as = lab_planet
-				log = "LAB_PLANET|[This.GetName]"
-				eac_lab_log_swap_probes = yes
-				eac_lab_log_planet_jobs = yes
-				every_owned_pop_group = {
-					export_trigger_value_to_variable = {
-						trigger = pop_group_size
-						variable = lab_group_pops
-						rounded = yes
-					}
-					log = "LAB_POPGROUP|[event_target:lab_planet.GetName]|[This.GetSpeciesName]|[This.lab_group_pops]"
-				}
-			}
+			set_country_flag = eac_lab_built
+			eac_lab_run_build = yes
 		}
+	}
+}
+
+# This = country. Runs after the monthly economy update: logs country resources and LAB_DONE.
+# If the load hook did not fire, it runs the build first and then logs resources and LAB_DONE.
+country_event = {
+	id = eac_lab.2
+	hide_window = yes
+	is_triggered_only = yes
+
+	trigger = {
+		is_ai = no
+		NOT = { has_country_flag = eac_lab_done }
+	}
+
+	immediate = {
+		if = {
+			limit = { NOT = { has_country_flag = eac_lab_built } }
+			set_country_flag = eac_lab_built
+			log = "LAB_HOOK|on_monthly_pulse_country"
+			eac_lab_run_build = yes
+		} else = {
+			log = "LAB_MONTHLY|on_monthly_pulse_country"
+		}
+		set_country_flag = eac_lab_done
+		eac_lab_log_country_resources = yes
 		log = "LAB_DONE"
 	}
 }

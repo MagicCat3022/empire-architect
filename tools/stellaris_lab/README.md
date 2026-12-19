@@ -11,145 +11,242 @@ civics:    civic_superstitious_beliefs, civic_divine_council,
            civic_harmonious_hierarchy, civic_machine_cult_machine
 ```
 
-The runner copies the user's enabled mods into an isolated Stellaris user folder, adds a small
-lab mod, loads a single-player save with a MACHINE species, logs build facts from the engine,
-and terminates only the game process it launched. The parser and comparison test then check the
-engine log against the real planner code (`Views.unlocks`, `Governments`, `Economy.calculate`).
+Two runners exist:
 
-Planner code is not modified. Nothing is written to the user's Stellaris folder or the game folder.
+- `run_sandbox.py` runs the lab in a throwaway Windows Sandbox on a hidden desktop. This is
+  the verified way to run it on this machine. The real Stellaris user folder, game folder and
+  workshop folder are never written.
+- `run_lab.py` is the original direct-launch runner. Its `--userdir` behavior is still
+  unverified; prefer the sandbox runner. It refuses to start while any `stellaris.exe` runs.
+
+The lab mod applies the reference build on a save load, logs build facts from the engine, and
+compares them with the real planner code (`Views.unlocks`, `Governments`, `Economy.calculate`).
+Planner code is not modified.
 
 ## Files
 
-- `run_lab.py` - prepares the lab user folder, builds the lab mod, launches Stellaris, polls for
-  `LAB_DONE`, terminates its own PID, and copies the logs to `out/`.
+- `run_sandbox.py` - hidden-desktop Windows Sandbox runner: selects a save, generates the lab
+  mod files, builds the runtime DLL set, launches Windows Sandbox, monitors focus/leaks and host
+  audio, collects outputs, and writes `run_info.json`.
+- `boot_sandbox.ps1` - copied into the sandbox lab folder and run by `LogonCommand` as
+  `WDAGUtilityAccount`: installs runtime DLLs, populates the sandbox user folder, starts
+  Stellaris, drives the load UI, waits for `LAB_DONE`, copies logs and screenshots, and shuts the
+  sandbox down.
+- `run_lab.py` - shared lab-mod generator and the original direct runner.
 - `mod/` - static lab mod files:
   - `mod/descriptor.mod` - template copied into the lab `mod` folder.
-  - `mod/common/on_actions/eac_lab_on_actions.txt` - hooks `on_single_player_save_game_load`.
-  - `mod/events/eac_lab_events.txt` - applies the reference build and writes lab log records.
-  - `mod/common/scripted_effects/eac_lab_static.txt` - logs country resource production/income.
+  - `mod/common/on_actions/eac_lab_on_actions.txt` - hooks `on_single_player_save_game_load`
+    and `on_monthly_pulse_country`.
+  - `mod/events/eac_lab_events.txt` - load event, build application, and monthly finish event.
+  - `mod/common/scripted_effects/eac_lab_static.txt` - reference build application, resource
+    logging, DLC/ascension probes, planets, pop groups and swaps.
+- Generated into the lab mod at prepare time:
+  - `common/scripted_effects/eac_lab_generated.txt` - swap, DLC, ascension, planet job
+    presence, and country job count probes.
 - `parse_log.js` - parses `LAB_*` records from `game.log`.
 - `compare.js` - loads the real planner modules and builds a comparison report.
 - `compare.test.js` - `node:test` checks against `sample_game.log` (or `LAB_LOG=<file>`).
 - `sample_game.log` - hand-written log used for offline tests.
-- `out/` - created by a real run; holds copies of `game.log`, `error.log`, and `run_info.json`.
+- `<lab-root>/out/` - created by a sandbox run: `logs/` (including
+  `logs/script_documentation/`), screenshots, `boot.log`, `boot_status.json`, `run_info.json`,
+  `DONE`, and (when the sandbox writes them) `crashes/`. Previous outputs move to
+  `<lab-root>/history/<timestamp>/out/`.
 
-The runner generates `mod/common/scripted_effects/eac_lab_generated.txt` from `planner/data.js`
-and the game's ascension perk files. It contains swap probes for every `bureaucrat` and
-`politician` variant in the planner, ascension flag/perk probes, and per-job counting blocks.
+## Sandbox mode
 
-## Safety rules enforced by the runner
+On this machine there is no `wsb` CLI; legacy `WindowsSandbox.exe` with a `.wsb` file works.
+`run_sandbox.py` writes the `.wsb` and starts `WindowsSandbox.exe` with `CreateProcessW` on a
+separate desktop named `eac-stellaris-lab` (`STARTUPINFOW.lpDesktop`). The sandbox window never
+appears on the user's desktop and does not take foreground focus during the recorded runs.
 
-- Before launching, `run_lab.py` lists processes named `stellaris.exe` with
-  `CreateToolhelp32Snapshot`. If any `stellaris.exe` is running, it exits without starting a game.
-- The lab user folder defaults to `C:/Users/Magic/AppData/Local/eac-stellaris-lab/userdir`.
-  The runner refuses a `--lab-userdir` that overlaps the real user folder or the game folder.
-- It launches `stellaris.exe` directly (no Steam, no Paradox launcher) with
-  `STARTUPINFO.wShowWindow = SW_SHOWMINNOACTIVE (7)`, and moves the window owned by its own PID
-  only to `x=1960, y=40` on DISPLAY2 with `SWP_NOACTIVATE | SWP_NOZORDER`, then calls
-  `ShowWindow(SW_SHOWMINNOACTIVE)`. It never calls `SetForegroundWindow`.
-- It polls the lab's `logs/game.log` for `LAB_DONE` up to `--timeout` seconds, then terminates or
-  kills only the PID it started. It does not use image-name kills.
-- The lab `settings.txt` is copied from the user's settings and rewritten to `fullScreen=no`,
-  `borderless=no`, `display_index=1`, `x=960`, `y=540`.
-
-## Setup and save requirement
-
-The lab needs a **single-player save whose player species has `class="MACHINE"`**. The event fires
-on `on_single_player_save_game_load`, which does not fire for multiplayer saves.
-
-By default `run_lab.py` scans `save games/*/*.sav` in the user folder (skipping `mp*` folders),
-reads the zip `meta` and `gamestate` entries, and picks the newest save where a species entry
-matching `player_portrait` has `class="MACHINE"`. On this machine it selects
-`save games/gothmommy3_2047120374/autosave_2200.07.01.sav` (name `Goth Mommy :3`, portrait
-`sd_rep_robot`, MACHINE). If no save fits, the runner exits and asks you to make one: start a
-new game with a machine species, save it, then run again. You can also pass `--save <path>`.
-
-The runner copies the chosen save to `<lab-userdir>/save games/lab_ref/` and writes
-`<lab-userdir>/continue_game.json` with `title` `save games/lab_ref/<stem>`. It then launches with
-`-continuelastsave`.
-
-## Running
-
-Dry run (prints every step and the exact command line; writes nothing and does not launch):
+Mapped folders in the `.wsb`:
 
 ```
-python tools/stellaris_lab/run_lab.py --dry-run
+host game folder       -> C:\Stellaris  (read-only)
+host workshop folder   -> C:\workshop   (read-only)
+host lab root          -> C:\lab        (read-write)
 ```
 
-Real run (only when no `stellaris.exe` is running):
+The lab root defaults to `C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox`. The sandbox
+has no Steam. Its stock WSL/Windows image lacks the VC++ runtime and DirectX 9 DLLs, so the
+runner copies 12 release DLLs from the host `C:\Windows\System32` through `C:\lab\runtime` and
+`boot.ps1` copies them one at a time into the sandbox's `System32` before starting the game:
+`msvcp140*.dll` and `vcruntime140*.dll` (release variants only), `concrt140.dll`,
+`d3dx9_43.dll`, `d3dcompiler_43.dll`, `xinput1_3.dll`. The copy takes a fraction of a second.
 
-```
-python tools/stellaris_lab/run_lab.py
-```
+### Sandbox user folder and save copy
 
-Useful options: `--timeout 420`, `--save <sav>`, `--lab-userdir <dir>`.
+No `--userdir` argument is used inside the sandbox. `boot.ps1` populates the sandbox's default
+`C:\Users\WDAGUtilityAccount\Documents\Paradox Interactive\Stellaris` folder from `C:\lab`:
 
-The command line is:
+- `settings.txt` - generated from the user's settings with all `*_volume` keys set to 0,
+  `display_index=0`, `fullScreen=no`, `borderless=no`, `x=1280`, `y=720`.
+- `dlc_load.json` - the user's enabled mods plus the lab mod.
+- `mod/*.mod` - user mod descriptors with workshop `path=` entries rewritten to the read-only
+  `C:/workshop/...` mapping, plus the lab mod.
+- `save games/lab_ref/<save>.sav` - the selected save copy.
+- `continue_game.json` - points at the copied save for `-continuelastsave`.
+- `shadercache/` - copied from the persistent lab cache when present, then saved back after a run.
 
-```
-"C:\Program Files (x86)\Steam\steamapps\common\Stellaris\stellaris.exe" --userdir=<lab-userdir> -continuelastsave
-```
+The sandbox's user folder is discarded when the sandbox shuts down.
 
-### Command-line uncertainty
+### Save selection and save types
 
-`userdir=` and `userdir.txt` are known engine tokens and `-continuelastsave` is a known engine
-option. The exact `--userdir=<path>` spelling used here is inferred from other Clausewitz games
-and has **not** been verified against Stellaris until a real run completes. If Stellaris ignores
-`--userdir=`, the game uses the default user folder: `-continuelastsave` resumes the user's own
-last save with their playset, and the game writes its settings, logs and autosaves there.
+The lab needs a save whose player species has species class `MACHINE`. `run_lab.py` reads the
+zip `meta` and `gamestate` entries and checks the species matching `player_portrait` for
+`class="MACHINE"`. The default picker scans single-player save folders first and falls back to
+multiplayer `mp*` folders only when no single-player MACHINE save exists. Pass `--save <path>` to
+choose a specific save.
 
-The runner guards that case:
+The reference save used for the first real run is the multiplayer-origin MACHINE save
+`save games/mpgothmommy33_-1405523258/2242.08.27.sav` (name `mp_Goth Mommy :3 3`, date
+`2242.08.27`, portrait `sd_rep_robot`). It loads in single player through the Load Game UI, and
+`on_single_player_save_game_load` fires for it when loaded this way. The vanilla
+`00_on_actions.txt` comment says that hook does not run for MP saves because of OOS concerns;
+that comment did not match observed behavior for this save loaded through single player.
 
-- Before launch it copies the user's `settings.txt`, `dlc_load.json` and `continue_game.json` to
-  `<lab-userdir>/../backups/<time>/`.
-- Until a fresh file appears in the lab `logs/` folder, it watches those files and the user's
-  `logs/game.log`, `logs/error.log` and `logs/system.log`. If any of them changes, it kills the PID
-  it launched and reports `userdir ignored`. If no fresh lab log appears within
-  `--isolation-timeout` seconds (60 by default), it kills that PID and reports
-  `isolation unconfirmed`.
-- The kill is a hard stop and can cut off a write. Restore from the backup folder if the user's
-  `settings.txt` or `dlc_load.json` looks wrong afterwards.
+Because the sandbox has no Steam DLC, a save whose `meta`/`gamestate` lists `required_dlcs`
+cannot load until that list is cleared. `run_sandbox.py` rewrites **only the lab copy** of those
+two zip entries, leaving `required_dlcs = { }` in the copy. The original save is opened
+read-only and never modified. `--keep-required-dlcs` preserves the list for testing DLC-gated
+loads.
 
-Do not put `userdir.txt` in the game folder.
+If the load hook does not fire for some save, the lab's `on_monthly_pulse_country` event runs
+the build itself once, guarded by country flags `eac_lab_built` and `eac_lab_done`, then logs
+resources and `LAB_DONE`.
+
+### Startup UI and hidden desktop
+
+Stellaris 4.6.2 starts behind a patch-notes modal, so `-continuelastsave` alone does not reach
+the loaded game in this environment. `boot.ps1` waits for the game window to go idle, then drives
+the 1280x720 window with client-relative clicks and key events (C# `user32` helpers compiled in
+the script):
+
+1. Click the startup Close button at client `(1156, 672)`.
+2. If the game did not start loading, click Load Game `(150, 265)`.
+3. Click the save entry in the right-hand list at `(930, 385)`; clicking the left session row
+   alone leaves **Load Selected** disabled.
+4. Click Load Selected `(1144, 672)`, then press Enter if CPU usage does not rise.
+
+The boot script then waits for `LAB_DONE` in `logs/game.log` up to `--game-timeout` seconds.
+After `LAB_BUILT` it sends Space once, 20 seconds later, to unpause the loaded game so the
+monthly pulse can log country resources; it retries Space up to three times if `LAB_DONE` has
+not appeared. On finish it saves the shader cache, copies logs/crashes/screenshots to `C:\lab\out`,
+writes `boot_status.json`, creates `out/DONE`, and runs `Stop-Computer -Force`.
+
+Startup is slow without Steam: observed runs take about 4 to 5 minutes from game start to the
+main menu, then a few seconds for the prepared load. The load event fires around 258 to 284
+seconds after game start; after `boot.ps1` sends Space to unpause, the first monthly pulse logs
+country resources and `LAB_DONE`.
+
+## Runtime persistent state
+
+The host lab root (`--lab-root`) persists between runs:
+
+- `runtime/` - release DLLs selected from the host `System32` and rebuilt at each launch.
+- `mod/` - lab mod and descriptors generated from the current planner and lab mod sources.
+- `dlc_load.json`, `settings.txt`, `continue_game.json`, `sandbox.wsb`, `boot.ps1`.
+- `save games/lab_ref/` - lab copy of the selected save (with `required_dlcs` cleared unless
+  `--keep-required-dlcs`).
+- `cache/shadercache/` - cached shaders saved from the sandbox for faster startups.
+- `out/` - current run outputs; `history/<timestamp>/out/` - archived earlier outputs.
+
+Nothing needs to be rebuilt by hand between runs.
+
+## Safety rules
+
+- `run_sandbox.py` refuses to launch when any `WindowsSandbox.exe`,
+  `WindowsSandboxClient.exe`, `WindowsSandboxRemoteSession.exe` or `WindowsSandboxServer.exe`
+  process is already running.
+- The game folder and workshop folder are mounted read-only in the sandbox. The runner only
+  reads the real Stellaris user folder; it never writes there. In particular it never writes the
+  user's `save games`, `settings.txt`, `dlc_load.json`, or `continue_game.json`.
+- The runner never touches a `stellaris.exe` that it did not start. The game is launched by
+  `boot.ps1` inside the sandbox and stopped by PID from that script. If the sandbox gets stuck,
+  the host terminates only Windows Sandbox service/PID entries that appeared after its own
+  launch, never the user's Stellaris or other processes.
+- Focus/leak monitor: the host samples the foreground window and enumerates windows owned by
+  sandbox PIDs. If a sandbox window ever appears on the user's desktop, it is minimized once
+  (`SW_MINIMIZE` when it holds foreground, otherwise `SW_SHOWMINNOACTIVE`) and logged as `LEAK`;
+  it is never acted on again. The monitor records `leak_windows_on_user_desktop`,
+  `leak_windows_minimized`, and `foreground_samples_held_by_sandbox` in `run_info.json`.
+- Host audio: `AudioMonitor` uses Windows Core Audio `IAudioMeterInformation` on active render
+  endpoints and sessions. It samples the baseline before launch and during the run, and records
+  global peaks, new-process/new-session peaks, and whether any sandbox process produced audio
+  (`sandbox_audio_detected`). The peak data is written to `run_info.json` and `audio.json`.
+- The `run_lab.py` direct runner additionally refuses if a `stellaris.exe` is already running
+  and only manipulates the window owned by its own PID; it is kept for compatibility, not for
+  normal use here.
+
+## DLC state without Steam
+
+The sandbox has no Steam client. The game logs `dlc.cpp:1517 Could not find item in store
+backend`, and DLC ownership cannot be equated with the user's Steam licenses. Every run still
+queries all 35 DLC display names found in the game's `dlc/*/*.dlc` files with `host_has_dlc` and
+logs `LAB_DLC|<name>|yes|no` plus `LAB_DLC_QUERIED|35`.
+
+In the observed sandbox runs, `host_has_dlc` returned `yes` for exactly four names:
+`Arachnoid Portrait Pack`, `Humanoids Species Pack`, `Synthetic Dawn Story Pack`, `Utopia`.
+It returned `no` for the other 31, including `The Machine Age`, `Federations`, `Galactic
+Paragons`, `Overlord`, `Ancient Relics Story Pack`, `Apocalypse`, `Megacorp`, `Nemesis`,
+`Biogenesis`, `Willpower`, and `First Contact Story Pack`. Those four `yes` names are also the
+names the engine reports as "referencing an unknown DLC" during script validation (16 lines
+attributed to `eac_lab_log_dlc_checks`: four names, two probes per name, in two event call
+sites), and the same errors appear in vanilla/EaC scripts with no lab mod. Treat DLC
+availability inside the sandbox as **engine-reported only, not Steam ownership**. The full map
+is saved in `run_info.json` under `lab_markers.dlc`.
 
 ## Log records written by the lab mod
 
-The lab mod writes pipe-delimited records to the lab `logs/game.log`. Engine prefixes are ignored
-by the parser.
+Records are pipe-delimited; the parser finds `LAB_` anywhere in a `game.log` line.
 
 ```
+LAB_HOOK|<on_single_player_save_game_load|on_monthly_pulse_country>
 LAB_START
 LAB_COUNTRY|<name>|<species>|<class>|<government>|<origin>
 LAB_APPLY
 LAB_PICK|<kind>|<id>|yes|no
 LAB_APPLIED
+LAB_BUILT
+LAB_MONTHLY|on_monthly_pulse_country
 LAB_RESOURCE|<resource>|<produce>|<income>
 LAB_ASCENSION_FLAG|<flag>|<yes|no>
-LAB_ASCENSION_PERK|<perk id>          (only when held)
+LAB_ASCENSION_PERK|<perk id>
 LAB_ASCENSION_PERKS_QUERIED|<count>
+LAB_DLC|<name>|yes|no
+LAB_DLC_QUERIED|<count>
 LAB_PLANET|<planet name>
-LAB_SWAP|<planet>|<base job>|<variant id>   (only when the trigger probe is true)
-LAB_JOB|<planet>|<job key>|<pops>
-LAB_POPJOB|<planet>|<job key>|<species>|<pop group size>
-LAB_POPGROUP|<planet>|<species>|<pops>
+LAB_SWAP|<planet>|<base job>|<variant id>
+LAB_JOB_PRESENT|<planet>|<job key>
+LAB_COUNTRY_JOB|<job key>|<pops>
+LAB_POPGROUP|<planet>|<species>|<pop group size>
 LAB_DONE
 ```
 
-The event applies the build with `set_origin`, `clear_ethos`, `country_add_ethic` x3, and
-`change_government` with `auth_oligarchic` and the four civics, then verifies each pick with
-`has_origin`, `has_authority`, `has_ethic`, and `has_civic`. It logs every owned planet's pop
-groups, every job count (`num_assigned_jobs` plus `every_owned_pop_job`/`every_job_pop_group`
-pop group breakdown), all 14 `DATA.ascensionGates` country flags, and every perk id found in the
-game's `common/ascension_perks` files.
+`LAB_COUNTRY`'s species class is `Machine` in the engine log; `parse_log.js` upper-cases it to
+`MACHINE` for comparison with planner conventions.
+
+Apply effects (`set_origin`, `clear_ethos`, `country_add_ethic` x3, `change_government` with
+`auth_oligarchic` and the four civics) and pick checks run in `eac_lab_run_build` from the load
+event. The build logs all owned planets, swap probes, pop groups, DLC probes, ascension probes
+and job counts, then logs `LAB_BUILT`. The monthly event logs country resources and `LAB_DONE`.
+
+`LAB_COUNTRY_JOB` logs exact country job totals with `num_assigned_jobs` exported to a variable
+in country scope; `LAB_JOB_PRESENT` records which jobs exist on each planet. Planet-scope
+`export_trigger_value_to_variable` and script-value `set_variable` for `num_assigned_jobs` both
+left the variable unset, so the lab uses country-scope totals plus planet presence checks.
+`LAB_POPGROUP` records whole pop-group sizes; it is not a per-job assigned count. The parser
+still accepts legacy `LAB_JOB` and `LAB_POPJOB` lines from `sample_game.log`.
 
 Per-job resource output is not logged directly: the script documentation exposes country
-`export_resource_produce_to_variable` / `export_resource_income_to_variable`, not a per-job
-resource trigger. Per-job output is compared through `Economy.calculate` job rows and the logged
-country totals.
+`export_resource_produce_to_variable` and `export_resource_income_to_variable`. Per-job output
+is compared through `Economy.calculate` job rows and the logged country totals after the first
+monthly pulse.
 
 Swap active-name resolution uses the planner's own order and weight: the mod probes each
 `bureaucrat`/`politician` variant's `trigger` as a yes/no scripted trigger in planet scope, and
-the parser picks the highest-weight true variant, first in planner `DATA.entries` order on a tie.
+the parser picks the highest-weight true variant, first in planner `DATA.entries` order on a
+tie.
 
 ## Parser and comparison
 
@@ -157,31 +254,25 @@ the parser picks the highest-weight true variant, first in planner `DATA.entries
 node --test tools/stellaris_lab/compare.test.js
 ```
 
-Against a real log:
+Against a real sandbox log:
 
 ```
-LAB_LOG=tools/stellaris_lab/out/game.log node --test tools/stellaris_lab/compare.test.js
+node tools/stellaris_lab/compare.js C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox\out\logs\game.log
 ```
 
-`compare.js` checks the nine build picks, compares observed job counts and active swaps with
+or set `LAB_LOG` for the test file:
+
+```
+LAB_LOG=<path-to-game.log> node --test tools/stellaris_lab/compare.test.js
+```
+
+`compare.js` checks the nine build picks, compares country job totals and active swaps with
 `Views.unlocks`, checks available ascension paths and cards from `Governments`, and compares
 engine country resource income with `Economy.calculate(...).net` for resources the planner
 models. On the sample log all shared resource incomes match exactly and the test passes. On a
-real log, strict resource equality is disabled because the engine income includes empire base
-income, living costs, and other effects that the planner deliberately excludes; the report still
-shows per-resource deltas and job rows.
-
-## What remains unverified offline
-
-- The exact `--userdir=<path>` argument accepted by Stellaris 4.6.2.
-- Whether `log = "..."` evaluates localization commands and variables as expected in this
-  context (vanilla events and variable docs show this form, but the lab event has not run).
-- Whether the `on_single_player_save_game_load` hook runs after a `-continuelastsave` load in
-  this Stellaris build.
-- Whether all 58 generated swap probes and 438 job probes parse and run without script errors;
-  all 48 distinct trigger names were found as definitions in the game/EaC files, but runtime
-  behavior is untested.
-- Minimized, no-focus window placement on DISPLAY2.
-
-A real run was not performed while another `stellaris.exe` (PID 46536) was running. Run the real
-command only when no other Stellaris process exists.
+real log strict resource equality is disabled because engine income includes empire base
+income, living costs, and effects the planner excludes; the report still shows per-resource
+deltas and job rows. A non-zero exit code means `report.ok` is false (issues are listed in the
+JSON). `parse_log.js` sums country job totals for `jobCounts` and falls back to per-planet
+`LAB_JOB` counts when a log has no `LAB_COUNTRY_JOB` lines; swap probes still run on every planet
+with the base job present.

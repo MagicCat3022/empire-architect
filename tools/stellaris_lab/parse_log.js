@@ -7,6 +7,7 @@ function parseLog(text) {
   const parsed = {
     started: false,
     done: false,
+    hook: false,
     applied: false,
     country: null,
     picks: {},
@@ -14,13 +15,16 @@ function parseLog(text) {
     planetOrder: [],
     swaps: {},
     ascension: { flags: {}, perks: [], perksQueried: null },
+    dlc: {},
+    dlcQueried: null,
     resources: {},
+    countryJobs: {},
     lineCount: 0,
   };
 
   const planetOf = name => {
     if (!parsed.planets[name]) {
-      parsed.planets[name] = { name, popgroups: [], jobs: {}, popjobs: [] };
+      parsed.planets[name] = { name, popgroups: [], jobs: {}, jobsPresent: {}, popjobs: [] };
       parsed.planetOrder.push(name);
     }
     return parsed.planets[name];
@@ -34,6 +38,9 @@ function parseLog(text) {
     const a = parts.slice(1);
     parsed.lineCount += 1;
     switch (marker) {
+      case 'LAB_HOOK':
+        parsed.hook = true;
+        break;
       case 'LAB_START':
         parsed.started = true;
         break;
@@ -41,7 +48,7 @@ function parseLog(text) {
         parsed.country = {
           name: a[0] || '',
           species: a[1] || '',
-          class: a[2] || '',
+          class: (a[2] || '').toUpperCase(),
           government: a[3] || '',
           origin: a[4] || '',
         };
@@ -62,8 +69,22 @@ function parseLog(text) {
           planetOf(a[0]).popgroups.push({ species: a[1] || '', pops: Number(a[2]) });
         }
         break;
+      case 'LAB_JOB_PRESENT':
+        if (a[0] && a[1]) planetOf(a[0]).jobsPresent[a[1]] = true;
+        break;
       case 'LAB_JOB':
-        if (a[0] && a[1]) planetOf(a[0]).jobs[a[1]] = Number(a[2]);
+        if (a[0] && a[1]) {
+          const planet = planetOf(a[0]);
+          if (a[2] !== undefined && a[2] !== '' && Number.isFinite(Number(a[2]))) {
+            planet.jobs[a[1]] = Number(a[2]);
+            if (Number(a[2]) !== 0) planet.jobsPresent[a[1]] = true;
+          }
+        }
+        break;
+      case 'LAB_COUNTRY_JOB':
+        if (a[0] && a[1] !== undefined && a[1] !== '' && Number.isFinite(Number(a[1]))) {
+          parsed.countryJobs[a[0]] = Number(a[1]);
+        }
         break;
       case 'LAB_POPJOB':
         if (a[0] && a[1]) {
@@ -90,6 +111,12 @@ function parseLog(text) {
       case 'LAB_ASCENSION_PERKS_QUERIED':
         parsed.ascension.perksQueried = Number(a[0]);
         break;
+      case 'LAB_DLC':
+        if (a[0]) parsed.dlc[a[0]] = a[1] === 'yes';
+        break;
+      case 'LAB_DLC_QUERIED':
+        parsed.dlcQueried = Number(a[0]);
+        break;
       case 'LAB_RESOURCE':
         if (a[0]) {
           parsed.resources[a[0]] = { produce: Number(a[1]), income: Number(a[2]) };
@@ -107,6 +134,12 @@ function parseLog(text) {
 
 function jobCounts(parsed) {
   const counts = {};
+  if (parsed.countryJobs && Object.keys(parsed.countryJobs).length) {
+    for (const [job, pops] of Object.entries(parsed.countryJobs)) {
+      if (pops) counts[job] = pops;
+    }
+    return counts;
+  }
   for (const name of parsed.planetOrder) {
     for (const [job, pops] of Object.entries(parsed.planets[name].jobs)) {
       if (!pops) continue;
