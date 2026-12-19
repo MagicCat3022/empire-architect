@@ -34,6 +34,7 @@ $steamStarted = $false
 $caseList = @()
 if ($Cases) { $caseList = @($Cases -split ',' | Where-Object { $_ }) }
 $caseTimings = @()
+$batchInfo = $null
 $secondInstance = $null
 $secondInstanceDone = $false
 $consoleInfo = [ordered]@{
@@ -81,6 +82,7 @@ function Write-BootStatus {
       game_args = $gameArgs
       cases_requested = $caseList
       cases = $caseTimings
+      batch = $batchInfo
       console = $consoleInfo
       scenario = $scenarioInfo
       second_instance = $secondInstance
@@ -102,6 +104,134 @@ function Read-GameLog {
       try { return $sr.ReadToEnd() } finally { $sr.Dispose() }
     } finally { $fs.Dispose() }
   } catch { return '' }
+}
+
+# Returns the complete lines written to game.log since $Tail.Offset and moves the offset past
+# them. A line the engine is still writing stays unread until a later call.
+function Read-LogTail {
+  param($Tail)
+  try {
+    $fs = [System.IO.File]::Open($Tail.Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+  } catch { return '' }
+  try {
+    $count = $fs.Length - $Tail.Offset
+    if ($count -le 0) { return '' }
+    $buf = New-Object byte[] $count
+    $fs.Position = $Tail.Offset
+    $read = 0
+    while ($read -lt $count) {
+      $n = $fs.Read($buf, $read, $count - $read)
+      if ($n -le 0) { break }
+      $read += $n
+    }
+  } finally { $fs.Dispose() }
+  if ($read -le 0) { return '' }
+  $lastNewline = [Array]::LastIndexOf($buf, [byte]10, $read - 1)
+  if ($lastNewline -lt 0) { return '' }
+  $Tail.Offset += $lastNewline + 1
+  return [System.Text.Encoding]::UTF8.GetString($buf, 0, $lastNewline + 1)
+}
+
+# Runs the cases through one console effect_file command. The case files from $SourceDir are
+# joined in order into $BatchName in the user folder. Waits up to $TimeoutSeconds for the last
+# case's LAB_CASE_END and records when each marker line was read and its engine clock.
+function Invoke-CaseBatch {
+  param([string[]]$Ids, [string]$SourceDir, [string]$BatchName, [int]$TimeoutSeconds, $Tail, [scriptblock]$OnPoll)
+  $text = New-Object System.Text.StringBuilder
+  foreach ($id in $Ids) {
+    [void]$text.Append([System.IO.File]::ReadAllText((Join-Path $SourceDir "lab_case_$id.txt")))
+    [void]$text.Append("`n")
+  }
+  $batchPath = Join-Path $udd $BatchName
+  [System.IO.File]::WriteAllText($batchPath, $text.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+  $cases = [ordered]@{}
+  foreach ($id in $Ids) {
+    $cases[$id] = [ordered]@{
+      id = $id
+      status = 'pending'
+      begin_at_after_game_start_seconds = $null
+      end_at_after_game_start_seconds = $null
+      duration_seconds = $null
+      engine_begin_clock = $null
+      engine_end_clock = $null
+    }
+  }
+  [void](Read-LogTail $Tail)
+  $command = "effect_file $BatchName"
+  $batch = [ordered]@{
+    command = $command
+    file_bytes = (Get-Item -LiteralPath $batchPath).Length
+    case_count = $Ids.Count
+    timeout_seconds = $TimeoutSeconds
+    status = 'sent'
+    sent_at_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+    enter_at_after_game_start_seconds = $null
+    enter_clock = $null
+    first_begin_at_after_game_start_seconds = $null
+    last_end_at_after_game_start_seconds = $null
+    log_start_offset = $Tail.Offset
+    log_end_offset = $null
+  }
+  try {
+    $hwnd = [SandboxUi]::FindGameWindow($p.Id)
+    if ($hwnd -eq [IntPtr]::Zero) { throw 'game window not found' }
+    $batch.typed = [SandboxUi]::TypeText($hwnd, $command)
+    Start-Sleep -Milliseconds 150
+    if ($Shots) { Shot 'session_batch_typed' }
+    $batch.enter = [SandboxUi]::PressEnterKey($hwnd)
+    $batch.enter_at_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+    $batch.enter_clock = (Get-Date).ToString('HH:mm:ss.fff')
+  } catch {
+    $batch.status = 'send_error'
+    $batch.error = $_.Exception.Message
+  }
+  if ($batch.status -eq 'sent') {
+    $lastId = $Ids[$Ids.Count - 1]
+    $waitSw = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+      Start-Sleep -Milliseconds 100
+      $chunk = Read-LogTail $Tail
+      if ($chunk) {
+        $now = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+        foreach ($line in $chunk.Split("`n")) {
+          $at = $line.IndexOf('LAB_CASE_')
+          if ($at -lt 0) { continue }
+          $parts = $line.Substring($at).Trim().Split('|')
+          if ($parts.Count -lt 2) { continue }
+          $record = $cases[$parts[1].Trim()]
+          if ($null -eq $record) { continue }
+          $clock = $null
+          if ($line.StartsWith('[') -and $line.Length -ge 10) { $clock = $line.Substring(1, 8) }
+          if ($parts[0] -eq 'LAB_CASE_BEGIN' -and $null -eq $record.begin_at_after_game_start_seconds) {
+            $record.begin_at_after_game_start_seconds = $now
+            $record.engine_begin_clock = $clock
+            if ($null -eq $batch.first_begin_at_after_game_start_seconds) { $batch.first_begin_at_after_game_start_seconds = $now }
+          } elseif ($parts[0] -eq 'LAB_CASE_END' -and $record.status -ne 'done') {
+            $record.status = 'done'
+            $record.end_at_after_game_start_seconds = $now
+            $record.engine_end_clock = $clock
+            if ($null -ne $record.begin_at_after_game_start_seconds) {
+              $record.duration_seconds = [math]::Round($now - $record.begin_at_after_game_start_seconds, 2)
+            }
+            $batch.last_end_at_after_game_start_seconds = $now
+          }
+        }
+      }
+      if ($cases[$lastId].status -eq 'done') { $batch.status = 'done'; break }
+      if ($p.HasExited) { $batch.status = 'game_exited'; break }
+      if ($waitSw.Elapsed.TotalSeconds -ge $TimeoutSeconds) { $batch.status = 'timeout'; break }
+      if ($OnPoll) { & $OnPoll }
+    }
+    $batch.log_end_offset = $Tail.Offset
+    if ($Shots) { Shot 'session_batch_done' }
+  }
+  $rows = @()
+  foreach ($record in $cases.Values) {
+    if ($record.status -eq 'pending') { $record.status = if ($batch.status -eq 'done') { 'missing' } else { $batch.status } }
+    $rows += [pscustomobject]$record
+  }
+  $batch.cases = $rows
+  return $batch
 }
 
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
@@ -857,11 +987,29 @@ public static class SandboxUi {
   }
 
   if ($Session -and $sawLabLoaded -and ($caseList.Count -gt 0 -or $Scenario)) {
-    $loadWait = 6000
-    Start-Sleep -Milliseconds $loadWait
-    $timings.load_screen_wait_seconds = [math]::Round($loadWait / 1000.0, 2)
+    # The rendered map is dark with spread in the screen centre; the loading artwork is
+    # bright. Three such samples in a row end the wait, and 6 s ends it in any case.
+    $loadSw = [System.Diagnostics.Stopwatch]::StartNew()
+    $loadReady = $false
+    $loadStats = $null
+    $loadStreak = 0
+    $loadSamples = 0
+    while ($loadSw.Elapsed.TotalSeconds -lt 6) {
+      Start-Sleep -Milliseconds 500
+      $loadSamples += 1
+      $loadStats = Get-ScreenCenterStats
+      if ($null -ne $loadStats -and $loadStats.Avg -lt 55 -and $loadStats.Std -ge 8) {
+        $loadStreak += 1
+        if ($loadStreak -ge 3) { $loadReady = $true; break }
+      } else {
+        $loadStreak = 0
+      }
+    }
+    if ($loadReady) { Start-Sleep -Milliseconds 500 }
+    $timings.load_screen_wait_seconds = [math]::Round($loadSw.Elapsed.TotalSeconds, 2)
+    $timings.load_screen_ready = $loadReady
     $timings.console_input_start_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
-    "load screen wait: $($timings.load_screen_wait_seconds)s fixed after LAB_HOOK; console input starts at $($timings.console_input_start_after_game_start_seconds)s after game start"
+    "load screen wait: $($timings.load_screen_wait_seconds)s after LAB_HOOK (ready=$loadReady samples=$loadSamples center_avg=$($loadStats.Avg) center_std=$($loadStats.Std)); console input starts at $($timings.console_input_start_after_game_start_seconds)s after game start"
     $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
     if ($gameHwnd -eq [IntPtr]::Zero) { throw "session mode: game window not found for console input" }
     $status = 'session_running_cases'
@@ -1045,74 +1193,24 @@ public static class SandboxUi {
         "scenario error: $($_.Exception.Message)"
       }
     } else {
-    $caseIndex = 0
-    foreach ($caseId in $caseList) {
-      $caseIndex++
-      $fileName = "lab_case_$caseId.txt"
-      $command = "effect_file $fileName"
-      $caseSw = [System.Diagnostics.Stopwatch]::StartNew()
-      $record = [ordered]@{
-        id = $caseId
-        command = $command
-        sent_at_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
-        begin_at_after_game_start_seconds = $null
-        end_at_after_game_start_seconds = $null
-        duration_seconds = $null
-        status = 'sent'
+      $logTail = [pscustomobject]@{ Path = $logPath; Offset = 0L }
+      $batchInfo = Invoke-CaseBatch -Ids $caseList -SourceDir $udd -BatchName 'lab_batch.txt' -TimeoutSeconds ($CaseTimeout * $caseList.Count) -Tail $logTail
+      $caseTimings = @($batchInfo.cases)
+      "batch: $($batchInfo.status) [$($batchInfo.command)] $($batchInfo.file_bytes) bytes; enter at $($batchInfo.enter_at_after_game_start_seconds)s ($($batchInfo.enter_clock)); first begin $($batchInfo.first_begin_at_after_game_start_seconds)s; last end $($batchInfo.last_end_at_after_game_start_seconds)s; $($batchInfo.typed); $($batchInfo.enter) $($batchInfo.error)"
+      foreach ($caseRow in $caseTimings) {
+        "case $($caseRow.id): $($caseRow.status) begin=$($caseRow.begin_at_after_game_start_seconds)s end=$($caseRow.end_at_after_game_start_seconds)s engine=$($caseRow.engine_begin_clock)-$($caseRow.engine_end_clock)"
       }
-      try {
-        $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
-        if ($gameHwnd -eq [IntPtr]::Zero) { throw "game window not found" }
-        $typeResult = [SandboxUi]::TypeText($gameHwnd, $command)
-        Start-Sleep -Milliseconds 150
-        if ($Shots -and $caseIndex -eq 1) { Shot 'session_case1_typed' }
-        $enterResult = [SandboxUi]::PressEnterKey($gameHwnd)
-        $record.typed = $typeResult
-        $record.enter = $enterResult
-        "case ${caseId}: sent [$command] at $($record.sent_at_after_game_start_seconds)s; $typeResult; $enterResult"
-      } catch {
-        $record.status = 'send_error'
-        $record.error = $_.Exception.Message
-        "case ${caseId}: send error: $($_.Exception.Message)"
+      $doneCases = @($caseTimings | Where-Object { $_.status -eq 'done' })
+      if ($doneCases.Count -eq $caseList.Count) {
+        $sawSessionDone = $true
+        $status = 'done'
+        $timings.session_cases_done_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+        $timings.session_cases_done_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
+        "session: all $($caseList.Count) cases done at $($timings.session_cases_done_after_game_start_seconds)s after game start"
+      } else {
+        $status = 'cases_incomplete'
+        "session: cases incomplete ($($doneCases.Count)/$($caseList.Count)); batch $($batchInfo.status)"
       }
-      if ($record.status -eq 'sent') {
-        $beginMarker = "LAB_CASE_BEGIN|$caseId"
-        $endMarker = "LAB_CASE_END|$caseId"
-        while ($true) {
-          Start-Sleep -Milliseconds 150
-          $text = Read-GameLog $logPath
-          $nowGame = $gameSw.Elapsed.TotalSeconds
-          if ($null -eq $record.begin_at_after_game_start_seconds -and $text.Contains($beginMarker)) {
-            $record.begin_at_after_game_start_seconds = [math]::Round($nowGame, 2)
-          }
-          if ($text.Contains($endMarker)) {
-            $record.end_at_after_game_start_seconds = [math]::Round($nowGame, 2)
-            $record.duration_seconds = [math]::Round($caseSw.Elapsed.TotalSeconds, 2)
-            $record.status = 'done'
-            break
-          }
-          $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
-          if (-not $alive) { $record.status = 'game_exited'; break }
-          if ($caseSw.Elapsed.TotalSeconds -ge $CaseTimeout) { $record.status = 'timeout'; break }
-        }
-        "case ${caseId}: $($record.status) duration=$($record.duration_seconds)s begin=$($record.begin_at_after_game_start_seconds)s end=$($record.end_at_after_game_start_seconds)s"
-        if ($Shots -and $caseIndex -eq 1) { Shot 'session_case1_done' }
-      }
-      $caseTimings += [pscustomobject]$record
-      if ($record.status -ne 'done') { $status = 'case_' + $record.status; break }
-      if ($caseIndex -lt $caseList.Count) { Start-Sleep -Milliseconds 200 }
-    }
-    $doneCases = @($caseTimings | Where-Object { $_.status -eq 'done' })
-    if ($caseTimings.Count -eq $caseList.Count -and $doneCases.Count -eq $caseList.Count) {
-      $sawSessionDone = $true
-      $status = 'done'
-      $timings.session_cases_done_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
-      $timings.session_cases_done_seconds = [math]::Round($totalSw.Elapsed.TotalSeconds, 2)
-      "session: all $($caseList.Count) cases done at $($timings.session_cases_done_after_game_start_seconds)s after game start"
-    } else {
-      $status = 'cases_incomplete'
-      "session: cases incomplete ($($doneCases.Count)/$($caseList.Count))"
-    }
     }
   }
 } catch {

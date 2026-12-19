@@ -169,9 +169,9 @@ script); normal runs and session runs skip screenshots unless requested.
 ## Session mode
 
 `--session` boots the sandbox and starts the game once (`-continuelastsave`), loads the
-selected save once, then runs one effect file per case from the in-game console. `-debug_mode`
-is required for the console; the game passes it when `--debug-mode` is given (scenario mode
-passes it automatically).
+selected save once, then runs all cases through one `effect_file` command in the in-game
+console. `-debug_mode` is required for the console; the game passes it when `--debug-mode` is
+given (scenario mode passes it automatically).
 
 ```
 flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock \
@@ -189,21 +189,39 @@ flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock \
   run start it re-finds the docs under `history/` so the path never goes stale. A clean lab root
   with no history and no repo docs needs `--script-docs <dir>`.
 - Each case is one effect file `lab_case_<id>.txt` copied to the sandbox Stellaris user folder
-  root. The console command `effect_file lab_case_<id>.txt` runs it. Every file logs
-  `LAB_CASE_BEGIN|<id>` first and `LAB_CASE_END|<id>` last; everything between belongs to the
-  case. `make_cases.js` generates the effect files from the case JSON (with script-documentation
-  key validation) unless `--case-files-dir` supplies existing files. Copy `--cases` next to
-  prebuilt effect files to use them without `make_cases.js`.
-- The session lab mod keeps only the load-hook event (`LAB_HOOK|on_single_player_save_game_load`)
-  and no build application; each case effect file owns its build. `boot.ps1` logs per-case
-  timings in `boot_status.json` and waits up to `--case-timeout` seconds per case for
+  root. Every file logs `LAB_CASE_BEGIN|<id>` first and `LAB_CASE_END|<id>` last; everything
+  between belongs to the case. `make_cases.js` generates the effect files from the case JSON
+  (with script-documentation key validation) unless `--case-files-dir` supplies existing files.
+  Copy `--cases` next to prebuilt effect files to use them without `make_cases.js`.
+- `boot.ps1` joins the case files in case order into `lab_batch.txt` in the user folder and runs
+  the console command `effect_file lab_batch.txt` once. It reads `game.log` from a byte offset
+  every 100 ms and waits up to `--case-timeout` times the case count for the last case's
   `LAB_CASE_END|<id>`.
+- After `LAB_HOOK`, `boot.ps1` polls the screen centre until the map shows (three 500 ms
+  samples with average below 55 and spread above 8, then 0.5 s), at most 6 s, and then opens
+  the console.
+- The session lab mod keeps only the load-hook event (`LAB_HOOK|on_single_player_save_game_load`)
+  and no build application; each case effect file owns its build.
+- `boot_status.json` holds `batch` (command, file size, Enter time and clock, `game.log` byte
+  offsets) and `cases[]`: per case the time `boot.ps1` read the `LAB_CASE_BEGIN` and
+  `LAB_CASE_END` lines (`begin_at_/end_at_after_game_start_seconds`) and the engine clock that
+  prefixes each line (`engine_begin_clock`, `engine_end_clock`).
 - After all cases end, `run_sandbox.py` splits `game.log` per case and calls
   `node tools/stellaris_lab/parse_log.js --log ... --save <key> --meta ... --cases <json>`
   to write engine facts to `tools/stellaris_lab/fixtures/<save>/<case id>.json` (override with
   `--fixtures-root`). The fixtures include the game version, mod-list hash, and DLC table.
 - Label engine-only DLC values as engine-reported: `LAB_DLC|<name>|yes` is what the engine
   reports, not proof of account ownership (see DLC state below).
+
+Measured 2026-12-19 (12 machine cases, lab root `warm-dev`): launch to sandbox exit 299.3 s;
+load-screen wait 4.03 s; console input 254.91 s after game start; Enter 258.59 s (clock
+11:40:29.24); first `LAB_CASE_BEGIN` read at 263.04 s and the last `LAB_CASE_END` at 264.08 s,
+so the case phase took 9.2 s. The engine clock shows all 12 cases inside 11:40:33-11:40:34:
+the engine ran the batch 3.8 to 4.5 s after Enter, and `boot.ps1` read the first line at most
+0.7 s later. The 12 fixtures are byte-identical to the fixtures of the one-command-per-case
+run. That run took about 5 s per case: about 2 s to type the 37 to 52 character command,
+about 3 s from Enter until `boot.ps1` read `LAB_CASE_BEGIN`, and a 0.2 s pause. The case
+effect itself took about 0.15 s. The batch pays the typing and the Enter delay once.
 
 ### Per-case isolation (2026-12-19)
 
