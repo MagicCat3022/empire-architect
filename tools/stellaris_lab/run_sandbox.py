@@ -113,6 +113,7 @@ def parse_args():
     ap.add_argument("--diagnostic-shots", action="store_true", help="save console screenshots around the first session case")
     ap.add_argument("--accept-startup-info", action="store_true", help="click the startup patch-notes 'Don't show again' checkbox before Close to measure its persisted setting")
     ap.add_argument("--fixtures-root", type=Path, default=None, help="override fixture output root for --session (default: parse_log.js default tools/stellaris_lab/fixtures)")
+    ap.add_argument("--script-docs", type=Path, default=None, help="folder with script_documentation (triggers.log, scopes.log); default: lab out/logs, lab history, repo tools/stellaris_lab/out/logs")
     ap.add_argument("--scenario-days", type=int, default=0, help="optional --session scenario with no build: load the save, advance this many days with fast_forward, save as --save-a, reload it, save as --save-b, copy both saves to out/saves")
     ap.add_argument("--save-a", default="lab_scenario_a", help="first scenario save name (default lab_scenario_a); requires --scenario-days")
     ap.add_argument("--save-b", default="lab_scenario_b", help="second scenario save name (default lab_scenario_b); requires --scenario-days")
@@ -1240,7 +1241,12 @@ def ensure_steam_setup(lab, dry_run=False):
     return info
 
 
-def find_lab_script_docs(lab_root):
+def find_lab_script_docs(lab_root, explicit=None):
+    if explicit is not None:
+        path = Path(explicit)
+        if not ((path / "triggers.log").is_file() and (path / "scopes.log").is_file()):
+            raise SystemExit(f"--script-docs {path} needs triggers.log and scopes.log")
+        return path
     candidates = [lab_root / "out" / "logs" / "script_documentation"]
     history = lab_root / "history"
     if history.is_dir():
@@ -1249,6 +1255,7 @@ def find_lab_script_docs(lab_root):
             for item in sorted(history.iterdir(), key=lambda path: path.name, reverse=True)
             if item.is_dir()
         )
+    candidates.append(run_lab.OUT_DIR / "logs" / "script_documentation")
     return run_lab.find_script_docs(*candidates)
 
 
@@ -1278,7 +1285,13 @@ def collect_plan(args, save_info, save_source, session=None):
     extra_mods = resolve_extra_mods(getattr(args, "extra_mod", []) or [], args.lab_root)
     planner_data = run_lab.load_planner_data(REPO / "planner" / "data.js")
     mod_roots = [Path(mod["old_path"]) for mod in user_mods]
-    script_docs = find_lab_script_docs(args.lab_root)
+    script_docs = find_lab_script_docs(args.lab_root, getattr(args, "script_docs", None))
+    if (
+        session and not session.get("scenario") and script_docs is None
+        and getattr(args, "case_files_dir", None) is None
+        and (HERE / "make_cases.js").is_file()
+    ):
+        raise SystemExit("script_documentation not found (checked lab out/, lab history/, tools/stellaris_lab/out/); pass --script-docs <dir>")
     script, counts = run_lab.generated_script(planner_data, args.game_dir, mod_roots, script_docs)
     settings_text, settings_info = make_sandbox_settings(args.user_dir)
     runtime_sources = select_runtime_dlls(SYSTEM32)
@@ -1351,6 +1364,11 @@ def copy_lab_save(src, dst):
 def prepare_lab(args, save_info, plan, previous_out):
     lab = args.lab_root
     lab.mkdir(parents=True, exist_ok=True)
+    # The previous out/ was just moved to history/, so a docs path found there moved with it.
+    if plan.get("script_docs") and not ((Path(plan["script_docs"]) / "triggers.log").is_file() and (Path(plan["script_docs"]) / "scopes.log").is_file()):
+        refreshed = find_lab_script_docs(lab, getattr(args, "script_docs", None))
+        if refreshed:
+            plan["script_docs"] = str(refreshed)
     if getattr(args, "steam", False):
         (lab / "steam").mkdir(parents=True, exist_ok=True)
     mod_dir = lab / "mod"
@@ -1455,6 +1473,7 @@ def print_dry_run(args, save_info, save_source, plan, running):
     print(f"Lab root (host, mapped to C:\\lab): {args.lab_root}")
     print(f"Lab root persistence: runtime DLLs, mod/, save games/lab_ref/, settings.txt, dlc_load.json, continue_game.json, boot.ps1, sandbox.wsb, out/, history/")
     print(f"Read-only mounts: {args.game_dir} -> C:\\Stellaris, {args.workshop_dir} -> C:\\workshop")
+    print(f"Script documentation: {plan.get('script_docs') or 'not found (make_cases.js needs --script-docs <dir>)'}")
     if getattr(args, "steam", False):
         print(f"Writable mount: {steam['host_dir']} -> C:\\steamlab (persistent lab Steam client, opt-in --steam)")
         print(f"Lab Steam: installed={steam['installed']}, remembered_accounts={steam['remembered_accounts']}, offline_configured={steam['offline_configured']}")
@@ -2049,6 +2068,15 @@ def main():
             and done_a and done_b
             and len(save_files) >= 2
         )
+        save_meta = []
+        for rel in save_files:
+            record = {"file": rel, "bytes": (out / rel).stat().st_size}
+            try:
+                info = run_lab.inspect_save(out / rel)
+                record.update(date=info["date"], name=info["name"])
+            except Exception as exc:
+                record["error"] = str(exc)
+            save_meta.append(record)
         session_info = {
             "scenario": True,
             "scenario_days": session_plan["scenario_days"],
@@ -2058,6 +2086,7 @@ def main():
             "console": (boot_status or {}).get("console"),
             "boot": boot_scenario,
             "save_files": save_files,
+            "save_meta": save_meta,
             "save_a_copied": done_a,
             "save_b_copied": done_b,
             "case_ids": [],

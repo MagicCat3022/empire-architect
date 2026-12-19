@@ -117,6 +117,36 @@ function Shot {
     } finally { $g.Dispose(); $bmp.Dispose() }
   } catch { "shot $Name failed: $($_.Exception.Message)" }
 }
+function Get-ScreenCenterStats {
+  try {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $w = [int]($b.Width * 0.3)
+    $h = [int]($b.Height * 0.3)
+    $x = [int](($b.Width - $w) / 2)
+    $y = [int](($b.Height - $h) / 2)
+    $bmp = New-Object System.Drawing.Bitmap $w, $h
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+      $g.CopyFromScreen($x, $y, 0, 0, (New-Object System.Drawing.Size $w, $h))
+      $sum = 0.0
+      $sumsq = 0.0
+      $count = 0
+      for ($py = 0; $py -lt $h; $py += 12) {
+        for ($px = 0; $px -lt $w; $px += 12) {
+          $c = $bmp.GetPixel($px, $py)
+          $v = ($c.R + $c.G + $c.B) / 3.0
+          $sum += $v
+          $sumsq += $v * $v
+          $count += 1
+        }
+      }
+      $n = [math]::Max(1, $count)
+      $avg = $sum / $n
+      $variance = [math]::Max(0.0, ($sumsq / $n) - ($avg * $avg))
+      return [pscustomobject]@{ Avg = [math]::Round($avg, 1); Std = [math]::Round([math]::Sqrt($variance), 1) }
+    } finally { $g.Dispose(); $bmp.Dispose() }
+  } catch { return $null }
+}
 function Copy-TreeFast {
   param([string]$Source, [string]$Dest, [switch]$Clean)
   $robocopy = Get-Command robocopy.exe -ErrorAction SilentlyContinue
@@ -236,6 +266,18 @@ public static class SandboxUi {
             if (t.Length > 0) sb.AppendFormat("[pid={0} class={1} title={2}] ", wp, ClassName(h), t);
         }
         return sb.ToString();
+    }
+    public static string WindowsForPid(int pid) {
+        var sb = new StringBuilder();
+        EnumWindows((h, l) => {
+            uint wp;
+            GetWindowThreadProcessId(h, out wp);
+            if ((int)wp == pid && IsWindowVisible(h)) {
+                sb.AppendFormat("[class={0} title={1}] ", ClassName(h), Title(h));
+            }
+            return true;
+        }, IntPtr.Zero);
+        return sb.ToString().Trim();
     }
     public static void Focus(IntPtr hWnd) {
         uint fgPid;
@@ -539,10 +581,14 @@ public static class SandboxUi {
     }
     if ($CheckSecondInstance -and -not $secondInstanceDone -and $elapsed -ge 5) {
       $secondInstanceDone = $true
+      $secondProc = $null
       try {
         $secondSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $secondUserDir = 'C:\lab\second_userdir'
+        New-Item -ItemType Directory -Force -Path $secondUserDir | Out-Null
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = 'C:\Stellaris\stellaris.exe'
+        $psi.Arguments = "--userdir=$secondUserDir"
         $psi.WorkingDirectory = 'C:\Stellaris'
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
@@ -550,26 +596,77 @@ public static class SandboxUi {
         $secondProc = [System.Diagnostics.Process]::Start($psi)
         $stdoutTask = $secondProc.StandardOutput.ReadToEndAsync()
         $stderrTask = $secondProc.StandardError.ReadToEndAsync()
-        $exited = $secondProc.WaitForExit(30000)
-        if (-not $exited) { try { $secondProc.Kill() } catch { } }
+        $samples = @()
+        foreach ($at in @(10, 30, 60)) {
+          $waitMs = [int](($at * 1000) - $secondSw.Elapsed.TotalMilliseconds)
+          if ($waitMs -gt 0) { Start-Sleep -Milliseconds $waitMs }
+          $sample = [ordered]@{
+            at_seconds = $at
+            wall_seconds = [math]::Round($secondSw.Elapsed.TotalSeconds, 2)
+            exited = [bool]$secondProc.HasExited
+            cpu_seconds = $null
+            working_set_mb = $null
+            main_window_title = ''
+            windows = ''
+          }
+          if ($secondProc.HasExited) {
+            try { $sample.exit_code = $secondProc.ExitCode } catch { }
+          } else {
+            try {
+              $sp = Get-Process -Id $secondProc.Id -ErrorAction SilentlyContinue
+              if ($sp) {
+                $sample.cpu_seconds = [math]::Round($sp.CPU, 2)
+                $sample.working_set_mb = [math]::Round($sp.WorkingSet64 / 1MB, 1)
+                $sample.main_window_title = $sp.MainWindowTitle
+              }
+            } catch { }
+            try { $sample.windows = [SandboxUi]::WindowsForPid($secondProc.Id) } catch { }
+          }
+          $samples += $sample
+          if ($sample.exited) {
+            "second stellaris.exe pid $($secondProc.Id) at ${at}s: exited exit_code=$($sample.exit_code)"
+          } else {
+            "second stellaris.exe pid $($secondProc.Id) at ${at}s: cpu=$($sample.cpu_seconds)s ws=$($sample.working_set_mb)MB title=[$($sample.main_window_title)] windows=[$($sample.windows)]"
+          }
+          if ($at -eq 60) { Shot 'second_instance_t60' }
+        }
+        $secondExited = [bool]$secondProc.HasExited
+        $secondExitCode = $null
+        if ($secondExited) {
+          try { $secondExitCode = $secondProc.ExitCode } catch { }
+        } else {
+          "second stellaris.exe still running at 60s sample; terminating pid $($secondProc.Id) so the session continues"
+          try { $secondProc.Kill() } catch { }
+          try { [void]$secondProc.WaitForExit(5000) } catch { }
+          try { if ($secondProc.HasExited) { $secondExitCode = $secondProc.ExitCode } } catch { }
+        }
         $secondSw.Stop()
         $secondStdout = ''
         $secondStderr = ''
-        try { if ($exited) { $secondStdout = $stdoutTask.Result; $secondStderr = $stderrTask.Result } } catch { }
-        $exitCode = $null
-        try { if ($exited) { $exitCode = $secondProc.ExitCode } } catch { }
+        try { $secondStdout = $stdoutTask.Result; $secondStderr = $stderrTask.Result } catch { }
+        $userDirFiles = @()
+        try {
+          $userDirFiles = @(Get-ChildItem -LiteralPath $secondUserDir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 40 | ForEach-Object { $_.FullName.Substring($secondUserDir.Length + 1) })
+        } catch { }
         $secondInstance = [ordered]@{
           first_game_pid = $p.Id
           second_pid = $secondProc.Id
+          arguments = "--userdir=$secondUserDir"
+          userdir = $secondUserDir
           launched_at_after_game_start_seconds = [math]::Round($elapsed, 2)
-          exited = [bool]$exited
-          exit_code = $exitCode
+          samples = $samples
+          screenshot = 'second_instance_t60.png'
+          exited_before_kill = $secondExited
+          exit_code = $secondExitCode
+          terminated_by_lab = (-not $secondExited)
           elapsed_ms = [math]::Round($secondSw.Elapsed.TotalMilliseconds, 0)
           stdout = $secondStdout.Trim()
           stderr = $secondStderr.Trim()
+          userdir_files = $userDirFiles
         }
-        "second stellaris.exe pid $($secondProc.Id): exited=$exited exit_code=$exitCode in $($secondInstance.elapsed_ms)ms stdout=[$($secondStdout.Trim())] stderr=[$($secondStderr.Trim())]"
+        "second stellaris.exe summary: exited_before_kill=$secondExited exit_code=$secondExitCode terminated_by_lab=$(-not $secondExited) userdir_files=$($userDirFiles.Count) stdout=[$($secondStdout.Trim())] stderr=[$($secondStderr.Trim())]"
       } catch {
+        if ($secondProc -and -not $secondProc.HasExited) { try { $secondProc.Kill() } catch { } }
         $secondInstance = [ordered]@{ error = $_.Exception.Message; first_game_pid = $p.Id }
         "second stellaris.exe test error: $($_.Exception.Message)"
       }
@@ -866,30 +963,32 @@ public static class SandboxUi {
         $scenarioInfo.reload_hook_seen = $sawSecondHook
         if (-not $sawSecondHook) { throw "second LAB_HOOK not seen after reload" }
         "scenario: reload hook seen at $([math]::Round($gameSw.Elapsed.TotalSeconds, 2))s after game start"
-        Start-Sleep -Milliseconds 6000
-        $probeCountBefore = ([regex]::Matches((Read-GameLog $logPath), 'LAB_SCENARIO_DATE\|')).Count
-        $openReloadConsole = [SandboxUi]::PressConsoleKey($gameHwnd)
-        "scenario: open console after reload: $openReloadConsole"
-        Start-Sleep -Milliseconds 1700
-        $reloadProbeLine = Send-ConsoleLine -Hwnd $gameHwnd -Line 'effect_file lab_scenario_date.txt'
-        "scenario: reload date probe: $reloadProbeLine"
-        $reloadProbeSw = [System.Diagnostics.Stopwatch]::StartNew()
-        $reloadDate = $null
-        while ($reloadProbeSw.Elapsed.TotalSeconds -lt 15) {
-          Start-Sleep -Milliseconds 250
-          $rrText = Read-GameLog $logPath
-          $rcount = ([regex]::Matches($rrText, 'LAB_SCENARIO_DATE\|')).Count
-          if ($rcount -gt $probeCountBefore) {
-            $reloadDate = Get-ScenarioDate $rrText
-            break
+        # Poll readiness after the second LAB_HOOK: the loading screen (bright artwork) or a
+        # dark transition clears to the rendered map (dark with spread); require three
+        # consecutive samples. Game log output from script effects stops after the reload,
+        # so save B's zip meta date is verified on the host.
+        $reloadWaitSw = [System.Diagnostics.Stopwatch]::StartNew()
+        $reloadReady = $false
+        $stats = $null
+        $darkStreak = 0
+        $samples = 0
+        while ($reloadWaitSw.Elapsed.TotalSeconds -lt 90) {
+          Start-Sleep -Milliseconds 500
+          $samples += 1
+          $stats = Get-ScreenCenterStats
+          if ($null -ne $stats -and $stats.Avg -lt 55 -and $stats.Std -ge 8) {
+            $darkStreak += 1
+            if ($darkStreak -ge 3) { $reloadReady = $true; break }
+          } else {
+            $darkStreak = 0
           }
         }
-        if ($null -eq $reloadDate) { throw "reload date probe produced no new LAB_SCENARIO_DATE line" }
-        $scenarioInfo.steps += "reload_date=$reloadDate"
-        "scenario: reloaded date=$reloadDate at $([math]::Round($gameSw.Elapsed.TotalSeconds, 2))s after game start"
-        $closeReloadConsole = [SandboxUi]::PressConsoleKey($gameHwnd)
-        "scenario: close console after reload: $closeReloadConsole"
-        Start-Sleep -Milliseconds 450
+        $timings.scenario_reload_wait_seconds = [math]::Round($reloadWaitSw.Elapsed.TotalSeconds, 2)
+        "scenario: reload wait ready=$reloadReady center_avg=$($stats.Avg) center_std=$($stats.Std) samples=$samples after $($timings.scenario_reload_wait_seconds)s"
+        if (-not $reloadReady) { throw "reload load screen did not clear within 90s" }
+        $scenarioInfo.steps += "reload_wait=$($timings.scenario_reload_wait_seconds)s"
+        $scenarioInfo.reload_ready_at_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+        Start-Sleep -Milliseconds 1200
         if ($Shots) { Shot 'scenario_after_reload' }
         $esc3 = [SandboxUi]::SendEscape($gameHwnd)
         "scenario: open escape menu for save B: $esc3"

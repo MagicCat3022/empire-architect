@@ -23,6 +23,20 @@ The lab mod applies the reference build on a save load, logs build facts from th
 compares them with the real planner code (`Views.unlocks`, `Governments`, `Economy.calculate`).
 Planner code is not modified.
 
+## Using the lab safely from another session
+
+Wrap every sandbox run in `flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock ...` so two
+runs cannot share one lab root, and wait for the run's command to finish before reading
+`<lab-root>/out`. Never touch (or write) the user's `C:/Users/Magic/Documents/Paradox
+Interactive/Stellaris`, the game folder `C:/Program Files (x86)/Steam/steamapps/common/Stellaris`
+or the workshop folder `C:/Program Files (x86)/Steam/steamapps/workshop/content/281990`; writes
+stay inside this repo and the lab root `C:/Users/Magic/AppData/Local/eac-stellaris-lab/sandbox`
+(saves are copied, and `required_dlcs` is cleared only in the copy). The lab is a no-DLC,
+no-Steam game: never add, call or test DLC unlockers/emulators (CreamAPI, SmokeAPI, Goldberg,
+overlays) and never modify the game folder's wrapper files. The sandbox runs only on the hidden
+`eac-stellaris-lab` desktop; stop only sandbox PIDs that appeared after your own launch, never
+`stellaris.exe` by image name.
+
 ## Files
 
 - `run_sandbox.py` - hidden-desktop Windows Sandbox runner: selects a save, generates the lab
@@ -153,14 +167,20 @@ is required for the console; the game passes it when `--debug-mode` is given (sc
 passes it automatically).
 
 ```
-python -X utf8 tools/stellaris_lab/run_sandbox.py \
-  --session \
-  --cases tools/stellaris_lab/cases/machine_mp.json \
-  --debug-mode
+flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock \
+  python -X utf8 tools/stellaris_lab/run_sandbox.py \
+  --session --cases tools/stellaris_lab/cases/machine_mp.json \
+  --debug-mode --case-timeout 60
 ```
 
 - Case definitions are JSON files under `tools/stellaris_lab/cases/` (one per save class):
   `{ "save": "<save key>", "cases": [ { "id", "build", "planet"? } ] }`.
+- `make_cases.js` needs the game's `script_documentation` (`triggers.log`, `scopes.log`).
+  `--script-docs <dir>` sets it explicitly. Without it, `run_sandbox.py` checks
+  `<lab-root>/out/logs/script_documentation`, then `<lab-root>/history/*/out/logs/` newest
+  first, then `tools/stellaris_lab/out/logs/script_documentation`; after `out/` is archived at
+  run start it re-finds the docs under `history/` so the path never goes stale. A clean lab root
+  with no history and no repo docs needs `--script-docs <dir>`.
 - Each case is one effect file `lab_case_<id>.txt` copied to the sandbox Stellaris user folder
   root. The console command `effect_file lab_case_<id>.txt` runs it. Every file logs
   `LAB_CASE_BEGIN|<id>` first and `LAB_CASE_END|<id>` last; everything between belongs to the
@@ -178,17 +198,46 @@ python -X utf8 tools/stellaris_lab/run_sandbox.py \
 - Label engine-only DLC values as engine-reported: `LAB_DLC|<name>|yes` is what the engine
   reports, not proof of account ownership (see DLC state below).
 
-Observed timing with two probe cases: game start to menu idle about 222 s, save load hook about
-246 s after game start, each following console case about 3 to 5 s including log flush, total
-sandbox run about 277 s. Reusing one boot is what makes 11 cases affordable (about 45 s of
-cases plus one startup).
+Measured on 2026-12-19 with the 11 cases in `cases/machine_mp.json` plus a trailing copy of
+`machine_user` (`machine_user_repeat`, 12 cases): host wall 332 s; boot total 304.19 s;
+runtime copy 0.13 s, cache copy 0.80 s, userdir prepare 0.99 s, boot prepare 2.61 s, game start
+3.05 s; save-load hook 229.53 s after game start; fixed load wait 6 s (console input from
+235.58 s); cases done 300.25 s after game start (302.87 s boot elapsed, including host exit).
+All 12 `LAB_CASE_END` lines were present, the 11 fixtures were written, and the fixture parse
+returned `ok: true` with no split errors. The reverse-order 11-case run took wall 332 s, load
+hook 226.54 s after game start, boot total 304.73 s. Per-case times below are from send to
+`LAB_CASE_END`, including log flush:
+
+| case | sent (s after game start) | duration (s) |
+|---|---|---|
+| machine_user | 237.62 | 5.38 |
+| machine_ethic_fanatic_coop | 243.25 | 5.39 |
+| machine_civic_meritocracy | 248.86 | 4.98 |
+| machine_civic_corvee | 254.05 | 4.28 |
+| machine_civic_theocracy | 258.55 | 4.87 |
+| machine_civic_ascensionists | 263.63 | 4.85 |
+| machine_origin_early_space | 268.68 | 5.62 |
+| machine_clean_default | 274.50 | 6.75 |
+| machine_clean_meritocracy | 281.46 | 4.29 |
+| machine_clean_dictatorial | 285.96 | 4.53 |
+| machine_clean_democratic | 290.70 | 4.31 |
+| machine_user_repeat (check only) | 295.22 | 4.98 |
+
+State isolation across cases is not clean yet: `machine_user` first and `machine_user_repeat`
+last in the same session are not identical (`parsed.country.government` Great Houses vs
+Theocratic Republic; `countryJobs` civilian 1530 vs 5022, miner 2200 vs 1900, colonist 100 vs 91,
+bio_trophy/machine_spirit_techno_priest present vs missing; pop-group counts and planet
+`jobsPresent` differ), and all 11 fixtures differ between forward and reverse case order. Treat
+per-case engine values as carrying leftover build/state from earlier cases until the lab mod
+resets state between cases.
 
 ### Scenario mode (no build)
 
 `--scenario-days N` is an optional session mode that applies no build cases:
 
 ```
-python -X utf8 tools/stellaris_lab/run_sandbox.py \
+flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock \
+  python -X utf8 tools/stellaris_lab/run_sandbox.py \
   --session --scenario-days 30 \
   --save "mpgothmommy33_-1405523258/2242.08.27.sav" \
   --save-a lab_before --save-b lab_after \
@@ -198,12 +247,34 @@ python -X utf8 tools/stellaris_lab/run_sandbox.py \
 It boots once, loads the selected save, uses the console `fast_forward N` command (with
 `lab_scenario_date.txt` logging `days_passed` until the target day is reached), pauses with
 `game_paused true`, opens the in-game Save dialog and saves under `--save-a`, reloads that save
-through the in-game Load dialog (waiting for a second `LAB_HOOK`), saves under `--save-b`, and
-copies both saves to `<lab-root>/out/saves/`. `--save-a`/`--save-b` default to
-`lab_scenario_a`/`lab_scenario_b`. The scenario uses `-debug_mode` automatically because it
-uses console commands. Pass `--save` to choose the save (accepts a save path or a key under
-the user's `save games` folder); without it the normal save picker runs.
-`boot_status.json` records scenario dates, save file names/sizes, steps, and the reload hook.
+through the in-game Load dialog (waiting for a second `LAB_HOOK`), waits for the load screen to
+clear by polling the screen centre (average below 55 and spread above 8 for three 500 ms
+samples; a fixed 6 s wait was too early and script `log` output stops reaching `game.log` after
+the reload), then saves under `--save-b` and copies both saves to `<lab-root>/out/saves/`.
+`--save-a`/`--save-b` default to `lab_scenario_a`/`lab_scenario_b`. The scenario uses
+`-debug_mode` automatically because it uses console commands. Pass `--save` to choose the save
+(accepts a save path or a key under the user's `save games` folder); without it the normal save
+picker runs. `boot_status.json` records scenario dates, steps, save names/sizes, the reload hook
+and wait; `run_info.json` adds `session.save_meta` (file, bytes, name, zip-meta date) for the
+copied saves.
+
+Measured 2026-12-19: wall 326 s; boot total 299.53 s; load hook 228.37 s after game start;
+`days_passed` 15356 (2242.08.27) before fast-forward and 15386 (2242.09.27) after 30 days;
+reload hook 284.18 s after game start; reload wait 4.45 s (8 samples); done 295.40 s after game
+start. Copies in `out/saves/`: `lab_before.sav` 2,791,512 bytes and `lab_after.sav` 2,811,743
+bytes, both zip-meta date `2242.09.27`.
+
+### Second-instance check
+
+`--check-second-instance` (session or scenario) starts one extra `stellaris.exe` inside the
+same sandbox 5 s after game start with `--userdir=C:\lab\second_userdir`, samples CPU time,
+working set, `MainWindowTitle` and the PID's windows at 10, 30 and 60 s, saves
+`out/second_instance_t60.png` at 60 s, then terminates it if still alive. Measured 2026-12-19:
+the extra process accepted `--userdir` (wrote `logs/game.log`, settings and cache into
+`<lab-root>/second_userdir`), did not exit and showed no "already running" dialog box; samples
+were 18.34 s CPU / 190.0 MB at 10 s, 59.66 s / 617.9 MB at 30 s, 212.59 s / 740.4 MB at 60 s,
+title `Stellaris`, one SDL_app window. At 60 s it was still on the Stellaris startup loading
+artwork (60% progress bar) and had not reached the main menu; the lab terminated it.
 
 ### Extra local mod
 
@@ -340,10 +411,37 @@ tie.
 ## Parser and comparison
 
 ```
+node --test tools/stellaris_lab/compare.test.js \
+  tools/stellaris_lab/compare_planet.test.js \
+  tools/stellaris_lab/fixtures.test.js
+```
+
+Or just the comparison against the sample log:
+
+```
 node --test tools/stellaris_lab/compare.test.js
 ```
 
-Against a real sandbox log:
+Measured 2026-12-19 against the 11 fixtures from the session run: 35 tests, 30 pass, 5 fail.
+The four clean-case fixtures (`machine_clean_default`, `machine_clean_democratic`,
+`machine_clean_dictatorial`, `machine_clean_meritocracy`) report unexpected differences:
+planner-available ascension paths with engine `potential:false` (`synth_physical`,
+`synth_virtual`, `transcendent_government`, `corporeal_government`), plus for
+`machine_clean_democratic` the planner variant `civilian--fe_hedonist` on RELIC/A02/A03 where
+the engine reported none; `expected-differences.json` does not cover them yet.
+
+Fixture capture runs automatically after a session run; to rebuild the fixture JSON from an
+existing log and meta:
+
+```
+node tools/stellaris_lab/parse_log.js \
+  --log C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox\out\logs\game.log \
+  --save "mpgothmommy33_-1405523258/2242.08.27" \
+  --meta C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox\out\fixture_meta.json \
+  --cases tools/stellaris_lab/cases/machine_mp.json
+```
+
+Comparison against a real sandbox log:
 
 ```
 node tools/stellaris_lab/compare.js C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox\out\logs\game.log
