@@ -791,26 +791,35 @@ def build_runtime(lab, system32=SYSTEM32):
     return info
 
 
-def rewrite_mod_descriptor(text, workshop_dir):
+def rewrite_mod_descriptor(text, workshop_dir, local_install):
+    """Point path= at the read-only workshop mapping, or at C:/lab/mod/<local_install> for a local mod.
+
+    Returns (rewritten text, old path, new path, local content folder or None).
+    """
     pattern = re.compile(r'(?m)^(\s*path\s*=\s*")([^"]*)(")')
     match = pattern.search(text)
     if not match:
         raise SystemExit("mod descriptor has no path= entry")
     raw = match.group(2)
     source = Path(raw)
-    if not source.exists():
-        raise SystemExit(f"mod path does not exist: {raw}")
+    if not source.is_dir():
+        raise SystemExit(f"mod path is not a folder: {raw}")
     resolved = source.resolve()
     workshop_root = workshop_dir.resolve()
     try:
         rel = resolved.relative_to(workshop_root)
     except ValueError:
-        raise SystemExit(f"mod path is not under the workshop folder {workshop_root}: {raw}")
+        rel = None
     if rel == Path("."):
         raise SystemExit(f"mod path is the workshop root: {raw}")
-    new_path = "C:/workshop/" + rel.as_posix()
+    if rel is None:
+        new_path = f"C:/lab/mod/{local_install}"
+        content = resolved
+    else:
+        new_path = "C:/workshop/" + rel.as_posix()
+        content = None
     rewritten = text[:match.start(2)] + new_path + text[match.end(2):]
-    return rewritten, raw, new_path
+    return rewritten, raw, new_path, content
 
 
 def resolve_extra_mods(paths, lab_root):
@@ -911,7 +920,8 @@ def collect_user_mods(user_dir, workshop_dir):
         if not src.is_file():
             raise SystemExit(f"enabled mod descriptor not found: {src}")
         text = src.read_text(encoding="utf-8-sig")
-        rewritten, old_path, new_path = rewrite_mod_descriptor(text, workshop_dir)
+        install = "user_" + (re.sub(r"[^A-Za-z0-9_]+", "_", Path(name).stem).strip("_") or "mod")
+        rewritten, old_path, new_path, content = rewrite_mod_descriptor(text, workshop_dir, install)
         descriptors.append({
             "ref": mod_ref,
             "name": name,
@@ -919,6 +929,8 @@ def collect_user_mods(user_dir, workshop_dir):
             "text": rewritten,
             "old_path": old_path,
             "new_path": new_path,
+            "content": str(content) if content else None,
+            "install": install if content else None,
         })
     return user_dlc, descriptors
 
@@ -1390,6 +1402,8 @@ def prepare_lab(args, save_info, plan, previous_out):
 
     for mod in plan["user_mods"]:
         (mod_dir / mod["name"]).write_text(mod["text"], encoding="utf-8")
+        if mod.get("content"):
+            shutil.copytree(mod["content"], mod_dir / mod["install"], dirs_exist_ok=True)
     for mod in plan.get("extra_mods", []):
         shutil.copytree(mod["content"], mod_dir / mod["install"], dirs_exist_ok=True)
         (mod_dir / mod["descriptor_name"]).write_text(mod["descriptor"], encoding="utf-8")
@@ -1492,6 +1506,9 @@ def print_dry_run(args, save_info, save_source, plan, running):
         print(f"Lab save copy: byte-for-byte copy; required_dlcs preserved ({len(required)} DLC names); original save untouched")
     else:
         print(f"Lab save copy: required_dlcs cleared in the copy only ({len(required)} DLC names: {', '.join(required) or 'none'}); original save untouched")
+    for mod in plan["user_mods"]:
+        if mod.get("content"):
+            print(f"Local user mod: {mod['content']} -> C:\\lab\\mod\\{mod['install']} (enabled as {mod['ref']})")
     for mod in plan.get("extra_mods", []):
         print(f"Extra local mod: {mod['source']} -> C:\\lab\\mod\\{mod['install']} (enabled as mod/{mod['descriptor_name']})")
     if session and session.get("scenario"):
@@ -1510,7 +1527,7 @@ def print_dry_run(args, save_info, save_source, plan, running):
     print(f"Planner generated script counts: {plan['generated_counts']}")
     print(f"Runtime DLLs copied from {SYSTEM32} into {args.lab_root / 'runtime'} ({len(plan['runtime_sources'])}): " + ", ".join(p.name for p in plan["runtime_sources"]))
     print(f"Settings: {plan['settings_info']['volumes_zeroed']} volume keys muted, display_index=0, fullScreen=no, borderless=no, {SANDBOX_WIDTH}x{SANDBOX_HEIGHT}")
-    print("Mod descriptors mapped read-only into C:\\workshop:")
+    print("Mod descriptors (workshop mods read-only under C:\\workshop, local mods copied to C:\\lab\\mod):")
     for mod in plan["user_mods"]:
         print(f"  {mod['name']}: {mod['old_path']} -> {mod['new_path']}")
     print(f"  lab mod: C:\\Users\\WDAGUtilityAccount\\...\\mod\\{LAB_MOD_ID} (added last to dlc_load.json)")
