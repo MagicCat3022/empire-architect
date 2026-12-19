@@ -14,7 +14,6 @@ from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 COMPRESSIBLE = {".html", ".js", ".css", ".svg", ".json"}
-YEAR = "public, max-age=31536000, immutable"
 DAY = "public, max-age=86400"
 
 # (path, mtime_ns) -> gzip bytes.
@@ -25,14 +24,9 @@ class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def end_headers(self):
-        url = urlsplit(self.path)
-        if "v=" in url.query:
-            cache = YEAR  # index.html bumps ?v= whenever the file changes.
-        elif url.path.startswith("/icons/"):
-            cache = DAY
-        else:
-            cache = "no-cache"
-        self.send_header("Cache-Control", cache)
+        # Code and data revalidate on every load, since the server serves the working tree.
+        icon = urlsplit(self.path).path.startswith("/icons/")
+        self.send_header("Cache-Control", DAY if icon else "no-cache")
         super().end_headers()
 
     def send_head(self):
