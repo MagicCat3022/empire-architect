@@ -52,6 +52,7 @@ function modEffectNames() {
   const names = new Set();
   const files = [
     path.join(__dirname, 'mod', 'common', 'scripted_effects', 'eac_lab_static.txt'),
+    path.join(__dirname, 'mod', 'common', 'scripted_effects', 'eac_lab_planet_probes.txt'),
     path.join(__dirname, 'run_lab.py'),
   ];
   for (const file of files) {
@@ -139,6 +140,58 @@ function buildFromCase(caseDef) {
   };
 }
 
+function validatePlanet(planet, DATA, id) {
+  const errors = [];
+  const warnings = [];
+  if (planet === undefined || planet === null) return { errors, warnings };
+  if (typeof planet !== 'object' || Array.isArray(planet)) {
+    errors.push(`${id}: planet must be an object`);
+    return { errors, warnings };
+  }
+  const positiveInt = value => Number.isInteger(value) && value > 0;
+  const countMap = (value, field, kind) => {
+    if (value === undefined) return;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      errors.push(`${id}: planet.${field} must be an object of id -> count`);
+      return;
+    }
+    for (const [key, count] of Object.entries(value)) {
+      if (!positiveInt(count)) errors.push(`${id}: planet.${field}.${key} must be a positive integer`);
+      if (kind && (!DATA.entries[key] || DATA.entries[key].kind !== kind)) {
+        errors.push(`${id}: planet.${field}.${key} is not a planner ${kind} entry`);
+      }
+    }
+  };
+  if (planet.class !== undefined && (typeof planet.class !== 'string' || !planet.class)) errors.push(`${id}: planet.class must be a non-empty string`);
+  if (planet.size !== undefined && !positiveInt(planet.size)) errors.push(`${id}: planet.size must be a positive integer`);
+  if (planet.designation !== undefined && (typeof planet.designation !== 'string' || !planet.designation)) errors.push(`${id}: planet.designation must be a non-empty string`);
+  for (const field of ['deposits', 'modifiers']) {
+    if (planet[field] === undefined) continue;
+    if (!Array.isArray(planet[field]) || planet[field].some(item => typeof item !== 'string' || !item)) {
+      errors.push(`${id}: planet.${field} must be an array of non-empty strings`);
+    }
+  }
+  countMap(planet.districts, 'districts', null);
+  countMap(planet.buildings, 'buildings', 'building');
+  countMap(planet.jobs, 'jobs', 'job');
+  if (planet.popGroups !== undefined) {
+    if (!Array.isArray(planet.popGroups)) errors.push(`${id}: planet.popGroups must be an array`);
+    else {
+      for (const item of planet.popGroups) {
+        const size = typeof item === 'number' ? item : item && typeof item === 'object' ? (item.size ?? item.pops ?? item.count) : null;
+        if (!positiveInt(size)) errors.push(`${id}: planet.popGroups entries must be positive numbers or objects with size`);
+      }
+    }
+  }
+  if (planet.pops !== undefined && !(typeof planet.pops === 'number' && Number.isFinite(planet.pops) && planet.pops >= 0)) {
+    errors.push(`${id}: planet.pops must be a non-negative number`);
+  }
+  if (planet.popGroups !== undefined && planet.pops !== undefined) {
+    warnings.push(`${id}: compare_planet adds planet.pops to the popGroups total; omit pops or popGroups when both describe the same pops`);
+  }
+  return { errors, warnings };
+}
+
 function validateCase(caseDef, planner, docs, modEffects) {
   const { DATA, Rules } = planner;
   const errors = [];
@@ -187,6 +240,10 @@ function validateCase(caseDef, planner, docs, modEffects) {
   for (const value of b.ethics || []) addPick('ethic', value);
   for (const value of b.civics || []) addPick('civic', value);
 
+  const planetValidation = validatePlanet(caseDef.planet, DATA, id);
+  errors.push(...planetValidation.errors);
+  warnings.push(...planetValidation.warnings);
+
   // Validate every raw effect/trigger key that the generated script uses.
   const usedEffects = [
     'every_country', 'is_ai', 'eac_lab_reset_state', 'log', 'save_event_target_as',
@@ -196,6 +253,10 @@ function validateCase(caseDef, planner, docs, modEffects) {
     'export_trigger_value_to_variable', 'eac_lab_log_dlc_checks', 'eac_lab_log_ascension_checks',
     'eac_lab_log_country_jobs', 'eac_lab_log_swap_probes', 'eac_lab_log_planet_jobs',
     'eac_lab_log_country_resources', 'if', 'limit',
+    'eac_lab_planet_reset', 'eac_lab_planet_set_class', 'eac_lab_planet_set_size',
+    'eac_lab_planet_set_designation', 'eac_lab_planet_add_deposit', 'eac_lab_planet_add_modifier',
+    'eac_lab_planet_add_district', 'eac_lab_planet_add_building', 'eac_lab_planet_add_pop_group',
+    'eac_lab_log_planet_probe',
   ];
   const triggerKeys = new Set(['is_ai', 'has_origin', 'has_authority', 'has_ethic', 'has_civic', 'NOT', 'if', 'limit']);
   for (const key of usedEffects) {
@@ -255,8 +316,28 @@ function renderCaseEffect(caseDef) {
     lines.push(`\tif = { limit = { has_civic = ${civic} } log = "LAB_PICK|civic|${civic}|yes" }`);
     lines.push(`\tif = { limit = { NOT = { has_civic = ${civic} } } log = "LAB_PICK|civic|${civic}|no" }`);
   }
+  lines.push('\tlog = "LAB_APPLIED"');
+  if (caseDef.planet) {
+    const planet = caseDef.planet;
+    lines.push('\teac_lab_planet_reset = yes');
+    if (planet.class) lines.push(`\teac_lab_planet_set_class = { CLASS = ${planet.class} }`);
+    if (planet.size !== undefined) lines.push(`\teac_lab_planet_set_size = { SIZE = ${planet.size} }`);
+    if (planet.designation) lines.push(`\teac_lab_planet_set_designation = { DESIGNATION = ${planet.designation} }`);
+    for (const deposit of planet.deposits || []) lines.push(`\teac_lab_planet_add_deposit = { DEPOSIT = ${deposit} }`);
+    for (const modifier of planet.modifiers || []) lines.push(`\teac_lab_planet_add_modifier = { MODIFIER = ${modifier} }`);
+    for (const [district, count] of Object.entries(planet.districts || {})) {
+      for (let i = 0; i < count; i++) lines.push(`\teac_lab_planet_add_district = { DISTRICT = ${district} }`);
+    }
+    for (const [building, count] of Object.entries(planet.buildings || {})) {
+      for (let i = 0; i < count; i++) lines.push(`\teac_lab_planet_add_building = { BUILDING = ${building} }`);
+    }
+    for (const group of planet.popGroups || []) {
+      const size = typeof group === 'number' ? group : (group.size ?? group.pops ?? group.count);
+      lines.push(`\teac_lab_planet_add_pop_group = { SIZE = ${size} }`);
+    }
+    lines.push('\teac_lab_log_planet_probe = yes');
+  }
   lines.push(
-    '\tlog = "LAB_APPLIED"',
     '\tevery_owned_colony = {',
     '\t\tcheck_planet_employment = yes',
     '\t}',

@@ -3,6 +3,7 @@
   "cases": [
     {
       "id": "machine_user",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -12,6 +13,7 @@
     },
     {
       "id": "machine_ethic_fanatic_coop",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_fanatic_socialism"],
@@ -21,6 +23,7 @@
     },
     {
       "id": "machine_civic_meritocracy",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -30,6 +33,7 @@
     },
     {
       "id": "machine_civic_corvee",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -39,6 +43,7 @@
     },
     {
       "id": "machine_civic_theocracy",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -48,6 +53,7 @@
     },
     {
       "id": "machine_civic_ascensionists",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -57,6 +63,7 @@
     },
     {
       "id": "machine_origin_early_space",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -66,6 +73,7 @@
     },
     {
       "id": "machine_clean_default",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -75,6 +83,7 @@
     },
     {
       "id": "machine_clean_meritocracy",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_oligarchic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -84,6 +93,7 @@
     },
     {
       "id": "machine_clean_dictatorial",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_dictatorial",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"],
@@ -93,6 +103,7 @@
     },
     {
       "id": "machine_clean_democratic",
+      "planet": { "class": "pc_continental", "size": 20, "designation": "col_city", "districts": { "district_mining": 1 }, "buildings": { "building_mining_districts_1": 1 }, "popGroups": [ { "size": 100 } ], "jobs": { "miner": 100 } },
       "build": {
         "authority": "auth_democratic",
         "ethics": ["ethic_fanatic_spiritualist", "ethic_egalitarian", "ethic_socialism"],
