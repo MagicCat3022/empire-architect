@@ -2730,8 +2730,26 @@ def technology_unlocks(scripts: Scripts, entries: Entries, technologies: dict[st
                 continue
             name = entries.text(f"sm_{key}", key) or humanize_identifier(key)
             trigger = unlock_trigger(block)
+            module_kind = kind
+            if kind == "starbase_module":
+                starbase_type = block.first_scalar("starbase_type", "")
+                module_kind = {
+                    "arkship": "arkship_module",
+                    "orbital_ring": "orbital_module",
+                    "waystation": "waystation_module",
+                }.get(starbase_type, kind)
             for tech in techs:
-                add(kind, tech, name, trigger=trigger)
+                add(module_kind, tech, name, trigger=trigger)
+
+    for key, block in latest("zones").items():
+        techs = [item.value.value for item in block.all("show_in_tech")
+                 if isinstance(item.value, Scalar)]
+        if not techs:
+            continue
+        name = entries.text(key) or humanize_identifier(key.removeprefix("zone_"))
+        trigger = unlock_trigger(block)
+        for tech in techs:
+            add("zone", tech, name, trigger=trigger)
 
     for key, block in latest("buildings").items():
         shown = [item.value.value for item in block.all("show_in_tech")
