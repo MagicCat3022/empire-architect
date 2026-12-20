@@ -83,7 +83,8 @@
     civic:'Civics', ethic:'Ethics', authority:'Authorities', origin:'Origins',
     job:'Jobs', variant:'Job variants', building:'Buildings', tradition:'Traditions',
     technology:'Technologies', policy:'Policies', decision:'Decisions', edict:'Edicts',
-    resource:'Resources', concept:'Concepts', government:'Governments', authority_variant:'Authority variants'
+    resource:'Resources', concept:'Concepts', government:'Governments', authority_variant:'Authority variants',
+    tradition_variant:'Tradition variants'
   };
   const fields = {
     civic:'civics', ethic:'ethics', authority:'authority', origin:'origin',
@@ -967,7 +968,10 @@
     } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
       fieldsHtml.push(pills('show', 'Show', [['fit', 'Allowed', `${labels[kind]} this empire can use.`], ['all', 'All', `Every ${kind}.`]], shows.planet));
     }
-    if (view === 'wiki') fieldsHtml.push(selectField('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels).filter(([k]) => k !== 'authority_variant')], wikiKind));
+    if (view === 'wiki') fieldsHtml.push(selectField('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels).filter(([k]) => k !== 'authority_variant' && k !== 'tradition_variant')], wikiKind));
+    if (kind === 'tradition' && (view === 'wiki' || view === 'planet')) {
+      fieldsHtml.push(pills('show', 'Show', [['fit', 'Open to me', 'Trees this empire can adopt.'], ['all', 'All trees', 'Every tradition tree, including ones this empire cannot adopt.']], shows[view] === 'fit' ? 'fit' : 'all'));
+    }
     if (view === 'wiki' && wikiKind === 'government') {
       fieldsHtml.push(pills('show', 'Show', [['all', 'All', 'Every government.'], ['ascension', 'Ascension', 'Governments an ascension path unlocks.'],
         ['fit', 'Allowed now', 'Governments your current picks allow.']], shows.wiki));
@@ -1800,6 +1804,7 @@
     const clear = $('clear-query');
     if (clear) clear.hidden = !query;
     const q = query.trim().toLowerCase().replaceAll('_',' ');
+    if (kind === 'tradition' && (view === 'wiki' || view === 'planet')) return traditionBrowser(q);
     const mode = shows[view];
     const creating = view === 'origin' || view === 'civics';
     const active = new Set(kind && fields[kind] ? selected(build, kind) : []);
@@ -1875,7 +1880,8 @@
       const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
       const duplicateNote = duplicateNotes.get(e.id);
       const swapNote = swap && entries[swap].name !== entries[e.id].name ? duplicateNote || e.name : '';
-      const kindNote = view === 'wiki' && !kind && !e.name.toLowerCase().endsWith((labels[e.kind] || '').toLowerCase()) ? labels[e.kind] : '';
+      const kindNote = e.kind === 'tradition_variant' ? `Variant of ${entries[e.base].name}`
+        : view === 'wiki' && !kind && !e.name.toLowerCase().endsWith((labels[e.kind] || '').toLowerCase()) ? labels[e.kind] : '';
       const note = override ?? (swapNote || (matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNote
         || (e.kind === 'authority_variant' ? `Replaces ${entries[e.base].name}${e.ascension ? ` · ${e.ascension.path} ascension` : ''}` : '')
         || kindNote));
@@ -1971,6 +1977,186 @@
     else observer.observe(marker);
   }
 
+  // Tradition trees. The game's traditions screen groups traditions into trees: an adoption effect,
+  // five traditions that unlock one another, and a finishing effect. The Encyclopedia and the
+  // Planet's tradition tab browse them the same way; the Planet tab adds a pick button to each.
+  let traditionTree = '', traditionVariants = 'fit';
+  const TREE_TILE = 6.5, TREE_GAP = 1.75;
+
+  // The entry the build sees in a tradition's place: the swap that applies, or the tradition itself.
+  const shownTradition = id => Traditions.variants(id, valid).active || id;
+  const treeIcon = (id, category, cls = 'is-lg') => entries[id].icon ? socket(id, cls)
+    : `<span class="icon-socket ${cls}"><img src="${escape(category.icon)}" alt=""></span>`;
+  const treeStrip = category => Traditions.ids(category).map(id => entries[id].icon ? iconImg(id)
+    : `<img src="${escape(category.icon)}" alt="">`).join('');
+
+  function conditionPhrase(node) {
+    if (node.type === 'leaf') return node.text;
+    const parts = (node.items || []).map(conditionPhrase).filter(Boolean);
+    return node.op === 'or' ? parts.join(' or ') : node.op === 'nor' ? `none of: ${parts.join(', ')}` : parts.join(' and ');
+  }
+  function variantCondition(id) {
+    const trigger = entries[id].script.find(([key]) => key === 'trigger')?.[2];
+    if (!trigger) return '';
+    const text = Rules.conditions(trigger, valid, '', {scope: 'the empire', rootScope: 'the empire'}).items.map(conditionPhrase).join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  // The trees that match the search and the Show filter, each with the traditions the search found in it.
+  function treeCards(q) {
+    const fitOnly = shows[view] === 'fit';
+    const cards = [];
+    for (const category of Traditions.trees()) {
+      const open = Traditions.available(category, valid);
+      if (fitOnly && open === false) continue;
+      const found = q ? [...new Set(Traditions.ids(category).flatMap(id => [id, ...(entries[id].swaps || [])])
+        .filter(id => searchable(entries[id]).includes(q)).map(id => entries[id].base || id))] : [];
+      const named = !!q && (category.name.toLowerCase().includes(q) || category.id.replaceAll('_', ' ').includes(q));
+      if (q && !named && !found.length) continue;
+      cards.push({category, open, found, named});
+    }
+    if (q) cards.sort((a, b) => Number(b.named) - Number(a.named) || b.found.length - a.found.length);
+    return cards;
+  }
+
+  function treeCard({category, open, found}) {
+    const ids = Traditions.ids(category);
+    const mine = view === 'planet' ? ids.filter(id => selected(build, 'tradition').includes(id)).length : 0;
+    const note = open === false ? 'Not open to your empire' : open === null ? 'Check in game'
+      : mine ? `${mine} of ${ids.length} adopted` : '';
+    const hits = found.slice(0, 4);
+    return `<div class="tree-card ${open === false ? 'is-closed' : ''}">
+      <button class="tree-face" data-action="tree-open" data-value="${escape(category.id)}">
+        <span class="tree-card-head"><span class="icon-socket is-lg"><img src="${escape(category.icon)}" alt=""></span>
+          <span class="item-meta"><b>${escape(category.name)}</b>${note ? `<small>${escape(note)}</small>` : ''}</span></span>
+        <span class="tree-strip" aria-hidden="true">${treeStrip(category)}</span>
+      </button>
+      ${hits.length ? `<div class="tree-hits">${hits.map(id => `<button class="tree-chip" data-action="tree-open" data-value="${escape(category.id)}" data-focus="${escape(id)}">${name(id)}</button>`).join('')}${found.length > hits.length ? `<small>and ${found.length - hits.length} more</small>` : ''}</div>` : ''}
+    </div>`;
+  }
+
+  function treeTile(category, member, pickable) {
+    const id = member.id, shown = shownTradition(id);
+    const chosen = selected(build, 'tradition').includes(id);
+    return `<div class="tree-slot ${chosen ? 'is-chosen' : ''}" style="grid-column:${member.column + 1} / span 2;grid-row:${member.row + 1}">
+      <button class="tree-tile ${shown === inspected || id === inspected ? 'current' : ''}" data-action="focus" data-value="${escape(shown)}">
+        ${treeIcon(shown, category)}<b>${name(shown)}</b>${shown !== id ? '<small>Variant for your empire</small>' : ''}</button>
+      ${pickable ? iconButton('toggle', chosen ? '−' : '+', id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${entries[shown].name}`) : ''}</div>`;
+  }
+
+  // The conditional effects of a tree's bonus lie open, so the page shows what the bonus does.
+  // The effects this empire cannot get stay folded.
+  const openEffects = html => html.replace(/<details class="(drawer|conditional-group)" ?>(?=<summary>(?!Not met))/g, '<details class="$1" open>');
+
+  // The adoption or finishing effect of a tree, with the effects the way a tradition's popup lists them.
+  function treeBonus(category, id, label, pickable) {
+    const shown = shownTradition(id), e = entries[shown];
+    const chosen = selected(build, 'tradition').includes(id);
+    return `<section class="tree-bonus ${id === category.finish ? 'is-finish' : ''}" aria-label="${escape(label)}">
+      <div class="tree-bonus-head">
+        ${button('focus', `${treeIcon(shown, category)}<span class="item-meta"><small>${escape(label)}</small><b>${name(shown)}</b></span>`, shown, `item ${shown === inspected ? 'current' : ''}`)}
+        ${pickable ? iconButton('toggle', chosen ? '−' : '+', id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${e.name}`) : ''}
+      </div>
+      <div class="tree-bonus-body">${openEffects(description(e, valid))}</div>
+    </section>`;
+  }
+
+  // Swaps of the tree's traditions: those that fit the build, or all of them.
+  function treeVariantList(category) {
+    const all = traditionVariants === 'all';
+    const groups = Traditions.ids(category).map(id => {
+      const found = Traditions.variants(id, valid);
+      const list = all ? [...found.fits, ...found.others] : found.fits;
+      if (!list.length) return '';
+      return `<div class="tree-variant-group"><h4>${name(id)}</h4>${list.map(v => {
+        const note = variantCondition(v);
+        return `<div class="entry ${v === inspected ? 'current' : ''} ${v === found.active ? 'is-chosen' : ''}">
+          ${button('focus', `${treeIcon(v, category)}<span class="item-meta"><b>${name(v)}</b>${note ? `<small>${escape(note)}</small>` : ''}</span>`, v, 'item')}
+          ${v === found.active ? '<small class="tree-applies">Applies to your empire</small>' : found.fits.includes(v) ? '<small class="tree-applies">Fits your empire</small>' : ''}
+        </div>`;
+      }).join('')}</div>`;
+    }).filter(Boolean);
+    return groups.join('') || `<p class="tree-note">${all ? 'These traditions have no variants.' : 'No variant of these traditions applies to your empire.'}</p>`;
+  }
+
+  function treeView(category) {
+    const pickable = view === 'planet';
+    const {rows} = Traditions.grid(category);
+    const pitch = TREE_TILE + TREE_GAP, height = rows * pitch - TREE_GAP;
+    const at = new Map(category.members.map(m => [m.id, m]));
+    const links = Traditions.links(category);
+    const paths = links.map(({from, to}) => {
+      const a = at.get(from), b = at.get(to);
+      if (a.row === b.row) {
+        // Tiles hide the line except across the gap between them.
+        return `M${a.column + 1} ${a.row * pitch + TREE_TILE / 2}H${b.column + 1}`;
+      }
+      // Parents of one row bend at different heights, so a child with two parents reads as two lines.
+      const siblings = [...new Set(links.filter(l => at.get(l.from).row === a.row).map(l => l.from))]
+        .sort((x, y) => at.get(x).column - at.get(y).column);
+      const top = a.row * pitch + TREE_TILE, bottom = b.row * pitch;
+      const bend = top + (bottom - top) * (siblings.indexOf(from) + 1) / (siblings.length + 1);
+      return `M${a.column + 1} ${top}V${bend}H${b.column + 1}V${bottom}`;
+    });
+    const open = Traditions.available(category, valid);
+    const tree = category.potential.length ? Rules.conditions(category.potential, valid, '', {scope: 'the empire', rootScope: 'the empire'}) : null;
+    const variantCount = Traditions.ids(category).reduce((n, id) => n + (entries[id].swaps?.length || 0), 0);
+    return `<div class="tree-view">
+      ${button('tree-back', '← All tradition trees', '', 'link back-link')}
+      <div class="tree-title"><span class="icon-socket is-hero"><img src="${escape(category.icon)}" alt=""></span>
+        <div><h3>${escape(category.name)}</h3><p>${escape(Traditions.description(category, valid))}</p></div></div>
+      ${tree?.items.length ? `<details class="requirements"><summary>${mark(open)}Open to</summary>${conditionRows(tree.items, category.id)}</details>` : ''}
+      ${treeBonus(category, category.adopt, 'Adoption effect', pickable)}
+      <div class="tree-board" style="--tile-h:${TREE_TILE}rem;--tile-gap:${TREE_GAP}rem;--rows:${rows}">
+        <svg class="tree-links" viewBox="0 0 6 ${height}" preserveAspectRatio="none" aria-hidden="true">${paths.map(d => `<path d="${d}"/>`).join('')}</svg>
+        ${category.members.map(m => treeTile(category, m, pickable)).join('')}
+      </div>
+      ${treeBonus(category, category.finish, 'Finishing effect', pickable)}
+      ${variantCount ? `<section class="tree-variants"><div class="tree-variants-head"><h3>Variants (${variantCount})</h3>
+        ${pills('tree-variants', 'Show', [['fit', 'Fits my empire', 'Variants that apply to the open build.'], ['all', 'All variants', 'Variants for every kind of empire.']], traditionVariants)}</div>
+        ${treeVariantList(category)}</section>` : ''}
+    </div>`;
+  }
+
+  function traditionBrowser(q) {
+    pageRows = null;
+    rowObserver?.disconnect();
+    if (q) traditionTree = '';
+    const category = Traditions.tree(traditionTree);
+    if (!category) traditionTree = '';
+    if (category) { $('stage-body').innerHTML = treeView(category); return; }
+    const cards = treeCards(q);
+    $('stage-body').innerHTML = cards.length ? `<div class="tree-grid">${cards.map(treeCard).join('')}</div>`
+      : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
+  }
+
+  // The tradition's place in its tree, and the swaps that replace it.
+  function traditionFacts(e) {
+    const base = e.kind === 'tradition_variant' ? entries[e.base] : e;
+    const category = Traditions.treeOf(base.id);
+    if (!category) return '';
+    const link = button('tree-open', `${escape(category.name)} tree`, category.id, 'link', 'Show the whole tree');
+    const slot = base.id === category.adopt ? 'the adoption effect' : base.id === category.finish ? 'the finishing effect'
+      : `tradition ${category.members.findIndex(m => m.id === base.id) + 1} of ${category.members.length}`;
+    const needs = category.members.find(m => m.id === base.id)?.requires || [];
+    const lines = [`<p>${e.kind === 'tradition_variant' ? `Variant of ${ref(base.id)}, ` : ''}${e.kind === 'tradition_variant' ? slot : slot.charAt(0).toUpperCase() + slot.slice(1)} in the ${link}.</p>`];
+    if (needs.length) lines.push(`<p>Needs ${needs.map(ref).join(' and ')}.</p>`);
+    if (e.kind === 'tradition_variant') {
+      lines.push(`<p>Replaces ${ref(base.id)} for empires that meet its requirements.</p>`);
+    }
+    return `<div class="tree-facts" data-tree="${escape(category.id)}">${lines.join('')}</div>`;
+  }
+
+  function traditionVariantsDrawer(e) {
+    if (e.kind !== 'tradition' || !e.swaps?.length) return '';
+    const found = Traditions.variants(e.id, valid);
+    return drawer(`Variants (${e.swaps.length})`, e.swaps.map(v => {
+      const note = variantCondition(v);
+      return `<div class="tree-variant-row">${ref(v)}${v === found.active ? ' <small class="tree-applies">Applies to your empire</small>' : ''}${note ? `<small>${escape(note)}</small>` : ''}</div>`;
+    }).join(''));
+  }
+
+  // Each authority with its variants folded beneath it, ordered by ascension path. A search
   // Each authority with its variants folded beneath it, ordered by ascension path. A search
   // keeps an authority whose variants match and opens its group.
   function authorityGroups(rows, entryRow, q) {
@@ -2285,7 +2471,10 @@
     return direct.join('') + conditionalDrawer(e, b, folds);
   }
 
+  // A tradition's custom_tooltip replaces the text the game builds from its modifiers; its
+  // custom_tooltip_with_modifiers adds to that text.
   function effects(e, b) {
+    if (e.tooltipOnly) e = {...e, script: e.script.filter(([key]) => key !== 'modifier' && key !== 'triggered_modifier')};
     const attunement = [];
     const jobCard = e.kind === 'job' || e.kind === 'variant';
     const hidden = e.script.some(([key,,value]) => key === 'hide_modifiers' && value === 'yes');
@@ -2695,7 +2884,7 @@
   function namesakes(list, withKind = false) {
     const groups = new Map(), notes = new Map();
     for (const e of list) {
-      if (e.kind === 'authority_variant') continue;
+      if (e.kind === 'authority_variant' || e.kind === 'tradition_variant') continue;
       const key = `${e.kind}|${e.name}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(e);
@@ -3147,7 +3336,7 @@
       const net = e.kind==='resource' ? (view==='planet' || view==='compare' ? economy : Economy.calculate(valid)).net[id.slice('resource:'.length)] : undefined;
       return title + description(e, b) + (net===undefined ? '' : `<div class="stat-row">Your planet per month ${amount(net)}</div>`);
     }
-    const pick = baseJob(id);
+    const pick = e.kind === 'tradition_variant' ? e.base : baseJob(id);
     const chosen = selected(build,entries[pick].kind).includes(pick);
     const job = entries[pick].kind==='job' ? sampleJob(pick, b) : null;
     const related = [...(links.get(id)||[])].sort((a,b) => entries[a].kind.localeCompare(entries[b].kind));
@@ -3155,6 +3344,7 @@
     return `
       ${title}
       ${contextNote(b)}
+      ${e.kind === 'tradition' || e.kind === 'tradition_variant' ? traditionFacts(e) : ''}
       ${requirements(e, b)}
 
       <div class="row" style="gap:.5rem">
@@ -3172,6 +3362,7 @@
           replacements.map(v=>`<div>${ref(v)}${e.kind === 'authority' ? '' : requirements(entries[v], b)}</div>`).join('')) : '',
         e.kind === 'civic' || e.kind === 'origin'
           ? `<details class="drawer lazy-job-effects" data-value="${escape(id)}" data-chain="${escape([...inspectTrail.filter(x => entries[x]), id].join(' '))}"><summary>Job effects</summary><div class="drawer-body"></div></details>` : '',
+        traditionVariantsDrawer(e),
         drawer('Overlap with your civics',preview(id)),
         drawer('Shared targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join('')),
         drawer('Job interactions', evidence(pick, b)),
@@ -3352,7 +3543,7 @@
     if (!inspected) {
       if (view === 'planet') return projectionHTML();
       if (view === 'review') return unlocksHTML();
-      return `<p class="inspector-hint">${inspectorHint[view]}</p>`;
+      return `<p class="inspector-hint">${view === 'wiki' && wikiKind === 'tradition' ? 'Open a tradition tree, then select a tradition to read what it does.' : inspectorHint[view]}</p>`;
     }
     if (inspected.startsWith('species:')) return speciesDossier(inspected.slice(8));
     if (inspected.startsWith('#effects:')) {
@@ -3466,6 +3657,7 @@
     view = next;
     if (options.tab) tab = options.tab;
     if (options.kind !== undefined) wikiKind = options.kind;
+    traditionTree = options.tree || '';
     query = '';
     limit = 50;
     inspected = '';
@@ -3592,7 +3784,33 @@
         $('inspector').scrollTop = 0;
         return;
       case 'inspect': return inspect(id, within);
-      case 'focus': return inspect(id);
+      case 'focus': {
+        // A tradition found by searching all entries opens in its tree.
+        const tree = view === 'wiki' && wikiKind !== 'tradition' && /^tradition/.test(entries[id]?.kind) && Traditions.treeOf(id);
+        if (!tree) return inspect(id);
+        go('wiki', {kind: 'tradition', tree: tree.id});
+        return inspect(id);
+      }
+      case 'tree-open': {
+        const focus = el.dataset.focus || (within ? inspected : '');
+        const here = (view === 'wiki' && wikiKind === 'tradition') || (view === 'planet' && tab === 'tradition');
+        if (here) {
+          traditionTree = id;
+          query = '';
+          renderStage();
+          $('stage-body').scrollTop = 0;
+        } else go('wiki', {kind: 'tradition', tree: id});
+        return focus ? inspect(entries[focus]?.kind === 'tradition' ? shownTradition(focus) : focus) : undefined;
+      }
+      case 'tree-back':
+        traditionTree = '';
+        renderStage();
+        $('stage-body').scrollTop = 0;
+        return;
+      case 'tree-variants':
+        traditionVariants = id;
+        renderStage();
+        return;
       case 'pick-species':
         build.species = id;
         select(`species:${id}`);
@@ -3840,6 +4058,7 @@
     }
     if (t.id === 'wiki-kind') {
       wikiKind = t.value;
+      traditionTree = '';
       inspected = '';
       inspectTrail = [];
       limit = 50;

@@ -978,3 +978,102 @@ button.wide:not(.btn-danger), .menu-btn {
 }
 .ascension-card .stat-row::after { display: none; }
 .ascension-card .stat-row b { order: 0; }
+
+/* Tradition trees: the list of trees, one tree with its adoption and finishing effects, and its variants */
+.tree-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: .8rem;
+  padding: .4rem var(--gutter) 1.2rem;
+}
+.tree-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); }
+.tree-card:hover, .tree-card:focus-within { border-color: var(--border-strong); }
+.tree-card.is-closed:not(:hover, :focus-within) { color: var(--muted); }
+.tree-card.is-closed:not(:hover, :focus-within) img { opacity: .6; }
+.tree-face, .tree-face:hover {
+  display: grid;
+  gap: .65rem;
+  padding: .7rem .75rem;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  text-align: left;
+}
+.tree-card-head { display: flex; align-items: center; gap: .65rem; }
+.tree-strip { display: flex; gap: .3rem; }
+.tree-strip img { width: 1.5rem; height: 1.5rem; object-fit: contain; opacity: .85; }
+.tree-hits { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: 0 .75rem .7rem; }
+.tree-chip {
+  padding: .1rem .5rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-soft);
+  font-size: .86rem;
+}
+.tree-chip:hover { border-color: var(--ice); color: white; }
+
+.tree-view { display: flex; flex-direction: column; gap: .9rem; padding: .3rem var(--gutter) 1.4rem; }
+.tree-title { display: flex; align-items: center; gap: .9rem; }
+.tree-title > div { display: grid; gap: .2rem; min-width: 0; }
+.tree-title h3 { font-size: 1.35rem; color: var(--text); }
+.tree-title p { color: var(--muted); font-size: .94rem; }
+
+.tree-bonus { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--teal); }
+.tree-bonus.is-finish { border-left-color: var(--gold); }
+.tree-bonus-head { display: flex; align-items: center; gap: .5rem; padding-right: .5rem; }
+.tree-bonus-head .item { padding: .6rem .75rem; }
+.tree-bonus-head .item.current { background: var(--surface-2); }
+.tree-bonus-head small { color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: .76rem; }
+.tree-bonus.is-finish .tree-bonus-head small { color: var(--gold); }
+.tree-bonus-body { padding: 0 .75rem .65rem; }
+.tree-bonus-body > :first-child { margin-top: 0; }
+
+.tree-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: var(--tile-h);
+  row-gap: var(--tile-gap);
+  width: 100%;
+  max-width: 36rem;
+  margin-inline: auto;
+}
+.tree-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tree-links path { fill: none; stroke: var(--border-strong); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.tree-slot { position: relative; display: flex; padding-inline: .25rem; }
+.tree-tile, .tree-tile:hover {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  padding: .4rem .35rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  box-shadow: none;
+  color: var(--text-soft);
+  text-align: center;
+  line-height: 1.2;
+}
+.tree-tile b { font-weight: 500; font-size: .92rem; overflow-wrap: anywhere; }
+.tree-tile small { color: var(--teal); font-size: .76rem; }
+.tree-tile:hover { border-color: var(--ice); color: white; }
+.tree-tile.current { background: var(--surface-2); border-color: var(--ice); box-shadow: 0 0 0 1px var(--ice); }
+.tree-slot.is-chosen .tree-tile { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 1rem #d2b36c55; color: var(--gold-bright); }
+.tree-slot > .pick, .tree-bonus-head .pick { background: #0a0d11d9; border: 1px solid var(--border-strong); }
+.tree-slot > .pick { position: absolute; top: .2rem; right: .45rem; width: 1.7rem; height: 1.7rem; font-size: 1.15rem; line-height: 1; }
+.tree-slot > .pick.is-remove, .tree-bonus-head .pick.is-remove { border-color: var(--gold); }
+
+.tree-variants { display: grid; gap: .3rem; }
+.tree-variants-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem .8rem; }
+.tree-variant-group h4 { padding: .5rem 0 .1rem; color: var(--text-soft); font-size: .95rem; }
+.tree-variant-group .entry { padding: 0; }
+.tree-variant-group .entry.is-chosen { box-shadow: inset 3px 0 var(--gold); }
+.tree-applies { color: var(--gold-bright); white-space: nowrap; }
+.tree-note { color: var(--muted); }
+.tree-facts p { color: var(--text-soft); font-size: .95rem; }
+.tree-variant-row { display: grid; gap: .1rem; padding: .25rem 0; }
