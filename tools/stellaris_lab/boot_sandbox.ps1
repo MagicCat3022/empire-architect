@@ -12,7 +12,11 @@ param(
   [switch]$Scenario,
   [int]$ScenarioDays = 0,
   [string]$SaveA = 'lab_scenario_a',
-  [string]$SaveB = 'lab_scenario_b'
+  [string]$SaveB = 'lab_scenario_b',
+  [switch]$Capture,
+  [int]$CaptureIdleSeconds = 900,
+  [int]$CaptureWidth = 0,
+  [int]$CaptureHeight = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,6 +63,20 @@ $scenarioInfo = [ordered]@{
   save_b_bytes = $null
   steps = @()
 }
+$captureReady = $false
+$captureInfo = [ordered]@{
+  status = 'not_started'
+  idle_seconds = $CaptureIdleSeconds
+  ready_at_after_game_start_seconds = $null
+  client = $null
+  batches = 0
+  commands = 0
+  errors = 0
+  last_seq = 0
+  last_error = $null
+}
+# Capture mode writes no continue_game.json, so -continuelastsave has nothing to load and the
+# game stays at the main menu.
 $gameArgs = @('-continuelastsave')
 if ($DebugMode) { $gameArgs += '-debug_mode' }
 
@@ -87,6 +105,7 @@ function Write-BootStatus {
       batch = $batchInfo
       console = $consoleInfo
       scenario = $scenarioInfo
+      capture = $captureInfo
       second_instance = $secondInstance
       guest = $guestInfo
       timings = $timings
@@ -250,6 +269,58 @@ function Shot {
     } finally { $g.Dispose(); $bmp.Dispose() }
   } catch { "shot $Name failed: $($_.Exception.Message)" }
 }
+function Save-ScreenRect {
+  param([string]$Path, [int]$X, [int]$Y, [int]$W, [int]$H)
+  $bmp = New-Object System.Drawing.Bitmap $W, $H
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  try {
+    $g.CopyFromScreen($X, $Y, 0, 0, (New-Object System.Drawing.Size $W, $H))
+    $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+  } finally { $g.Dispose(); $bmp.Dispose() }
+  return "shot $([System.IO.Path]::GetFileName($Path)) ${W}x${H}"
+}
+# One line of the capture command loop. Coordinates are client pixels of the game window.
+function Invoke-CaptureCommand {
+  param([IntPtr]$Hwnd, [string]$Line, [string]$ShotDir)
+  $a = @($Line -split '\s+')
+  switch ($a[0]) {
+    'move' { return [SandboxUi]::MoveTo($Hwnd, [int]$a[1], [int]$a[2]) }
+    'click' { return [SandboxUi]::Button($Hwnd, [int]$a[1], [int]$a[2], 0, $true, $true) }
+    'rclick' { return [SandboxUi]::Button($Hwnd, [int]$a[1], [int]$a[2], 1, $true, $true) }
+    'mclick' { return [SandboxUi]::Button($Hwnd, [int]$a[1], [int]$a[2], 2, $true, $true) }
+    'down' { return [SandboxUi]::Button($Hwnd, [int]$a[1], [int]$a[2], 0, $true, $false) }
+    'up' { return [SandboxUi]::Button($Hwnd, [int]$a[1], [int]$a[2], 0, $false, $true) }
+    'wheel' { return [SandboxUi]::Wheel($Hwnd, [int]$a[1], [int]$a[2], [int]$a[3]) }
+    'key' { return [SandboxUi]::Key([Convert]::ToInt32($a[1], 16)) }
+    'type' { return [SandboxUi]::TypeText($Hwnd, $Line.Substring(5)) }
+    'sleep' { Start-Sleep -Milliseconds ([int]$a[1]); return "slept $($a[1])" }
+    'shot' {
+      $origin = [SandboxUi]::ClientOrigin($Hwnd)
+      $rect = [SandboxUi]::ClientRect($Hwnd)
+      $x = 0; $y = 0; $w = $rect.Right; $h = $rect.Bottom
+      if ($a.Count -ge 6) { $x = [int]$a[2]; $y = [int]$a[3]; $w = [int]$a[4]; $h = [int]$a[5] }
+      return Save-ScreenRect -Path (Join-Path $ShotDir "$($a[1]).png") -X ($origin.X + $x) -Y ($origin.Y + $y) -W $w -H $h
+    }
+    'screen' {
+      $size = [SandboxUi]::ScreenSize() -split 'x'
+      return Save-ScreenRect -Path (Join-Path $ShotDir "$($a[1]).png") -X 0 -Y 0 -W ([int]$size[0]) -H ([int]$size[1])
+    }
+    'focus' { [SandboxUi]::Focus($Hwnd); return "focused fg=[$([SandboxUi]::Title([SandboxUi]::GetForegroundWindow()))]" }
+    'cursor' { return [SandboxUi]::CursorClient($Hwnd) }
+    'windows' { return [SandboxUi]::WindowList() }
+    'logs' {
+      Copy-TreeFast (Join-Path $udd 'logs') 'C:\lab\ctl\logs' -Clean
+      return 'copied logs to C:\lab\ctl\logs'
+    }
+    'mem' {
+      $free = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB)
+      $game = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+      return "free_mb=$free game_ws_mb=$(if ($game) { [math]::Round($game.WorkingSet64 / 1MB) })"
+    }
+    'quit' { return 'quit' }
+    default { throw "unknown command [$($a[0])]" }
+  }
+}
 function Get-ScreenCenterStats {
   try {
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -327,6 +398,80 @@ try {
     "disabled Game Bar / GameDVR overlay"
   } catch { "gamebar disable failed: $($_.Exception.Message)" }
 
+  # Smart App Control in the guest blocks the game's unsigned DLLs (PDXSDK.dll, nakama-sdk.dll,
+  # steam_api64.dll) with "Bad Image" 0xc0e90002 (guest image of 2026-12-20, state 1). Capture
+  # mode switches it off in this disposable guest.
+  if ($Capture) {
+    try {
+      $ciKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+      $sacBefore = (Get-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
+      $sacRefresh = ''
+      if ($sacBefore -ne 0) {
+        Set-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -Value 0 -Type DWord
+        $sacRefresh = (& CiTool.exe --refresh 2>&1 | Out-String).Trim() -replace '\s+', ' '
+      }
+      $guestInfo.smart_app_control_before = $sacBefore
+      "smart app control: state before=$sacBefore; CiTool refresh: $sacRefresh"
+    } catch { "smart app control off failed: $($_.Exception.Message)" }
+  }
+
+  # The guest's sound reaches the host speakers; capture mode mutes the default render endpoint
+  # so a system sound in the guest cannot play on the host.
+  if ($Capture) {
+    try {
+      Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioEndpointVolume {
+    int RegisterControlChangeNotify(IntPtr pNotify);
+    int UnregisterControlChangeNotify(IntPtr pNotify);
+    int GetChannelCount(out int pnChannelCount);
+    int SetMasterVolumeLevel(float fLevelDB, ref Guid pguidEventContext);
+    int SetMasterVolumeLevelScalar(float fLevel, ref Guid pguidEventContext);
+    int GetMasterVolumeLevel(out float pfLevelDB);
+    int GetMasterVolumeLevelScalar(out float pfLevel);
+    int SetChannelVolumeLevel(uint nChannel, float fLevelDB, ref Guid pguidEventContext);
+    int SetChannelVolumeLevelScalar(uint nChannel, float fLevel, ref Guid pguidEventContext);
+    int GetChannelVolumeLevel(uint nChannel, out float pfLevelDB);
+    int GetChannelVolumeLevelScalar(uint nChannel, out float pfLevel);
+    int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, ref Guid pguidEventContext);
+    int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
+}
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice {
+    int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+}
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator {
+    int EnumAudioEndpoints(int dataFlow, int dwStateMask, out IntPtr ppDevices);
+    int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
+}
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+class MMDeviceEnumeratorComObject { }
+public static class GuestAudio {
+    public static string Mute() {
+        var enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
+        IMMDevice device;
+        int hr = enumerator.GetDefaultAudioEndpoint(0, 1, out device);
+        if (hr != 0) return "no default render endpoint (hr=0x" + hr.ToString("X8") + ")";
+        Guid iid = typeof(IAudioEndpointVolume).GUID;
+        object obj;
+        Marshal.ThrowExceptionForHR(device.Activate(ref iid, 23, IntPtr.Zero, out obj));
+        var volume = (IAudioEndpointVolume)obj;
+        Guid context = Guid.Empty;
+        Marshal.ThrowExceptionForHR(volume.SetMasterVolumeLevelScalar(0f, ref context));
+        Marshal.ThrowExceptionForHR(volume.SetMute(true, ref context));
+        bool muted;
+        volume.GetMute(out muted);
+        return "muted=" + muted;
+    }
+}
+"@
+      "guest audio: $([GuestAudio]::Mute())"
+    } catch { "guest audio mute failed: $($_.Exception.Message)" }
+  }
+
   Add-Type -TypeDefinition @"
 using System;
 using System.Collections.Generic;
@@ -356,6 +501,10 @@ public static class SandboxUi {
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
+    [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr hWnd, ref POINT lpPoint);
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
+    public static string ScreenSize() { return GetSystemMetrics(0) + "x" + GetSystemMetrics(1); }
     public static string Title(IntPtr hWnd) {
         var sb = new StringBuilder(512);
         GetWindowText(hWnd, sb, sb.Capacity);
@@ -535,6 +684,46 @@ public static class SandboxUi {
         Thread.Sleep(100);
         return "clicked client (" + x + "," + y + ") at screen (" + p.X + "," + p.Y + ") fg=[" + Title(GetForegroundWindow()) + "]";
     }
+    // Capture-mode input: no Focus call, so a batch of hovers does not pay its 150 ms each time.
+    public static POINT ClientOrigin(IntPtr hWnd) { POINT p = new POINT(); ClientToScreen(hWnd, ref p); return p; }
+    public static RECT ClientRect(IntPtr hWnd) { RECT r; GetClientRect(hWnd, out r); return r; }
+    public static string MoveTo(IntPtr hWnd, int x, int y) {
+        POINT p = new POINT();
+        p.X = x; p.Y = y;
+        if (!ClientToScreen(hWnd, ref p)) return "ClientToScreen failed";
+        SetCursorPos(p.X, p.Y);
+        mouse_event(0x0001, 0, 0, 0, UIntPtr.Zero);
+        return "moved (" + x + "," + y + ")";
+    }
+    public static string Button(IntPtr hWnd, int x, int y, int button, bool down, bool up) {
+        MoveTo(hWnd, x, y);
+        Thread.Sleep(60);
+        uint downFlag = button == 1 ? 0x0008u : (button == 2 ? 0x0020u : 0x0002u);
+        uint upFlag = button == 1 ? 0x0010u : (button == 2 ? 0x0040u : 0x0004u);
+        if (down) mouse_event(downFlag, 0, 0, 0, UIntPtr.Zero);
+        if (down && up) Thread.Sleep(70);
+        if (up) mouse_event(upFlag, 0, 0, 0, UIntPtr.Zero);
+        return "button " + button + (down ? " down" : "") + (up ? " up" : "") + " (" + x + "," + y + ")";
+    }
+    public static string Wheel(IntPtr hWnd, int x, int y, int delta) {
+        MoveTo(hWnd, x, y);
+        Thread.Sleep(40);
+        mouse_event(0x0800, 0, 0, unchecked((uint)delta), UIntPtr.Zero);
+        return "wheel " + delta + " (" + x + "," + y + ")";
+    }
+    public static string Key(int vk) {
+        uint scan = MapVirtualKey((uint)vk, 0) & 0xFF;
+        keybd_event((byte)vk, (byte)scan, 0, UIntPtr.Zero);
+        Thread.Sleep(50);
+        keybd_event((byte)vk, (byte)scan, 2, UIntPtr.Zero);
+        return "key 0x" + vk.ToString("X2");
+    }
+    public static string CursorClient(IntPtr hWnd) {
+        POINT p;
+        GetCursorPos(out p);
+        ScreenToClient(hWnd, ref p);
+        return p.X + "," + p.Y;
+    }
     public static void CloseWindow(IntPtr hWnd) { PostMessage(hWnd, 0x0010, IntPtr.Zero, IntPtr.Zero); }
 }
 "@
@@ -614,7 +803,7 @@ public static class SandboxUi {
   New-Item -ItemType Directory -Force -Path (Join-Path $udd 'save games') | Out-Null
   Copy-Item 'C:\lab\settings.txt' (Join-Path $udd 'settings.txt') -Force
   Copy-Item 'C:\lab\dlc_load.json' (Join-Path $udd 'dlc_load.json') -Force
-  Copy-Item 'C:\lab\continue_game.json' (Join-Path $udd 'continue_game.json') -Force
+  if (Test-Path 'C:\lab\continue_game.json') { Copy-Item 'C:\lab\continue_game.json' (Join-Path $udd 'continue_game.json') -Force }
   if (Test-Path 'C:\lab\mod') {
     # Copies the descriptors and the mod folders they place in this user folder (the lab mod).
     # Local and user mods have C:/lab/mod paths and are copied to C:\mods below.
@@ -748,6 +937,15 @@ public static class SandboxUi {
   }
 
   $logPath = Join-Path $udd 'logs\game.log'
+
+  if ($Capture -and $CaptureWidth -gt 0) {
+    # The host sizes the sandbox window; the borderless game takes the screen size it sees at start.
+    $screenSw = [System.Diagnostics.Stopwatch]::StartNew()
+    $wanted = "${CaptureWidth}x${CaptureHeight}"
+    while ([SandboxUi]::ScreenSize() -ne $wanted -and $screenSw.Elapsed.TotalSeconds -lt 60) { Start-Sleep -Milliseconds 500 }
+    $captureInfo.screen = [SandboxUi]::ScreenSize()
+    "capture: guest screen $($captureInfo.screen) (wanted $wanted) after $([math]::Round($screenSw.Elapsed.TotalSeconds, 1))s"
+  }
 
   # Launch the game; the sandbox user folder is the game's default one.
   $gameSw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -974,7 +1172,12 @@ public static class SandboxUi {
               if ($null -eq $cpuStableSince) { $cpuStableSince = $elapsed }
               elseif (($elapsed - $cpuStableSince) -ge 4) {
                 $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
-                if ($gameHwnd -ne [IntPtr]::Zero) {
+                if ($Capture -and $gameHwnd -ne [IntPtr]::Zero) {
+                  # The startup dialog's Close button moves with the screen size; the host
+                  # closes it through the command loop.
+                  "ui: game idle at ${elapsed}s; capture mode starts the command loop; windows: $([SandboxUi]::WindowList())"
+                  $captureReady = $true
+                } elseif ($gameHwnd -ne [IntPtr]::Zero) {
                   "ui: game idle at ${elapsed}s; windows: $([SandboxUi]::WindowList())"
                   if ($Shots) { Shot 'before_close' }
                   $proc.Refresh()
@@ -1070,6 +1273,7 @@ public static class SandboxUi {
           $uiStageAt = $elapsed
         } catch { "ui stage4 error: $($_.Exception.Message)" }
       }
+      if ($captureReady) { break }
       if (-not $Session) {
         $spaceDue = $false
         if ($sawLabBuilt -and -not $sawLabDone) {
@@ -1100,7 +1304,17 @@ public static class SandboxUi {
       try { $cpu = $proc.CPU } catch { $cpu = $null }
       if ($null -ne $cpu -and $cpu -lt 2) {
         $status = 'stalled'
-        "stalled: only ${cpu}s CPU after 60s"
+        "stalled: only ${cpu}s CPU after 60s; windows: $([SandboxUi]::WindowList())"
+        Shot 'stalled'
+        try {
+          foreach ($name in @('PDXSDK.dll', 'stellaris.exe', 'steam_api64.dll')) {
+            $guestFile = Join-Path $gameDir $name
+            $hostFile = Join-Path 'C:\Stellaris' $name
+            $sig = Get-AuthenticodeSignature -LiteralPath $guestFile
+            "stall check ${name}: guest $((Get-Item -LiteralPath $guestFile).Length) bytes $((Get-FileHash -LiteralPath $guestFile).Hash.Substring(0, 12)); mapped $((Get-Item -LiteralPath $hostFile).Length) bytes $((Get-FileHash -LiteralPath $hostFile).Hash.Substring(0, 12)); signature $($sig.Status); streams $((Get-Item -LiteralPath $guestFile -Stream * | ForEach-Object Stream) -join ',')"
+          }
+          Get-WinEvent -LogName 'Microsoft-Windows-CodeIntegrity/Operational' -MaxEvents 15 -ErrorAction Stop | ForEach-Object { "code integrity: $($_.TimeCreated.ToString('HH:mm:ss')) $($_.Id) $(($_.Message -split "`n")[0])" }
+        } catch { "stall check failed: $($_.Exception.Message)" }
         break
       }
     }
@@ -1127,6 +1341,61 @@ public static class SandboxUi {
       "{0,5}s alive pid={1} cpu={2}s ws={3}MB title=[{4}]" -f ([math]::Round($elapsed)), $p.Id, $cpu, $ws, $title
       $nextLog = $elapsed + 15
     }
+  }
+
+  if ($Capture -and $captureReady) {
+    # The host rewrites C:\lab\ctl\cmd.txt ("seq N", command lines, "end"); each new seq runs
+    # once, in order, and res.txt gets "seq N", one result line per command, "end".
+    $status = 'capture_running'
+    $cmdPath = 'C:\lab\ctl\cmd.txt'
+    $resPath = 'C:\lab\ctl\res.txt'
+    $shotDir = 'C:\lab\ctl\shots'
+    New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $gameHwnd = [SandboxUi]::FindGameWindow($p.Id)
+    if ($gameHwnd -eq [IntPtr]::Zero) { throw 'capture mode: game window not found' }
+    [SandboxUi]::Focus($gameHwnd)
+    $rect = [SandboxUi]::ClientRect($gameHwnd)
+    $captureInfo.client = "$($rect.Right)x$($rect.Bottom)"
+    $captureInfo.ready_at_after_game_start_seconds = [math]::Round($gameSw.Elapsed.TotalSeconds, 2)
+    $captureInfo.status = 'ready'
+    Write-BootStatus $status
+    [System.IO.File]::WriteAllText($resPath, "seq 0`nready client=$($captureInfo.client)`nend`n", $utf8)
+    "capture: command loop ready at $($captureInfo.ready_at_after_game_start_seconds)s after game start; client $($captureInfo.client)"
+    $lastSeq = 0
+    $idleSw = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+      Start-Sleep -Milliseconds 30
+      if ($p.HasExited) { $captureInfo.status = 'game_exited'; break }
+      if ($idleSw.Elapsed.TotalSeconds -ge $CaptureIdleSeconds) { $captureInfo.status = 'idle_timeout'; break }
+      $lines = @((Read-GameLog $cmdPath) -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+      if ($lines.Count -lt 2 -or $lines[$lines.Count - 1] -ne 'end' -or -not $lines[0].StartsWith('seq ')) { continue }
+      $seq = 0
+      if (-not [int]::TryParse($lines[0].Substring(4), [ref]$seq) -or $seq -le $lastSeq) { continue }
+      $lastSeq = $seq
+      $captureInfo.last_seq = $seq
+      $captureInfo.batches += 1
+      $results = New-Object System.Collections.Generic.List[string]
+      $quit = $false
+      for ($i = 1; $i -lt $lines.Count - 1; $i++) {
+        $line = $lines[$i]
+        $captureInfo.commands += 1
+        try {
+          $r = Invoke-CaptureCommand -Hwnd $gameHwnd -Line $line -ShotDir $shotDir
+        } catch {
+          $r = "error: $($_.Exception.Message)"
+          $captureInfo.errors += 1
+          $captureInfo.last_error = "$line -> $($_.Exception.Message)"
+        }
+        $results.Add(("$r" -replace "`r?`n", ' '))
+        if ($line -eq 'quit') { $quit = $true; break }
+      }
+      [System.IO.File]::WriteAllText($resPath, "seq $seq`n" + ($results -join "`n") + "`nend`n", $utf8)
+      $idleSw.Restart()
+      if ($quit) { $captureInfo.status = 'quit'; break }
+    }
+    $status = if ($captureInfo.status -eq 'quit') { 'done' } else { "capture_$($captureInfo.status)" }
+    "capture: loop ended ($($captureInfo.status)) after $($captureInfo.batches) batches, $($captureInfo.commands) commands, $($captureInfo.errors) errors"
   }
 
   if ($Session -and $sawLabLoaded -and ($caseList.Count -gt 0 -or $Scenario)) {

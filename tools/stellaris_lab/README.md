@@ -409,6 +409,42 @@ already fills the default 4 GB guest (124 MB free at the lowest), so the check n
 original local folder is only read; the sandbox sees the copy at `C:/lab/mod/local_<slug>`.
 Use it with session or scenario runs when a local mod must be in the mod list.
 
+### Capture mode
+
+`--capture` boots to the Stellaris main menu with no save and no lab mod and then runs a
+command loop that the host drives through `<lab-root>/ctl`. The UI audit uses it with a
+`--user-dir` snapshot from `ui_audit/make_userdir.py`, which runs this repo's mod content with
+the user's other enabled mods:
+
+```
+flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock python -X utf8 tools/stellaris_lab/run_sandbox.py --capture --user-dir C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit-userdir --lab-root C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit-lab --capture-idle-seconds 1800 --timeout 14400
+```
+
+- The game runs borderless at `--capture-size` (default `1920x1059`). The guest screen follows
+  the client area of the sandbox window, so the runner sizes that window on the hidden desktop.
+  The window adds 16 x 41 pixels of frame and title bar, and Windows clamps its height to the
+  host screen height plus 20, so 1059 rows is the tallest guest a 1080-row host screen allows.
+- Once the game idles at the main menu, `boot.ps1` writes `ctl/res.txt` as `seq 0`,
+  `ready client=WxH`, `end`. The host rewrites `ctl/cmd.txt` as `seq N`, command lines, `end`;
+  the guest runs each new seq once, in order, and writes `res.txt` as `seq N`, one result line
+  per command, `end`. The guest sees a rewritten file at once but a newly created one up to
+  17 s late, so the host rewrites `cmd.txt` in place. `ui_audit/guest.py` implements the host
+  side.
+- Commands take client pixels of the game window: `move X Y`, `click X Y`, `rclick X Y`,
+  `mclick X Y`, `down X Y`, `up X Y`, `wheel X Y DELTA`, `key VK_HEX`, `type TEXT`,
+  `sleep MS`, `shot NAME [X Y W H]` (a PNG in `ctl/shots/`), `screen NAME`, `focus`, `cursor`,
+  `windows`, `logs`, `mem` and `quit`. A batch with one `shot` returns in about 0.13 s, one
+  with a `move` in about 0.05 s.
+- The loop ends on `quit` or after `--capture-idle-seconds` (default 900) without a new batch,
+  and the sandbox shuts down. `run_info.json` gets a `capture` block (status, batches,
+  commands, errors), and `out/capture_plan.json` lists the mods and their `modListHash`.
+- The guest turns Smart App Control off (`VerifiedAndReputablePolicyState=0`, then
+  `CiTool --refresh`). With it on, the game stalled before its window opened, and the guest
+  logged "Bad Image" 0xc0e90002 for its unsigned DLLs (`PDXSDK.dll` among them).
+- The guest mutes its default audio endpoint, since guest sound reaches the host speakers.
+- The host stops the sandbox after `--timeout` seconds (default 660), so a capture session
+  needs a larger value, and the shell job that runs it needs no deadline of its own.
+
 ## Runtime persistent state
 
 The host lab root (`--lab-root`) persists between runs:

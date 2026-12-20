@@ -121,6 +121,9 @@ def parse_args():
     ap.add_argument("--save-a", default="lab_scenario_a", help="first scenario save name (default lab_scenario_a); requires --scenario-days")
     ap.add_argument("--save-b", default="lab_scenario_b", help="second scenario save name (default lab_scenario_b); requires --scenario-days")
     ap.add_argument("--extra-mod", action="append", type=Path, default=[], metavar="PATH", help="local mod folder or .mod descriptor copied into the lab mod list; repeatable")
+    ap.add_argument("--capture", action="store_true", help="boot to the main menu with no save and no lab mod, then run the guest command loop that ui_audit/guest.py drives through <lab-root>/ctl")
+    ap.add_argument("--capture-idle-seconds", type=int, default=900, help="seconds the --capture command loop waits for a new command before it shuts the sandbox down (default 900)")
+    ap.add_argument("--capture-size", default="1920x1059", help="guest screen size for --capture as WxH; the game runs borderless at this size (default 1920x1059, the tallest guest a 1080-row host screen allows)")
     ap.add_argument("--steam", action="store_true", help="opt-in Steam mode: mount C:\\steamlab and start the lab Steam client instead of the default guest DLC setup")
     ap.add_argument("--setup-steam", action="store_true", help="one-time visible sandbox run to install Steam and log in once; waits for Remember me and sets offline mode")
     ap.add_argument("--setup-timeout", type=int, default=1800, help="seconds setup mode waits for the user to log in to Steam (default 1800)")
@@ -147,6 +150,14 @@ def parse_args():
         ap.error("--session requires --cases <case file JSON> (or --scenario-days N)")
     if args.cases and not args.session:
         ap.error("--cases requires --session")
+    if args.capture and (args.session or args.cases or args.scenario_days or args.setup_steam or args.check_second_instance):
+        ap.error("--capture cannot be combined with --session, --cases, --scenario-days, --setup-steam or --check-second-instance")
+    if args.capture_idle_seconds < 30:
+        ap.error("--capture-idle-seconds must be at least 30")
+    size = re.fullmatch(r"(\d{3,4})x(\d{3,4})", args.capture_size)
+    if not size:
+        ap.error("--capture-size must look like 1920x1059")
+    args.capture_size = (int(size.group(1)), int(size.group(2)))
     if args.setup_steam and (args.session or args.cases):
         ap.error("--setup-steam cannot be combined with --session/--cases")
     return args
@@ -241,6 +252,9 @@ user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.ShowWindow.restype = wintypes.BOOL
 WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.EnumWindows.argtypes = [WNDENUMPROC, wintypes.LPARAM]
+user32.EnumDesktopWindows.argtypes = [wintypes.HANDLE, WNDENUMPROC, wintypes.LPARAM]
+user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
 user32.EnumWindows.restype = wintypes.BOOL
 
 
@@ -328,6 +342,37 @@ def launch_on_hidden_desktop(wsb_path):
     kernel32.CloseHandle(pi.hThread)
     kernel32.CloseHandle(pi.hProcess)
     return desktop, int(pi.dwProcessId), cmd
+
+
+SANDBOX_WINDOW_FRAME = (16, 41)
+
+
+def resize_sandbox_window(desktop, width, height):
+    """Size the Windows Sandbox window on the hidden desktop so the guest screen is width x height.
+
+    The guest display follows the window's client area. The window adds 16 x 41 pixels of frame
+    and title bar, and Windows clamps its height to the host screen height plus 20 (measured
+    2026-12-20 on a 1920x1080 host screen). Returns the window handles that now have the size.
+    """
+    target = (width + SANDBOX_WINDOW_FRAME[0], height + SANDBOX_WINDOW_FRAME[1])
+    found = []
+
+    def callback(hwnd, _lparam):
+        if user32.IsWindowVisible(hwnd) and window_title(hwnd) == "Windows Sandbox":
+            found.append(hwnd)
+        return True
+
+    user32.EnumDesktopWindows(desktop, WNDENUMPROC(callback), 0)
+    sized = []
+    for hwnd in found:
+        rect = wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(rect))
+        if (rect.right - rect.left, rect.bottom - rect.top) != target:
+            user32.SetWindowPos(hwnd, None, -8, -8, target[0], target[1], 0x0004 | 0x0010)  # SWP_NOZORDER | SWP_NOACTIVATE
+            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+        if (rect.right - rect.left, rect.bottom - rect.top) == target:
+            sized.append(int(hwnd))
+    return sized
 
 
 def launch_on_user_desktop(wsb_path):
@@ -943,21 +988,23 @@ SANDBOX_WIDTH = 1280
 SANDBOX_HEIGHT = 720
 
 
-def make_sandbox_settings(user_dir):
+def make_sandbox_settings(user_dir, width=SANDBOX_WIDTH, height=SANDBOX_HEIGHT, borderless=False):
     settings_src = user_dir / "settings.txt"
     if settings_src.is_file():
         text = run_lab.make_settings(
             settings_src.read_text(encoding="utf-8", errors="replace"),
-            SANDBOX_WIDTH,
-            SANDBOX_HEIGHT,
+            width,
+            height,
         )
     else:
         text = run_lab.make_settings(
             'language="l_english"\nforce_pow2_textures=no\nfullScreen=no\nborderless=no\ndisplay_index=1\n'
-            f'graphics={{\n\tsize={{\n\t\tx={SANDBOX_WIDTH}\n\t\ty={SANDBOX_HEIGHT}\n\t}}\n}}\n',
-            SANDBOX_WIDTH,
-            SANDBOX_HEIGHT,
+            f'graphics={{\n\tsize={{\n\t\tx={width}\n\t\ty={height}\n\t}}\n}}\n',
+            width,
+            height,
         )
+    if borderless:
+        text = re.sub(r"(?m)^(\s*borderless=)no", r"\g<1>yes", text, count=1)
     text, muted = re.subn(
         r"(?m)^([ \t]*[A-Za-z0-9_]*volume[ \t]*=[ \t]*)[-0-9.]+([ \t]*)$",
         lambda m: f"{m.group(1)}0.000000{m.group(2)}",
@@ -971,7 +1018,7 @@ def make_sandbox_settings(user_dir):
         text += "\ndisplay_index=0\n"
     if not text.endswith("\n"):
         text += "\n"
-    return text, {"volumes_zeroed": muted, "volume_keys": VOLUME_KEYS, "display_index": 0}
+    return text, {"volumes_zeroed": muted, "volume_keys": VOLUME_KEYS, "display_index": 0, "size": [width, height], "borderless": borderless}
 
 
 def make_wsb(args, lab, game_timeout=None, setup_timeout=None, session=None):
@@ -1006,6 +1053,14 @@ def make_wsb(args, lab, game_timeout=None, setup_timeout=None, session=None):
                 boot_args.append("-Shots")
             if args.accept_startup_info:
                 boot_args.append("-AcceptStartupInfo")
+        elif getattr(args, "capture", False):
+            boot_args.append("-Capture")
+            boot_args.append(f"-CaptureIdleSeconds {int(args.capture_idle_seconds)}")
+            boot_args.append(f"-CaptureWidth {args.capture_size[0]} -CaptureHeight {args.capture_size[1]}")
+            if args.debug_mode:
+                boot_args.append("-DebugMode")
+            if args.diagnostic_shots:
+                boot_args.append("-Shots")
         if getattr(args, "steam", False):
             boot_args.append("-UseSteam")
         logon = "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\lab\\boot.ps1 " + " ".join(boot_args)
@@ -1313,8 +1368,15 @@ def collect_plan(args, save_info, save_source, session=None):
         and (HERE / "make_cases.js").is_file()
     ):
         raise SystemExit("script_documentation not found (checked lab out/, lab history/, tools/stellaris_lab/out/); pass --script-docs <dir>")
-    script, counts = run_lab.generated_script(planner_data, args.game_dir, mod_roots, script_docs)
-    settings_text, settings_info = make_sandbox_settings(args.user_dir)
+    capture = bool(getattr(args, "capture", False))
+    if capture:
+        script, counts = "", {"capture": "lab mod not loaded"}
+    else:
+        script, counts = run_lab.generated_script(planner_data, args.game_dir, mod_roots, script_docs)
+    if capture:
+        settings_text, settings_info = make_sandbox_settings(args.user_dir, *args.capture_size, borderless=True)
+    else:
+        settings_text, settings_info = make_sandbox_settings(args.user_dir)
     runtime_sources = select_runtime_dlls(SYSTEM32)
     wsb = make_wsb(args, args.lab_root, args.game_timeout, session=session)
     return {
@@ -1332,8 +1394,22 @@ def collect_plan(args, save_info, save_source, session=None):
         "save_source": save_source,
         "steam": steam,
         "session": session,
+        "capture": capture,
         "dlc_setup_enabled": not getattr(args, "steam", False),
     }
+
+
+def prepare_capture_ctl(lab):
+    """Create <lab>/ctl for the --capture command loop before launch.
+
+    The guest sees a host file created after boot up to 17 s late but a rewritten file within
+    0.1 s, so cmd.txt exists before launch and the host only rewrites it.
+    """
+    ctl = lab / "ctl"
+    if ctl.exists():
+        shutil.rmtree(ctl)
+    (ctl / "shots").mkdir(parents=True)
+    (ctl / "cmd.txt").write_text("seq 0\nend\n", encoding="utf-8")
 
 
 def archive_previous_out(lab):
@@ -1413,11 +1489,15 @@ def prepare_lab(args, save_info, plan, previous_out):
     for mod in plan.get("extra_mods", []):
         shutil.copytree(mod["content"], mod_dir / mod["install"], dirs_exist_ok=True)
         (mod_dir / mod["descriptor_name"]).write_text(mod["descriptor"], encoding="utf-8")
-    lab_mod = mod_dir / LAB_MOD_ID
-    shutil.copytree(run_lab.LAB_MOD_SRC, lab_mod, dirs_exist_ok=True)
-    effects_dir = lab_mod / "common" / "scripted_effects"
-    effects_dir.mkdir(parents=True, exist_ok=True)
-    (effects_dir / "eac_lab_generated.txt").write_text(plan["generated_script"], encoding="utf-8")
+    capture = bool(plan.get("capture"))
+    if capture:
+        prepare_capture_ctl(lab)
+    else:
+        lab_mod = mod_dir / LAB_MOD_ID
+        shutil.copytree(run_lab.LAB_MOD_SRC, lab_mod, dirs_exist_ok=True)
+        effects_dir = lab_mod / "common" / "scripted_effects"
+        effects_dir.mkdir(parents=True, exist_ok=True)
+        (effects_dir / "eac_lab_generated.txt").write_text(plan["generated_script"], encoding="utf-8")
     session = plan.get("session")
     if session:
         (lab_mod / "events" / "eac_lab_events.txt").write_text(SESSION_EVENTS, encoding="utf-8")
@@ -1451,15 +1531,16 @@ def prepare_lab(args, save_info, plan, previous_out):
                 staged.append(case["effect_name"])
             plan["staged_cases"] = staged
             (lab / "out" / "case_plan.json").write_text(json.dumps(session, indent=2), encoding="utf-8")
-    lab_user_posix = SANDBOX_USER_DIR.replace("\\", "/")
-    descriptor = (
-        'version="0.1"\ntags={\n\t"Utilities"\n}\nname="EaC Stellaris Lab"\n'
-        f'supported_version="v4.6.2"\npath="{lab_user_posix}/mod/{LAB_MOD_ID}"\n'
-    )
-    (mod_dir / f"{LAB_MOD_ID}.mod").write_text(descriptor, encoding="utf-8")
-
     extra_refs = [f"mod/{mod['descriptor_name']}" for mod in plan.get("extra_mods", [])]
-    enabled = list(plan["user_dlc"].get("enabled_mods") or []) + extra_refs + [f"mod/{LAB_MOD_ID}.mod"]
+    enabled = list(plan["user_dlc"].get("enabled_mods") or []) + extra_refs
+    if not capture:
+        lab_user_posix = SANDBOX_USER_DIR.replace("\\", "/")
+        descriptor = (
+            'version="0.1"\ntags={\n\t"Utilities"\n}\nname="EaC Stellaris Lab"\n'
+            f'supported_version="v4.6.2"\npath="{lab_user_posix}/mod/{LAB_MOD_ID}"\n'
+        )
+        (mod_dir / f"{LAB_MOD_ID}.mod").write_text(descriptor, encoding="utf-8")
+        enabled.append(f"mod/{LAB_MOD_ID}.mod")
     disabled_dlcs = [] if plan.get("dlc_setup_enabled") else list(plan["user_dlc"].get("disabled_dlcs") or [])
     dlc_out = {
         "enabled_mods": enabled,
@@ -1467,6 +1548,14 @@ def prepare_lab(args, save_info, plan, previous_out):
     }
     (lab / "dlc_load.json").write_text(json.dumps(dlc_out, indent=2), encoding="utf-8")
     (lab / "settings.txt").write_text(plan["settings_text"], encoding="utf-8")
+    if capture:
+        (lab / "continue_game.json").unlink(missing_ok=True)
+        capture_plan = {"modListHash": mod_list_hash(plan), "enabled_mods": enabled, "mods": [
+            {"name": m["name"], "old_path": m["old_path"], "new_path": m["new_path"]} for m in plan["user_mods"]
+        ]}
+        (lab / "out" / "capture_plan.json").write_text(json.dumps(capture_plan, indent=2), encoding="utf-8")
+        (lab / "sandbox.wsb").write_text(plan["wsb"], encoding="utf-8")
+        return runtime_info
 
     dest_dir = lab / "save games" / "lab_ref"
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -1493,7 +1582,7 @@ def prepare_lab(args, save_info, plan, previous_out):
 
 
 def print_dry_run(args, save_info, save_source, plan, running):
-    required = read_required_dlcs(save_info["path"])
+    required = read_required_dlcs(save_info["path"]) if save_info else []
     steam = plan["steam"]
     session = plan.get("session")
     print(f"Lab root (host, mapped to C:\\lab): {args.lab_root}")
@@ -1507,11 +1596,14 @@ def print_dry_run(args, save_info, save_source, plan, running):
             print("Steam setup needed: python -X utf8 tools/stellaris_lab/run_sandbox.py --setup-steam (visible sandbox, one Steam login)")
     else:
         print("Steam: OFF (guest DLC setup enabled; the guest builds C:\\game and runs C:\\game\\stellaris.exe without Steam)")
-    print(f"Selected save ({save_source}): {save_info['path']} (name={save_info['name']!r}, date={save_info['date']!r}, portrait={save_info['portrait']!r}, machine={save_info['machine']})")
-    if getattr(args, "keep_required_dlcs", False):
-        print(f"Lab save copy: byte-for-byte copy; required_dlcs preserved ({len(required)} DLC names); original save untouched")
+    if save_info is None:
+        print("Capture mode: no save, no lab mod; the game stops at the main menu and boot.ps1 runs the command loop on C:\\lab\\ctl")
     else:
-        print(f"Lab save copy: required_dlcs cleared in the copy only ({len(required)} DLC names: {', '.join(required) or 'none'}); original save untouched")
+        print(f"Selected save ({save_source}): {save_info['path']} (name={save_info['name']!r}, date={save_info['date']!r}, portrait={save_info['portrait']!r}, machine={save_info['machine']})")
+        if getattr(args, "keep_required_dlcs", False):
+            print(f"Lab save copy: byte-for-byte copy; required_dlcs preserved ({len(required)} DLC names); original save untouched")
+        else:
+            print(f"Lab save copy: required_dlcs cleared in the copy only ({len(required)} DLC names: {', '.join(required) or 'none'}); original save untouched")
     for mod in plan["user_mods"]:
         if mod.get("content"):
             print(f"Local user mod: {mod['content']} -> C:\\lab\\mod\\{mod['install']} (enabled as {mod['ref']})")
@@ -1536,7 +1628,8 @@ def print_dry_run(args, save_info, save_source, plan, running):
     print("Mod descriptors (workshop mods read-only under C:\\workshop, local mods copied to C:\\lab\\mod):")
     for mod in plan["user_mods"]:
         print(f"  {mod['name']}: {mod['old_path']} -> {mod['new_path']}")
-    print(f"  lab mod: C:\\Users\\WDAGUtilityAccount\\...\\mod\\{LAB_MOD_ID} (added last to dlc_load.json)")
+    if not plan.get("capture"):
+        print(f"  lab mod: C:\\Users\\WDAGUtilityAccount\\...\\mod\\{LAB_MOD_ID} (added last to dlc_load.json)")
     print("Files written on real run: boot.ps1, dlc_setup.ps1, settings.txt, dlc_load.json, continue_game.json, mod/<descriptors + lab mod + generated effects>, save games/lab_ref/<save>, runtime/*.dll, sandbox.wsb")
     print("Previous out/ is moved to history/<timestamp>/out before each real run.")
     memory = re.search(r"<MemoryInMB>(\d+)</MemoryInMB>", plan["wsb"])
@@ -1809,6 +1902,13 @@ def mod_list_hash(plan):
         h.update(b"\0")
         h.update(mod["text"].encode("utf-8"))
         h.update(b"\0")
+    if plan.get("capture"):
+        for mod in sorted(plan.get("extra_mods", []), key=lambda item: item["install"]):
+            h.update(mod["install"].encode("utf-8"))
+            h.update(b"\0")
+            h.update(mod["descriptor"].encode("utf-8"))
+            h.update(b"\0")
+        return h.hexdigest()
     h.update(b"lab_mod\0")
     h.update(LAB_MOD_ID.encode("utf-8"))
     h.update(b"\0")
@@ -1918,6 +2018,8 @@ def main():
                 else:
                     save_info, save_source = resolve_case_save(case_doc["save"], args)
                 session = build_session_plan(args, case_doc, args.cases)
+        elif args.capture:
+            save_info, save_source = None, None
         else:
             save_info, save_source = choose_save(args.user_dir, args.save)
         plan = collect_plan(args, save_info, save_source, session=session)
@@ -1976,6 +2078,7 @@ def main():
     sandbox_exited_at = None
     cleanup_terminated = []
     exit_deadline = None
+    capture_window_sized_at = None
     try:
         desktop, sandbox_pid, launch_cmd = launch_on_hidden_desktop(wsb_path)
         launch_time = time.monotonic()
@@ -1986,6 +2089,7 @@ def main():
         last_snapshot = 0.0
         procs = []
         last_report = 0.0
+        last_resize = 0.0
         while True:
             now = time.monotonic()
             elapsed = now - launch_time
@@ -1994,6 +2098,13 @@ def main():
                 last_snapshot = now
                 monitor.tick(procs)
                 audio.sample("run")
+            # The guest display follows the sandbox window; keep the window at the capture size
+            # through logon, which can reset it.
+            if args.capture and elapsed < 180 and now - last_resize >= 0.5:
+                last_resize = now
+                if resize_sandbox_window(desktop, *args.capture_size) and capture_window_sized_at is None:
+                    capture_window_sized_at = elapsed
+                    monitor.add_event(f"{elapsed:6.1f}s sandbox window sized for a {args.capture_size[0]}x{args.capture_size[1]} guest screen")
             if (out / "DONE").is_file() and done_seen_at is None:
                 done_seen_at = elapsed
                 monitor.add_event(f"{elapsed:6.1f}s out/DONE seen")
@@ -2108,6 +2219,8 @@ def main():
             "all_case_ends": scenario_ok,
         }
         primary_ok = scenario_ok
+    elif plan.get("capture"):
+        primary_ok = ((boot_status or {}).get("capture") or {}).get("status") == "quit"
     elif session_plan:
         case_ids = session_plan["case_ids"]
         ends = {cid: f"LAB_CASE_END|{cid}" in game_log_text for cid in case_ids}
@@ -2160,7 +2273,8 @@ def main():
             "script": str(lab / "dlc_setup.ps1"),
         },
         "session": session_info,
-        "save": {
+        "capture": (boot_status or {}).get("capture") if plan.get("capture") else None,
+        "save": None if save_info is None else {
             "path": str(save_info["path"]),
             "name": save_info["name"],
             "date": save_info["date"],
@@ -2187,6 +2301,7 @@ def main():
             "launch_to_sandbox_exit_seconds": round(sandbox_exited_at, 2) if sandbox_exited_at is not None else None,
             "overall_timeout_seconds": args.timeout,
             "game_timeout_seconds": args.game_timeout,
+            "capture_window_sized_seconds": round(capture_window_sized_at, 2) if capture_window_sized_at is not None else None,
         },
         "boot_status": boot_status,
         "lab_markers": lab_log,
@@ -2235,6 +2350,7 @@ def main():
                 "console": session_info["console"],
             }
         ),
+        "capture": run_info["capture"],
         "save": run_info["save"],
         "host_timings": run_info["host_timings"],
         "boot_timings": (boot_status or {}).get("timings"),
