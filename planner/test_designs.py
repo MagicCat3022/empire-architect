@@ -20,7 +20,13 @@ from eac_wiki.gamefiles import GameFiles
 GAME = {
     "common/species_classes/00_classes.txt": """
 HUM = { archetype = BIOLOGICAL trait = "trait_organic" graphical_culture = humanoid_01 }
-LITHOID = { archetype = LITHOID trait = "trait_lithoid" graphical_culture = mammalian_01 }
+LITHOID = { archetype = LITHOID trait = "trait_lithoid" graphical_culture = mammalian_01 removed_planet_types = { pc_tundra } }
+""",
+    "common/species_archetypes/00_archetypes.txt": """
+@points = 2
+@picks = 3
+BIOLOGICAL = { species_trait_points = @points species_max_traits = @picks }
+LITHOID = { inherit_trait_points_from = BIOLOGICAL }
 """,
     "common/portrait_sets/00_sets.txt": """
 humans = { species_class = HUM portraits = { "human" "human_alt" } }
@@ -39,8 +45,15 @@ origin_ring = { is_origin = yes initializers = { ring_start } }
 origin_syncretic = { is_origin = yes has_secondary_species = { title = proles traits = { trait = trait_proles } } }
 origin_dune = { is_origin = yes starting_colony = pc_desert habitability_preference = pc_desert }
 origin_habitat = { is_origin = yes habitability_preference = pc_habitat }
+origin_costly = { is_origin = yes traits = { trait = trait_costly } }
 civic_tankbound = { traits = { trait = trait_tankbound } }
 civic_meritocracy = { }
+civic_gifted = { modifier = { BIOLOGICAL_species_trait_points_add = 1 } }
+civic_frail = { traits = { trait = trait_frail } }
+civic_no_strong = { possible = { traits = { NOT = { value = trait_strong } } } }
+civic_bio_ships = { possible = { graphical_culture = { OR = { text = graphical_culture_tooltip_biological value = bio_01 } } } }
+civic_no_desert = { possible = { preferred_planet_class = { NOT = { text = does_not_have_desert_homeworld value = pc_desert } } } }
+civic_lithic = { possible = { species_class = { value = LITHOID } } }
 """,
     "common/governments/authorities/00_authorities.txt": "auth_democratic = { }",
     "common/governments/00_governments.txt": "gov_republic = { } gov_council = { }",
@@ -50,12 +63,17 @@ trait_organic = { allowed_archetypes = { BIOLOGICAL } }
 trait_lithoid = { allowed_archetypes = { LITHOID } }
 trait_tankbound = { allowed_archetypes = { BIOLOGICAL LITHOID } }
 trait_proles = { }
-trait_strong = { allowed_archetypes = { BIOLOGICAL } }
+trait_strong = { cost = 1 allowed_archetypes = { BIOLOGICAL } }
+trait_smart = { cost = { base = 2 modifier = { mult = 0 exists = owner } } }
+trait_slow = { cost = -1 }
+trait_dull = { cost = -1 }
+trait_frail = { cost = -1 opposites = { "trait_strong" } }
+trait_costly = { cost = 6 }
 trait_ruler_fortifier = { leader_class = { official } }
 """,
     "common/planet_classes/00_planets.txt": 'pc_desert = { climate = "dry" } pc_continental = { climate = "wet" } pc_tundra = { climate = "cold" }',
     "common/defines/00_defines.txt": 'NGameplay = { DEFAULT_HOME_PLANETS = { "pc_desert" "pc_continental" "pc_tundra" } }',
-    "common/graphical_culture/00_cultures.txt": "humanoid_01 = { } mammalian_01 = { } pirate_01 = { selectable = { always = no } }",
+    "common/graphical_culture/00_cultures.txt": "humanoid_01 = { } mammalian_01 = { } bio_01 = { } pirate_01 = { selectable = { always = no } }",
     "common/leader_classes/00_classes.txt": "official = { }",
     "common/ship_sizes/00_sizes.txt": "civilian_arkship_tier_1 = { }",
     "common/solar_system_initializers/00_initializers.txt": "ring_start = { }",
@@ -321,6 +339,45 @@ class DesignTests(FixturePlayset):
         self.assertEqual(offered.block.first_scalar("planet_class"), "pc_desert")
         not_offered, _ = self.export(design="", origin="origin_habitat", climate="wet")
         self.assertEqual(not_offered.block.first_scalar("planet_class"), "pc_continental")
+
+    def test_the_species_type_and_the_picks_limit_the_homeworld_class(self) -> None:
+        lithoid, notes = self.export(design="", species="LITHOID", climate="cold")
+        self.assertEqual(lithoid.block.first_scalar("planet_class"), "pc_continental")
+        self.assertEqual(len(notes), 1)
+        no_desert, _ = self.export(civics=["civic_tankbound", "civic_no_desert"])
+        self.assertEqual(no_desert.block.first_scalar("planet_class"), "pc_continental")
+
+    def test_traits_over_the_trait_budget_drop_from_the_end(self) -> None:
+        costly = DESIGN.replace('trait="trait_strong"', 'trait="trait_strong"\n\t\ttrait="trait_smart"')
+        points, notes = self.export(design=costly)
+        self.assertEqual(scalars(points.block.first_block("species"), "trait"), ["trait_organic", "trait_tankbound", "trait_strong"])
+        self.assertTrue(any("trait_smart" in note for note in notes))
+        gifted, _ = self.export(design=costly, civics=["civic_tankbound", "civic_gifted"])
+        self.assertEqual(scalars(gifted.block.first_block("species"), "trait"), ["trait_organic", "trait_tankbound", "trait_strong", "trait_smart"])
+        crowded = costly.replace('trait="trait_smart"', 'trait="trait_smart"\n\t\ttrait="trait_slow"\n\t\ttrait="trait_dull"')
+        picks, _ = self.export(design=crowded)
+        self.assertEqual(scalars(picks.block.first_block("species"), "trait"), ["trait_organic", "trait_tankbound", "trait_strong", "trait_slow", "trait_dull"])
+
+    def test_a_budget_the_needed_traits_break_is_noted(self) -> None:
+        design, notes = self.export(design="", origin="origin_costly", civics=["civic_meritocracy"])
+        self.assertEqual(scalars(design.block.first_block("species"), "trait"), ["trait_organic", "trait_costly"])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("6 trait points", notes[0])
+
+    def test_traits_the_picks_rule_out_are_removed(self) -> None:
+        opposite, _ = self.export(civics=["civic_tankbound", "civic_frail"])
+        self.assertEqual(scalars(opposite.block.first_block("species"), "trait"), ["trait_organic", "trait_tankbound", "trait_frail"])
+        barred, _ = self.export(civics=["civic_tankbound", "civic_no_strong"])
+        self.assertEqual(scalars(barred.block.first_block("species"), "trait"), ["trait_organic", "trait_tankbound"])
+
+    def test_the_ship_set_meets_the_picks(self) -> None:
+        design, notes = self.export(civics=["civic_tankbound", "civic_bio_ships"])
+        self.assertEqual([design.block.first_scalar(key) for key in ("graphical_culture", "city_graphical_culture")], ["bio_01", "mammalian_01"])
+        self.assertTrue(any("civic_bio_ships" in note for note in notes))
+
+    def test_a_build_without_a_species_type_gets_a_class_the_picks_allow(self) -> None:
+        design, _ = self.export(design="", species="", civics=["civic_lithic"])
+        self.assertEqual(design.block.first_block("species").first_scalar("class"), "LITHOID")
 
     def test_a_new_species_type_resets_the_portrait_and_traits(self) -> None:
         design, notes = self.export(species="LITHOID")

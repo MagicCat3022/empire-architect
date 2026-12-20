@@ -474,7 +474,7 @@
     sheet(`<h2>Exported "${escape(data.name)}"</h2>
       <p>The design is the last one in <code>${escape(data.file)}</code>.</p>
       ${data.backup ? `<p>The file as it was before is in <code>${escape(data.backup)}</code>.</p>` : ''}
-      ${data.notes.length ? `<p>The export changed these parts to fit the playset:</p><ul>${data.notes.map(note => `<li>${escape(note)}</li>`).join('')}</ul>` : ''}
+      ${data.notes.length ? `<p>Notes on the design:</p><ul>${data.notes.map(note => `<li>${escape(note)}</li>`).join('')}</ul>` : ''}
       <div class="saved-actions">${button('close-modal', 'Done', '', 'primary')}</div>`);
   }
 
