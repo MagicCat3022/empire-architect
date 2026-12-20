@@ -1,21 +1,35 @@
-"""Serves the planner folder over HTTP with zstd or gzip and browser caching.
+"""Serves the planner folder over HTTP with zstd or gzip and browser caching, and the game's saved
+empire designs under /api/.
 
-Usage: python planner/serve.py [--port 8765] [--bind 127.0.0.1]
+Usage: python planner/serve.py [--port 8765] [--bind 127.0.0.1] [--designs FILE]
+
+GET /api/designs lists the designs in the designs file. GET /api/design?name=NAME reads one design
+as a planner build. POST /api/designs with {"build", "name", "government"} appends the build as a
+new design. The API answers only requests to localhost from localhost.
 """
 
 import argparse
 import email.utils
 import gzip
 import io
+import ipaddress
+import json
 import os
+import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from compression import zstd
-from urllib.parse import urlsplit
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import designs
+from eac_wiki.playset import PlaysetError
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 COMPRESSIBLE = {".html", ".js", ".css", ".svg", ".json"}
 DAY = "public, max-age=86400"
+LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
+MAX_BODY = 1 << 20
 
 ENCODERS = {
     "zstd": lambda data: zstd.compress(data, level=19),
@@ -34,6 +48,80 @@ class Handler(SimpleHTTPRequestHandler):
         icon = urlsplit(self.path).path.startswith("/icons/")
         self.send_header("Cache-Control", DAY if icon else "no-cache")
         super().end_headers()
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        if url.path == "/api/designs":
+            return self.api(self.list_designs)
+        if url.path == "/api/design":
+            return self.api(lambda: self.read_design(parse_qs(url.query).get("name", [""])[0]))
+        super().do_GET()
+
+    def do_POST(self):
+        if urlsplit(self.path).path != "/api/designs":
+            return self.send_error(404)
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            # The unread body would arrive as the next request on this connection.
+            self.close_connection = True
+            return self.api(lambda: (413, {"error": "The build is too large."}))
+        body = self.rfile.read(length)
+        self.api(lambda: self.append_design(body))
+
+    def local(self):
+        """True for a request from this machine to a localhost address.
+
+        A tunnel such as Tailscale Funnel connects from this machine too, but sends its public
+        host name; a page from another site sends its own origin."""
+        if not ipaddress.ip_address(self.client_address[0]).is_loopback:
+            return False
+        if urlsplit("//" + self.headers.get("Host", "")).hostname not in LOCAL_NAMES:
+            return False
+        origin = self.headers.get("Origin")
+        return origin is None or urlsplit(origin).hostname in LOCAL_NAMES
+
+    def api(self, handle):
+        if not self.local():
+            status, body = 403, {"error": "The designs API answers only pages opened from localhost."}
+        else:
+            try:
+                status, body = handle()
+            except designs.DesignError as exc:
+                status, body = 400, {"error": str(exc)}
+            except PlaysetError as exc:
+                status, body = 500, {"error": f"Cannot read the playset: {exc}"}
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def read_file(self):
+        path = self.server.designs_file
+        text = path.read_text(encoding="utf-8-sig", errors="replace") if path.exists() else ""
+        return designs.read_designs(text)
+
+    def list_designs(self):
+        return 200, {"file": str(self.server.designs_file), "designs": [designs.summary(d) for d in self.read_file()]}
+
+    def read_design(self, name):
+        found = next((design for design in self.read_file() if design.name == name), None)
+        if found is None:
+            return 404, {"error": f'The designs file has no design named "{name}".'}
+        return 200, {"build": designs.to_build(found, self.server.playset().climates)}
+
+    def append_design(self, body):
+        if self.headers.get_content_type() != "application/json":
+            return 415, {"error": "Send the build as application/json."}
+        try:
+            data = json.loads(body)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return 400, {"error": "The request is not JSON."}
+        if not isinstance(data, dict) or not isinstance(data.get("name"), str) or not isinstance(data.get("government", ""), str):
+            return 400, {"error": "Send an object with a build, a name and a government."}
+        result = designs.append(self.server.designs_file, data.get("build"), data["name"], self.server.playset(), data.get("government", ""))
+        return 200, result
 
     def send_head(self):
         path = self.translate_path(self.path)
@@ -75,14 +163,30 @@ class Server(ThreadingHTTPServer):
     # Funnel opens many backend connections at once; the socketserver default backlog is 5.
     request_queue_size = 256
 
+    def __init__(self, address, handler, designs_file: Path, playset=designs.Playset.active):
+        super().__init__(address, handler)
+        self.designs_file = designs_file
+        self._read_playset = playset
+        self._playset = None
+        self._playset_lock = threading.Lock()
+
+    def playset(self) -> designs.Playset:
+        """The playset, by default the active one in the Stellaris user folder, read on first use."""
+        with self._playset_lock:
+            if self._playset is None:
+                self._playset = self._read_playset()
+            return self._playset
+
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--designs", type=Path, default=designs.DESIGNS_FILE,
+                        help="The game's saved empire designs file (default: %(default)s).")
     args = parser.parse_args()
-    with Server((args.bind, args.port), partial(Handler, directory=ROOT)) as server:
-        print(f"Serving {ROOT} on http://{args.bind}:{args.port}/", flush=True)
+    with Server((args.bind, args.port), partial(Handler, directory=ROOT), args.designs) as server:
+        print(f"Serving {ROOT} on http://{args.bind}:{args.port}/ with designs from {args.designs}", flush=True)
         server.serve_forever()
 
 

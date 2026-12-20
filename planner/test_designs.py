@@ -1,0 +1,439 @@
+from __future__ import annotations
+
+import http.client
+import json
+from pathlib import Path
+import re
+import shutil
+import tempfile
+import threading
+import unittest
+from functools import partial
+
+import designs
+import serve
+from eac_wiki.clausewitz import parse_text
+from eac_wiki.gamefiles import GameFiles
+
+
+# A playset small enough to read in a test: one game folder, no mods.
+GAME = {
+    "common/species_classes/00_classes.txt": """
+HUM = { archetype = BIOLOGICAL trait = "trait_organic" graphical_culture = humanoid_01 }
+LITHOID = { archetype = LITHOID trait = "trait_lithoid" graphical_culture = mammalian_01 }
+""",
+    "common/portrait_sets/00_sets.txt": """
+humans = { species_class = HUM portraits = { "human" "human_alt" } }
+lithoids = { species_class = LITHOID conditional_portraits = { playable = { has_lithoids = yes } portraits = { "lith1" } } }
+""",
+    "common/species_names/00_names.txt": """
+HUM = {
+	alari = { name = SPEC_Alari plural = SPEC_Alari_pl home_planet = SPEC_Alari_planet home_system = SPEC_Alari_system name_list = "HUM1" }
+	mireesh = { name = SPEC_Mireesh plural = SPEC_Mireesh_pl home_planet = SPEC_Mireesh_planet home_system = SPEC_Mireesh_system name_list = "HUM1" }
+}
+""",
+    "common/name_lists/HUM1.txt": "HUM1 = { character_names = { default = { full_names_female = { HUM1_CHR_Falatira HUM1_CHR_Hephanira } } } }",
+    "common/governments/civics/00_civics.txt": """
+origin_default = { is_origin = yes }
+origin_ring = { is_origin = yes initializers = { ring_start } }
+origin_syncretic = { is_origin = yes has_secondary_species = { title = proles traits = { trait = trait_proles } } }
+civic_tankbound = { traits = { trait = trait_tankbound } }
+civic_meritocracy = { }
+""",
+    "common/governments/authorities/00_authorities.txt": "auth_democratic = { }",
+    "common/governments/00_governments.txt": "gov_republic = { } gov_council = { }",
+    "common/ethics/00_ethics.txt": "ethic_militarist = { } ethic_pacifist = { } ethic_xenophile = { }",
+    "common/traits/00_traits.txt": """
+trait_organic = { allowed_archetypes = { BIOLOGICAL } }
+trait_lithoid = { allowed_archetypes = { LITHOID } }
+trait_tankbound = { allowed_archetypes = { BIOLOGICAL LITHOID } }
+trait_proles = { }
+trait_strong = { allowed_archetypes = { BIOLOGICAL } }
+trait_ruler_fortifier = { leader_class = { official } }
+""",
+    "common/planet_classes/00_planets.txt": 'pc_desert = { climate = "dry" } pc_continental = { climate = "wet" } pc_tundra = { climate = "cold" }',
+    "common/defines/00_defines.txt": 'NGameplay = { DEFAULT_HOME_PLANETS = { "pc_desert" "pc_continental" "pc_tundra" } }',
+    "common/graphical_culture/00_cultures.txt": "humanoid_01 = { } mammalian_01 = { } pirate_01 = { selectable = { always = no } }",
+    "common/leader_classes/00_classes.txt": "official = { }",
+    "common/ship_sizes/00_sizes.txt": "civilian_arkship_tier_1 = { }",
+    "common/solar_system_initializers/00_initializers.txt": "ring_start = { }",
+    "sound/advisor_voice_types/00_voices.txt": "l_authoritarian = { }",
+    "gfx/portraits/asset_selectors/room_textures.txt": 'room_selector = { default = "default_room" game_setup = { "default_room" = { always = yes } } }',
+    "flags/colors.txt": "colors = { red = { } black = { } }",
+    "flags/pointy/flag_pointy_2.dds": "",
+    "flags/backgrounds/v.dds": "",
+    "prescripted_countries/default.txt": """
+default = {
+	species = { class = "HUM" portrait = "human" name_list = "HUM1" trait = "trait_organic" }
+	room = "default_room"
+	planet_class = "pc_continental"
+	ship_size = "civilian_arkship_tier_1"
+	graphical_culture = "mammalian_01"
+	empire_flag = {
+		icon = { category = "pointy" file = "flag_pointy_2.dds" }
+		background = { category = "backgrounds" file = "v.dds" }
+		colors = { "red" "black" "null" "null" }
+	}
+	ruler = { gender = female portrait = "human" leader_class = official }
+}
+""",
+}
+
+# A design as the game writes it, with "\n" for the file's CRLF.
+DESIGN = """"Fixture Empire"=
+{
+	key="Fixture Empire"
+	ship_prefix=
+	{
+		key=""
+	}
+	species=
+	{
+		class="HUM"
+		portrait="human_alt"
+		species_name=
+		{
+			key="Fixturian"
+			literal=yes
+		}
+		species_plural=
+		{
+			key="Fixturians"
+			literal=yes
+		}
+		species_adjective=
+		{
+			key="Fixturian"
+			literal=yes
+		}
+		name_list="HUM1"
+		gender=not_set
+		trait="trait_organic"
+		trait="trait_tankbound"
+		trait="trait_strong"
+	}
+	name=
+	{
+		key="Fixture Empire"
+		literal=yes
+	}
+	adjective=
+	{
+		key="%ADJ%"
+		variables=
+		{
+			
+			{
+				key="adjective"
+				value=
+				{
+					key="Fixture"
+					literal=yes
+				}
+			}
+ 
+		}
+	}
+	authority="auth_democratic"
+	government="gov_council"
+	is_nomadic=no
+	advisor_voice_type="l_authoritarian"
+	planet_name=
+	{
+		key="Fixture Prime"
+		literal=yes
+	}
+	planet_class="pc_desert"
+	ship_size="civilian_arkship_tier_1"
+	system_name=
+	{
+		key="Fixture"
+		literal=yes
+	}
+	initializer="ring_start"
+	graphical_culture="humanoid_01"
+	city_graphical_culture="mammalian_01"
+	empire_flag=
+	{
+		icon=
+		{
+			category="pointy"
+			file="flag_pointy_2.dds"
+			scenario=no
+		}
+		background=
+		{
+			category="backgrounds"
+			file="v.dds"
+			scenario=no
+		}
+		colors=
+		{
+			"red"
+			"black"
+			"null"
+			"null"
+			"null"
+			"null"
+		}
+	}
+	ruler=
+	{
+		gender=male
+		name=
+		{
+			full_names=
+			{
+				key="Ruler Fixture"
+				literal=yes
+			}
+		}
+		portrait="human_alt"
+		texture=0
+		evolution_mask=0
+		attachment=0
+		clothes=0
+		trait="trait_ruler_fortifier"
+		leader_class="official"
+	}
+	spawn_as_fallen=no
+	ignore_portrait_duplication=no
+	room="default_room"
+	spawn_enabled=no
+	ethic="ethic_militarist"
+	ethic="ethic_xenophile"
+	civics=
+	{
+		"civic_tankbound"
+		"civic_meritocracy"
+	}
+	origin="origin_ring"
+}"""
+
+USER_FILE = designs.DESIGNS_FILE
+
+
+def scalars(block, key):
+    return [entry.value.value for entry in block.all(key)]
+
+
+class FixturePlayset(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.folder = tempfile.TemporaryDirectory()
+        root = Path(cls.folder.name)
+        for relative, text in GAME.items():
+            path = root / "game" / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        cls.playset = designs.Playset(GameFiles(root / "game", []))
+        cls.design = designs.read_designs(DESIGN)[0]
+        cls.build = designs.check_build(designs.to_build(cls.design, cls.playset.climates))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.folder.cleanup()
+
+    def export(self, name="Fixture Empire", government="", **changes):
+        text, notes = designs.to_design({**self.build, **changes}, name, self.playset, government)
+        return designs.read_designs(text)[0], notes
+
+
+class DesignTests(FixturePlayset):
+    def test_a_design_reads_as_a_build(self) -> None:
+        self.assertEqual({key: value for key, value in self.build.items() if key != "design"}, {
+            "name": "Fixture Empire", "species": "HUM", "origin": "origin_ring",
+            "ethics": ["ethic_militarist", "ethic_xenophile"], "authority": "auth_democratic",
+            "civics": ["civic_tankbound", "civic_meritocracy"], "climate": "dry",
+        })
+
+    def test_an_unchanged_build_exports_its_design_byte_for_byte(self) -> None:
+        design, notes = self.export()
+        self.assertEqual(design.text, DESIGN)
+        self.assertEqual(notes, [])
+
+    def test_a_new_build_exports_the_game_defaults(self) -> None:
+        design, notes = self.export(
+            "New Empire", "gov_republic", design="", species="", origin="origin_default", civics=["civic_meritocracy"], climate="cold")
+        block = design.block
+        species = block.first_block("species")
+        ruler = block.first_block("ruler")
+        flag = block.first_block("empire_flag")
+        self.assertEqual(design.name, "New Empire")
+        self.assertEqual(block.first_block("name").first_scalar("key"), "New Empire")
+        self.assertEqual([species.first_scalar(key) for key in ("class", "portrait", "name_list")], ["HUM", "human", "HUM1"])
+        self.assertEqual(species.first_block("species_name").entries[0].value.value, "SPEC_Alari")
+        self.assertEqual(scalars(species, "trait"), ["trait_organic"])
+        self.assertEqual(ruler.first_block("name").first_block("full_names").first_scalar("key"), "HUM1_CHR_Falatira")
+        self.assertEqual([ruler.first_scalar("portrait"), ruler.first_scalar("leader_class")], ["human", "official"])
+        self.assertEqual([flag.first_block("icon").first_scalar("file"), flag.first_block("background").first_scalar("file")], ["flag_pointy_2.dds", "v.dds"])
+        self.assertEqual([block.first_scalar(key) for key in ("government", "planet_class", "initializer", "graphical_culture", "room")],
+                         ["gov_republic", "pc_tundra", "", "humanoid_01", "default_room"])
+        self.assertEqual(notes, [])
+
+    def test_values_the_playset_lacks_are_replaced_and_noted(self) -> None:
+        text = (DESIGN.replace('portrait="human_alt"', 'portrait="lost_portrait"')
+                .replace('trait="trait_strong"', 'trait="trait_lost"')
+                .replace('file="flag_pointy_2.dds"', 'file="lost_flag.dds"')
+                .replace('trait="trait_ruler_fortifier"', 'trait="trait_lost_ruler"')
+                .replace('"l_authoritarian"', '"l_lost"'))
+        design, notes = self.export(design=text)
+        block = design.block
+        species = block.first_block("species")
+        self.assertEqual(species.first_scalar("portrait"), "human")
+        self.assertEqual(scalars(species, "trait"), ["trait_organic", "trait_tankbound"])
+        self.assertEqual(block.first_block("empire_flag").first_block("icon").first_scalar("file"), "flag_pointy_2.dds")
+        self.assertEqual(scalars(block.first_block("ruler"), "trait"), [])
+        self.assertIsNone(block.first("advisor_voice_type"))
+        self.assertEqual(len(notes), 5)
+        for lost in ("lost_portrait", "trait_lost", "lost_flag.dds", "trait_lost_ruler", "l_lost"):
+            self.assertTrue(any(lost in note for note in notes), lost)
+
+    def test_forced_traits_follow_the_civics(self) -> None:
+        dropped, _ = self.export(civics=["civic_meritocracy"])
+        self.assertEqual(scalars(dropped.block.first_block("species"), "trait"), ["trait_organic", "trait_strong"])
+        added, _ = self.export(design=dropped.text, civics=["civic_meritocracy", "civic_tankbound"])
+        self.assertEqual(scalars(added.block.first_block("species"), "trait"), ["trait_organic", "trait_strong", "trait_tankbound"])
+
+    def test_the_origin_sets_the_initializer(self) -> None:
+        default, _ = self.export(origin="origin_default")
+        self.assertEqual(default.block.first_scalar("initializer"), "")
+        ring, _ = self.export(design="", origin="origin_ring")
+        self.assertEqual(ring.block.first_scalar("initializer"), "ring_start")
+
+    def test_the_origin_adds_and_removes_the_secondary_species(self) -> None:
+        added, _ = self.export(origin="origin_syncretic")
+        secondary = added.block.first_block("secondary_species")
+        self.assertEqual([secondary.first_scalar("class"), secondary.first_block("species_name").first_scalar("key")], ["HUM", "SPEC_Mireesh"])
+        self.assertEqual(scalars(secondary, "trait"), ["trait_organic", "trait_proles"])
+        removed, notes = self.export(design=added.text, origin="origin_default")
+        self.assertIsNone(removed.block.first("secondary_species"))
+        self.assertTrue(any("secondary species" in note for note in notes))
+
+    def test_the_climate_picks_the_homeworld_class(self) -> None:
+        design, _ = self.export(climate="wet")
+        self.assertEqual(design.block.first_scalar("planet_class"), "pc_continental")
+
+    def test_a_new_species_type_resets_the_portrait_and_traits(self) -> None:
+        design, notes = self.export(species="LITHOID")
+        species = design.block.first_block("species")
+        self.assertEqual([species.first_scalar("portrait"), design.block.first_block("ruler").first_scalar("portrait")], ["lith1", "lith1"])
+        self.assertEqual(scalars(species, "trait"), ["trait_lithoid", "trait_tankbound"])
+        self.assertEqual(species.first_block("species_name").first_scalar("key"), "Fixturian")
+        self.assertEqual(len(notes), 1)
+
+    def test_a_pick_the_playset_lacks_stops_the_export(self) -> None:
+        with self.assertRaisesRegex(designs.DesignError, "civic_lost"):
+            self.export(civics=["civic_lost"])
+
+
+class AppendTests(FixturePlayset):
+    def test_append_keeps_the_designs_backs_up_the_file_and_numbers_a_taken_name(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "user_empire_designs_v3.4.txt"
+            original = (DESIGN + "\n").replace("\n", "\r\n").encode("utf-8")
+            path.write_bytes(original)
+            result = designs.append(path, self.build, "Fixture Empire", self.playset)
+            written = path.read_bytes()
+            self.assertEqual(result["name"], "Fixture Empire (2)")
+            self.assertEqual(Path(result["backup"]).read_bytes(), original)
+            self.assertRegex(Path(result["backup"]).name, r"^user_empire_designs_v3\.4\.txt\.planner-\d{8}-\d{6}\.bak$")
+            self.assertTrue(written.startswith(original))
+            self.assertNotIn(b"\n", written.replace(b"\r\n", b""))
+            self.assertEqual([entry.key for entry in parse_text(written.decode("utf-8")).entries], ["Fixture Empire", "Fixture Empire (2)"])
+
+
+class QuietHandler(serve.Handler):
+    def log_message(self, format, *args) -> None:
+        pass
+
+
+class ApiTests(FixturePlayset):
+    def setUp(self) -> None:
+        self.folder = tempfile.TemporaryDirectory()
+        self.path = Path(self.folder.name) / "user_empire_designs_v3.4.txt"
+        self.path.write_bytes((DESIGN + "\n").replace("\n", "\r\n").encode("utf-8"))
+        handler = partial(QuietHandler, directory=serve.ROOT)
+        self.server = serve.Server(("127.0.0.1", 0), handler, self.path, playset=lambda: self.playset)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.folder.cleanup()
+
+    def request(self, method, path, body=None, headers=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1])
+        connection.request(method, path, body, {"Host": "localhost", **(headers or {})})
+        response = connection.getresponse()
+        data = json.loads(response.read())
+        connection.close()
+        return response.status, data
+
+    def test_the_api_lists_reads_and_appends_designs(self) -> None:
+        status, listed = self.request("GET", "/api/designs")
+        self.assertEqual(status, 200)
+        self.assertEqual(listed["designs"][0]["name"], "Fixture Empire")
+        status, read = self.request("GET", "/api/design?name=Fixture%20Empire")
+        self.assertEqual([status, read["build"]["origin"], read["build"]["design"]], [200, "origin_ring", DESIGN])
+        body = json.dumps({"build": read["build"], "name": "Copy", "government": "gov_republic"})
+        status, added = self.request("POST", "/api/designs", body, {"Content-Type": "application/json"})
+        self.assertEqual([status, added["name"]], [200, "Copy"])
+        self.assertEqual([design.name for design in designs.read_designs(self.path.read_text(encoding="utf-8"))], ["Fixture Empire", "Copy"])
+
+    def test_the_api_refuses_requests_through_a_tunnel_or_from_another_site(self) -> None:
+        body = json.dumps({"build": self.build, "name": "Copy"})
+        for headers in ({"Host": "planner.example.ts.net"}, {"Origin": "https://example.com", "Content-Type": "application/json"}):
+            status, _ = self.request("POST", "/api/designs", body, headers)
+            self.assertEqual(status, 403)
+        self.assertEqual(len(designs.read_designs(self.path.read_text(encoding="utf-8"))), 1)
+
+
+@unittest.skipUnless(USER_FILE.is_file(), "needs the game's designs file")
+class UserDesignsTests(unittest.TestCase):
+    """Reads the player's own designs from a scratch copy, and the active playset."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.path = Path(cls.folder.name) / USER_FILE.name
+        shutil.copyfile(USER_FILE, cls.path)
+        cls.original = cls.path.read_bytes()
+        cls.text = cls.original.decode("utf-8-sig")
+        cls.designs = designs.read_designs(cls.text)
+        try:
+            cls.playset = designs.Playset.active()
+        except designs.PlaysetError as exc:
+            raise unittest.SkipTest(str(exc))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.folder.cleanup()
+
+    def test_every_design_in_the_file_imports(self) -> None:
+        names = re.findall(r'^"(.*)"=\r?$', self.text, re.MULTILINE)
+        origins = re.findall(r'^\torigin="(.*)"\r?$', self.text, re.MULTILINE)
+        builds = [designs.to_build(design, self.playset.climates) for design in self.designs]
+        self.assertEqual([build["name"] for build in builds], names)
+        self.assertEqual([build["origin"] for build in builds], origins)
+
+    def test_every_design_exports_back_to_the_same_build(self) -> None:
+        for design in self.designs:
+            build = designs.check_build(designs.to_build(design, self.playset.climates))
+            text, notes = designs.to_design(build, design.name, self.playset)
+            again = designs.to_build(designs.read_designs(text)[0], self.playset.climates)
+            self.assertEqual((again, notes), (build, []), design.name)
+            self.assertEqual(text, design.text, design.name)
+
+    def test_an_appended_design_parses_and_keeps_every_design_byte_identical(self) -> None:
+        build = designs.check_build(designs.to_build(self.designs[0], self.playset.climates))
+        result = designs.append(self.path, build, self.designs[0].name, self.playset)
+        written = self.path.read_bytes()
+        self.assertTrue(written.startswith(self.original))
+        entries = parse_text(written.decode("utf-8-sig")).entries
+        self.assertEqual([entry.key for entry in entries], [design.key for design in self.designs] + [result["name"]])
+        Path(result["backup"]).unlink()
+
+
+if __name__ == "__main__":
+    unittest.main()
