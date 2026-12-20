@@ -1,0 +1,5 @@
+__pycache__/
+wiki/.cache/
+wiki/.obsidian/workspace*.json
+wiki/.trash/
+/.cocoindex_code/
