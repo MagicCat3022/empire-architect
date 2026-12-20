@@ -1498,5 +1498,150 @@ class EffectBlockTests(unittest.TestCase):
                          {"test_modifier_tip": "Test modifier tip"})
 
 
+GLOSSARY_LOCALISATION = """l_english:
+ job_zz_hero:0 "Hero"
+ job_zz_hero_plural:0 "Heroes"
+ job_zz_hero_desc:0 "A hero job."
+ concept_zz_hero:0 "$job_zz_hero$"
+ concept_zz_hero_desc:0 "Heroes are the backbone of our society."
+ concept_zz_stargazer:0 "Stargazers"
+ concept_zz_stargazer_desc:0 "A species that watches the stars."
+ trait_zz_alias:0 "Stargazer Trait"
+ trait_zz_alias_desc:0 "This trait gazes at the stars."
+ zz_civic_concept:0 "Concept Civic"
+ zz_civic_concept_desc:0 "Shows ['concept_zz_hero'] in flavor."
+ zz_civic_concept_effects:0 "Unlocks ['trait:trait_zz_alias'] and ['starbase_module:zz_solar_panel_network']."
+ sm_zz_solar_panel_network:0 "Solar Panel Network"
+ sm_zz_solar_panel_network_desc:0 "A network of solar panels in orbit."
+ zz_civic_combo:0 "Combo Civic"
+ zz_civic_combo_effects:0 "Can be combined with ['zz_tooltip_combo', $zz_combo_label$]."
+ zz_combo_label:0 "Machine Cult"
+ zz_tooltip_combo_desc:0 "When combined with Machine Cult, the civic gains extra effects."
+ zz_civic_alias:0 "Alias Civic"
+ zz_civic_alias_desc:0 "$zz_alias_outer$"
+ zz_alias_outer:0 "$zz_alias_middle$"
+ zz_alias_middle:0 "$zz_alias_inner$"
+ zz_alias_inner:0 "Warning: ['concept_zz_hero'] matters during this phase.\\nA second sentence keeps the description long."
+ zz_civic_plain:0 "Plain Civic"
+ zz_civic_plain_effects:0 "Adds $zz_plain_ref$ effects."
+ zz_plain_ref:0 "Plain Reference Text"
+ zz_civic_swap:0 "Swap Civic"
+ zz_civic_swap_desc:0 "A civic with a conditional swap."
+ zz_swap_positive:0 "Positive swap line."
+ zz_swap_negative:0 "Negative swap effect line."
+ zz_ethic_green:0 "Green Ethic"
+ zz_ethic_green_desc:0 "A green ethic."
+"""
+
+GLOSSARY_CONCEPTS = """
+concept_zz_hero = {}
+concept_zz_stargazer = {
+    alias = { trait_zz_alias }
+}
+"""
+
+GLOSSARY_CIVICS = """
+zz_civic_concept = { potential = { always = yes } }
+zz_civic_combo = { potential = { always = yes } }
+zz_civic_alias = { potential = { always = yes } }
+zz_civic_plain = { potential = { always = yes } }
+zz_civic_swap = {
+    potential = { always = yes }
+    swap_type = {
+        trigger = { has_ethic = zz_ethic_green }
+        description = zz_swap_positive
+        negative_description = zz_swap_negative
+    }
+}
+"""
+
+GLOSSARY_JOB = """
+zz_hero = { category = specialist }
+"""
+
+GLOSSARY_ETHIC = """
+zz_ethic_green = {
+    potential = { always = yes }
+    tags = { concept_zz_hero }
+}
+"""
+
+
+class GlossaryLinkTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        files = {
+            "common/game_concepts/00_test_concepts.txt": GLOSSARY_CONCEPTS,
+            "common/governments/civics/00_test_civics.txt": GLOSSARY_CIVICS,
+            "common/pop_jobs/00_test_jobs.txt": GLOSSARY_JOB,
+            "common/ethics/00_test_ethics.txt": GLOSSARY_ETHIC,
+        }
+        for relative, text in files.items():
+            path = game / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        path = game / "test_l_english.yml"
+        path.write_text(GLOSSARY_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(path, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", concept=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        for folder, kind in (("pop_jobs", "job"), ("governments/civics", "civic"), ("ethics", "ethic")):
+            for item in scripts.definitions(folder, kind).values():
+                if item.id.startswith("zz_"):
+                    entries.add(item)
+        cls.entries = entries
+        cls.glossary = entries.glossary()
+        cls.terms = cls.glossary["terms"]
+        entries.resolve_links(cls.terms)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_a_referenced_concept_with_a_job_entry_gets_a_hidden_popup_term(self) -> None:
+        self.assertEqual(self.terms["concept:zz_hero"]["name"], "Hero")
+        self.assertEqual(self.terms["concept:zz_hero"]["desc"], "Heroes are the backbone of our society.")
+        self.assertTrue(self.terms["concept:zz_hero"].get("glossaryOnly"))
+        self.assertEqual(self.entries.entries["zz_hero"]["name"], "Hero")
+        self.assertIn("⟦concept:zz_hero|Hero⟧", self.entries.entries["zz_civic_concept"]["desc"])
+
+    def test_a_database_target_creates_its_own_popup_term_despite_a_concept_alias(self) -> None:
+        self.assertEqual(self.terms["concept:trait_zz_alias"]["name"], "Stargazer Trait")
+        self.assertIn("gazes at the stars", self.terms["concept:trait_zz_alias"]["desc"])
+        self.assertIn("watches the stars", self.terms["concept:zz_stargazer"]["desc"])
+        self.assertIn("⟦concept:trait_zz_alias|", self.entries.entries["zz_civic_concept"]["effects"])
+
+    def test_a_prefixed_starbase_module_link_uses_its_sm_localisation(self) -> None:
+        self.assertEqual(self.terms["concept:sm_zz_solar_panel_network"]["name"], "Solar Panel Network")
+        self.assertEqual(self.terms["concept:sm_zz_solar_panel_network"]["desc"],
+                         "A network of solar panels in orbit.")
+        self.assertIn("⟦concept:sm_zz_solar_panel_network|", self.entries.entries["zz_civic_concept"]["effects"])
+
+    def test_a_bracket_linked_localisation_combo_gets_a_hidden_popup_term(self) -> None:
+        self.assertEqual(self.terms["concept:zz_tooltip_combo"]["name"], "Machine Cult")
+        self.assertIn("gains extra effects", self.terms["concept:zz_tooltip_combo"]["desc"])
+        self.assertIn("⟦concept:zz_tooltip_combo|Machine Cult⟧",
+                      self.entries.entries["zz_civic_combo"]["effects"])
+
+    def test_a_plain_loc_reference_does_not_become_a_hidden_popup_term(self) -> None:
+        self.assertNotIn("concept:zz_plain_ref", self.terms)
+        self.assertNotIn("⟦concept:zz_plain_ref", self.entries.entries["zz_civic_plain"]["effects"])
+        self.assertIn("Plain Reference Text", self.entries.entries["zz_civic_plain"]["effects"])
+
+    def test_a_short_alias_chain_keeps_links_from_the_underlying_tooltip(self) -> None:
+        self.assertIn("⟦concept:zz_hero|Hero⟧", self.entries.entries["zz_civic_alias"]["desc"])
+
+    def test_an_ethic_tags_block_links_its_tag_names_in_effects(self) -> None:
+        self.assertIn("⟦zz_hero|Hero⟧", self.entries.entries["zz_ethic_green"]["effects"])
+
+    def test_a_swap_type_includes_its_negative_description(self) -> None:
+        texts = [item["text"] for item in self.entries.entries["zz_civic_swap"]["triggeredDescs"]]
+        self.assertEqual(texts, ["Positive swap line.", "Negative swap effect line."])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -70,6 +70,14 @@ test('a job variant name links to the variant the context references, not a same
   assert.deepEqual(linked, ['bureaucrat--priest', 'bureaucrat--superstitious_beliefs_priest']);
 });
 
+test('a glossary-only popup term stays out of the keyword index',()=>{
+  const guide = KeywordGuide.index({
+    'concept:cryo_pods': {id:'concept:cryo_pods', name:'Cryo-Pods', kind:'concept', glossaryOnly:true},
+    civic_holder: {id:'civic_holder', name:'Holder', kind:'civic'},
+  }, {}, new Map(), s=>s);
+  assert.equal(guide.exact('Cryo-Pods'), undefined);
+});
+
 test('a name shared by two usable entries resolves to none',()=>{
   assert.equal(names.exact('Mining'), undefined);
 });

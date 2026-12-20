@@ -49,6 +49,7 @@
       'Councilors': 'concept:council',
     };
     for (const e of Object.values(entries)) {
+      if (e.glossaryOnly) continue;
       const labels = [e.name, ...(aliases[e.id] || [])];
       if (e.kind==='building') {
         const singular = e.name.replace(/ies$/,'y').replace(/(?<!s)s$/,'');

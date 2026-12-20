@@ -20,7 +20,8 @@ sys.path.insert(0, str(ROOT / "tools/wiki_generator"))
 
 from eac_wiki.clausewitz import Block, Entry, Scalar, as_number, parse_text
 from eac_wiki.generator import WikiGenerator, _game_version
-from eac_wiki.localization import _REFERENCE_RE, LocOccurrence, LocalizationCatalog, humanize_identifier
+from eac_wiki.localization import (_CONCEPT_RE, _CONCEPT_WITH_LABEL_RE, _REFERENCE_RE, LocOccurrence,
+                                  LocalizationCatalog, humanize_identifier)
 from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
 from eac_wiki.relationships import infer_relationships
 from eac_wiki import render
@@ -602,6 +603,7 @@ class PlannerCatalog(LocalizationCatalog):
             for doc in scripts.documents("scripted_loc") for e in doc.all("defined_text")
             if isinstance(e.value, Block) and (default := e.value.first_scalar("default"))
         }
+        self.bracket_targets: set[str] = set()
 
     def add_file(self, path: Path, source: str, layer: str) -> None:
         # Both vanilla and mod files have translator comments after the closing quote.
@@ -660,6 +662,11 @@ class PlannerCatalog(LocalizationCatalog):
         return text.replace("\x01", "")
 
     def _render_text(self, text: str, *, link_for, stack: tuple[str, ...]) -> str:
+        if link_for:
+            for match in _CONCEPT_WITH_LABEL_RE.finditer(text):
+                self.bracket_targets.add(match.group(1))
+            for match in _CONCEPT_RE.finditer(text):
+                self.bracket_targets.add(match.group(1))
         if link_for and "§" in text:
             # Sentinels survive the colour stripping; highlight_tokens turns them into tokens.
             text = HIGHLIGHT.sub(lambda m: f"\x0e{m[1]}\x0f", text)
@@ -681,9 +688,16 @@ class PlannerCatalog(LocalizationCatalog):
         if link_for and "$" in text:
             # The base catalog renders every reference as a plain label. A reference to a whole
             # tooltip keeps the links and highlights its own text marks.
+            def carries_marks(key: str, seen: frozenset[str]) -> bool:
+                raw = self.get(key)
+                if raw is None or key in seen:
+                    return False
+                if len(raw) > 60 or "\\n" in raw or "\n" in raw or "['" in raw:
+                    return True
+                return any(carries_marks(ref, seen | {key}) for ref in _REFERENCE_RE.findall(raw))
+
             def nested(match: re.Match[str]) -> str:
-                raw = self.get(match[1])
-                if raw is None or match[1] in stack or not ("\\n" in raw or "\n" in raw or len(raw) > 60):
+                if match[1] in stack or not carries_marks(match[1], frozenset()):
                     return match[0]
                 return self._render_key(match[1], link_for=link_for, stack=stack, fallback=None)
             text = _REFERENCE_RE.sub(nested, text)
@@ -1191,6 +1205,7 @@ class Entries:
         self.missing = []
         self.entries = {}
         self.loc_ids = {}
+        self.link_targets = {}
         self.objects = set()
         self.stat_keys = set()
 
@@ -1243,10 +1258,16 @@ class Entries:
     def resolve_links(self, terms: dict) -> None:
         """Turns each ⟦key|label⟧ into ⟦id|label⟧ for a known entry or glossary term, or into its plain label."""
         def target(key: str) -> str | None:
+            if key in self.link_targets:
+                return self.link_targets[key]
             kind, _, stem = key.partition(":")
+            database = database_label(key) if stem else None
             for candidate in (self.loc_ids.get(key), key, f"concept:{key.removeprefix('concept_')}",
+                              f"concept:{key.removeprefix('concept_').lower()}" if key.startswith("concept_") else None,
                               f"resource:{key.removeprefix('r_')}" if key.startswith("r_") else None,
-                              self.loc_ids.get(database_label(key)) if stem else None, stem.partition(":")[0] or None):
+                              self.loc_ids.get(database) if database else None,
+                              f"concept:{database}" if database else None,
+                              stem.partition(":")[0] or None):
                 if candidate and (candidate in self.entries or candidate in terms):
                     return candidate
             return None
@@ -1768,11 +1789,17 @@ class Entries:
                        and (text := self.linked(e.value.first_scalar("text", "")))]
         # A civic or origin swap with its own description shows that text when its trigger holds.
         if kind in ("civic", "origin"):
-            conditional += [{"text": text, "trigger": triples(trigger)}
-                            for e in block.all("swap_type") if isinstance(e.value, Block)
-                            and (trigger := e.value.first_block("trigger"))
-                            and (text := self.linked(e.value.first_scalar("description", "")))
-                            and text not in effects]
+            for e in block.all("swap_type"):
+                if not isinstance(e.value, Block):
+                    continue
+                trigger = e.value.first_block("trigger")
+                if not trigger:
+                    continue
+                rows = triples(trigger)
+                for field in ("description", "negative_description", "custom_tooltip_with_modifiers"):
+                    text = self.linked(e.value.first_scalar(field, ""))
+                    if text and text not in effects:
+                        conditional.append({"text": text, "trigger": rows})
         if conditional:
             extra["triggeredDescs"] = conditional
         # A triggered modifier can name its effects in a custom tooltip, which can hold
@@ -1801,6 +1828,8 @@ class Entries:
         if kind == "ethic":
             desc, _, extra_effects = desc.partition("\n\n")
             effects.insert(0, extra_effects)
+            if tags := block.first_block("tags"):
+                effects += [self.linked(tag) for tag in tags.bare_values()]
         elif kind == "civic" and "\n\n- " in desc:
             desc, _, bullets = desc.partition("\n\n- ")
             heading, colon, _ = bullets.partition(":")
@@ -1906,9 +1935,38 @@ class Entries:
                     item["conditionalTooltip"] = text
             self.entries[civic].setdefault("councilors", []).append(item)
 
+    def token_references(self) -> dict[str, str]:
+        """Maps each rendered link target key to the first label it shows with."""
+        labels: dict[str, str] = {}
+
+        def scan(value):
+            if isinstance(value, str):
+                if "⟦" in value:
+                    for match in LINK_TOKEN.finditer(value):
+                        labels.setdefault(match[1], match[2])
+            elif isinstance(value, dict):
+                for item in value.values():
+                    scan(item)
+            elif isinstance(value, (list, tuple)):
+                for item in value:
+                    scan(item)
+
+        for entry in self.entries.values():
+            if isinstance(entry.get("desc"), str):
+                scan(entry["desc"])
+            if isinstance(entry.get("effects"), str):
+                scan(entry["effects"])
+            scan(entry.get("triggeredDescs"))
+            scan(entry.get("modifierTips"))
+            scan(entry.get("councilors"))
+            scan(entry.get("effectOps"))
+        return labels
+
     def glossary(self) -> dict:
         terms = {}
         aliases = {}
+        token_refs = self.token_references()
+        token_targets = set(token_refs)
 
         def alias(identifier: str, label: str):
             if not label or label.casefold() == (self.entries.get(identifier) or terms[identifier])["name"].casefold():
@@ -1917,10 +1975,12 @@ class Entries:
             if label not in labels:
                 labels.append(label)
 
-        def term(identifier: str, name: str, desc: str, icon: str):
+        def term(identifier: str, name: str, desc: str, icon: str, glossary_only: bool = False):
             if identifier in self.entries or identifier in terms:
                 raise ValueError(f"Two kinds use the planner ID {identifier}")
             terms[identifier] = {"name": name, "desc": desc, "icon": icon, "kind": identifier.partition(":")[0]}
+            if glossary_only:
+                terms[identifier]["glossaryOnly"] = True
 
         for loc, identifier in self.loc_ids.items():
             plural = f"{loc}_plural"
@@ -1930,6 +1990,7 @@ class Entries:
         for key, resource in self.scripts.definitions("strategic_resources", "resource").items():
             identifier = f"resource:{key}"
             self.loc_ids[f"concept_{key}"] = identifier
+            self.link_targets[f"concept_{key}"] = identifier
             token = key.removeprefix("sr_").removesuffix("_research")
             name = self.text(key, f"r_{token}") or humanize_identifier(key)
             desc = self.text(f"concept_{key}_desc_regular", f"concept_{key}_desc", f"{key}_desc")
@@ -1952,24 +2013,44 @@ class Entries:
             override = database_label(tooltip)
             ref = label_reference(self.catalog.get(key, ""))
             # Game concepts often point to an existing job, building, civic or resource.
-            identifier = self.loc_ids.get(key) or self.loc_ids.get(override) or self.loc_ids.get(ref)
+            base = self.loc_ids.get(key) or self.loc_ids.get(override) or self.loc_ids.get(ref)
             name = self.text(key, *labels, override)
-            if identifier:
-                alias(identifier, name)
-            else:
-                desc = self.text(tooltip if ":" not in tooltip else "", f"{key}_desc_regular",
-                                 f"{key}_desc_settled", f"{key}_desc", f"{override}_desc", f"{ref}_desc")
+            desc = self.text(tooltip if ":" not in tooltip else "", f"{key}_desc_regular",
+                             f"{key}_desc_settled", f"{key}_desc", f"{override}_desc", f"{ref}_desc")
+            identifier = base
+            if base:
+                alias(base, name)
+                for label in labels:
+                    alias(base, self.text(label))
+                alias(base, self.text(f"{key}_plural"))
+                alias(base, self.text("i_" + key.removeprefix("concept_")))
+            referenced = any(target in token_targets for target in (key, *labels))
+            created_base = False
+            if referenced and name and desc and (base is None or base in self.entries):
+                popup = f"concept:{key.removeprefix('concept_')}"
+                if popup not in self.entries:
+                    if popup not in terms:
+                        term(popup, name, desc, self.icons.concept(key, block), glossary_only=base is not None)
+                    identifier = popup
+                    created_base = base is None
+            if identifier is None:
                 if not name or not desc:
                     continue
                 identifier = f"concept:{key.removeprefix('concept_')}"
-                term(identifier, name, desc, self.icons.concept(key, block))
+                if identifier not in self.entries and identifier not in terms:
+                    term(identifier, name, desc, self.icons.concept(key, block))
+                created_base = True
+            if created_base:
                 # Effect text can name a district by its script name: Farming for the Agriculture District.
                 if identifier.endswith("_district"):
                     alias(identifier, humanize_identifier(identifier.partition(":")[2]))
+                for label in labels:
+                    alias(identifier, self.text(label))
+                alias(identifier, self.text(f"{key}_plural"))
+                alias(identifier, self.text("i_" + key.removeprefix("concept_")))
+            self.link_targets[key] = identifier
             for label in labels:
-                alias(identifier, self.text(label))
-            alias(identifier, self.text(f"{key}_plural"))
-            alias(identifier, self.text("i_" + key.removeprefix("concept_")))
+                self.link_targets.setdefault(label, identifier)
 
         # Database links in descriptions can name objects outside the planner catalog.
         self.objects.update(("defense_army", "PLANET_CRIME_NO_HAPPINESS", "POP_ASSEMBLY"))
@@ -2016,6 +2097,44 @@ class Entries:
             desc = self.text(f"pft_{key}_desc")
             if name and desc and f"concept:faction_{key}" not in terms:
                 term(f"concept:faction_{key}", name, desc, "")
+        # Database links and localisation-key links outside the concept and entity tables.
+        for key, label in token_refs.items():
+            if key in self.link_targets:
+                continue
+            if ":" in key:
+                database = database_label(key)
+                existing = self.loc_ids.get(database)
+                if existing and (existing in self.entries or existing in terms):
+                    self.link_targets[key] = existing
+                    continue
+                candidate = f"concept:{database}"
+                if candidate in self.entries or candidate in terms:
+                    self.link_targets[key] = candidate
+                    continue
+                name = self.text(database, f"{database}_TITLE") or humanize_identifier(database)
+                desc = self.text(f"{database}_desc", f"{database}_DESC")
+                term(candidate, name, desc, self.icons.concept(database), glossary_only=True)
+                self.link_targets[key] = candidate
+                continue
+            if not key.startswith(("concept_", "pop_cat_")) and key not in self.catalog.bracket_targets:
+                continue
+            slug = key.removeprefix("concept_")
+            for candidate in (self.loc_ids.get(key),
+                              key if key in self.entries or key in terms else None,
+                              f"concept:{slug}", f"concept:{slug.lower()}"):
+                if candidate and (candidate in self.entries or candidate in terms):
+                    self.link_targets[key] = candidate
+                    break
+            if key in self.link_targets:
+                continue
+            name = label or self.text(key)
+            desc = self.text(f"{key}_desc") or self.text(key)
+            if not name and not desc:
+                continue
+            identifier = f"concept:{slug.lower()}" if key.startswith("concept_") else f"concept:{key}"
+            if identifier not in self.entries and identifier not in terms:
+                term(identifier, name, desc or name, self.icons.concept(key), glossary_only=True)
+            self.link_targets[key] = identifier
         return {"terms": terms, "aliases": aliases}
 
 

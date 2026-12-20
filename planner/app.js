@@ -15,7 +15,7 @@
   const finder = Finder(DATA, connections);
   const jobAliases = Economy.aliases();
   const baseJob = id => jobAliases.get(id)?.job || (entries[id]?.kind === 'variant' ? entries[id].base : id);
-  const catalog = Object.values(entries).filter(e=>!jobAliases.has(e.id)).sort((a,b) => a.name.localeCompare(b.name));
+  const catalog = Object.values(entries).filter(e=>!jobAliases.has(e.id) && !e.glossaryOnly).sort((a,b) => a.name.localeCompare(b.name));
   // Event and NPC choices remain searchable in the encyclopedia.
   const creationOptions = catalog.filter(e => {
     if (!['authority','origin','civic'].includes(e.kind)) return false;
@@ -159,7 +159,18 @@
   // Text outside the tokens stays plain, so lore and prose never gain links.
   const TOKEN = /⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g;
   const unmark = text => String(text ?? '').replace(TOKEN, (m, guess, a, b) => guess ? a : (b ?? a));
-  const plainText = text => escape(unmark(text));
+  // Flavor text stays plain except for the game's explicit concept references.
+  function tokenText(text, context) {
+    let html = '', start = 0;
+    for (const match of String(text).matchAll(TOKEN)) {
+      const [all, guess, a, b] = match;
+      html += escape(text.slice(start, match.index));
+      start = match.index + all.length;
+      if (!guess) html += entries[a] && a !== context ? link(a, b) : escape(b ?? a);
+      else html += escape(a);
+    }
+    return glueTerms(html + escape(text.slice(start)));
+  }
   function marked(text, context) {
     let html = '', start = 0;
     for (const match of String(text).matchAll(TOKEN)) {
@@ -2047,7 +2058,8 @@
         continue;
       }
       const open = group.options.find(option => option.ok === null);
-      if (!open) continue;
+      const failed = open ? null : group.options.find(option => option.ok === false);
+      if (!open && !failed) continue;
       let text = group.text;
       if (group.swap) {
         const kept = [];
@@ -2059,8 +2071,8 @@
         }
         text = kept.join('\n');
         if (!text.trim()) continue;
-      } else claim(text);
-      fold(open.trigger, null, effectLines(text, e.id));
+      } else if (open) claim(text);
+      fold(open ? open.trigger : failed.trigger, open ? null : false, effectLines(text, e.id));
     }
     // A civic or origin swap adds its modifier block to the base block. Economy.civicSwap picks
     // the swap that applies, so later swap blocks after the active one are skipped.
@@ -2551,7 +2563,7 @@
   // A glossary term has no effect text, so its description is the main text.
   function description(e, b, extra = '') {
     const term = !!terms[e.id];
-    const flavor = !term && e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,plainText)}</div>` : '';
+    const flavor = !term && e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,tokenText)}</div>` : '';
     const {stats, attunement, replaces} = effects(e, b);
     const more = flavor + extra;
     return entryResources(e, b) + stats + startBuildings(e, b)

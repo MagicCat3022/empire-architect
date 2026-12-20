@@ -40,6 +40,18 @@ from eac_wiki.localization import (  # noqa: E402
 H_REF_RE = re.compile(r"§H\s*\$([A-Za-z0-9_.-]+)\$\s*§!")
 ANY_BRACKET_RE = re.compile(r"\[[^\]\n]{0,80}\]")
 SCRIPT_VAR_RE = re.compile(r"\$@([A-Za-z0-9_.-]+)(?:\|([^$]*))?\$")
+SCRIPTED_LOC_RE = re.compile(r"\[(Get[A-Za-z0-9_]+)\]")
+LOC_PREFIX = {"job": "job_", "variant": "job_", "policy": "policy_", "edict": "edict_",
+              "starbase_building": "sm_", "starbase_module": "sm_"}
+
+
+def database_label(target: str) -> str:
+    kind, sep, value = target.partition(":")
+    if not sep:
+        return target
+    key, _, swap = value.partition(":")
+    prefix = LOC_PREFIX.get(kind, "")
+    return swap or (key if key.startswith(prefix) else prefix + key)
 
 
 def load_json_assignment(path: Path, prefix: str) -> dict:
@@ -168,6 +180,28 @@ def format_script_var(variables: dict[str, str], name: str, fmt: str | None) -> 
     return number + suffix
 
 
+def load_scripted_loc_defaults(game_root: Path, mod_root: Path) -> dict[str, str]:
+    defaults: dict[str, str] = {}
+    for root in (game_root, mod_root):
+        folder = root / "common" / "scripted_loc"
+        if not folder.exists():
+            continue
+        for path in sorted(folder.glob("*.txt")):
+            try:
+                block = parse_file(path)
+            except Exception:  # noqa: BLE001
+                continue
+            for entry in block.all("defined_text"):
+                value = entry.value
+                if not isinstance(value, Block):
+                    continue
+                name = value.first_scalar("name")
+                default = value.first_scalar("default")
+                if name and default:
+                    defaults[name] = default
+    return defaults
+
+
 def load_concepts(game_root: Path, mod_root: Path) -> tuple[dict[str, dict], dict[str, str]]:
     concepts: dict[str, dict] = {}
     for root in (game_root, mod_root):
@@ -206,11 +240,13 @@ class Predictor:
         concepts: dict[str, dict],
         aliases: dict[str, str],
         script_vars: dict[str, str] | None = None,
+        scripted_loc: dict[str, str] | None = None,
     ):
         self.catalog = catalog
         self.concepts = concepts
         self.aliases = aliases
         self.script_vars = script_vars or {}
+        self.scripted_loc = scripted_loc or {}
         self._popup_cache: dict[str, tuple[str, list[str]]] = {}
 
     # ---------- plain (no underline) rendering ----------
@@ -227,12 +263,16 @@ class Predictor:
         return self.plain_text(raw)
 
     def label_for(self, target: str) -> str:
+        # The game shows the referenced localisation key itself, not the canonical concept label.
+        if self.catalog.get(target) is not None:
+            return self.plain_key(target)
         cid = self.resolve_concept_id(target)
         if cid and self.catalog.get(cid) is not None:
             return self.plain_key(cid)
-        if self.catalog.get(target) is not None:
-            return self.plain_key(target)
         if ":" in target:
+            key = database_label(target)
+            if self.catalog.get(key) is not None:
+                return self.plain_key(key)
             obj = next((part for part in reversed(target.split(":")) if part), target)
             if self.catalog.get(obj) is not None:
                 return self.plain_key(obj)
@@ -332,6 +372,20 @@ class Predictor:
                 break
             text = rendered
 
+        def scripted_dynamic(match: re.Match[str]) -> str:
+            key = match.group(1)
+            default = self.scripted_loc.get(key)
+            if default is None:
+                return match.group(0)
+            if default in stack:
+                return humanize_identifier(default)
+            raw = self.catalog.get(default)
+            if raw is None:
+                return ""
+            return self._render(raw, stack + (default,), links)
+
+        text = SCRIPTED_LOC_RE.sub(scripted_dynamic, text)
+
         def dynamic_name(match: re.Match[str]) -> str:
             object_id = match.group(1)
             plural = bool(match.group(2))
@@ -430,15 +484,19 @@ class Predictor:
         if cid is not None:
             info = self.concepts.get(cid, {})
             override = info.get("tooltip_override")
-            key = None
-            if override and ":" not in override and self.catalog.get(override) is not None:
-                key = override
-            if key is None and self.catalog.get(cid + "_desc") is not None:
-                key = cid + "_desc"
-            if key is None and override and self.catalog.get(override) is not None:
-                key = override
+            keys: list[str] = []
+            if override and ":" not in override:
+                keys.append(override)
+            keys += [cid + "_desc_regular", cid + "_desc_settled", cid + "_desc"]
+            if override:
+                keys.append(override + "_desc")
+            name_raw = self.catalog.get(cid) or ""
+            if match := re.fullmatch(r"\$([A-Za-z0-9_.-]+)\$", name_raw.strip()):
+                keys.append(match.group(1).removesuffix("_with_icon").removesuffix("_plural") + "_desc")
+            key = next((candidate for candidate in keys
+                        if (raw := self.catalog.get(candidate)) is not None and raw.strip()), None)
             if key is None:
-                key = cid
+                key = next((candidate for candidate in keys if self.catalog.get(candidate) is not None), cid)
             return self._popup_from_key(key, cid)
         if ":" in target:
             text, nested = self._database_popup(target)
@@ -475,14 +533,14 @@ class Predictor:
         kind, _, rest = target.partition(":")
         parts = [part for part in rest.split(":") if part]
         obj = parts[-1] if parts else rest
+        name_key = database_label(target)
         keys = []
-        prefix = {"trait": "trait_"}.get(kind, "")
-        for candidate in (obj, prefix + obj, f"{obj}_desc", f"{prefix}{obj}_desc", f"{obj}_name"):
+        for candidate in (name_key, f"{name_key}_desc"):
             if candidate and self.catalog.get(candidate) is not None and candidate not in keys:
                 keys.append(candidate)
         raw = "\n".join(self.catalog.get(key) or "" for key in keys)
         if not raw.strip():
-            return humanize_identifier(obj), []
+            return humanize_identifier(name_key or obj), []
         return self._popup_from_raw(raw)
 
 
@@ -510,7 +568,8 @@ def main() -> int:
     catalog = load_catalog(args.repo, args.game_root, "english")
     concepts, aliases = load_concepts(args.game_root, args.repo)
     script_vars = load_scripted_variables(args.game_root, args.repo)
-    predictor = Predictor(catalog, concepts, aliases, script_vars)
+    scripted_loc = load_scripted_loc_defaults(args.game_root, args.repo)
+    predictor = Predictor(catalog, concepts, aliases, script_vars, scripted_loc)
 
     warnings: list[str] = []
     entries: dict[str, dict] = {}
