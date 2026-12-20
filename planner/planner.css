@@ -886,6 +886,12 @@ button.wide:not(.btn-danger), .menu-btn {
 .game-tip .effect-heading + .effect-list,
 .game-tip .effect-list .effect-list { margin-top: .15rem; }
 
+/* Council positions granted by a civic */
+.councilors { display: grid; gap: .55rem; margin-top: .65rem; }
+.councilor { display: grid; gap: .3rem; }
+.councilor > p { margin: 0; }
+.councilor .stat-grid { display: grid; gap: .1rem; }
+
 /* Ascension choices */
 .ascension-list { gap: .45rem; }
 .ascension-card {

@@ -2455,6 +2455,22 @@
     return Economy.rowFor(Economy.calculate({...b,jobs}),job);
   }
 
+  // Council positions a civic adds, shown as the game's civic tooltip does.
+  function councilorPositions(e, b) {
+    if (!e.councilors?.length) return '';
+    const rows = e.councilors.map(c => {
+      const {stats} = effects({id: e.id, kind: 'councilor', script: c.script || []}, b);
+      const body = c.customTooltip ? effectLines(c.customTooltip, e.id) : stats;
+      return `<div class="councilor">
+        <p class="councilor-name"><b>${escape(c.name)}</b></p>
+        ${c.classes?.length ? `<p>Available for: ${escape(c.classes.join(', '))}</p>` : ''}
+        ${c.conditionalTooltip ? `<p class="effect-heading">Requirements:</p>${effectLines(c.conditionalTooltip, e.id)}` : ''}
+        ${body ? `<p class="effect-heading">Empire Effects per Skill Level:</p>${body}` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="councilors"><p class="effect-heading">Council Position from Civic ${name(e.id)}</p>${rows}</div>`;
+  }
+
   // Flavor text and the given extra sections sit in one closed reveal under the effects.
   // A glossary term has no effect text, so its description is the main text.
   function description(e, b, extra = '') {
@@ -2464,6 +2480,7 @@
     const more = flavor + extra;
     return entryResources(e, b) + stats + startBuildings(e, b)
       + (term ? paragraphs(e.desc,e.id) : replaces ? '' : effectLines(e.effects,e.id)) + attunement
+      + councilorPositions(e, b)
       + (e.lock ? `<p class="bad">${escape(e.lock)}</p>` : '')
       + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');
   }

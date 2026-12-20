@@ -1244,6 +1244,10 @@ class Entries:
                 item["text"] = resolve(item["text"])
             for key, text in entry.get("modifierTips", {}).items():
                 entry["modifierTips"][key] = resolve(text)
+            for councilor in entry.get("councilors", []):
+                for field in ("customTooltip", "conditionalTooltip"):
+                    if "⟦" in councilor.get(field, ""):
+                        councilor[field] = resolve(councilor[field])
 
     def modifier_names(self) -> dict[str, str]:
         return modifier_names(self.catalog, self.stat_keys, self.text)
@@ -1415,6 +1419,35 @@ class Entries:
             "icon": icon, "source": f"{where.path}:{where.line}", "script": triples(block, self.stat_keys),
             "base": base, **extra,
         }
+
+    def add_councilors(self, councilors: dict[str, Definition]) -> None:
+        """Attaches each council position to the civic in its `civic` key."""
+        for councilor in sorted(councilors.values(), key=lambda item: item.id):
+            civic = councilor.block.first_scalar("civic")
+            if not civic or civic not in self.entries:
+                continue
+            block = councilor.block
+            script = [
+                [key, entry.operator or "=", triples(entry.value, self.stat_keys)]
+                for key in ("modifier", "triggered_country_modifier", "triggered_planet_modifier")
+                for entry in block.all(key) if isinstance(entry.value, Block)
+            ]
+            classes = block.first_block("leader_class")
+            item = {
+                "id": councilor.id,
+                "name": self.text(councilor.id, f"{councilor.id}_name") or humanize_identifier(councilor.id),
+                "classes": [self.text(name) or humanize_identifier(name)
+                            for name in (classes.bare_values() if classes else [])],
+            }
+            if script:
+                item["script"] = script
+            if custom := block.first_scalar("custom_tooltip"):
+                if text := self.linked(custom):
+                    item["customTooltip"] = text
+            if condition := block.first_scalar("conditional_tooltip"):
+                if text := self.linked(condition):
+                    item["conditionalTooltip"] = text
+            self.entries[civic].setdefault("councilors", []).append(item)
 
     def glossary(self) -> dict:
         terms = {}
@@ -2012,6 +2045,8 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         for variant in swaps:
             if names[variant["name"]] > 1:
                 variant["name"] += f" ({humanize_identifier(variant['id'].rsplit('_', 1)[1])})"
+
+    entries.add_councilors(scripts.definitions("governments/councilors", "councilor"))
 
     support = (branch for kind in ("building", "technology", "tradition", "policy", "decision", "edict")
                for item in groups[kind].values() for branch in support_branches(item))

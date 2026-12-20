@@ -659,5 +659,89 @@ class CivicLockTests(unittest.TestCase):
                 self.assertEqual(generate.civic_lock_key(generate.parse_text(script)), expected)
 
 
+COUNCILOR_LOCALISATION = """l_english:
+ commander:0 "Commander"
+ official:0 "Official"
+ civic_a:0 "Civic A"
+ civic_b:0 "Civic B"
+ councilor_a:0 "Military Theorist"
+ councilor_a_conditional_tooltip:0 "Leader is qualified."
+ MOD_CATEGORY_MILITARY_THEORY_RESEARCH_SPEED:0 "Military Theory Research Speed"
+ MOD_COUNTRY_UNITY_PRODUCES_MULT:0 "Unity Production"
+"""
+
+COUNCILORS = """
+councilor_a = {
+    leader_class = { commander }
+    civic = civic_a
+    modifier = {
+        category_military_theory_research_speed_mult = 0.1
+    }
+    triggered_country_modifier = {
+        potential = { is_at_war = yes }
+        country_unity_produces_mult = 0.05
+    }
+    conditional_tooltip = "councilor_a_conditional_tooltip"
+}
+
+councilor_without_civic = {
+    leader_class = { official }
+    modifier = {
+        country_unity_produces_mult = 0.01
+    }
+}
+"""
+
+
+class CouncilorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        councilors = game / "common/governments/councilors/00_test_councilors.txt"
+        councilors.parent.mkdir(parents=True)
+        councilors.write_text(COUNCILORS, encoding="utf-8")
+        civics = game / "common/governments/civics/00_test_civics.txt"
+        civics.parent.mkdir(parents=True)
+        civics.write_text("civic_a = { potential = { always = yes } }\n"
+                          "civic_b = { potential = { always = yes } }\n", encoding="utf-8")
+        path = game / "test_l_english.yml"
+        path.write_text(COUNCILOR_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(path, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        for civic in scripts.definitions("governments/civics", "civic").values():
+            entries.add(civic)
+        entries.add_councilors(scripts.definitions("governments/councilors", "councilor"))
+        cls.entries = entries
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_councilors_attach_to_the_civic_that_names_them(self) -> None:
+        self.assertEqual(self.entries.entries["civic_a"]["councilors"], [{
+            "id": "councilor_a",
+            "name": "Military Theorist",
+            "classes": ["Commander"],
+            "script": [
+                ["modifier", "=", [("category_military_theory_research_speed_mult", "=", "0.1")]],
+                ["triggered_country_modifier", "=", [
+                    ("potential", "=", [("is_at_war", "=", "yes")]),
+                    ("country_unity_produces_mult", "=", "0.05"),
+                ]],
+            ],
+            "conditionalTooltip": "Leader is qualified.",
+        }])
+        self.assertEqual(self.entries.modifier_names()["category_military_theory_research_speed_mult"],
+                         "Military Theory Research Speed")
+        self.assertNotIn("councilors", self.entries.entries["civic_b"])
+        self.assertNotIn("councilor_without_civic",
+                         [c["id"] for entry in self.entries.entries.values()
+                          for c in entry.get("councilors", [])])
+
+
 if __name__ == "__main__":
     unittest.main()
