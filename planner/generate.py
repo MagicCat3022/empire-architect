@@ -642,6 +642,12 @@ class Icons:
                 or self.convert(self.sprites.get(f"GFX_{stem}", ""))
                 or self.convert(self.sprites.get(f"GFX_text_{stem}", "")))
 
+    def tradition_category(self, category: str) -> str:
+        """The art of a tradition tree: its category sprite, or the tree icon named after it."""
+        stem = category.removeprefix("tradition_")
+        return (self.convert(self.sprites.get(f"GFX_tradition_category_icon_{category}", ""))
+                or self.convert(f"gfx/interface/icons/traditions/tree_icons/tradition_icon_{stem}.dds"))
+
     def get(self, kind: str, key: str, block: Block, inherited: str = "") -> str:
         explicit = (block.first_scalar("icon") or "").replace("\\", "/").lstrip("/")
         folder = ICON_FOLDERS[kind]
@@ -2182,6 +2188,8 @@ class Entries:
         if tips:
             extra["modifierTips"] = tips
         if kind == "tradition":
+            if any(self.linked(t.value.value) for t in block.all("custom_tooltip") if isinstance(t.value, Scalar)):
+                extra["tooltipOnly"] = True
             tree = key.removeprefix("tr_").rsplit("_", 1)[0]
             desc = self.linked(f"{loc}_delayed", f"tradition_{tree}_desc" if key.endswith(("_adopt", "_finish")) else "")
             effects.append(self.linked(f"{loc}_desc"))
@@ -2286,6 +2294,53 @@ class Entries:
             "id": identifier, "kind": "authority_variant", "name": name, "desc": desc, "effects": effects,
             "icon": icon, "source": f"{where.path}:{where.line}", "script": triples(block, self.stat_keys),
             "base": base, **extra,
+        }
+
+    # What a tradition_swap with inherit_effects keeps from its base tradition.
+    TRADITION_EFFECT_KEYS = frozenset({
+        "modifier", "triggered_modifier", "custom_tooltip", "custom_tooltip_with_modifiers", "unlocks_agenda",
+        "possible",
+    })
+
+    def add_tradition_swap(self, base: str, block: Block, where: SourceRef, index: int) -> None:
+        """A tradition_swap: a variant that replaces its base tradition for the owners its trigger names."""
+        key = block.first_scalar("name", "") or base
+        identifier = f"{base}--{key}" if key != base else f"{base}--swap{index}"
+        if identifier in self.entries:
+            identifier = f"{identifier}-{index}"
+        base_entry = self.entries[base]
+        base_entry.setdefault("swaps", []).append(identifier)
+        inherits = {field: block.first_scalar(f"inherit_{field}", "") == "yes" for field in ("name", "icon", "effects")}
+        name = base_entry["name"] if inherits["name"] else self.text(key, f"{key}_name") or base_entry["name"]
+        desc = self.linked(f"{key}_delayed") or base_entry["desc"]
+        icon = base_entry["icon"] if inherits["icon"] else self.icons.get("tradition", key, block, base_entry["icon"])
+        rows = triples(block, self.stat_keys)
+        extra = {}
+        if inherits["effects"]:
+            effects = base_entry["effects"]
+            rows += [row for row in base_entry["script"] if row[0] in self.TRADITION_EFFECT_KEYS]
+            extra.update({k: base_entry[k] for k in ("modifierTips", "tooltipOnly") if k in base_entry})
+        else:
+            lines = [self.linked(e.value.value) for e in block.entries
+                     if e.key in ("custom_tooltip_with_modifiers", "custom_tooltip") and isinstance(e.value, Scalar)]
+            lines += self.nested_tooltips(block)
+            lines.append(self.linked(f"{key}_desc"))
+            if agenda := block.first_scalar("unlocks_agenda"):
+                lines.append(f"{self.text('UNLOCKS_AGENDA') or 'Unlocks Agenda:'} "
+                             f"{self.text(f'council_agenda_{agenda}_name') or humanize_identifier(agenda.removeprefix('agenda_'))}")
+            lines.append(self.linked(f"{key}_effect_desc", f"{key}_effects"))
+            effects = "\n".join(dict.fromkeys(line for line in lines if line and line != name and line not in desc))
+            rows += [row for row in base_entry["script"] if row[0] == "possible"]
+            tips = {tip: text for e in block.entries
+                    if e.key == "triggered_modifier" and isinstance(e.value, Block)
+                    and (tip := e.value.first_scalar("custom_tooltip", "")) and (text := self.linked(tip))}
+            if tips:
+                extra["modifierTips"] = tips
+            if any(self.linked(t.value.value) for t in block.all("custom_tooltip") if isinstance(t.value, Scalar)):
+                extra["tooltipOnly"] = True
+        self.entries[identifier] = {
+            "id": identifier, "kind": "tradition_variant", "name": name, "desc": desc, "effects": effects,
+            "icon": icon, "source": f"{where.path}:{where.line}", "script": rows, "base": base, **extra,
         }
 
     def add_councilors(self, councilors: dict[str, Definition]) -> None:
@@ -3259,6 +3314,102 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
     return names
 
 
+# The traditions screen places a category's five traditions in a template of pixel slots.
+TREE_SLOT = re.compile(r'name\s*=\s*"(tree_\w+?)_tradition_(\d+)"\s*position\s*=\s*\{\s*x\s*=\s*(-?\d+)\s+y\s*=\s*(-?\d+)\s*\}')
+TREE_COLUMN_PIXELS, TREE_ROW_PIXELS = 35, 70
+
+
+def tree_templates(scripts: Scripts) -> dict[str, list[tuple[int, int]]]:
+    """Each tree template of the traditions screen as (column, row) slots in tradition order.
+
+    A column is half a tradition wide, so the slots of a two-tradition row sit on columns 1 and 3.
+    """
+    file = scripts.files.find("interface/topbar_traditions_view.gui")
+    if not file:
+        return {}
+    text = file.path.read_text(encoding="utf-8-sig", errors="replace")
+    found: dict[str, dict[int, tuple[int, int]]] = {}
+    for match in TREE_SLOT.finditer(text):
+        found.setdefault(match[1], {})[int(match[2])] = (int(match[3]), int(match[4]))
+    if not found:
+        return {}
+    left = min(x for slots in found.values() for x, _ in slots.values())
+    top = min(y for slots in found.values() for _, y in slots.values())
+    return {name: [((x - left) // TREE_COLUMN_PIXELS, (y - top) // TREE_ROW_PIXELS)
+                   for _, (x, y) in sorted(slots.items())]
+            for name, slots in found.items()}
+
+
+def layered_slots(requires: list[list[int]]) -> list[tuple[int, int]]:
+    """Slots for a tree without a template: one row per prerequisite depth, each row centred."""
+    depth: list[int] = []
+    for index, parents in enumerate(requires):
+        depth.append(1 + max((depth[p] for p in parents if p < index), default=-1))
+    rows: dict[int, list[int]] = {}
+    for index, level in enumerate(depth):
+        rows.setdefault(level, []).append(index)
+    slots = [(0, 0)] * len(requires)
+    for level, indexes in rows.items():
+        step = 2 if len(indexes) < 4 else 4 / (len(indexes) - 1)
+        for place, index in enumerate(indexes):
+            slots[index] = (round(2 + (place - (len(indexes) - 1) / 2) * step), level)
+    return slots
+
+
+def tradition_categories(scripts: Scripts, entries: Entries, icons) -> list[dict]:
+    """Every tradition category with its adoption and finish traditions, members and tree layout."""
+    templates = tree_templates(scripts)
+    result = []
+    for category in scripts.definitions("tradition_categories", "tradition_category").values():
+        block = category.block
+        adopt, finish = block.first_scalar("adoption_bonus", ""), block.first_scalar("finish_bonus", "")
+        listed = block.first_block("traditions")
+        ids = list(dict.fromkeys(listed.bare_values() if listed else []))
+        missing = [i for i in (adopt, finish, *ids) if i not in entries.entries]
+        if missing:
+            scripts.warnings.append(f"{category.id}: unknown traditions {', '.join(missing)}")
+            continue
+        parents = []
+        for tradition in ids:
+            possible = next((rows for key, _, rows in entries.entries[tradition]["script"] if key == "possible"), [])
+            required = [value for key, _, value in possible if key == "has_tradition" and isinstance(value, str)]
+            parents.append([ids.index(r) for r in required if r in ids])
+        template = block.first_scalar("tree_template", "")
+        slots = templates.get(template)
+        if not slots or len(slots) != len(ids):
+            slots = layered_slots(parents)
+        name = entries.text(category.id) or humanize_identifier(category.id.removeprefix("tradition_"))
+        descs = []
+        for desc in block.all("desc"):
+            if isinstance(desc.value, Block) and (text := entries.text(desc.value.first_scalar("text", ""))):
+                trigger = desc.value.first_block("trigger")
+                descs.append({"text": text, "trigger": triples(trigger) if trigger else []})
+        if fallback := entries.text(f"{category.id}_desc"):
+            descs.append({"text": fallback, "trigger": []})
+        potential = block.first_block("potential")
+        potential_rows = triples(potential) if potential else []
+        item = {
+            "id": category.id, "name": name,
+            "icon": icons.tradition_category(category.id) or entries.entries[adopt]["icon"],
+            "descs": descs, "template": template,
+            "adopt": adopt, "finish": finish,
+            "members": [{"id": tradition, "requires": [ids[p] for p in parents[i]],
+                         "column": slots[i][0], "row": slots[i][1]} for i, tradition in enumerate(ids)],
+            "potential": potential_rows, "source": f"{category.source.path}:{category.source.line}",
+        }
+        if potential_rows == [("always", "=", "no")]:
+            item["hidden"] = True
+        result.append(item)
+    # The game names some trees alike, such as the two Cybernetics trees; the later id says what sets one apart.
+    names = Counter(item["name"] for item in result)
+    for item in result:
+        if names[item["name"]] > 1:
+            shortest = min((o["id"] for o in result if o["name"] == item["name"]), key=len)
+            if item["id"] != shortest:
+                item["name"] += f" ({humanize_identifier(item['id'].removeprefix(shortest).strip('_'))})"
+    return result
+
+
 def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     scripts = Scripts(wiki.game_root, wiki.mods)
     limits = scripts.limits()
@@ -3293,6 +3444,11 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
             if names[variant["name"]] > 1:
                 variant["name"] += f" ({humanize_identifier(variant['id'].rsplit('_', 1)[1])})"
 
+    for tradition in groups["tradition"].values():
+        for index, swap in enumerate(tradition.block.all("tradition_swap"), 1):
+            if isinstance(swap.value, Block):
+                entries.add_tradition_swap(tradition.id, swap.value, source(swap), index)
+    tradition_trees = tradition_categories(scripts, entries, icons)
     entries.add_councilors(scripts.definitions("governments/councilors", "councilor"))
     technology_unlocks(scripts, entries, groups["technology"])
 
@@ -3354,7 +3510,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "playset": [{"name": mod.name, "id": mod.remote_id} for mod in wiki.mods],
         "limits": limits, "entries": entries.entries,
         "triggers": trigger_rows, "relations": links, "startBuildings": starts,
-        "ascensionGates": ascension_gates(scripts),
+        "ascensionGates": ascension_gates(scripts), "traditionCategories": tradition_trees,
         "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "scaleLabels": scale_labels(entries.entries, catalog, scripts),

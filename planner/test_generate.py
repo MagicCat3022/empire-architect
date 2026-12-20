@@ -2359,5 +2359,148 @@ class OriginOrderTests(unittest.TestCase):
             self.assertEqual(order, {"origin_first": 0, "origin_second": 1, "origin_third": 2, "origin_added": 3})
 
 
+TREE_GUI = """
+containerWindowType = { name = "tree_12_12_tradition_1" position = { x = 96 y = 55 } }
+containerWindowType = { name = "tree_12_12_tradition_2" position = { x = 166 y = 55 } }
+containerWindowType = { name = "tree_12_12_tradition_3" position = { x = 61 y = 125 } }
+containerWindowType = { name = "tree_12_12_tradition_4" position = { x = 131 y = 125 } }
+containerWindowType = { name = "tree_12_12_tradition_5" position = { x = 201 y = 125 } }
+"""
+
+TREE_CATEGORIES = """
+tradition_test = {
+    tree_template = tree_12_12
+    adoption_bonus = tr_test_adopt
+    finish_bonus = tr_test_finish
+    traditions = { tr_test_a tr_test_b tr_test_c tr_test_d tr_test_e }
+    potential = { is_regular_empire = yes }
+    desc = { trigger = { is_hive_empire = yes } text = tradition_test_hive_desc }
+}
+tradition_hidden = {
+    adoption_bonus = tr_test_adopt
+    finish_bonus = tr_test_finish
+    traditions = { tr_test_a }
+    potential = { always = no }
+}
+tradition_broken = {
+    adoption_bonus = tr_test_adopt
+    finish_bonus = tr_test_missing
+    traditions = { tr_test_a }
+}
+"""
+
+TREE_TRADITIONS = """
+tr_test_adopt = { modifier = { country_edict_fund_add = 1 } }
+tr_test_finish = { modifier = { country_resource_influence_add = 1 } }
+tr_test_a = { modifier = { country_edict_fund_add = 1 } }
+tr_test_b = { modifier = { country_edict_fund_add = 1 } }
+tr_test_c = {
+    possible = { has_tradition = tr_test_a }
+    modifier = { country_edict_fund_add = 1 }
+}
+tr_test_d = {
+    possible = { has_tradition = tr_test_a has_tradition = tr_test_b }
+    modifier = { country_edict_fund_add = 1 }
+}
+tr_test_e = {
+    possible = { has_tradition = tr_test_b }
+    modifier = { country_edict_fund_add = 1 }
+    tradition_swap = {
+        name = tr_test_e_hive
+        trigger = { is_hive_empire = yes }
+        weight = { factor = 2 }
+        inherit_effects = yes
+    }
+}
+"""
+
+TREE_LOCALISATION = """l_english:
+ tradition_test:0 "Test Tree"
+ tradition_test_hive_desc:0 "The swarm grows."
+ tradition_test_desc:0 "The default text."
+ tr_test_e:0 "Test E"
+ tr_test_e_hive:0 "Test E Hive"
+"""
+
+
+class TraditionCategoryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        for relative, text in {
+            "common/tradition_categories/00_test.txt": TREE_CATEGORIES,
+            "common/traditions/00_test.txt": TREE_TRADITIONS,
+            "interface/topbar_traditions_view.gui": TREE_GUI,
+        }.items():
+            path = game / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        loc = game / "test_l_english.yml"
+        loc.write_text(TREE_LOCALISATION, encoding="utf-8")
+        cls.scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(cls.scripts)
+        catalog.add_file(loc, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", missing=[],
+                                tradition_category=lambda identifier: f"icons/{identifier}.webp")
+        cls.entries = generate.Entries(catalog, icons, cls.scripts, {})
+        traditions = cls.scripts.definitions("traditions", "tradition")
+        for item in traditions.values():
+            cls.entries.add(item)
+        for item in traditions.values():
+            for index, swap in enumerate(item.block.all("tradition_swap"), 1):
+                cls.entries.add_tradition_swap(item.id, swap.value, generate.source(swap), index)
+        cls.categories = {c["id"]: c for c in generate.tradition_categories(cls.scripts, cls.entries, icons)}
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_a_category_exports_its_name_icon_adoption_and_finish_traditions(self) -> None:
+        tree = self.categories["tradition_test"]
+        self.assertEqual((tree["name"], tree["icon"]), ("Test Tree", "icons/tradition_test.webp"))
+        self.assertEqual((tree["adopt"], tree["finish"]), ("tr_test_adopt", "tr_test_finish"))
+
+    def test_members_list_the_traditions_each_one_requires(self) -> None:
+        members = {m["id"]: m["requires"] for m in self.categories["tradition_test"]["members"]}
+        self.assertEqual(members, {
+            "tr_test_a": [], "tr_test_b": [], "tr_test_c": ["tr_test_a"],
+            "tr_test_d": ["tr_test_a", "tr_test_b"], "tr_test_e": ["tr_test_b"],
+        })
+
+    def test_members_sit_on_the_slots_of_the_screens_tree_template(self) -> None:
+        # Half a tradition is 35 px wide and a row is 70 px tall, measured from the leftmost, topmost slot.
+        slots = {m["id"]: (m["column"], m["row"]) for m in self.categories["tradition_test"]["members"]}
+        self.assertEqual(slots, {"tr_test_a": (1, 0), "tr_test_b": (3, 0), "tr_test_c": (0, 1),
+                                 "tr_test_d": (2, 1), "tr_test_e": (4, 1)})
+
+    def test_a_tree_without_a_template_layers_its_members_by_prerequisite_depth(self) -> None:
+        self.assertEqual(generate.layered_slots([[], [], [0], [0, 1], [1]]),
+                         [(1, 0), (3, 0), (0, 1), (2, 1), (4, 1)])
+
+    def test_descriptions_keep_their_empire_type_triggers(self) -> None:
+        descs = self.categories["tradition_test"]["descs"]
+        self.assertEqual(descs[0]["text"], "The swarm grows.")
+        self.assertEqual(descs[0]["trigger"], [("is_hive_empire", "=", "yes")])
+        self.assertEqual(descs[-1], {"text": "The default text.", "trigger": []})
+
+    def test_the_availability_trigger_is_exported_and_an_unavailable_tree_is_hidden(self) -> None:
+        self.assertEqual(self.categories["tradition_test"]["potential"], [("is_regular_empire", "=", "yes")])
+        self.assertNotIn("hidden", self.categories["tradition_test"])
+        self.assertTrue(self.categories["tradition_hidden"]["hidden"])
+
+    def test_a_category_naming_an_unknown_tradition_is_skipped_with_a_warning(self) -> None:
+        self.assertNotIn("tradition_broken", self.categories)
+        self.assertTrue(any("tradition_broken" in w and "tr_test_missing" in w for w in self.scripts.warnings))
+
+    def test_a_swap_becomes_a_variant_entry_linked_from_its_base(self) -> None:
+        base = self.entries.entries["tr_test_e"]
+        self.assertEqual(base["swaps"], ["tr_test_e--tr_test_e_hive"])
+        variant = self.entries.entries["tr_test_e--tr_test_e_hive"]
+        self.assertEqual((variant["kind"], variant["base"], variant["name"]), ("tradition_variant", "tr_test_e", "Test E Hive"))
+        self.assertIn(("modifier", "=", [("country_edict_fund_add", "=", "1")]),
+                      [tuple(row) for row in variant["script"]])
+
+
 if __name__ == "__main__":
     unittest.main()
