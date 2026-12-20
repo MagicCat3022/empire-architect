@@ -37,6 +37,8 @@ HUM = {
 origin_default = { is_origin = yes }
 origin_ring = { is_origin = yes initializers = { ring_start } }
 origin_syncretic = { is_origin = yes has_secondary_species = { title = proles traits = { trait = trait_proles } } }
+origin_dune = { is_origin = yes starting_colony = pc_desert habitability_preference = pc_desert }
+origin_habitat = { is_origin = yes habitability_preference = pc_habitat }
 civic_tankbound = { traits = { trait = trait_tankbound } }
 civic_meritocracy = { }
 """,
@@ -313,6 +315,12 @@ class DesignTests(FixturePlayset):
     def test_the_climate_picks_the_homeworld_class(self) -> None:
         design, _ = self.export(climate="wet")
         self.assertEqual(design.block.first_scalar("planet_class"), "pc_continental")
+
+    def test_a_planet_preference_among_the_homeworld_choices_sets_the_homeworld_class(self) -> None:
+        offered, _ = self.export(design="", origin="origin_dune", climate="wet")
+        self.assertEqual(offered.block.first_scalar("planet_class"), "pc_desert")
+        not_offered, _ = self.export(design="", origin="origin_habitat", climate="wet")
+        self.assertEqual(not_offered.block.first_scalar("planet_class"), "pc_continental")
 
     def test_a_new_species_type_resets_the_portrait_and_traits(self) -> None:
         design, notes = self.export(species="LITHOID")

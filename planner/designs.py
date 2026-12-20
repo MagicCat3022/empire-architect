@@ -210,6 +210,8 @@ class Pick:
     added_planets: tuple[str, ...] = ()
     # The planet class of the starting colony, from homeworld or starting_colony.
     colony: str = ""
+    # The founder species' planet class preference, from homeworld or habitability_preference.
+    preference: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -477,12 +479,17 @@ def _pick(block: Block) -> Pick:
         rule = (block.first_block(requirement) or Block()).first_scalar("is_nomadic")
         if rule in ("yes", "no"):
             nomadic = rule == "yes"
-    colony = ""
+    colony = preference = ""
     for entry in block.entries:
-        if entry.key in ("homeworld", "starting_colony") and isinstance(entry.value, Scalar):
+        if not isinstance(entry.value, Scalar):
+            continue
+        if entry.key in ("homeworld", "starting_colony"):
             colony = entry.value.value
+        if entry.key in ("homeworld", "habitability_preference"):
+            preference = entry.value.value
     return Pick(
         colony=colony,
+        preference=preference,
         traits=_items(block.first_block("traits"), "trait") + _items(block.first_block("soft_traits"), "trait"),
         secondary=None if secondary is None else _items(secondary.first_block("traits"), "trait"),
         initializers=_items(block.first_block("initializers")),
@@ -807,9 +814,17 @@ class _Export:
             removed = {p for pick in self.picks for p in pick.removed_planets}
             added = [p for pick in self.picks for p in pick.added_planets]
             allowed = [p for p in playset.home_planets if p not in removed] + [p for p in added if p not in playset.home_planets]
+            # The designer fixes the homeworld choice to a planet preference it offers, read from the
+            # origin, then from the first civic that sets one.
+            setter = next((key for key in self._keys(build) if key in playset.picks and playset.picks[key].preference), "")
+            preferred = playset.picks[setter].preference if setter else ""
             # A class without a climate, such as an origin's, stays while the origin does.
             fits = current in climates and (climate == build["climate"] or climate not in CLIMATES)
-            if fits and (current in allowed or not (self.origin_changed or self.was_nomadic)):
+            if preferred in allowed:
+                planet = preferred
+                if current and current != planet:
+                    self.note(f"Set the homeworld class to {planet}, the planet preference of {setter}.")
+            elif fits and (current in allowed or not (self.origin_changed or self.was_nomadic)):
                 planet = current
             else:
                 fitting = [p for p in allowed if climates.get(p) == build["climate"]]
