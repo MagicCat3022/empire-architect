@@ -844,6 +844,16 @@ UNLOCK_LOCALISATION = """l_english:
  sm_test_starbase_module:0 "Test Starbase Module"
  sm_order_starbase_building:0 "Order Building"
  sm_order_starbase_module:0 "Order Module"
+ sm_typed_arkship:0 "Typed Arkship Module"
+ sm_typed_orbital:0 "Typed Orbital Module"
+ sm_typed_waystation:0 "Typed Waystation Module"
+ test_zone:0 "Test Zone"
+ tech_test_typed:0 "Typed Test Tech"
+ tech_test_zone:0 "Typed Zone Tech"
+ TECH_UNLOCK_ARKSHIP_MODULE:0 "§HUnlocks Arkship Module:§! $NAME$"
+ TECH_UNLOCK_ORBITAL_MODULE:0 "§HUnlocks Orbital Ring Module:§! $NAME$"
+ TECH_UNLOCK_WAYSTATION_MODULE:0 "§HUnlocks Waystation Module:§! $NAME$"
+ TECH_UNLOCK_ZONE:0 "§HUnlocks Specialization:§! $NAME$"
  building_test_faculty:0 "Test Faculty"
  building_test_plain:0 "Test Plain Building"
  building_test_order:0 "Order Faculty"
@@ -949,6 +959,23 @@ test_starbase_module = {
 }
 order_starbase_module = {
     show_in_tech = "tech_test_order"
+}
+typed_arkship = {
+    starbase_type = arkship
+    show_in_tech = "tech_test_typed"
+}
+typed_orbital = {
+    starbase_type = orbital_ring
+    show_in_tech = "tech_test_typed"
+}
+typed_waystation = {
+    starbase_type = waystation
+    show_in_tech = "tech_test_typed"
+}
+""",
+    "zones/zz_test_zones.txt": """
+test_zone = {
+    show_in_tech = "tech_test_zone"
 }
 """,
     "buildings/zz_test_buildings.txt": """
@@ -1061,8 +1088,10 @@ building_test_faculty = {
  tech_test_edict_covered = { }
  tech_test_decision = { }
   tech_test_override = { }
-  tech_test_policy = { }
-  tech_test_prereqfor = {
+ tech_test_policy = { }
+ tech_test_typed = { tier = 2 }
+ tech_test_zone = { }
+ tech_test_prereqfor = {
       prereqfor_desc = {
           component = {
               title = "TEST_PREREQ_TITLE"
@@ -1141,6 +1170,22 @@ class TechnologyUnlockTests(unittest.TestCase):
              "trigger": [("is_gestalt", "=", "yes")]},
             {"heading": "Unlocks Starbase Module:", "name": "Test Starbase Module"},
         ])
+
+    def test_a_module_unlock_uses_its_starbase_type_heading(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_typed"]["unlocks"], [
+            {"heading": "Unlocks Arkship Module:", "name": "Typed Arkship Module"},
+            {"heading": "Unlocks Orbital Ring Module:", "name": "Typed Orbital Module"},
+            {"heading": "Unlocks Waystation Module:", "name": "Typed Waystation Module"},
+        ])
+
+    def test_a_zone_show_in_tech_lists_its_specialization(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_zone"]["unlocks"], [{
+            "heading": "Unlocks Specialization:",
+            "name": "Test Zone",
+        }])
+
+    def test_a_technology_exports_its_tier(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_typed"]["tier"], "2")
 
     def test_every_show_in_tech_line_lists_its_technology(self) -> None:
         self.assertEqual(self.entries.entries["tech_test_multi"]["unlocks"], [
@@ -1760,6 +1805,265 @@ class GlossaryLinkTests(unittest.TestCase):
     def test_a_modifier_name_keeps_its_concept_link(self) -> None:
         self.assertIn("⟦concept:zz_tip_group|Example Group⟧ Strength",
                       self.entries.modifier_links["zz_linked_stat_mult"])
+
+
+BUILDING_POPUP_LOCALISATION = """l_english:
+ building_zz_lab:0 "Test Lab"
+ building_zz_lab_desc:0 "A test lab."
+ job_zz_physicist:0 "Test Physicist"
+ job_zz_physicist_plural:0 "Test Physicists"
+"""
+
+
+class BuildingPopupDataTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        files = {
+            "common/buildings/zz_test_buildings.txt": """
+building_zz_lab = {
+    base_buildtime = 360
+    resources = {
+        cost = { minerals = 400 }
+    }
+}
+""",
+            "common/pop_jobs/zz_test_jobs.txt": """
+zz_physicist = {
+    category = specialist
+    resources = {
+        produces = { physics_research = 3 }
+        upkeep = { consumer_goods = 1.5 }
+    }
+}
+""",
+        }
+        for relative, text in files.items():
+            path = game / relative
+            path.parent.mkdir(parents=True)
+            path.write_text(text, encoding="utf-8")
+        path = game / "test_l_english.yml"
+        path.write_text(BUILDING_POPUP_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(path, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        for folder, kind in (("buildings", "building"), ("pop_jobs", "job")):
+            for item in scripts.definitions(folder, kind).values():
+                entries.add(item)
+        cls.entries = entries
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_a_building_exports_its_base_build_time(self) -> None:
+        self.assertEqual(self.entries.entries["building_zz_lab"]["buildTime"], "360")
+
+    def test_a_job_exports_its_plural_name(self) -> None:
+        self.assertEqual(self.entries.entries["zz_physicist"]["plural"], "Test Physicists")
+
+
+OBJECT_POPUP_LOCALISATION = """l_english:
+ r_energy:0 "Energy Credits"
+ r_alloys:0 "Alloys"
+ r_unity:0 "Unity"
+ COST_COLON:0 "Cost:"
+ PRODUCES_RESOURCES:0 "Produces: "
+ UPKEEP:0 "Upkeep"
+ BASE_TIME_VALUE:0 "Base Time: $VALUE|Y$"
+ STARBASE_COMPONENT_MAX_CAPACITY:0 "Station Limit: §Y$VALUE$§!"
+ SYSTEM_MODIFIER_TITLE:0 "§E$SYSTEM_MODIFIER$:§!"
+ SYSTEM_MODIFIER:0 "System Modifiers"
+ sm_test_module:0 "Test Module"
+ sm_test_module_desc:0 "Module description."
+ sm_test_building:0 "Test Building"
+ sm_test_building_desc:0 "Building description."
+ sm_test_building_tooltip:0 "Module Output:\\n Mining Stations Output: §G+10%§!"
+ mod_station_gatherers_produces_mult:0 "Resources Produced from Mining Stations"
+ test_option:0 "Test Option"
+ test_option_desc:0 "Option description."
+ mod_country_consumer_goods_produces_mult:0 "Monthly Consumer Goods"
+ mod_country_alloys_produces_mult:0 "Monthly Alloys"
+ leader_trait_test_leader:0 "Test Leader Trait"
+ leader_trait_test_leader_desc:0 "Leader trait description."
+ concept_leader_trait:0 "Leader Trait"
+ EMPIRE_EFFECTS_TXT:0 "§YEmpire§! §EEffects As§! §YCouncilor§!"
+ mod_enemy_ship_destroyed_energy_add:0 "$r_energy$$PER_5_NAVAL_CAP_TXT$"
+ PER_5_NAVAL_CAP_TXT:0 " per §Y5§! §HNaval Capacity§! of the destroyed ship"
+ trait_test_infernal:0 "Test Infernal"
+ trait_test_infernal_desc:0 "Infernal description."
+ test_infernal_effects:0 "Volcanic World Habitability: §G+20%§!"
+ SPECIES_TRAIT_CATEGORY_HEADER:0 "§HTrait Categories§!\\nThis trait belongs to the following categories:"
+ TEST_TRAIT_CATEGORY:0 "Test Species Traits"
+ test_scavenger_modifier:0 "Test Scavenger"
+ test_scavenger_modifier_desc:0 "Scavenger description."
+ mod_job_broken_shackles_scavenger_per_pop:0 "§G+1§! Scavenger Job per $VALUE$ Pops"
+ test_all_tooltip:0 "Leader ['leader_trait:leader_trait_test_leader'], infernal ['trait:trait_test_infernal'], module ['starbase_module:test_module'], building ['starbase_building:test_building'], scavenger ['modifier:test_scavenger_modifier'], policy ['policy:test_policy:test_option']."
+"""
+
+
+class ObjectPopupDataTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        files = {
+            "common/starbase_modules/zz_test_starbase_modules.txt": """
+test_module = {
+    construction_days = 180
+    resources = {
+        cost = { alloys = 25 }
+        produces = { energy = 5 }
+        produces = {
+            trigger = { always = yes }
+            energy = 6
+        }
+    }
+    system_modifier = { station_gatherers_produces_mult = 0.15 }
+}
+""",
+            "common/starbase_buildings/zz_test_starbase_buildings.txt": """
+test_building = {
+    construction_days = 360
+    resources = {
+        cost = { alloys = 100 }
+        produces = { unity = 10 }
+        upkeep = { energy = 3 }
+    }
+    custom_tooltip = sm_test_building_tooltip
+}
+""",
+            "common/policies/zz_test_policies.txt": """
+test_policy = {
+    option = {
+        name = "test_option"
+        modifier = {
+            country_consumer_goods_produces_mult = 0.25
+            country_alloys_produces_mult = -0.25
+        }
+    }
+}
+""",
+            "common/traits/zz_test_popup_traits.txt": """
+leader_trait_test_leader = {
+    councilor_modifier = { enemy_ship_destroyed_energy_add = 25 }
+}
+trait_test_infernal = {
+    custom_tooltip = test_infernal_effects
+    localized_tags = { TEST_TRAIT_CATEGORY }
+}
+""",
+            "common/static_modifiers/zz_test_popup_modifiers.txt": """
+test_scavenger_modifier = { job_broken_shackles_scavenger_per_pop = 0.08 }
+""",
+        }
+        for relative, text in files.items():
+            path = game / relative
+            path.parent.mkdir(parents=True)
+            path.write_text(text, encoding="utf-8")
+        path = game / "test_l_english.yml"
+        path.write_text(OBJECT_POPUP_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(path, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", concept=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        entries.entries["civic_test"] = {
+            "id": "civic_test", "kind": "civic", "name": "Test",
+            "desc": entries.linked("test_all_tooltip"), "effects": "",
+        }
+        cls.terms = entries.glossary()["terms"]
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_a_starbase_module_popup_lists_its_cost_time_output_and_system_modifiers(self) -> None:
+        self.assertEqual(self.terms["concept:sm_test_module"]["desc"],
+                         "Module description.\n\n"
+                         "Cost: Alloys 25\n"
+                         "Base Time: 180\n"
+                         "Produces: Energy Credits 5.00\n"
+                         "System Modifiers:\n"
+                         "Resources Produced from Mining Stations: +15%")
+
+    def test_a_starbase_building_popup_lists_station_limit_resources_and_tooltip(self) -> None:
+        self.assertEqual(self.terms["concept:sm_test_building"]["desc"],
+                         "Station Limit: 1\n\n"
+                         "Building description.\n\n"
+                         "Cost: Alloys 100\n"
+                         "Base Time: 360\n"
+                         "Produces: Unity 10.00\n"
+                         "Upkeep: Energy Credits 3.00\n"
+                         "Module Output:\n"
+                         "Mining Stations Output: +10%")
+
+    def test_a_policy_option_popup_lists_its_modifier_lines_after_the_description(self) -> None:
+        self.assertEqual(self.terms["concept:test_option"]["desc"],
+                         "Option description.\n\n"
+                         "Monthly Consumer Goods: +25%\n"
+                         "Monthly Alloys: -25%")
+
+    def test_a_leader_trait_popup_lists_its_councilor_effects(self) -> None:
+        self.assertEqual(self.terms["concept:leader_trait_test_leader"]["desc"],
+                         "- Leader Trait: Empire Effects As Councilor\n"
+                         "- Energy Credits per 5 Naval Capacity of the destroyed ship: +25\n\n"
+                         "Leader trait description.")
+
+    def test_a_trait_popup_lists_its_top_level_custom_tooltip(self) -> None:
+        self.assertIn("- Volcanic World Habitability: +20%",
+                      self.terms["concept:trait_test_infernal"]["desc"])
+
+    def test_a_trait_popup_lists_its_localized_categories(self) -> None:
+        desc = self.terms["concept:trait_test_infernal"]["desc"]
+        self.assertIn("- ⟦?Trait Categories⟧", desc)
+        self.assertIn("- This trait belongs to the following categories:", desc)
+        self.assertIn("- Test Species Traits", desc)
+
+    def test_a_planet_modifier_per_pop_line_uses_the_mod_text(self) -> None:
+        self.assertEqual(self.terms["concept:test_scavenger_modifier"]["desc"],
+                         "- +1 Scavenger Job per 12 Pops\n\nScavenger description.")
+
+
+EDICT_POPUP_LOCALISATION = """l_english:
+ edict_test_edict:0 "Test Edict"
+ edict_test_edict_desc:0 "First description."
+ edict_test_edict_desc:0 "Second description."
+ EDICT_LASTS:0 "Lasts $VALUE$"
+ UNTIL_CANCELLED:0 "Until Cancelled"
+"""
+
+
+class EdictPopupDataTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        path = game / "common/edicts/zz_test_edicts.txt"
+        path.parent.mkdir(parents=True)
+        path.write_text("test_edict = {\n    length = -1\n}\n", encoding="utf-8")
+        loc = game / "test_l_english.yml"
+        loc.write_text(EDICT_POPUP_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(loc, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        for item in scripts.definitions("edicts", "edict").values():
+            entries.add(item)
+        cls.entries = entries
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_an_unlimited_edict_keeps_the_first_description_and_lasts_until_cancelled(self) -> None:
+        entry = self.entries.entries["test_edict"]
+        self.assertEqual(entry["desc"], "First description.")
+        self.assertEqual(entry["lasts"], "Lasts Until Cancelled")
 
 
 if __name__ == "__main__":

@@ -120,6 +120,13 @@
   const escape = str => String(str ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const pretty = key => key.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
   const name = id => escape(entries[id]?.name || pretty(id));
+  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  function displayName(id) {
+    const entry = entries[id];
+    if (entry?.kind === 'technology' && Number.isFinite(+entry.tier) && +entry.tier > 0)
+      return `${escape(entry.name)} (${ROMAN[+entry.tier] || entry.tier})`;
+    return name(id);
+  }
   const iconImg = (id, eager=false) => entries[id]?.icon ? `<img ${eager?'':'loading="lazy" '}src="${escape(entries[id].icon)}" alt="">` : '<span class="symbol" aria-hidden="true">◇</span>';
   const socket = (id, cls='', eager=false) => `<span class="icon-socket ${cls}">${iconImg(id, eager)}</span>`;
   const number = new Intl.NumberFormat('en', {maximumFractionDigits:4, signDisplay:'exceptZero'}).format;
@@ -1894,6 +1901,143 @@
     });
   }
 
+  const twoDecimals = n => (Math.abs(+n) < 0.005 ? 0 : +n).toFixed(2);
+  const contentOnly = new Set(['has_force_of_will_dlc', 'ideologies_enabled']);
+  function contentOnlyTrigger(trigger) {
+    return Array.isArray(trigger) && trigger.length > 0 && trigger.every(([key,,value]) => {
+      if (contentOnly.has(String(key || '').toLowerCase())) return value === 'yes';
+      return Array.isArray(value) && contentOnlyTrigger(value);
+    });
+  }
+  function modifierBlockActive(block, b) {
+    const get = name => Array.isArray(block) ? block.find(([k]) => k === name)?.[2] : undefined;
+    const trigger = get('potential') ?? get('trigger');
+    if (!trigger) return true;
+    const ok = Rules.test(trigger, b);
+    return ok === true || (ok === null && contentOnlyTrigger(trigger));
+  }
+  function resourceBlocks(entry, side, b) {
+    const blocks = [];
+    for (const [key,,block] of entry.script || []) {
+      if (key !== 'resources' || !Array.isArray(block)) continue;
+      for (const [field,,amounts] of block) {
+        if (field !== side || !Array.isArray(amounts)) continue;
+        const trigger = resourceScope(amounts.find(([k]) => k === 'trigger')?.[2]);
+        blocks.push({amounts, trigger, ok: trigger ? Rules.test(trigger, b) : true});
+      }
+    }
+    return blocks;
+  }
+  function pickResourceBlock(entry, side, b) {
+    const blocks = resourceBlocks(entry, side, b);
+    const possible = blocks.filter(block => block.ok !== false);
+    return possible.find(block => block.ok === true) || possible[0] || blocks[0];
+  }
+  function resourceKeys(entry, side, b) {
+    const blocks = resourceBlocks(entry, side, b);
+    const sure = blocks.filter(block => block.ok === true);
+    const possible = sure.length ? sure : blocks.filter(block => block.ok !== false);
+    const keys = [];
+    for (const {amounts} of possible.length ? possible : blocks) {
+      for (const [key,,value] of amounts) {
+        if (['trigger','potential','mult','multiplier'].includes(key) || Array.isArray(value) || !Number.isFinite(+value)) continue;
+        if (!keys.includes(key)) keys.push(key);
+      }
+    }
+    return keys;
+  }
+  function jobModifiers(entry, b) {
+    const stats = [], seen = new Set();
+    const add = block => {
+      if (!Array.isArray(block)) return;
+      for (const [stat,,value] of block) {
+        if (stat === 'modifier' && Array.isArray(value)) { add(value); continue; }
+        if (['potential','trigger','custom_tooltip','show_only_custom_tooltip','mult','multiplier'].includes(stat)) continue;
+        if (Array.isArray(value) || !Number.isFinite(+value) || seen.has(stat)) continue;
+        seen.add(stat);
+        stats.push([stat, +value]);
+      }
+    };
+    for (const [key,,block] of entry.script || []) {
+      if (!Array.isArray(block)) continue;
+      if (['modifier','planet_modifier','country_modifier'].includes(key)) add(block);
+      else if (/^triggered_(?:planet_|country_)?modifier$/.test(key) && modifierBlockActive(block, b))
+        add(block.find(([k]) => k === 'modifier')?.[2] || block);
+    }
+    return stats;
+  }
+  function grantedJobs(entry, b) {
+    const counts = new Map();
+    const add = block => {
+      if (!Array.isArray(block)) return;
+      for (const [key,,value] of block) {
+        if (key === 'modifier' && Array.isArray(value)) { add(value); continue; }
+        const job = key.match(/^job_(\w+?)_add$/)?.[1];
+        if (!job || entries[job]?.kind !== 'job' || Array.isArray(value) || !Number.isFinite(+value)) continue;
+        counts.set(job, (counts.get(job) || 0) + (+value));
+      }
+    };
+    for (const [key,,block] of entry.script || []) {
+      if (!Array.isArray(block)) continue;
+      if (['modifier','planet_modifier','country_modifier'].includes(key)) add(block);
+      else if (/^triggered_(?:planet_|country_)?modifier$/.test(key)) {
+        const get = name => block.find(([k]) => k === name)?.[2];
+        const trigger = get('potential') ?? get('trigger');
+        if (trigger && Rules.test(trigger, b) === false) continue;
+        add(get('modifier') || block);
+      }
+    }
+    return counts;
+  }
+  function jobConversionLine(job, b) {
+    const inputs = resourceKeys(job, 'upkeep', b).map(resource);
+    const outputs = resourceKeys(job, 'produces', b).map(resource)
+      .concat(jobModifiers(job, b).map(([stat]) => escape(modifierLabel(stat))));
+    if (!inputs.length || !outputs.length) return '';
+    return `<p class="job-conversion">${escape(job.plural || job.name)} turn ${inputs.join(' or ')} into ${outputs.join(', ')}</p>`;
+  }
+  function buildingJobEffects(e, b) {
+    if (e.kind !== 'building') return '';
+    const labels = DATA.labels || {};
+    const counts = grantedJobs(e, b);
+    if (!counts.size) return '';
+    const production = new Map(), upkeep = new Map(), modifiers = new Map();
+    const conversion = [];
+    const addResources = (map, block, divisor) => {
+      if (!block) return;
+      const scale = block.amounts.find(([key]) => key === 'mult' || key === 'multiplier')?.[2];
+      const factor = Number.isFinite(+scale) ? +scale : 1;
+      for (const [key,,value] of block.amounts) {
+        if (['trigger','potential','mult','multiplier'].includes(key) || Array.isArray(value) || !Number.isFinite(+value)) continue;
+        const amount = (+value) * factor * divisor;
+        map.set(key, (map.get(key) || 0) + amount);
+      }
+    };
+    for (const [jobId, count] of counts) {
+      if (!count) continue;
+      const activeId = Economy.activeVariant(entries[jobId], b) || jobId;
+      const job = entries[activeId] || entries[jobId];
+      if (!job) continue;
+      const line = jobConversionLine(job, b);
+      if (line && !conversion.includes(line)) conversion.push(line);
+      const produced = pickResourceBlock(job, 'produces', b);
+      const kept = pickResourceBlock(job, 'upkeep', b);
+      addResources(production, produced, count / 200);
+      addResources(upkeep, kept, count / 100);
+      for (const [stat, value] of jobModifiers(job, b))
+        modifiers.set(stat, (modifiers.get(stat) || 0) + value * count / 100);
+    }
+    const parts = [];
+    for (const [key, value] of production) parts.push(`<span>${resource(key)} ${twoDecimals(value)}</span>`);
+    for (const [stat, value] of modifiers) parts.push(`<span>${escape(modifierLabel(stat))} ${statAmount(stat, value)}</span>`);
+    const prodLine = parts.length
+      ? `<p class="approx-jobs"><b>${escape(labels.approxJobsProduction || 'Approx. Jobs Production')}:</b> ${parts.join(', ')}</p>` : '';
+    const upkeepParts = [...upkeep].map(([key, value]) => `<span>${resource(key)} ${twoDecimals(value)}</span>`);
+    const upkeepLine = upkeepParts.length
+      ? `<p class="approx-jobs"><b>${escape(labels.approxJobsUpkeep || 'Approx. Jobs Upkeep')}:</b> ${upkeepParts.join(', ')}</p>` : '';
+    return conversion.join('') + prodLine + upkeepLine;
+  }
+
   // Decision and edict effect blocks: the game's modifier, deposit and tooltip lines, with
   // conditional branches settled for the build.
   function effectBlock(e, b) {
@@ -1961,10 +2105,19 @@
         return [`<div class="stat-row"><span>${label}</span>${statAmount(stat,v,key,label)}</div>`];
       });
     });
+    const labels = DATA.labels || {};
     const {jobs, other, texts, replaces} = conditionalEffects(e, b);
     const allRows = uniqueRows([...rows, ...jobs]);
-    const stats = allRows.length ? `<div class="stat-grid">${allRows.join('')}</div>` : '';
-    return {stats: effectBlock(e, b) + stats + texts + other, attunement:drawer('Attunement',attunement.join('')), replaces};
+    const heading = e.kind === 'building' && labels.planetModifier
+      ? `<p class="effect-heading">${escape(labels.planetModifier)}</p>` : '';
+    const stats = allRows.length ? heading + `<div class="stat-grid">${allRows.join('')}</div>` : '';
+    const jobEffects = buildingJobEffects(e, b);
+    const edictHead = e.kind === 'edict' && labels.effects
+      ? `<p class="effect-heading">${escape(labels.effects)}</p>` : '';
+    const edictLasts = e.kind === 'edict' && e.lasts ? `<p class="edict-lasts">${escape(e.lasts)}</p>` : '';
+    const edictHint = e.kind === 'edict' && labels.edictHint ? `<p class="edict-hint">${escape(labels.edictHint)}</p>` : '';
+    return {stats: edictHead + edictLasts + effectBlock(e, b) + stats + jobEffects + texts + other + edictHint,
+      attunement:drawer('Attunement',attunement.join('')), replaces};
   }
 
   // Triggered modifier blocks. A building's jobs often sit here, one block per kind of owner:
@@ -2101,12 +2254,16 @@
         ok = option.ok;
         if (!get('modifier')) continue;
       } else ok = trigger ? Rules.test(trigger, b) : true;
-      const mult = get('mult');
+      const mult = get('mult') ?? get('multiplier');
       // value:<name>|MULT|n| passes n into a script value; the game's per-level values multiply by it.
       const scaled = /^value:(\w+)\|MULT\|([\d.]+)\|/.exec(mult || '');
-      const factor = mult === undefined ? 1 : Number.isFinite(+mult) ? +mult : scaled ? +scaled[2] : 1;
+      // Population growth edicts scale a modifier through value:<name>|POP_GROWTH|n|.
+      const popGrowth = /^value:(\w+)\|POP_GROWTH\|(-?[\d.]+)\|/.exec(mult || '');
+      const factor = mult === undefined ? 1 : Number.isFinite(+mult) ? +mult : scaled ? +scaled[2] : popGrowth ? +popGrowth[2] : 1;
       // A scale such as owner.modifier:habitat_stability_add reads as the modifier's name.
-      const scale = mult !== undefined && !Number.isFinite(+mult) && String(mult).replace(/^(?:\w+\.)*/, '').replace(/\|+$/, '');
+      const valueScale = /^value:/.test(String(mult ?? ''));
+      const scale = mult !== undefined && !Number.isFinite(+mult) && !valueScale
+        ? String(mult).replace(/^(?:\w+\.)*/, '').replace(/\|+$/, '') : undefined;
       const per = scaled ? ` per ${pretty(scaled[1].replace(/_skill$/, ''))} level` : scale ? scaleSuffix(scale) : '';
       const unsettled = new Map();
       // The game shows a custom tooltip in place of the block's modifier rows.
@@ -2559,7 +2716,7 @@
   // Unlocks the game's technology tooltip lists, in its order and wording.
   function technologyUnlocks(e, b) {
     if (e.kind !== 'technology' || !e.unlocks?.length) return '';
-    return e.unlocks.filter(row => !(row.trigger && b && Rules.test(row.trigger, b) === false)).map(row => {
+    return e.unlocks.map(row => {
       const line = row.name !== undefined
         ? `${escape(row.heading)} ${row.id && entries[row.id] ? ref(row.id) : escape(row.name)}`
         : escape(row.heading);
@@ -2597,7 +2754,13 @@
   // Resource cost, upkeep and output from the script's resources block.
   function entryResources(e, b) {
     if (!['building','edict','decision'].includes(e.kind)) return '';
+    const building = e.kind === 'building';
+    const labels = DATA.labels || {};
     const rows = [];
+    if (building && e.buildTime) {
+      const time = Number.isFinite(+e.buildTime) ? plainNumber(+e.buildTime) : escape(e.buildTime);
+      rows.push(`<div class="stat-row"><span>${escape(labels.baseTime || 'Base Time')}</span>${time}</div>`);
+    }
     for (const side of ['cost', 'upkeep', 'produces']) {
       const blocks = [];
       for (const [key,,block] of e.script) {
@@ -2618,10 +2781,15 @@
         const per = scale !== undefined && !Number.isFinite(+scale) ? scaleSuffix(String(scale)) : '';
         const lines = amounts.flatMap(([key,,value]) => {
           if (['trigger','potential','mult','multiplier'].includes(key) || Array.isArray(value) || !Number.isFinite(+value)) return [];
-          const label = side === 'produces' ? resource(key) : `${resource(key)} ${side}`;
+          const sideLabel = side === 'produces' ? labels.produces || 'Produces'
+            : side === 'upkeep' ? labels.upkeep || 'Upkeep' : labels.cost || 'Cost';
+          const label = building ? `${escape(sideLabel)}: ${resource(key)}`
+            : side === 'produces' ? resource(key) : `${resource(key)} ${side}`;
           // A cost or upkeep reads as an amount to pay; only a refund carries a sign.
           const total = +value * factor;
-          const shown = side !== 'produces' && total > 0 ? colored(plainNumber(total), -total) : statAmount(key, total, side);
+          const shown = building
+            ? side === 'cost' ? colored(plainNumber(total), -total) : colored(twoDecimals(total), side === 'produces' ? total : -total)
+            : side !== 'produces' && total > 0 ? colored(plainNumber(total), -total) : statAmount(key, total, side);
           return [`<div class="stat-row"><span>${label}${escape(per)}</span>${shown}</div>`];
         });
         if (!lines.length) continue;
@@ -2750,7 +2918,7 @@
         facts = `<small>${escape(cost)} ethic point${+cost===1?'':'s'}</small>`;
       }
     }
-    return `<div data-context="${escape(chain.join(' '))}"><div class="tip-title">${e.icon ? iconImg(e.id,true) : ''}<b>${name(e.id)}</b></div>${contextNote(b)}${facts}${requirements(e, b)}${description(e, b)}</div>`;
+    return `<div data-context="${escape(chain.join(' '))}"><div class="tip-title">${e.icon ? iconImg(e.id,true) : ''}<b>${displayName(e.id)}</b></div>${contextNote(b)}${facts}${requirements(e, b)}${description(e, b)}</div>`;
   }
 
   function dossier(id) {
@@ -2762,7 +2930,7 @@
     const replacements = e.variants?.length ? e.variants : entries[stub]?.variants || [];
     const b = contextBuild([...inspectTrail.filter(x => entries[x]), id]);
     if (e.kind === 'government') return governmentDossier(e, b);
-    const title = `<div class="dossier-header">${e.icon ? socket(id,'is-hero',true) : ''}<h2>${name(id)}</h2></div>`;
+    const title = `<div class="dossier-header">${e.icon ? socket(id,'is-hero',true) : ''}<h2>${displayName(id)}</h2></div>`;
     if (terms[id]) {
       const net = e.kind==='resource' ? (view==='planet' || view==='compare' ? economy : Economy.calculate(valid)).net[id.slice('resource:'.length)] : undefined;
       return title + description(e, b) + (net===undefined ? '' : `<div class="stat-row">Your planet per month ${amount(net)}</div>`);

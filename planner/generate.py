@@ -1300,6 +1300,20 @@ class Entries:
                     return text
         return ""
 
+    def linked_first_in_last_layer(self, *keys: str) -> str:
+        """Like linked, keeping the first definition when one layer repeats a key."""
+        for key in keys:
+            occurrences = self.catalog.by_key.get(key) or []
+            if not key or not occurrences:
+                continue
+            layer = occurrences[-1].layer
+            occurrence = next((item for item in occurrences if item.layer == layer), occurrences[-1])
+            text = self.plain(highlight_tokens(self.catalog._render_text(
+                occurrence.value, link_for=link_token, stack=(key,))))
+            if text:
+                return text
+        return ""
+
     def resolve_links(self, terms: dict) -> None:
         """Turns each ⟦key|label⟧ into ⟦id|label⟧ for a known entry or glossary term, or into its plain label."""
         def target(key: str) -> str | None:
@@ -1462,6 +1476,21 @@ class Entries:
             stats.append([entry.key, entry.value.value])
         return stats
 
+    def _modifier_loc_label(self, key: str, number: float) -> tuple[str, bool]:
+        loc_keys = (f"mod_{key}", f"MOD_{key.upper()}")
+        raw = next((self.catalog.get(loc) or "" for loc in loc_keys if self.catalog.get(loc)), "")
+        if not raw:
+            return "", False
+        text = self.text(*loc_keys)
+        if not text:
+            return "", False
+        complete = "$VALUE" in raw
+        if complete:
+            if not number:
+                return "", False
+            text = re.sub(r"\bvalue\b", str(round(1 / abs(number))), text, flags=re.IGNORECASE)
+        return re.sub(r"\$[^$]*\$", "", text).strip(), complete
+
     def _stat_lines(self, stats: list[list[str]]) -> list[str]:
         names = modifier_names(self.catalog, {key for key, _ in stats})
         lines = []
@@ -1469,11 +1498,20 @@ class Entries:
             number = as_number(raw)
             if number is None:
                 continue
+            label = names.get(key)
+            complete = False
+            if not label:
+                label, complete = self._modifier_loc_label(key, float(number))
+            if not label:
+                label = humanize_identifier(key)
+            if complete:
+                lines.append(label)
+                continue
             percentage = is_percentage(key)
             value = round(float(number) * 100 if percentage else float(number), 3)
             digits = str(int(value)) if value.is_integer() else f"{value:.3f}".rstrip("0").rstrip(".")
             sign = "+" if value > 0 else ""
-            lines.append(f"{names.get(key) or humanize_identifier(key)}: {sign}{digits}{'%' if percentage else ''}")
+            lines.append(f"{label}: {sign}{digits}{'%' if percentage else ''}")
         return lines
 
     def _traits(self) -> dict[str, Definition]:
@@ -1496,9 +1534,26 @@ class Entries:
         for modifier in definition.block.all("modifier"):
             if isinstance(modifier.value, Block):
                 lines.extend(self._stat_lines(self._stat_triples(modifier.value, self.MODIFIER_METADATA)))
-        for entry in definition.block.all("custom_tooltip_with_modifiers"):
-            if isinstance(entry.value, Scalar) and (text := self.linked(entry.value.value)):
-                lines.append(text)
+        for field in ("custom_tooltip", "custom_tooltip_with_modifiers"):
+            for entry in definition.block.all(field):
+                if isinstance(entry.value, Scalar) and (text := self.linked(entry.value.value)):
+                    lines.append(text)
+        councilor = definition.block.first_block("councilor_modifier")
+        if councilor is not None:
+            stats = self._stat_lines(self._stat_triples(councilor, self.MODIFIER_METADATA))
+            if stats:
+                labels = [label for label in (self.text("concept_leader_trait"),
+                                              self.text("EMPIRE_EFFECTS_TXT")) if label]
+                if labels:
+                    lines.append(": ".join(labels))
+                lines.extend(stats)
+        tags = definition.block.first_block("localized_tags")
+        if tags is not None:
+            if header := self.linked("SPECIES_TRAIT_CATEGORY_HEADER"):
+                lines.append(header)
+            for item in tags.bare_values():
+                if isinstance(item, str) and (text := self.linked(item)):
+                    lines.append(text)
         return lines
 
     def _static_modifiers(self) -> dict[str, Definition]:
@@ -1528,6 +1583,142 @@ class Entries:
             lines.extend(self._stat_lines(details.get("stats", [])))
         if details.get("tooltip"):
             lines.append(details["tooltip"])
+        return lines
+
+    def _latest_script_blocks(self, folder: str) -> dict[str, Block]:
+        cache = getattr(self, "_latest_script_cache", None)
+        if cache is None:
+            cache = {}
+            self._latest_script_cache = cache
+        if folder in cache:
+            return cache[folder]
+        blocks: dict[str, Block] = {}
+        warnings = self.scripts.warnings
+        self.scripts.warnings = []
+        try:
+            for doc in self.scripts.documents(folder):
+                self.scripts.expand(doc, variables(doc))
+                for entry in doc.assignments():
+                    if entry.key and isinstance(entry.value, Block):
+                        blocks[entry.key] = entry.value
+        finally:
+            self.scripts.warnings = warnings
+        cache[folder] = blocks
+        return blocks
+
+    def _starbase_components(self) -> dict[str, tuple[str, Block]]:
+        components = getattr(self, "_starbase_component_blocks", None)
+        if components is None:
+            components = {}
+            for folder, kind in (("starbase_buildings", "starbase_building"),
+                                 ("starbase_modules", "starbase_module")):
+                for key, block in self._latest_script_blocks(folder).items():
+                    components[f"sm_{key}"] = (kind, block)
+            self._starbase_component_blocks = components
+        return components
+
+    @staticmethod
+    def _component_resource_rows(block: Block) -> dict[str, list[tuple[str, str]]]:
+        rows: dict[str, list[tuple[str, str]]] = {"cost": [], "produces": [], "upkeep": []}
+        for resources in block.all("resources"):
+            if not isinstance(resources.value, Block):
+                continue
+            for side in rows:
+                for field in resources.value.all(side):
+                    if not isinstance(field.value, Block) or field.value.first_block("trigger"):
+                        continue
+                    for item in field.value.entries:
+                        if (not item.key or item.key in ("trigger", "potential", "mult", "multiplier")
+                                or not isinstance(item.value, Scalar)
+                                or as_number(item.value.value) is None):
+                            continue
+                        pair = (item.key, item.value.value)
+                        if pair not in rows[side]:
+                            rows[side].append(pair)
+        return rows
+
+    def _starbase_component_desc(self, database: str, description: str) -> str:
+        component = self._starbase_components().get(database)
+        if not component:
+            return description
+        kind, block = component
+        head: list[str] = []
+        if kind == "starbase_building":
+            value = (block.first_scalar("planet_limit", "") or block.first_scalar("station_limit", "")
+                     or "1")
+            if limit := self._effect_text("STARBASE_COMPONENT_MAX_CAPACITY",
+                                          "Station Limit: $VALUE$", {"VALUE": value}):
+                head.append(limit)
+        tail: list[str] = []
+        rows = self._component_resource_rows(block)
+        labels = {
+            "cost": (self.text("COST_COLON") or "Cost").rstrip(":") + ":",
+            "produces": (self.text("PRODUCES_RESOURCES") or "Produces").rstrip(":") + ":",
+            "upkeep": (self.text("UPKEEP") or "Upkeep").rstrip(":") + ":",
+        }
+        for side in ("cost", "produces", "upkeep"):
+            if side == "cost":
+                continue
+            if values := rows[side]:
+                parts = []
+                for key, raw in values:
+                    number = float(as_number(raw))
+                    amount = f"{number:.2f}"
+                    name = self.text(f"r_{key}", key) or humanize_identifier(key)
+                    parts.append(f"{name} {amount}")
+                tail.append(f"{labels[side]} {', '.join(parts)}")
+        if rows["cost"]:
+            parts = []
+            for key, raw in rows["cost"]:
+                number = float(as_number(raw))
+                amount = str(int(number)) if number.is_integer() else f"{number:.2f}".rstrip("0").rstrip(".")
+                name = self.text(f"r_{key}", key) or humanize_identifier(key)
+                parts.append(f"{name} {amount}")
+            tail.insert(0, f"{labels['cost']} {', '.join(parts)}")
+        if time := (block.first_scalar("construction_days", "")
+                    or block.first_scalar("base_buildtime", "")):
+            label = self._effect_text("BASE_TIME_VALUE", "Base Time: $VALUE|Y$",
+                                      {"VALUE": ""}).rstrip(":").strip() or "Base Time"
+            tail.insert(1 if rows["cost"] else 0, f"{label}: {time}")
+        system_modifier = block.first_block("system_modifier")
+        if system_modifier is not None:
+            stats = self._stat_lines(self._stat_triples(system_modifier, self.MODIFIER_METADATA))
+            if stats:
+                tail.append(self.text("SYSTEM_MODIFIER_TITLE") or "System Modifiers:")
+                tail.extend(stats)
+        if custom := block.first_scalar("custom_tooltip", ""):
+            if text := self.linked(custom):
+                tail.extend(line.strip() for line in text.splitlines() if line.strip())
+        parts = []
+        if head:
+            parts.append("\n".join(head))
+        if description.strip():
+            parts.append(description.strip())
+        if tail:
+            parts.append("\n".join(tail))
+        return "\n\n".join(parts)
+
+    def _policy_option_blocks(self) -> dict[str, Block]:
+        options = getattr(self, "_policy_option_cache", None)
+        if options is None:
+            options = {}
+            for policy in self._latest_script_blocks("policies").values():
+                for option in policy.all("option"):
+                    if isinstance(option.value, Block):
+                        name = option.value.first_scalar("name", "")
+                        if name:
+                            options[name] = option.value
+            self._policy_option_cache = options
+        return options
+
+    def _policy_option_lines(self, block: Block) -> list[str]:
+        lines: list[str] = []
+        for modifier in block.all("modifier"):
+            if isinstance(modifier.value, Block):
+                lines.extend(self._stat_lines(self._stat_triples(modifier.value, self.MODIFIER_METADATA)))
+        for entry in block.all("custom_tooltip"):
+            if isinstance(entry.value, Scalar) and (text := self.linked(entry.value.value)):
+                lines.append(text)
         return lines
 
     def _modifier_parts(self, action: str, modifier_id: str, values: dict[str, str], when=None) -> dict:
@@ -1857,6 +2048,14 @@ class Entries:
         if not name:
             self.missing.append(identifier)
             name = humanize_identifier(key)
+        if kind in ("job", "variant"):
+            plural = self.text(f"{loc}_plural", f"{loc}_with_icon")
+            if plural:
+                extra["plural"] = plural
+        if kind == "building" and (build_time := display.first_scalar("base_buildtime")):
+            extra["buildTime"] = build_time
+        if kind == "technology" and (tier := display.first_scalar("tier", "")):
+            extra["tier"] = tier
         custom = display.first_scalar("desc", "")
         if custom and kind in ("job", "variant"):
             stem = custom.removeprefix("job_").removesuffix("_desc")
@@ -1923,7 +2122,8 @@ class Entries:
                                or humanize_identifier(agenda.removeprefix("agenda_")))
                 effects.append(f"{label} {agenda_name}")
         else:
-            desc = self.linked(custom, f"{loc}_desc", f"{key}_desc")
+            desc = (self.linked_first_in_last_layer(custom, f"{loc}_desc", f"{key}_desc")
+                    if kind == "edict" else self.linked(custom, f"{loc}_desc", f"{key}_desc"))
             if not desc and kind == "variant":
                 desc = base["desc"]
         effects.append(self.linked(f"{loc}_effect_desc", f"{loc}_effects"))
@@ -1964,6 +2164,11 @@ class Entries:
                    if not (op.get("kind") == "tooltip" and op.get("text") and op["text"] in effect_text)]
             if ops:
                 extra["effectOps"] = ops
+        if kind == "edict" and block.first_scalar("length", "") in ("-1", ""):
+            lasts = self._effect_text("EDICT_LASTS", "Lasts $VALUE$",
+                                      {"VALUE": self.text("UNTIL_CANCELLED") or "Until Cancelled"})
+            if lasts:
+                extra["lasts"] = lasts
         self.entries[identifier] = {
             "id": identifier, "kind": kind, "name": name, "desc": desc,
             "effects": effect_text,
@@ -2243,14 +2448,26 @@ class Entries:
             if identifier not in self.entries and identifier not in terms:
                 term(identifier, name, desc or name, self.icons.concept(key), glossary_only=True)
             self.link_targets[key] = identifier
-        # Trait and static modifier links open the game's trait or modifier tooltip, whose effect
-        # lines come from the script block and its custom tooltip rather than the description key.
+        # Trait, starbase and modifier links open the game's database tooltip, whose effect lines
+        # come from the script block and its custom tooltip rather than the description key.
         traits = self._traits()
         modifiers = self._static_modifiers()
+        components = self._starbase_components()
+        policy_options = self._policy_option_blocks()
         for identifier, detail in terms.items():
             if not identifier.startswith("concept:"):
                 continue
             database = identifier.removeprefix("concept:")
+            if database in components:
+                detail["desc"] = self._starbase_component_desc(database, detail.get("desc", ""))
+                continue
+            if database in policy_options:
+                lines = self._policy_option_lines(policy_options[database])
+                if lines:
+                    effects = "\n".join(lines)
+                    detail["desc"] = (f"{detail['desc']}\n\n{effects}" if detail.get("desc")
+                                      else effects)
+                continue
             if database in traits:
                 lines = self._trait_modifier_lines(database)
             elif database in modifiers:
@@ -2394,7 +2611,11 @@ UNLOCK_HEADINGS = (
     ("component", "TECH_UNLOCK_COMPONENT", "Unlocks Component:"),
     ("ship", "TECH_UNLOCK_SHIP", "Unlocks Ship Type:"),
     ("starbase_building", "TECH_UNLOCK_STARBASE_BUILDING", "Unlocks Starbase Building:"),
+    ("arkship_module", "TECH_UNLOCK_ARKSHIP_MODULE", "Unlocks Arkship Module:"),
+    ("orbital_module", "TECH_UNLOCK_ORBITAL_MODULE", "Unlocks Orbital Ring Module:"),
     ("starbase_module", "TECH_UNLOCK_STARBASE_MODULE", "Unlocks Starbase Module:"),
+    ("waystation_module", "TECH_UNLOCK_WAYSTATION_MODULE", "Unlocks Waystation Module:"),
+    ("zone", "TECH_UNLOCK_ZONE", "Unlocks Specialization:"),
     ("army", "TECH_UNLOCK_ARMY", "Unlocks Army:"),
     ("building", "TECH_UNLOCK_BUILDING", "Unlocks Building:"),
     ("feature", "TECH_UNLOCK_FEATURE", "Unlocks Feature:"),
@@ -3021,6 +3242,20 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     if entries.missing:
         warnings.append("Missing names: " + ", ".join(sorted(entries.missing)))
     planner_names = planner_name_maps(entries, trigger_rows, groups["policy"], modifier_names, catalog)
+    labels = {
+        "planetModifier": entries.text("PLANET_MODIFIER_HEADER"),
+        "approxJobsProduction": entries.text("APPROX_JOBS_PRODUCTION"),
+        "approxJobsUpkeep": entries.text("APPROX_JOBS_UPKEEP"),
+        "produces": entries.text("PRODUCES_RESOURCES").rstrip(":").strip(),
+        "upkeep": entries.text("UPKEEP").rstrip(":").strip(),
+        "cost": entries.text("COST_COLON").rstrip(":").strip(),
+        "baseTime": entries._effect_text("BASE_TIME_VALUE", "Base Time: $VALUE|Y$", {"VALUE": ""}).rstrip(":").strip(),
+        "stationModifier": entries.text("STATION_MODIFIER_HEADER"),
+        "systemModifier": entries.text("SYSTEM_MODIFIER_TITLE"),
+        "stationLimit": entries._effect_text("STARBASE_COMPONENT_MAX_CAPACITY", "Station Limit: $VALUE$", {"VALUE": ""}).strip(),
+        "effects": entries.text("EFFECTS_CLEAN"),
+        "edictHint": entries.text("EDICT_DESC"),
+    }
     return {
         "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
         "triggers": trigger_rows, "relations": links, "startBuildings": starts,
@@ -3028,7 +3263,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "scaleLabels": scale_labels(entries.entries, catalog, scripts),
-        "names": planner_names,
+        "names": planner_names, "labels": labels,
         "percentStats": sorted(key for key in entries.stat_keys | render.percentage_flags.keys() if is_percentage(key)),
         "warnings": sorted(set(warnings)),
     }, glossary
