@@ -1139,7 +1139,9 @@ def highlight_tokens(text: str) -> str:
     """Highlighted spans become ⟦?label⟧ unless they hold a number or a link already."""
     def span(match: re.Match[str]) -> str:
         label = match[1].strip()
-        if "⟦" in label or not re.search(r"[A-Za-z]{3}", label) or re.search(r"\d", label) or len(label) > 60:
+        if ("⟦" in label or not re.search(r"[A-Za-z]{3}", label) or re.search(r"\d", label)
+                or len(label) > 60 or label.endswith(":") or label.startswith("Unlocks")
+                or (label[:1].islower() and " " in label)):
             return match[1]
         return f"⟦?{label}⟧" if label == match[1] else match[1].replace(label, f"⟦?{label}⟧")
     text = re.sub(r"\x0e([^\x0e\x0f]*)\x0f", span, text)

@@ -22,6 +22,7 @@ LOCALISATION = """l_english:
  hero_tooltip:0 "- Adds §Y$job_hero$§! jobs\\n- Costs upkeep"
  civic_tooltip:0 "Effects:$TABBED_NEW_LINE$$hero_tooltip$"
  mining_tooltip:0 "Produces $r_minerals$"
+ style_tooltip:0 "§YUnlocks Edict:§! §Ya later date§! §YUnlocks Policy§! §YUnlocks Feature:§!"
 """
 
 A = ["has_civic", "=", "civic_a"]
@@ -90,6 +91,10 @@ class NestedTooltipTests(unittest.TestCase):
 
     def test_a_reference_to_a_short_name_stays_one_link(self) -> None:
         self.assertIn("⟦r_minerals|Minerals⟧", self.linked("mining_tooltip"))
+
+    def test_a_heading_or_prose_emphasis_highlight_stays_plain(self) -> None:
+        self.assertEqual(self.linked("style_tooltip"),
+                         "Unlocks Edict: a later date Unlocks Policy Unlocks Feature:")
 
 
 MODIFIER_LOCALISATION = """l_english:

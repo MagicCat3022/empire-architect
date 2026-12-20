@@ -40,35 +40,92 @@
       const icon = e.icon ? `<img class="resource-icon" alt="" src="${escape(e.icon)}">` : '';
       return `<button type="button" class="term term-${e.kind}" data-action="inspect" data-value="${escape(id)}">${icon}${escape(label || e.name)}</button>`;
     }
+    // Other spellings of a plural label: ies -> y, dropped es/s, and the same per word
+    // ("Sanctuaries of Repose" names Sanctuary of Repose).
+    function singularForms(label) {
+      const forms = new Set();
+      if (/ies$/i.test(label)) forms.add(label.replace(/ies$/i, 'y'));
+      if (/es$/i.test(label)) forms.add(label.replace(/es$/i, ''));
+      if (/s$/i.test(label)) forms.add(label.slice(0, -1));
+      let combos = [''];
+      for (const word of label.split(/\s+/)) {
+        const options = [];
+        if (/ies$/i.test(word) && word.length > 3) options.push(word.slice(0, -3) + 'y');
+        if (/es$/i.test(word) && word.length > 2) options.push(word.slice(0, -2));
+        if (/s$/i.test(word) && word.length > 2 && !/ss$/i.test(word)) options.push(word.slice(0, -1));
+        if (!options.length) options.push(word);
+        const next = [];
+        for (const prefix of combos) for (const option of options) next.push(prefix ? `${prefix} ${option}` : option);
+        combos = next;
+      }
+      for (const form of combos) forms.add(form);
+      forms.delete(label);
+      return forms;
+    }
     // The one entry a whole label names, or undefined when the label names none, several, or
-    // an unreferenced variant, an early-game job or a primitive-player civic. A trailing plural s
-    // may be dropped. When several entries share the name, the one the context entry's script or
-    // relations reference wins; a referenced job variant wins over a same-named job.
+    // an unreferenced variant, an early-game job or a primitive-player civic. Plural spellings
+    // resolve when no exact label or alias exists. When several entries share the name, the one
+    // the context entry's script or relations reference wins; a referenced job variant wins over
+    // a same-named job. Otherwise the context picks the entry its kind or canonical name matches.
     function exact(label, context) {
       const find = text => {
         let node = roots;
         for (const word of normalize(text).split(/\s+/)) if (!(node = node.get(word))) return null;
         return node.ids;
       };
-      const singular = /s$/i.test(label) ? find(label.replace(/(?:es|s)$/i, '')) || find(label.slice(0, -1)) : null;
       const ids = find(label);
-      const linked = links.get(context);
-      const candidates = ids
-        ? new Set([...ids, ...[...(singular || [])].filter(id => entries[id].kind === 'variant' && id !== context)])
-        : singular;
+      const forms = [...singularForms(label)];
+      const candidates = new Set(ids || []);
+      if (ids) {
+        for (const form of forms) for (const id of find(form) || []) {
+          if (entries[id].kind === 'variant' && id !== context) candidates.add(id);
+        }
+      } else {
+        for (const form of forms) for (const id of find(form) || []) candidates.add(id);
+      }
+      if (!candidates.size) return undefined;
       // A name the open entry carries means that entry, even when another entry shares it.
-      if (candidates?.has(context)) return undefined;
+      if (candidates.has(context)) return undefined;
+      const linked = links.get(context);
       const ownKind = entries[context]?.kind;
       const referenced = id => linked?.has(id) || ownKind !== 'job' && ownKind !== 'variant'
         && entries[id].base && linked?.has(entries[id].base);
-      const usable = [...candidates || []].filter(id => id !== context && !/^(?:low_tech_|primitive_|PrimPlayer_)/.test(id)
+      const usable = [...candidates].filter(id => id !== context && !/^(?:low_tech_|primitive_|PrimPlayer_)/.test(id)
         && (entries[id].kind === 'variant' ? referenced(id) : !/variant$/.test(entries[id].kind)));
       const variants = usable.filter(id => entries[id].kind === 'variant');
       if (variants.length === 1) return variants[0];
-      const jobs = usable.filter(id => entries[id].kind !== 'variant');
-      if (jobs.length === 1) return jobs[0];
-      const own = jobs.filter(id => linked?.has(id));
-      return own.length === 1 ? own[0] : undefined;
+      const publicIds = usable.filter(id => entries[id].kind !== 'variant');
+      if (publicIds.length === 1) return publicIds[0];
+      if (!publicIds.length) return undefined;
+      const own = publicIds.filter(id => linked?.has(id));
+      if (own.length === 1) return own[0];
+      if (!context || !entries[context]) return undefined;
+      let pool = own.length ? own : publicIds;
+      const publicPool = pool.filter(id => !['government', 'authority_variant'].includes(entries[id].kind));
+      if (publicPool.length) pool = publicPool;
+      const concepts = pool.filter(id => entries[id].kind === 'concept');
+      if (concepts.length) pool = concepts;
+      const stems = new Set([...singularForms(label), label]
+        .map(form => normalize(form).replace(/\s+/g, '_')));
+      const prefix = /^(?:building|civic|origin|policy|edict|tradition|technology|decision|job|authority|ethic|government|district|resource|starbase_building|starbase_module)_/;
+      const stem = id => (id.includes(':') ? id.slice(id.indexOf(':') + 1) : id).replace(prefix, '');
+      const canonical = pool.filter(id => stems.has(stem(id)));
+      if (canonical.length === 1) return canonical[0];
+      if (canonical.length) pool = canonical;
+      pool.sort((a, b) => a.length - b.length || a.localeCompare(b));
+      return pool[0];
+    }
+    // The longest known name that ends a highlighted span: "Undead Defense Armies"
+    // names Defense Armies, "Sanctuaries of Repose" its building. A heading or
+    // lowercase prose emphasis inside a colour span does not link.
+    function inside(label, context) {
+      if (!label || /^\p{Ll}/u.test(label) || /:$/.test(label) || /^Unlocks\b/.test(label)) return null;
+      const starts = [...label.matchAll(/[\p{L}\p{N}]+(?:[’'‑-][\p{L}\p{N}]+)*/gu)].map(match => match.index);
+      for (const at of starts.slice(1)) {
+        const id = exact(label.slice(at), context);
+        if (id) return id;
+      }
+      return null;
     }
     function ascension(label, context) {
       const id = exact(`${label} Ascension`, context);
@@ -80,6 +137,24 @@
         return ascension(label, context);
       }
       return id;
+    }
+    // A highlighted span links to its entry, a shared noun after it, or the longest
+    // name inside it. The surrounding text stays plain.
+    function highlight(label, context, before, after) {
+      const rest = String(after ?? '');
+      const list = /^(?:(?:,\s*|\s+(?:and|or)\s+)⟦\?([^|⟦⟧]*)(?:\|[^⟦⟧]*)?⟧)*\s+(\p{L}+)/u.exec(rest);
+      const noun = list?.[2];
+      const shared = list?.[1]?.trim().split(/\s+/).at(-1);
+      const kind = {policy:'policy', policies:'policy'}[noun?.toLowerCase()];
+      const own = kind && [...(links.get(context) || [])].filter(id => entries[id]?.kind === kind
+        && JSON.stringify(entries[id].script).includes(`"${context}"`));
+      let id = exact(label, context)
+        || (noun && exact(`${label} ${noun}`, context))
+        || (shared && shared.toLowerCase() !== noun?.toLowerCase() && exact(`${label} ${shared}`, context))
+        || (own?.length === 1 ? own[0] : undefined)
+        || inside(label, context);
+      id = pathWord(label, context, before, rest, id);
+      return id ? link(id, label) : escape(label);
     }
     // A run of capitalised words links when the whole run names one entry: "+200 Trader jobs".
     // The first word of a sentence may stand outside the name ("Replaces Science Directors").
@@ -112,7 +187,7 @@
       }
       return html + escape(text.slice(start));
     }
-    return {link, exact, names, path: pathWord};
+    return {link, exact, names, path: pathWord, highlight};
   }
 
   function install(preview) {

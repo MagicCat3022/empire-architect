@@ -114,3 +114,73 @@ test('a path choice links to its ascension concept instead of a tradition concep
 test('a choice after choose links to its ascension concept',()=>{
   assert.deepEqual(linked('Finish Purity Traditions, then choose Purity in the event that follows.'), ['Purity→concept:purity_ascension']);
 });
+
+test('an -ies plural resolves to its singular entry',()=>{
+  const guide = KeywordGuide.index({
+    'concept:hegemony_federation': {id:'concept:hegemony_federation', name:'Hegemony', kind:'concept'},
+  }, {}, new Map(), s=>s);
+  assert.equal(guide.exact('Hegemonies'), 'concept:hegemony_federation');
+});
+
+test('a plural word inside a multiword name resolves to its singular entry',()=>{
+  const guide = KeywordGuide.index({
+    building_galactic_memorial_1: {id:'building_galactic_memorial_1', name:'Sanctuary of Repose', kind:'building'},
+  }, {}, new Map(), s=>s);
+  assert.equal(guide.exact('Sanctuaries of Repose'), 'building_galactic_memorial_1');
+});
+
+test('a name shared by concepts resolves to the canonical concept',()=>{
+  const guide = KeywordGuide.index({
+    civic_peacekeepers: {id:'civic_peacekeepers', name:'Universalism', kind:'civic'},
+    'concept:fed': {id:'concept:fed', name:'Federation', kind:'concept'},
+    'concept:federation': {id:'concept:federation', name:'Federation', kind:'concept'},
+  }, {}, new Map(), s=>s);
+  assert.equal(guide.exact('Federations', 'civic_peacekeepers'), 'concept:federation');
+});
+
+test('a name shared by qualified concepts resolves to the unqualified concept',()=>{
+  const guide = KeywordGuide.index({
+    civic_distributism: {id:'civic_distributism', name:'Distributism', kind:'civic'},
+    'concept:pop_cat_dystopian_specialist': {id:'concept:pop_cat_dystopian_specialist', name:'Specialist', kind:'concept'},
+    'concept:pop_cat_specialist': {id:'concept:pop_cat_specialist', name:'Specialist', kind:'concept'},
+  }, {}, new Map(), s=>s);
+  assert.equal(guide.exact('Specialists', 'civic_distributism'), 'concept:pop_cat_specialist');
+});
+
+test('a highlighted compound links its trailing known name and label to that entry',()=>{
+  const guide = KeywordGuide.index({
+    'concept:defense_army': {id:'concept:defense_army', name:'Defense Army', kind:'concept'},
+    'concept:resettlement': {id:'concept:resettlement', name:'Resettlement', kind:'concept'},
+    policy_resettlement: {id:'policy_resettlement', name:'Resettlement', kind:'policy'},
+    civic_corvee_system: {id:'civic_corvee_system', name:'Corvée System', kind:'civic'},
+    necromancer: {id:'necromancer', name:'Necromancer', kind:'job'},
+  }, {'concept:defense_army': ['Defense Armies']}, new Map(), s=>s);
+  assert.match(guide.highlight('Undead Defense Armies', 'necromancer', '', ''),
+    /data-value="concept:defense_army">Undead Defense Armies<\/button>/);
+  assert.match(guide.highlight('Pop Resettlement', 'civic_corvee_system', '', ''),
+    /data-value="concept:resettlement">Pop Resettlement<\/button>/);
+});
+
+test('a heading or lowercase prose emphasis inside a highlighted span stays plain',()=>{
+  const guide = KeywordGuide.index({
+    'concept:planet': {id:'concept:planet', name:'Planet', kind:'concept'},
+    'concept:policies': {id:'concept:policies', name:'Policies', kind:'concept'},
+  }, {}, new Map(), s=>s);
+  assert.equal(guide.highlight('this planet', 'x', '', ''), 'this planet');
+  assert.equal(guide.highlight('Unlocks Policies', 'x', '', ''), 'Unlocks Policies');
+});
+
+test('a highlighted list whose last name carries the shared noun links earlier items',()=>{
+  const guide = KeywordGuide.index({
+    decision_arcology_project: {id:'decision_arcology_project', name:'Arcology Project', kind:'decision'},
+    'concept:generator_district': {id:'concept:generator_district', name:'Generator District', kind:'concept'},
+    'concept:mining_district': {id:'concept:mining_district', name:'Mining District', kind:'concept'},
+    'concept:farming_district': {id:'concept:farming_district', name:'Agriculture District', kind:'concept'},
+  }, {}, new Map(), s=>s);
+  assert.match(guide.highlight('Mining', 'decision_arcology_project', '- ⟦?Generator⟧, ',
+    ' and ⟦?Agriculture Districts⟧ become inaccessible.'),
+    /data-value="concept:mining_district">Mining<\/button>/);
+  assert.match(guide.highlight('Generator', 'decision_arcology_project', '- ',
+    ', ⟦?Mining⟧ and ⟦?Agriculture Districts⟧ become inaccessible.'),
+    /data-value="concept:generator_district">Generator<\/button>/);
+});

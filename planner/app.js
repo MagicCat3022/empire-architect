@@ -140,7 +140,7 @@
   // The civic slots a build fills, or by how many it is over.
   const slotText = c => c.slotsFull ? `${plural(c.civicPoints - c.civicLimit, 'slot')} over` : `${c.civicPoints} of ${plural(c.civicLimit, 'slot')}`;
   const keyword = KeywordGuide.index(entries, aliases, links, escape);
-  const {link,exact,path:pathWord} = keyword;
+  const {link,exact} = keyword;
   const names = (text, context) => glueTerms(keyword.names(text, context));
   // Links a label only when the whole of it names one entry; otherwise it stays plain.
   const whole = (label, context) => { const id = exact(label, context); return id ? link(id, label) : escape(label); };
@@ -167,14 +167,7 @@
       html += names(text.slice(start, match.index), context);
       start = match.index + all.length;
       if (!guess) { html += entries[a] && a !== context ? link(a, b) : escape(b ?? a); continue; }
-      // A highlighted list can share the noun after it: "Mining, Farming and Industrial Districts".
-      const noun = /^(?:(?:,\s*|\s+(?:and|or)\s+)⟦\?[^⟧]*⟧)*\s+(\p{L}+)/u.exec(text.slice(start))?.[1];
-      // "Enslavement policy" names no policy or option, but one policy's script names the civic.
-      const kind = {policy:'policy', policies:'policy'}[noun?.toLowerCase()];
-      const own = kind && [...links.get(context) || []].filter(x => entries[x].kind === kind && JSON.stringify(entries[x].script).includes(`"${context}"`));
-      let id = exact(a, context) || noun && exact(`${a} ${noun}`, context) || (own?.length === 1 ? own[0] : undefined);
-      id = pathWord(a, context, text.slice(0, match.index), text.slice(start), id);
-      html += id ? link(id, a) : escape(a);
+      html += keyword.highlight(a, context, text.slice(0, match.index), text.slice(start));
     }
     return glueTerms(html + names(text.slice(start), context));
   }
