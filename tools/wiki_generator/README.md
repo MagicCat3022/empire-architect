@@ -1,6 +1,6 @@
 # Obsidian wiki generator
 
-This tool turns the mod's effective jobs, civics, job swap variants, council positions, localization, and inferred relationships into an Obsidian vault at `wiki/`.
+This tool turns the effective jobs, civics, job swap variants, council positions, localization, and inferred relationships of the game's active mod playset into an Obsidian vault at `wiki/`.
 
 Run it from the repository root:
 
@@ -13,6 +13,8 @@ The installed Stellaris directory is discovered from `STELLARIS_GAME_ROOT` or th
 ```powershell
 python tools/wiki_generator/generate.py --game-root "C:\Program Files (x86)\Steam\steamapps\common\Stellaris"
 ```
+
+The mods come from the playset the launcher wrote to `Documents\Paradox Interactive\Stellaris\dlc_load.json`, in its load order. `--user-dir` points at another Stellaris user folder, and `--dlc-load` reads another playset file. `--mod-path "<mod name or Workshop id>=<folder>"` loads one playset mod from another folder, such as a repository checkout, in its load-order place. The option repeats.
 
 ## What is generated
 
@@ -28,7 +30,12 @@ python tools/wiki_generator/generate.py --game-root "C:\Program Files (x86)\Stea
 - DDS-to-PNG icon conversions, native Obsidian `.base` card catalogs, indexes, optional vault styling, and an audit report.
 - A deterministic `.eac-wiki-manifest.json` used only for stale-file reporting.
 
-Repeated Clausewitz keys are preserved. Within a definition namespace, files and entries are processed in deterministic path order and the last definition wins, matching the relevant Stellaris overwrite behavior for this generator.
+Repeated Clausewitz keys are preserved. The generator layers vanilla and the playset mods with the game's override rules from the [Stellaris wiki](https://stellaris.paradoxwikis.com/Modding#Overwriting_specific_elements):
+
+- A mod file replaces the file at the same path in vanilla or an earlier mod, even when it is empty.
+- The remaining files of a folder load in code-point order of their names, whichever mod they come from. A key defined in two files keeps the definition from the file that loads last, except in the first-in folders, such as `scripted_variables`, `scripted_loc` and `governments/authorities`, which keep the first.
+- A localisation key from a `replace` folder wins over any other. Among duplicates of the same kind, the game shows the value with the smallest UTF-8 bytes.
+- An inline script, an icon and any other file looked up by path come from the last mod that has the file.
 
 ## Editing safely
 

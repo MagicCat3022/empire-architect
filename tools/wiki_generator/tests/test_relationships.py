@@ -5,7 +5,9 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from eac_wiki.extract import extract_definitions
+from eac_wiki.gamefiles import GameFiles
 from eac_wiki.localization import load_catalog
+from eac_wiki.playset import Mod
 from eac_wiki.relationships import (
     infer_relationships,
     relationships_by_civic,
@@ -59,8 +61,9 @@ class ModRelationshipTests(unittest.TestCase):
         locale = root / "localisation/english/example_l_english.yml"
         locale.parent.mkdir(parents=True)
         locale.write_text('l_english:\n civic_machine_cult_desc:0 "Adds $job_techno_priest$."\n', encoding="utf-8-sig")
-        cls.extraction = extract_definitions(root, None)
-        cls.catalog = load_catalog(root, None)
+        files = GameFiles(None, [Mod("Example", "", root / "example.mod", root)])
+        cls.extraction = extract_definitions(files)
+        cls.catalog = load_catalog(files)
         cls.relations, cls.warnings = infer_relationships(
             cls.extraction,
             cls.catalog,

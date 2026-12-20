@@ -1,4 +1,4 @@
-"""Obsidian wiki generator for Ethics and Civics Classic."""
+"""Obsidian wiki generator for the game's active mod playset."""
 
 from .generator import WikiGenerator
 

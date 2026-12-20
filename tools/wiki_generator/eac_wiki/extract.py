@@ -1,4 +1,4 @@
-"""Extract effective Stellaris definitions from vanilla and mod script trees."""
+"""Extract effective Stellaris definitions from vanilla and the playset mods."""
 
 from __future__ import annotations
 
@@ -7,37 +7,22 @@ from pathlib import Path
 from typing import Iterable
 
 from .clausewitz import Block, parse_file
+from .gamefiles import GameFile, GameFiles
 from .model import Definition, ExtractionResult, JobVariant, SourceRef
 
 
-def _script_files(root: Path, relative_folder: str) -> list[Path]:
-    folder = root / relative_folder
-    if not folder.exists():
-        return []
-    return sorted(path for path in folder.rglob("*.txt") if path.is_file())
-
-
-def _read_top_level(
-    root: Path,
-    relative_folder: str,
-    *,
-    kind: str,
-    layer: str,
-    errors: list[str],
-) -> list[Definition]:
+def _read_top_level(files: Iterable[GameFile], *, kind: str, errors: list[str]) -> list[Definition]:
     definitions: list[Definition] = []
-    for path in _script_files(root, relative_folder):
-        relative = path.relative_to(root).as_posix()
-        display = relative if layer == "mod" else f"vanilla:{relative}"
+    for file in files:
         try:
-            document = parse_file(path, display)
+            document = parse_file(file.path, file.display)
         except (OSError, ValueError) as exc:
-            errors.append(f"{display}: {exc}")
+            errors.append(f"{file.display}: {exc}")
             continue
         for entry in document.entries:
             if entry.key is None or not isinstance(entry.value, Block):
                 continue
-            source = SourceRef(display, entry.line, entry.end_line, layer)
+            source = SourceRef(file.display, entry.line, entry.end_line, file.layer.kind)
             definitions.append(
                 Definition(
                     id=entry.key,
@@ -114,65 +99,41 @@ def _variants(jobs: dict[str, Definition]) -> dict[str, JobVariant]:
     return variants
 
 
-def extract_definitions(mod_root: Path, game_root: Path | None) -> ExtractionResult:
+def extract_definitions(files: GameFiles) -> ExtractionResult:
+    """Effective definitions of the whole playset; jobs, civics and origins keep the ones a mod wins."""
     result = ExtractionResult()
 
-    vanilla_job_defs: list[Definition] = []
-    vanilla_civic_defs: list[Definition] = []
-    vanilla_trigger_defs: list[Definition] = []
-    if game_root:
-        vanilla_job_defs = _read_top_level(
-            game_root,
-            "common/pop_jobs",
-            kind="job",
-            layer="vanilla",
-            errors=result.parse_errors,
-        )
-        vanilla_civic_defs = _read_top_level(
-            game_root,
-            "common/governments/civics",
-            kind="civic",
-            layer="vanilla",
-            errors=result.parse_errors,
-        )
-        vanilla_trigger_defs = _read_top_level(
-            game_root,
-            "common/scripted_triggers",
-            kind="scripted_trigger",
-            layer="vanilla",
-            errors=result.parse_errors,
-        )
+    def read(source: GameFiles, folder: str, kind: str) -> tuple[dict[str, Definition], dict[str, list[SourceRef]]]:
+        return _last_wins(_read_top_level(source.files(folder), kind=kind, errors=result.parse_errors))
 
-    result.vanilla_jobs, _ = _last_wins(vanilla_job_defs)
-    vanilla_civics_all, _ = _last_wins(vanilla_civic_defs)
+    def within_mods(duplicates: dict[str, list[SourceRef]]) -> dict[str, list[SourceRef]]:
+        return {
+            identifier: sources
+            for identifier, sources in duplicates.items()
+            if sum(source.layer == "mod" for source in sources) > 1
+        }
+
+    # Vanilla read alone tells an override from a new definition, even where a mod replaced the file.
+    vanilla = GameFiles(files.game)
+    result.vanilla_jobs, _ = read(vanilla, "common/pop_jobs", "job")
+    vanilla_civics_all, _ = read(vanilla, "common/governments/civics", "civic")
     result.vanilla_civics = {
         identifier: definition
         for identifier, definition in vanilla_civics_all.items()
         if _looks_like_civic(definition) and not _is_origin(definition)
     }
 
-    mod_job_defs = _read_top_level(
-        mod_root,
-        "common/pop_jobs",
-        kind="job",
-        layer="mod",
-        errors=result.parse_errors,
-    )
-    result.jobs, job_duplicates = _last_wins(mod_job_defs)
+    jobs, job_duplicates = read(files, "common/pop_jobs", "job")
+    result.jobs = {identifier: job for identifier, job in jobs.items() if job.source.layer == "mod"}
     for definition in result.jobs.values():
         definition.source_type = (
             "vanilla-override" if definition.id in result.vanilla_jobs else "mod-new"
         )
 
-    mod_civic_defs = _read_top_level(
-        mod_root,
-        "common/governments/civics",
-        kind="civic",
-        layer="mod",
-        errors=result.parse_errors,
-    )
-    mod_civics_all, civic_duplicates = _last_wins(mod_civic_defs)
-    for identifier, definition in mod_civics_all.items():
+    civics, civic_duplicates = read(files, "common/governments/civics", "civic")
+    for identifier, definition in civics.items():
+        if definition.source.layer != "mod":
+            continue
         if _is_origin(definition):
             definition.kind = "origin"
             result.origins[identifier] = definition
@@ -182,62 +143,39 @@ def extract_definitions(mod_root: Path, game_root: Path | None) -> ExtractionRes
             )
             result.civics[identifier] = definition
 
-    councilor_defs = _read_top_level(
-        mod_root,
-        "common/governments/councilors",
-        kind="councilor",
-        layer="mod",
-        errors=result.parse_errors,
-    )
-    result.councilors, councilor_duplicates = _last_wins(councilor_defs)
-
-    mod_trigger_defs = _read_top_level(
-        mod_root,
-        "common/scripted_triggers",
-        kind="scripted_trigger",
-        layer="mod",
-        errors=result.parse_errors,
-    )
-    triggers, trigger_duplicates = _last_wins([*vanilla_trigger_defs, *mod_trigger_defs])
-    result.scripted_triggers = triggers
+    result.councilors, councilor_duplicates = read(files, "common/governments/councilors", "councilor")
+    result.scripted_triggers, trigger_duplicates = read(files, "common/scripted_triggers", "scripted_trigger")
     result.variants = _variants(result.jobs)
     result.duplicates = {
-        "jobs": job_duplicates,
-        "civics": civic_duplicates,
-        "councilors": councilor_duplicates,
-        "scripted_triggers": {
-            identifier: sources
-            for identifier, sources in trigger_duplicates.items()
-            if sum(source.layer == "mod" for source in sources) > 1
-        },
+        "jobs": within_mods(job_duplicates),
+        "civics": within_mods(civic_duplicates),
+        "councilors": within_mods(councilor_duplicates),
+        "scripted_triggers": within_mods(trigger_duplicates),
     }
     return result
 
 
 def read_support_definitions(
-    mod_root: Path,
+    files: GameFiles,
     relative_folders: Iterable[str],
     errors: list[str],
 ) -> list[Definition]:
-    """Read structures that can mediate civic-to-job relationships."""
+    """Read mod structures that can mediate civic-to-job relationships."""
 
     found: list[Definition] = []
-    seen_paths: set[Path] = set()
     for folder in relative_folders:
-        for path in _script_files(mod_root, folder):
-            if path in seen_paths:
+        support_kind = Path(folder).name.rstrip("s")
+        for file in files.files(folder):
+            if file.layer.kind != "mod":
                 continue
-            seen_paths.add(path)
-            relative = path.relative_to(mod_root).as_posix()
             try:
-                document = parse_file(path, relative)
+                document = parse_file(file.path, file.display)
             except (OSError, ValueError) as exc:
-                errors.append(f"{relative}: {exc}")
+                errors.append(f"{file.display}: {exc}")
                 continue
-            support_kind = Path(folder).name.rstrip("s")
             for entry in document.entries:
                 if entry.key and isinstance(entry.value, Block):
-                    source = SourceRef(relative, entry.line, entry.end_line, "mod")
+                    source = SourceRef(file.display, entry.line, entry.end_line, "mod")
                     found.append(
                         Definition(
                             entry.key,

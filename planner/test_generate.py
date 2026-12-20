@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 
 import generate
+from eac_wiki.playset import Mod
 
 
 CHAIN = """
@@ -2075,6 +2076,65 @@ class EdictPopupDataTests(unittest.TestCase):
         entry = self.entries.entries["test_edict"]
         self.assertEqual(entry["desc"], "First description.")
         self.assertEqual(entry["lasts"], "Lasts Until Cancelled")
+
+
+class LoadOrderTests(unittest.TestCase):
+    """Vanilla plus one playset mod, read with the game's override rules."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.game = Path(temporary.name) / "game"
+        self.mod = Path(temporary.name) / "mod"
+
+    def write(self, root: Path, relative: str, text: str) -> None:
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def scripts(self) -> generate.Scripts:
+        return generate.Scripts(self.game, [Mod("Test Mod", "", self.mod / "test.mod", self.mod)])
+
+    def test_a_key_keeps_the_definition_from_the_file_that_loads_last(self) -> None:
+        self.write(self.game, "common/governments/civics/01_civics.txt", "civic_a = { rank = 1 }\ncivic_b = { rank = 1 }\n")
+        self.write(self.mod, "common/governments/civics/00_civics.txt", "civic_a = { rank = 2 }\n")
+        self.write(self.mod, "common/governments/civics/02_civics.txt", "civic_b = { rank = 2 }\n")
+
+        civics = self.scripts().definitions("governments/civics", "civic")
+
+        self.assertEqual(
+            {key: (civic.block.first_scalar("rank"), civic.source.path) for key, civic in civics.items()},
+            {"civic_a": ("1", "vanilla:common/governments/civics/01_civics.txt"),
+             "civic_b": ("2", "Test Mod:common/governments/civics/02_civics.txt")},
+        )
+
+    def test_an_authority_keeps_its_first_definition(self) -> None:
+        self.write(self.game, "common/governments/authorities/00_authorities.txt", "auth_a = { rank = 1 }\n")
+        self.write(self.mod, "common/governments/authorities/01_authorities.txt", "auth_a = { rank = 2 }\n")
+
+        authorities = self.scripts().definitions("governments/authorities", "authority")
+
+        self.assertEqual(authorities["auth_a"].block.first_scalar("rank"), "1")
+
+    def test_a_scripted_variable_keeps_its_first_value(self) -> None:
+        self.write(self.game, "common/scripted_variables/00_variables.txt", "@rank = 1\n")
+        self.write(self.mod, "common/scripted_variables/01_variables.txt", "@rank = 2\n")
+        self.write(self.mod, "common/governments/civics/00_civics.txt", "civic_a = { rank = @rank }\n")
+
+        civics = self.scripts().definitions("governments/civics", "civic")
+
+        self.assertEqual(civics["civic_a"].block.first_scalar("rank"), "1")
+
+    def test_a_scripted_loc_keeps_its_first_definition(self) -> None:
+        self.write(self.game, "common/scripted_loc/00_loc.txt", "defined_text = { name = GetRank default = rank_first }\n")
+        self.write(self.mod, "common/scripted_loc/01_loc.txt", "defined_text = { name = GetRank default = rank_second }\n")
+        self.write(self.mod, "localisation/english/test_l_english.yml",
+                   'l_english:\n rank_tooltip:0 "[GetRank]"\n rank_first:0 "First"\n rank_second:0 "Second"\n')
+        scripts = self.scripts()
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_game_files(scripts.files, "english")
+
+        self.assertEqual(catalog.resolve_plain("rank_tooltip"), "First")
 
 
 if __name__ == "__main__":

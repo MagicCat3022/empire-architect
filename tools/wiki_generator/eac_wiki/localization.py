@@ -7,8 +7,11 @@ from pathlib import Path
 import re
 from typing import Callable, Iterable
 
+from .gamefiles import GameFiles
 
-_ENTRY_RE = re.compile(r'^\s*([^\s:#][^:]*)\s*:\s*(\d*)\s*"(.*)"\s*$')
+
+# Vanilla and mod files carry translator comments after the closing quote.
+_ENTRY_RE = re.compile(r'^\s*([^\s:#][^:]*)\s*:\s*\d*\s*"(.*?)"\s*(?:#.*)?$')
 _REFERENCE_RE = re.compile(r"\$([A-Za-z0-9_.-]+)\$")
 _MISSING_OPEN_REFERENCE_RE = re.compile(r"(?<![$A-Za-z0-9_])(r_[A-Za-z0-9_.-]+)\$")
 _MISMATCHED_RESOURCE_REFERENCE_RE = re.compile(r"\$(r_[A-Za-z0-9_.-]+)£")
@@ -30,6 +33,8 @@ class LocOccurrence:
     source: str
     line: int
     layer: str
+    # From a localisation/replace folder.
+    replace: bool = False
 
 
 class LocalizationCatalog:
@@ -39,44 +44,32 @@ class LocalizationCatalog:
         self.by_key: dict[str, list[LocOccurrence]] = {}
         self.warnings: list[str] = []
 
-    def add_file(self, path: Path, source: str, layer: str) -> None:
+    def add(self, occurrence: LocOccurrence) -> None:
+        self.occurrences.append(occurrence)
+        self.by_key.setdefault(occurrence.key, []).append(occurrence)
+        current = self.values.get(occurrence.key)
+        # The game shows an entry from a replace folder over any other. Among entries of the same
+        # kind it shows the value with the smallest UTF-8 bytes, whatever the load order; code-point
+        # order of Python strings is the same order.
+        # https://stellaris.paradoxwikis.com/Modding#Localisation_folder
+        if (current is None or occurrence.replace > current.replace
+                or (occurrence.replace == current.replace and occurrence.value < current.value)):
+            self.values[occurrence.key] = occurrence
+
+    def add_file(self, path: Path, source: str, layer: str, *, replace: bool = False) -> None:
         try:
             lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
         except OSError as exc:
             self.warnings.append(f"Could not read localization {source}: {exc}")
             return
         for line_number, line in enumerate(lines, 1):
-            match = _ENTRY_RE.match(line)
-            if not match:
-                continue
-            key = match.group(1).strip()
-            value = match.group(3)
-            occurrence = LocOccurrence(key, value, source, line_number, layer)
-            self.occurrences.append(occurrence)
-            self.by_key.setdefault(key, []).append(occurrence)
-            self.values[key] = occurrence
+            if match := _ENTRY_RE.match(line):
+                self.add(LocOccurrence(match[1].strip(), match[2], source, line_number, layer, replace))
 
-    def add_tree(self, root: Path, language: str, layer: str, source_prefix: str) -> None:
-        language_folder = root / "localisation" / language
-        if language_folder.exists():
-            for path in sorted(language_folder.rglob(f"*_l_{language}.yml")):
-                relative = path.relative_to(root).as_posix()
-                self.add_file(path, f"{source_prefix}:{relative}", layer)
-
-    def add_mod_tree(self, root: Path, language: str = "english") -> None:
-        regular: list[Path] = []
-        replacement: list[Path] = []
-        loc_root = root / "localisation"
-        if not loc_root.exists():
-            return
-        for path in sorted(loc_root.rglob(f"*_l_{language}.yml")):
-            if "replace" in path.relative_to(loc_root).parts:
-                replacement.append(path)
-            else:
-                regular.append(path)
-        for layer, paths in (("mod", regular), ("mod-replace", replacement)):
-            for path in paths:
-                self.add_file(path, path.relative_to(root).as_posix(), layer)
+    def add_game_files(self, files: GameFiles, language: str) -> None:
+        for file in files.files("localisation", f"*_l_{language}.yml", recursive=True):
+            replace = "replace" in file.relative.lower().split("/")[1:-1]
+            self.add_file(file.path, file.display, file.layer.kind, replace=replace)
 
     def get(self, key: str, default: str | None = None) -> str | None:
         occurrence = self.values.get(key)
@@ -88,7 +81,7 @@ class LocalizationCatalog:
     def duplicates(self, *, mod_only: bool = True) -> dict[str, list[LocOccurrence]]:
         duplicate_map: dict[str, list[LocOccurrence]] = {}
         for key, items in self.by_key.items():
-            relevant = [item for item in items if item.layer.startswith("mod")] if mod_only else items
+            relevant = [item for item in items if item.layer != "vanilla"] if mod_only else items
             if len(relevant) > 1:
                 duplicate_map[key] = relevant
         return duplicate_map
@@ -277,13 +270,7 @@ def extract_entity_tokens(text: str) -> set[str]:
     return tokens
 
 
-def load_catalog(
-    mod_root: Path,
-    game_root: Path | None,
-    language: str = "english",
-) -> LocalizationCatalog:
+def load_catalog(files: GameFiles, language: str = "english") -> LocalizationCatalog:
     catalog = LocalizationCatalog()
-    if game_root:
-        catalog.add_tree(game_root, language, "vanilla", "vanilla")
-    catalog.add_mod_tree(mod_root, language)
+    catalog.add_game_files(files, language)
     return catalog

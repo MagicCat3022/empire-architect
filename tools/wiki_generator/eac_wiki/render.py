@@ -6,8 +6,6 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 import json
 import math
-import os
-from pathlib import Path
 import re
 from typing import Iterable
 
@@ -125,23 +123,8 @@ class EntityLinker:
         return None
 
 
-def _source_markdown(
-    source: SourceRef,
-    *,
-    page_path: str,
-    mod_root: Path,
-    output_root: Path,
-) -> str:
-    label = f"`{source.location}`"
-    if (
-        source.path.startswith(("vanilla:", "unresolved:"))
-        or source.layer in {"manual", "reference"}
-    ):
-        return label
-    target = mod_root / source.path
-    page_parent = (output_root / page_path).parent
-    relative = os.path.relpath(target, page_parent).replace("\\", "/")
-    return f"[{label}]({relative})"
+def _source_markdown(source: SourceRef) -> str:
+    return f"`{source.location}`"
 
 
 def _code(block: Block | None) -> str:
@@ -1120,12 +1103,9 @@ def _relation_sentence(
 def _evidence_callout(
     relations: Iterable[Relation],
     *,
-    page_path: str,
     catalog: LocalizationCatalog,
     linker: EntityLinker,
     variants: dict[str, JobVariant],
-    mod_root: Path,
-    output_root: Path,
 ) -> str | None:
     grouped: dict[tuple[object, ...], list[Relation]] = defaultdict(list)
     for relation in relations:
@@ -1159,16 +1139,7 @@ def _evidence_callout(
             target = variant_link(catalog, variants[relation.target_id])
         else:
             target = job_link(catalog, relation.target_id)
-        sources = "; ".join(
-            f"{item.detail} — "
-            + _source_markdown(
-                item.source,
-                page_path=page_path,
-                mod_root=mod_root,
-                output_root=output_root,
-            )
-            for item in relation.evidence
-        )
+        sources = "; ".join(f"{item.detail} — {_source_markdown(item.source)}" for item in relation.evidence)
         civic_ids = sorted(
             {item.civic_id for item in related},
             key=lambda item: (civic_name(catalog, item).casefold(), item),
@@ -1200,24 +1171,15 @@ def _evidence_callout(
 def _technical_callout(
     definition: Definition,
     *,
-    page_path: str,
-    mod_root: Path,
-    output_root: Path,
     additional: Iterable[str] = (),
 ) -> str:
     lines = [
         f"**Game ID:** `{definition.id}`",
         f"**Classification:** {humanize_identifier(definition.source_type)}",
-        "**Effective source:** "
-        + _source_markdown(
-            definition.source,
-            page_path=page_path,
-            mod_root=mod_root,
-            output_root=output_root,
-        ),
+        f"**Effective source:** {_source_markdown(definition.source)}",
     ]
     if len(definition.occurrences) > 1:
-        lines.append(f"**Definitions in this layer:** {len(definition.occurrences)} (last wins)")
+        lines.append(f"**Definitions in the playset:** {len(definition.occurrences)} (the file that loads last wins)")
     lines.extend(additional)
     return _callout("Technical details and source", "\n\n".join(lines), collapsed=True)
 
@@ -1275,10 +1237,7 @@ def render_civic_page(
     councilors: list[Definition],
     known_civics: set[str],
     icon_path: str | None,
-    mod_root: Path,
-    output_root: Path,
 ) -> str:
-    page_path = f"Civics/{definition.id}.md"
     title = civic_name(catalog, definition.id)
     job_targets = {relation.target_id for relation in relations if relation.target_kind == "job"}
     variant_targets = {
@@ -1468,16 +1427,7 @@ def render_civic_page(
             if lines:
                 parts.append("**Per Councilor level**")
                 parts.append("\n".join(lines))
-            parts.append(
-                "_Source: "
-                + _source_markdown(
-                    councilor.source,
-                    page_path=page_path,
-                    mod_root=mod_root,
-                    output_root=output_root,
-                )
-                + "_"
-            )
+            parts.append(f"_Source: {_source_markdown(councilor.source)}_")
 
     alternates = [
         entry.value.value
@@ -1491,25 +1441,8 @@ def render_civic_page(
         ]
         parts.extend(["## Alternate versions", "\n".join(f"- {link}" for link in links)])
 
-    evidence = _evidence_callout(
-        relations,
-        page_path=page_path,
-        catalog=catalog,
-        linker=linker,
-        variants=variants,
-        mod_root=mod_root,
-        output_root=output_root,
-    )
-    additions = [evidence] if evidence else []
-    parts.append(
-        _technical_callout(
-            definition,
-            page_path=page_path,
-            mod_root=mod_root,
-            output_root=output_root,
-            additional=additions,
-        )
-    )
+    evidence = _evidence_callout(relations, catalog=catalog, linker=linker, variants=variants)
+    parts.append(_technical_callout(definition, additional=[evidence] if evidence else []))
     return generated_document(properties, "\n\n".join(parts))
 
 
@@ -1553,10 +1486,7 @@ def render_job_page(
     variant_relations: dict[str, list[Relation]],
     all_variants: dict[str, JobVariant],
     icon_path: str | None,
-    mod_root: Path,
-    output_root: Path,
 ) -> str:
-    page_path = f"Jobs/{definition.id}.md"
     title = job_name(catalog, definition.id)
     related_civics = {relation.civic_id for relation in relations}
     category = definition.block.first_scalar("category", "unknown") or "unknown"
@@ -1763,24 +1693,8 @@ def render_job_page(
     if possible_lines:
         parts.extend(["## Eligibility", "\n".join(possible_lines)])
 
-    evidence = _evidence_callout(
-        relations,
-        page_path=page_path,
-        catalog=catalog,
-        linker=linker,
-        variants=all_variants,
-        mod_root=mod_root,
-        output_root=output_root,
-    )
-    parts.append(
-        _technical_callout(
-            definition,
-            page_path=page_path,
-            mod_root=mod_root,
-            output_root=output_root,
-            additional=[evidence] if evidence else [],
-        )
-    )
+    evidence = _evidence_callout(relations, catalog=catalog, linker=linker, variants=all_variants)
+    parts.append(_technical_callout(definition, additional=[evidence] if evidence else []))
     return generated_document(properties, "\n\n".join(parts))
 
 
@@ -1791,10 +1705,7 @@ def render_variant_page(
     linker: EntityLinker,
     relations: list[Relation],
     icon_path: str | None,
-    mod_root: Path,
-    output_root: Path,
 ) -> str:
-    page_path = f"Jobs/Variants/{variant.uid}.md"
     title = variant_name(catalog, variant)
     related_civics = sorted(set(relation.civic_id for relation in relations))
     properties = {
@@ -1860,13 +1771,7 @@ def render_variant_page(
     technical = [
         f"**Variant ID:** `{variant.uid}`",
         f"**Base job:** `{variant.base_job}`",
-        "**Source:** "
-        + _source_markdown(
-            source,
-            page_path=page_path,
-            mod_root=mod_root,
-            output_root=output_root,
-        ),
+        f"**Source:** {_source_markdown(source)}",
         "**Parsed swap block**",
         _code(variant.block),
     ]

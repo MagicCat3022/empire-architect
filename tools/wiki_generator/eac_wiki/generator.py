@@ -1,4 +1,4 @@
-"""High-level orchestration for the Ethics and Civics Classic wiki build."""
+"""High-level orchestration for the playset wiki build."""
 
 from __future__ import annotations
 
@@ -7,12 +7,14 @@ import json
 import os
 from pathlib import Path
 import struct
-from typing import Any
+from typing import Any, Sequence
 
 from .clausewitz import Block
 from .extract import extract_definitions, read_support_definitions
+from .gamefiles import GameFiles
 from .localization import LocalizationCatalog, humanize_identifier, load_catalog
 from .model import BuildReport, Definition, ExtractionResult, Relation, SourceRef
+from .playset import Mod
 from .relationships import (
     infer_relationships,
     relationships_by_civic,
@@ -121,6 +123,7 @@ class WikiGenerator:
         self,
         repo_root: Path,
         *,
+        mods: Sequence[Mod] = (),
         config_path: Path | None = None,
         game_root: Path | None = None,
         output_root: Path | None = None,
@@ -147,6 +150,8 @@ class WikiGenerator:
         self.manual_path = self.repo_root / config.get(
             "manual_relationships", "tools/wiki_generator/manual_relationships.json"
         )
+        self.mods = list(mods)
+        self.files = GameFiles(self.game_root, self.mods)
         self.report = BuildReport()
         self.icon_files: set[str] = set()
 
@@ -194,7 +199,7 @@ class WikiGenerator:
         identifier: str,
         definition: Definition | None = None,
         variant: object | None = None,
-    ) -> tuple[Path | None, bool]:
+    ) -> Path | None:
         relative_candidates: list[str] = []
         if kind == "civic" and definition:
             explicit = definition.block.first_scalar("icon")
@@ -231,14 +236,10 @@ class WikiGenerator:
                 )
             relative_candidates.append("gfx/interface/icons/jobs/default.dds")
 
-        for root, is_mod in ((self.repo_root, True), (self.game_root, False)):
-            if root is None:
-                continue
-            for relative in relative_candidates:
-                candidate = root / relative
-                if candidate.exists():
-                    return candidate, is_mod
-        return None, False
+        for relative in relative_candidates:
+            if found := self.files.find(relative):
+                return found.path
+        return None
 
     def _convert_icon(
         self,
@@ -248,7 +249,7 @@ class WikiGenerator:
         definition: Definition | None = None,
         variant: object | None = None,
     ) -> str | None:
-        source, _is_mod = self._icon_source(kind, identifier, definition, variant)
+        source = self._icon_source(kind, identifier, definition, variant)
         if source is None:
             self.report.missing_icons.append(f"{kind}: {identifier}")
             return None
@@ -429,13 +430,14 @@ class WikiGenerator:
             "\n".join(
                 [
                     f"- Game version: `{_game_version(self.game_root)}`",
+                    f"- Playset: {', '.join(f'`{mod.name}`' for mod in self.mods) or 'vanilla only'}",
                     f"- Civics: **{len(civics)}** ({len(extraction.civics)} mod definitions)",
                     f"- Jobs: **{len(jobs)}** ({len(extraction.jobs)} mod definitions)",
                     f"- Job variants: **{len(extraction.variants)}**",
                     f"- Origins excluded from the civic catalog: **{len(extraction.origins)}**",
                     f"- Relationships: **{len(relations)}**",
-                    f"- Definition IDs duplicated within mod load order: **{duplicate_definition_count}**",
-                    f"- Localization keys duplicated within mod load order: **{len(loc_duplicates)}**",
+                    f"- Definition IDs duplicated within the playset mods: **{duplicate_definition_count}**",
+                    f"- Localization keys duplicated within the playset mods: **{len(loc_duplicates)}**",
                 ]
             ),
             "## Relationship evidence",
@@ -475,7 +477,8 @@ class WikiGenerator:
                 locations = ", ".join(
                     f"`{occurrence.source}:{occurrence.line}`" for occurrence in occurrences
                 )
-                parts.append(f"- `{key}` — {locations}; last occurrence wins.")
+                winner = catalog.occurrence(key)
+                parts.append(f"- `{key}` — {locations}; `{winner.source}:{winner.line}` wins.")
         else:
             parts.append("_None._")
 
@@ -514,16 +517,18 @@ class WikiGenerator:
         }
         body = """# Generation and maintenance
 
-Run from the mod repository root:
+Run from the repository root:
 
 ```powershell
 python tools/wiki_generator/generate.py
 python planner/generate.py
 ```
 
+Both commands read the game's active playset from `Documents/Paradox Interactive/Stellaris/dlc_load.json`. `--mod-path "<mod name or Workshop id>=<folder>"` loads one playset mod from another folder in its load-order place.
+
 Open `planner/index.html` in your browser to plan an empire. The planner reads the local game installation during generation and works offline. It needs Pillow to convert icons. Run both commands after a game or mod update. Your browser stores saved builds separately from the catalog.
 
-The generator reads ordered Clausewitz definitions without collapsing repeated keys, applies vanilla-before-mod load order, loads English localization with replacement files last, converts DDS icons to PNG, and emits reader-facing summaries with reciprocal wikilinks.
+The generator reads ordered Clausewitz definitions without collapsing repeated keys and layers vanilla and the playset mods with the game's override rules: a later mod's file replaces the file at the same path, and a key defined in two files keeps the definition from the file whose name sorts last. Localisation keeps a `replace` folder entry over any other. It converts DDS icons to PNG and emits reader-facing summaries with reciprocal wikilinks.
 
 ## Safe regeneration
 
@@ -540,7 +545,7 @@ Generated Markdown is bounded by `BEGIN GENERATED` and `END GENERATED` comments.
 
 ## Configuration
 
-Edit `tools/wiki_generator/config.json`, pass command-line overrides, or set `STELLARIS_GAME_ROOT`. Vanilla data is used to classify overrides, resolve scripted triggers and localization, generate lightweight reference pages, and supply fallback icons.
+Edit `tools/wiki_generator/config.json`, pass command-line overrides, or set `STELLARIS_GAME_ROOT`. Vanilla data classifies overrides, resolves scripted triggers and localization, generates lightweight reference pages, and supplies fallback icons.
 
 The generated `.base` catalogs use Obsidian's native Bases format and open with an icon gallery plus alternate table views. Open `wiki` as an Obsidian vault and begin at [[Home]].
 
@@ -550,11 +555,11 @@ An optional stylesheet is generated at `.obsidian/snippets/eac-wiki.css`. Enable
     def generate(self) -> dict[str, Any]:
         self.output_root.mkdir(parents=True, exist_ok=True)
         old_manifest = self._old_manifest_files()
-        extraction = extract_definitions(self.repo_root, self.game_root)
-        catalog = load_catalog(self.repo_root, self.game_root, self.language)
+        extraction = extract_definitions(self.files)
+        catalog = load_catalog(self.files, self.language)
         support = (
             read_support_definitions(
-                self.repo_root,
+                self.files,
                 DEFAULT_SUPPORT_FOLDERS,
                 extraction.parse_errors,
             )
@@ -595,8 +600,6 @@ An optional stylesheet is generated at `.obsidian/snippets/eac-wiki.css`. Enable
                 councilors=sorted(councilors_by_civic.get(identifier, []), key=lambda item: item.id),
                 known_civics=set(civics),
                 icon_path=icons.get(("civic", identifier)),
-                mod_root=self.repo_root,
-                output_root=self.output_root,
             )
         for identifier, definition in sorted(jobs.items()):
             markdown[f"Jobs/{identifier}.md"] = render_job_page(
@@ -611,8 +614,6 @@ An optional stylesheet is generated at `.obsidian/snippets/eac-wiki.css`. Enable
                 },
                 all_variants=extraction.variants,
                 icon_path=icons.get(("job", identifier)),
-                mod_root=self.repo_root,
-                output_root=self.output_root,
             )
         for uid, variant in sorted(extraction.variants.items()):
             markdown[f"Jobs/Variants/{uid}.md"] = render_variant_page(
@@ -621,8 +622,6 @@ An optional stylesheet is generated at `.obsidian/snippets/eac-wiki.css`. Enable
                 linker=linker,
                 relations=by_target.get(("job_variant", uid), []),
                 icon_path=icons.get(("job_variant", uid)),
-                mod_root=self.repo_root,
-                output_root=self.output_root,
             )
 
         civic_items = [

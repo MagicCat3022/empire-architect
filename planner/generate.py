@@ -1,4 +1,4 @@
-"""Export the installed Stellaris game and this mod for the offline planner."""
+"""Export the installed Stellaris game and the active mod playset for the offline planner."""
 
 from __future__ import annotations
 
@@ -10,19 +10,20 @@ import json
 from pathlib import Path
 import re
 import sys
+from typing import Sequence
 
 from PIL import Image, ImageOps
 
 
 PLANNER = Path(__file__).resolve().parent
-ROOT = PLANNER.parent
-sys.path.insert(0, str(ROOT / "tools/wiki_generator"))
+sys.path.insert(0, str(PLANNER.parent / "tools/wiki_generator"))
 
 from eac_wiki.clausewitz import Block, Entry, Scalar, as_number, parse_text
+from eac_wiki.gamefiles import FIRST_IN_ONLY_SERVED, GameFiles
 from eac_wiki.generator import WikiGenerator, _game_version
-from eac_wiki.localization import (_CONCEPT_RE, _CONCEPT_WITH_LABEL_RE, _REFERENCE_RE, LocOccurrence,
-                                  LocalizationCatalog, humanize_identifier)
+from eac_wiki.localization import _CONCEPT_RE, _CONCEPT_WITH_LABEL_RE, _REFERENCE_RE, LocalizationCatalog, humanize_identifier
 from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
+from eac_wiki.playset import Mod, PlaysetError, add_playset_arguments, playset_from_args
 from eac_wiki.relationships import infer_relationships
 from eac_wiki import render
 from eac_wiki.render import EntityLinker, _relation_effect_summaries, is_percentage, render_condition
@@ -99,7 +100,6 @@ OBJECT = re.compile(
 LINK_TOKEN = re.compile(r"⟦([^|⟦⟧]*)\|([^⟦⟧]*)⟧")
 HIGHLIGHT = re.compile(r"§[YH]((?:(?!§).)+?)§!", re.S)
 LOC_VARIABLE = re.compile(r"\$(@\w+)(?:\|([^$]*))?\$")
-LOC_LINE = re.compile(r'^\s*([^\s:#][^:]*)\s*:\s*\d*\s*"(.*?)"\s*(?:#.*)?$')
 SCRIPTED_TEXT = re.compile(r"\[(?:\w+\.)*(Get\w+)\]")
 DYNAMIC_BRACKET = re.compile(r"\[(?!\s*['\"\[])([^\]\n]+)\]")
 DYNAMIC_STATUS = {
@@ -322,13 +322,14 @@ def trigger_flags(rows: list, triggers: dict[str, list], seen: tuple[str, ...] =
 
 
 class Scripts:
-    def __init__(self, game: Path):
-        self.game = game
+    def __init__(self, game: Path, mods: Sequence[Mod] = ()):
+        self.files = GameFiles(game, mods)
         self.warnings = []
         self.missing_hooks = set()
         self.globals = {}
         for doc in self.documents("scripted_variables"):
-            self.globals.update(variables(doc))
+            for name, value in variables(doc).items():
+                self.globals.setdefault(name, value)
 
     def variable(self, match: re.Match[str]) -> str:
         """Formats a localisation `$@name|spec$` token from the scripted variables."""
@@ -343,34 +344,25 @@ class Scripts:
         return format(value, ("+" if "=" in spec else "") + "." + decimals + ("%" if "%" in spec else "f"))
 
     def documents(self, folder: str):
-        # A mod file masks the entire vanilla file of the same name, even when empty.
-        mod = ROOT / "common" / folder
-        for root, prefix in ((self.game, "vanilla:"), (ROOT, "")):
-            for path in sorted((root / "common" / folder).glob("*.txt")):
-                if prefix and (mod / path.name).is_file():
-                    continue
-                display = prefix + path.relative_to(root).as_posix()
-                try:
-                    text = path.read_text(encoding="utf-8-sig", errors="replace")
-                    if "\ufffd" in text:
-                        self.warnings.append(f"{display}: Some characters are not valid UTF-8.")
-                    # Keep runtime arithmetic as one value, including whitespace.
-                    if "@[" in text or "@\\[" in text:
-                        text = EXPRESSION.sub(r'"\g<0>"', text)
-                    yield parse_text(text, display)
-                except (OSError, ValueError) as exc:
-                    self.warnings.append(f"Could not read {display}: {exc}")
+        for file in self.files.files(f"common/{folder}"):
+            display = file.display
+            try:
+                text = file.path.read_text(encoding="utf-8-sig", errors="replace")
+                if "\ufffd" in text:
+                    self.warnings.append(f"{display}: Some characters are not valid UTF-8.")
+                # Keep runtime arithmetic as one value, including whitespace.
+                if "@[" in text or "@\\[" in text:
+                    text = EXPRESSION.sub(r'"\g<0>"', text)
+                yield parse_text(text, display)
+            except (OSError, ValueError) as exc:
+                self.warnings.append(f"Could not read {display}: {exc}")
 
     @cache
     def template(self, name: str) -> tuple[str, str] | None:
         if not re.fullmatch(r"[\w /.-]+", name) or name.startswith("/") or ".." in name.split("/"):
             raise ValueError(f"Invalid inline script path: {name!r}")
-        relative = f"common/inline_scripts/{name}.txt"
-        for root, prefix in ((ROOT, ""), (self.game, "vanilla:")):
-            path = root / relative
-            if path.is_file():
-                return path.read_text(encoding="utf-8-sig"), prefix + relative
-        return None
+        file = self.files.find(f"common/inline_scripts/{name}.txt")
+        return (file.path.read_text(encoding="utf-8-sig"), file.display) if file else None
 
     def inline(self, call: Entry, local: dict, stack: tuple) -> Block | None:
         if isinstance(call.value, Block):
@@ -425,11 +417,12 @@ class Scripts:
                 self.warnings.append(f"{block.source}:{e.line}: Conditional script parameters require game state.")
 
     def definitions(self, folder: str, kind: str) -> dict[str, Definition]:
+        first_wins = folder in FIRST_IN_ONLY_SERVED
         result = {}
         for doc in self.documents(folder):
             self.expand(doc, variables(doc))
             for e in doc.assignments():
-                if not isinstance(e.value, Block) or e.key == "inline_script":
+                if not isinstance(e.value, Block) or e.key == "inline_script" or (first_wins and e.key in result):
                     continue
                 actual_kind = kind
                 if kind == "civic" and (e.key.startswith("origin_") or e.value.first_scalar("is_origin") == "yes"):
@@ -475,19 +468,20 @@ ICON_FOLDERS = {
 
 
 class Icons:
-    def __init__(self, game: Path, warnings: list[str]):
-        self.game = game
+    def __init__(self, files: GameFiles, warnings: list[str]):
+        self.files = files
         self.warnings = warnings
         self.missing = []
         self.sprites = {}
-        for root in (game, ROOT):
-            for path in sorted((root / "interface").rglob("*.gfx")):
-                text = path.read_text(encoding="utf-8-sig", errors="replace")
-                self.sprites.update(re.findall(
-                    r'\bname\s*=\s*"(GFX_\w+)"\s*texturefile\s*=\s*"([^"]+)"', text, re.I
-                ))
+        for file in files.files("interface", "*.gfx", recursive=True):
+            text = file.path.read_text(encoding="utf-8-sig", errors="replace")
+            self.sprites.update(re.findall(
+                r'\bname\s*=\s*"(GFX_\w+)"\s*texturefile\s*=\s*"([^"]+)"', text, re.I
+            ))
         (PLANNER / "icons").mkdir(exist_ok=True)
-        with Image.open(ROOT / "gfx/event_pictures/new_babylon.dds") as image:
+        # The empire header shows the Ethics and Civics Classic capital art, or a vanilla city without that mod.
+        capital = files.find("gfx/event_pictures/new_babylon.dds") or files.find("gfx/event_pictures/city_planet.dds")
+        with Image.open(capital.path) as image:
             image.convert("RGB").save(PLANNER / "icons/capital.webp", quality=92)
         for tile in ("tooltip", "subwindow_tile_plain_solid", "tile_header_bg", "black_bg_green_frame_tile", "tiling_selection"):
             self.convert(f"gfx/interface/tiles/{tile}.dds", slate=tile != "tiling_selection", png=True)
@@ -503,11 +497,10 @@ class Icons:
         source = Path(relative.removeprefix("gfx/interface/"))
         if source.anchor or ".." in source.parts:
             return ""
-        path = ROOT / relative
-        if not path.is_file():
-            path = self.game / relative
-            if not path.is_file():
-                return ""
+        file = self.files.find(relative)
+        if not file:
+            return ""
+        path = file.path
         output = (source if source.parts[0] == "icons" else Path("icons") / source).with_suffix(".png" if png else ".webp")
         options = {} if png else {"quality": 90, "method": 6}
         destination = PLANNER / output
@@ -598,27 +591,13 @@ class PlannerCatalog(LocalizationCatalog):
     def __init__(self, scripts: Scripts):
         super().__init__()
         # The offline planner has no live empire scope. Use the game's default branch.
-        self.defaults = {
-            e.value.first_scalar("name"): default
-            for doc in scripts.documents("scripted_loc") for e in doc.all("defined_text")
-            if isinstance(e.value, Block) and (default := e.value.first_scalar("default"))
-        }
+        defined = {}
+        for doc in scripts.documents("scripted_loc"):
+            for e in doc.all("defined_text"):
+                if isinstance(e.value, Block):
+                    defined.setdefault(e.value.first_scalar("name"), e.value)
+        self.defaults = {name: default for name, block in defined.items() if (default := block.first_scalar("default"))}
         self.bracket_targets: set[str] = set()
-
-    def add_file(self, path: Path, source: str, layer: str) -> None:
-        # Both vanilla and mod files have translator comments after the closing quote.
-        try:
-            lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
-        except OSError as exc:
-            self.warnings.append(f"Could not read localization {source}: {exc}")
-            return
-        for number, line in enumerate(lines, 1):
-            if match := LOC_LINE.match(line):
-                key = match[1].strip()
-                occurrence = LocOccurrence(key, match[2], source, number, layer)
-                self.occurrences.append(occurrence)
-                self.by_key.setdefault(key, []).append(occurrence)
-                self.values[key] = occurrence
 
     def _render_key(self, key: str, *, link_for, stack: tuple[str, ...], fallback: str | None) -> str:
         if key.startswith("job_pop_cat_"):
@@ -1298,20 +1277,6 @@ class Entries:
                 text = self.plain(highlight_tokens(self.catalog.render_markdown(key, link_for=link_token)))
                 if text:
                     return text
-        return ""
-
-    def linked_first_in_last_layer(self, *keys: str) -> str:
-        """Like linked, keeping the first definition when one layer repeats a key."""
-        for key in keys:
-            occurrences = self.catalog.by_key.get(key) or []
-            if not key or not occurrences:
-                continue
-            layer = occurrences[-1].layer
-            occurrence = next((item for item in occurrences if item.layer == layer), occurrences[-1])
-            text = self.plain(highlight_tokens(self.catalog._render_text(
-                occurrence.value, link_for=link_token, stack=(key,))))
-            if text:
-                return text
         return ""
 
     def resolve_links(self, terms: dict) -> None:
@@ -2128,8 +2093,7 @@ class Entries:
                                or humanize_identifier(agenda.removeprefix("agenda_")))
                 effects.append(f"{label} {agenda_name}")
         else:
-            desc = (self.linked_first_in_last_layer(custom, f"{loc}_desc", f"{key}_desc")
-                    if kind == "edict" else self.linked(custom, f"{loc}_desc", f"{key}_desc"))
+            desc = self.linked(custom, f"{loc}_desc", f"{key}_desc")
             if not desc and kind == "variant":
                 desc = base["desc"]
         effects.append(self.linked(f"{loc}_effect_desc", f"{loc}_effects"))
@@ -2555,8 +2519,7 @@ def start_buildings(scripts: Scripts) -> list[dict]:
     An else or else_if branch carries the negated limits of the earlier branches in its chain.
     A limit inside a scope iterator describes that scope, not the empire, so only if limits count.
     """
-    folder = "common/inline_scripts/game_start"
-    names = sorted({p.stem for root in (scripts.game, ROOT) for p in (root / folder).glob("*.txt")})
+    names = [Path(file.relative).stem for file in scripts.files.files("common/inline_scripts/game_start")]
     found = {}
 
     def visit(block: Block, limits: list, path: str):
@@ -3194,7 +3157,7 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
 
 
 def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
-    scripts = Scripts(wiki.game_root)
+    scripts = Scripts(wiki.game_root, wiki.mods)
     limits = scripts.limits()
     groups = {kind: scripts.definitions(folder, kind) for kind, folder in FOLDERS.items()}
     triggers = scripts.definitions("scripted_triggers", "trigger")
@@ -3208,9 +3171,8 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         scripted_triggers=triggers, variants={v.uid: v for v in variants(groups["job"])},
     )
     catalog = PlannerCatalog(scripts)
-    catalog.add_tree(wiki.game_root, wiki.language, "vanilla", "vanilla")
-    catalog.add_mod_tree(ROOT, wiki.language)
-    icons = Icons(wiki.game_root, scripts.warnings)
+    catalog.add_game_files(scripts.files, wiki.language)
+    icons = Icons(scripts.files, scripts.warnings)
     entries = Entries(catalog, icons, scripts, trigger_rows)
     for group in groups.values():
         for item in group.values():
@@ -3281,7 +3243,9 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "edictHint": entries.text("EDICT_DESC"),
     }
     return {
-        "version": _game_version(wiki.game_root), "limits": limits, "entries": entries.entries,
+        "version": _game_version(wiki.game_root),
+        "playset": [{"name": mod.name, "id": mod.remote_id} for mod in wiki.mods],
+        "limits": limits, "entries": entries.entries,
         "triggers": trigger_rows, "relations": links, "startBuildings": starts,
         "ascensionGates": ascension_gates(scripts),
         "speciesClasses": species_classes(scripts, entries),
@@ -3296,8 +3260,13 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game-root", type=Path, help="Stellaris installation directory")
+    add_playset_arguments(parser)
     args = parser.parse_args()
-    wiki = WikiGenerator(ROOT, game_root=args.game_root)
+    try:
+        mods = playset_from_args(args)
+    except PlaysetError as exc:
+        parser.error(str(exc))
+    wiki = WikiGenerator(PLANNER.parent, mods=mods, game_root=args.game_root)
     if not wiki.game_root or not (wiki.game_root / "common/pop_jobs").is_dir():
         parser.error("Set STELLARIS_GAME_ROOT or pass --game-root with your Stellaris installation directory.")
     data, glossary = generate(wiki)
@@ -3310,7 +3279,7 @@ def main():
             json.dump(payload, output, ensure_ascii=False, separators=(",", ":"))
             output.write(";\n")
         temporary.replace(destination)
-    print(f"Stellaris {data['version']}: {len(data['entries'])} entries, "
+    print(f"Stellaris {data['version']} with {len(mods)} mods: {len(data['entries'])} entries, "
           f"{len(data['relations'])} relationships, {len(glossary['terms'])} glossary terms.")
     for warning in data["warnings"]:
         print(warning, file=sys.stderr)
