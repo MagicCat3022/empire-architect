@@ -310,6 +310,17 @@ def first_line(text):
     return ""
 
 
+def check_title(record):
+    """Set titleOcr to the reading closer to the entry name, from the title strip or the first
+    line of the whole tooltip (Windows OCR sometimes reads nothing from the strip alone), and
+    fail the record when neither matches."""
+    name = normalise(record["name"])
+    ratio = lambda text: difflib.SequenceMatcher(None, normalise(text), name).ratio()
+    title = max((record.get("titleOcr") or "", first_line(record.get("ocrText", ""))), key=ratio)
+    record["titleOcr"] = title
+    record["status"] = "captured" if ratio(title) >= 0.8 else f"failed: the tooltip title reads {title!r}"
+
+
 def words_over(ocr_result, line):
     """OCR words that sit on an underline (x0, x1, y), joined in reading order."""
     x0, x1, y = line
@@ -573,7 +584,7 @@ class Capture:
                 popup.save(folder / popup_name)
                 underline["popupPng"] = f"game/{entry_id}/{popup_name}"
                 underline["popupBox"] = list(popup_box)
-                if popup_box[1] <= 2:
+                if popup_box[1] <= 2 or popup_box[0] + popup_box[2] >= image.width:
                     underline["popupClipped"] = True
                 underline["popupLines"] = [u["line"] for u in vision.find_underlines(popup, (0, 0, popup.width, popup.height))]
             else:
@@ -595,8 +606,7 @@ class Capture:
             "status": "captured",
         })
         self.ocr_record(entry_id, record)
-        if difflib.SequenceMatcher(None, normalise(title), normalise(name)).ratio() < 0.8:
-            record["status"] = f"failed: the tooltip title reads {title!r}"
+        check_title(record)
         return record
 
     def ocr_record(self, entry_id, record):
@@ -770,8 +780,9 @@ def main():
             cap = Capture(None, ocr, args.out, entries, origins)
             cap.runlog["runs"].pop()
             for entry_id, record in cap.game.items():
-                if str(record.get("status", "")).startswith("captured"):
+                if record.get("tooltipPng"):
                     cap.ocr_record(entry_id, record)
+                    check_title(record)
             cap.save()
             print(json.dumps(coverage(cap.game, entries)))
             return

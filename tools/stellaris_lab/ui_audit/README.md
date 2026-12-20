@@ -91,14 +91,15 @@ the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
 - For each state the script scrolls the civics list, reads the row names with OCR and maps
   them to entry ids by name; duplicate names resolve to the civic whose `potential` passes in
   that state. It hovers each row for its tooltip, finds the tooltip by its teal frame, saves
-  `tooltip.png`, finds underlined links (a flat two-pixel line in link colour under text),
+  `tooltip.png`, finds underlined links (a flat teal two-pixel line under text),
   hovers each link after the tooltip locks and saves the link popup as `uNN.png`.
 - Windows OCR reads every image (`ocr.py`); underlines are painted out first so they do not
   change the letters above them. Each record has `ocrText`, the underlines with `text`,
   `bbox` and `line` (in `tooltip.png` pixels), `popupPng`, `popupBox` (screen pixels),
-  `popupTitle`, `popupOcrText` and `nested` (link texts inside the popup), plus `titleOcr` and
-  `listName`. A record whose tooltip title does not match the entry name gets a `failed`
-  status.
+  `popupTitle`, `popupOcrText`, `nested` (link texts inside the popup) and `popupClipped`
+  (the popup runs past the top or right screen edge), plus `titleOcr` and `listName`. A record
+  whose tooltip title (the title strip or the first OCR line) does not match the entry name
+  gets a `failed` status.
 - `game.json` is written after every entry, and a rerun skips captured ids. `--only` limits
   the run to some ids, `--configs` to some designer states, `--recapture` captures captured
   ids again, `--skip-ethics` skips the wheel and `--ocr-only` redoes the OCR of the saved
@@ -109,7 +110,8 @@ the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
 - `game_capture_log.json` records each run: the mod list hash from `capture_plan.json`, the
   rows read per designer state, unmatched rows and timings.
 - A run of 12 entries over 7 designer states with 63 link popups took 5.6 minutes (2026-12-20),
-  about 28 seconds per entry; the link popups take most of it.
+  about 28 seconds per entry; the link popups take most of it. The first sweep of all 342
+  listable entries took 61 minutes, and a rerun of the 54 entries it got wrong 14 minutes.
 
 The helpers: `guest.py` sends command batches to the session, `vision.py` finds tooltip frames
 and underlines, and `ocr.py` keeps one `ocr.ps1` process (Windows.Media.Ocr) running and

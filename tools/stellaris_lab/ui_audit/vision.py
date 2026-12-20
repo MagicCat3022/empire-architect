@@ -121,6 +121,8 @@ def find_frame(shot, reference, anchor=None, min_length=60, min_width=100, max_w
     changed = np.abs(a - b).max(axis=2) > 10
     lines = _vertical_lines(_teal(a) & changed, min_length)
     height, width = a.shape[:2]
+    # A popup that runs past the right screen edge has no right frame line; the edge stands in.
+    lines.append((width, 0, height - 1))
     best = None
     for i, (x1, s1, e1) in enumerate(lines):
         for x2, s2, e2 in lines[i + 1:]:
@@ -216,6 +218,10 @@ def find_underlines(image, box=None, min_length=16, margin=8):
             # An underline is one flat colour; a glyph row through text is not.
             if segment.std(axis=0).max() > 18:
                 continue
+            # Links are teal; the red Blocker icon ends in a flat 16-pixel row too.
+            colour = segment.mean(axis=0)
+            if colour[1] < colour[0] + 40 or colour[2] < colour[0] + 30:
+                continue
             below = bright[y + 2, start:end + 1].mean()
             above = bright[max(0, y - 6):y - 1, start:end + 1].any(axis=0).mean()
             if below > 0.3 or above < 0.3:
@@ -225,7 +231,7 @@ def find_underlines(image, box=None, min_length=16, margin=8):
             found.append({
                 "bbox": [int(ox + start), int(oy + y - 12), int(length), 14],
                 "line": [int(ox + start), int(ox + end), int(oy + y)],
-                "color": [int(v) for v in segment.mean(axis=0)],
+                "color": [int(v) for v in colour],
                 "thick": bool(thick),
             })
     return found
