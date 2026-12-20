@@ -1208,6 +1208,47 @@ class Entries:
         self.link_targets = {}
         self.objects = set()
         self.stat_keys = set()
+        self.requirement_texts: dict[str, str] = {}
+        self.modifier_links: dict[str, str] = {}
+        self._texts_prepared = False
+
+    REQUIREMENT_SECTIONS = ("potential", "playable", "possible", "allow", "trigger", "prerequisites")
+
+    def prepare_texts(self) -> None:
+        """Render condition text keys and linked modifier labels before link targets are built."""
+        if self._texts_prepared:
+            return
+        self._texts_prepared = True
+        keys = set()
+
+        def walk(rows) -> None:
+            if not isinstance(rows, (list, tuple)):
+                return
+            for row in rows:
+                if not isinstance(row, (list, tuple)) or len(row) < 3:
+                    continue
+                key, _, value = row
+                if not isinstance(value, (list, tuple)):
+                    continue
+                if isinstance(key, str) and key.lower() in ("custom_tooltip", "custom_tooltip_fail", "triggered_desc"):
+                    continue
+                for sub in value:
+                    if (isinstance(sub, (list, tuple)) and len(sub) >= 3
+                            and sub[0] == "text" and isinstance(sub[2], str)):
+                        keys.add(sub[2])
+                walk(value)
+
+        for entry in self.entries.values():
+            for key, _, value in entry.get("script", []):
+                if key in self.REQUIREMENT_SECTIONS and isinstance(value, (list, tuple)):
+                    walk(value)
+        for rows in self.triggers.values():
+            walk(rows)
+        for key in sorted(keys):
+            if text := self.linked(key):
+                self.requirement_texts[key] = text
+        linked = modifier_names(self.catalog, self.stat_keys, self.linked)
+        self.modifier_links = {key: text for key, text in linked.items() if LINK_TOKEN.search(text)}
 
     def object_name(self, match: re.Match[str]) -> str:
         key = database_label(match[0])
@@ -1283,6 +1324,12 @@ class Entries:
                 for option in op.get("options", []):
                     resolve_ops(option.get("ops", []))
 
+        for key, text in self.requirement_texts.items():
+            if "⟦" in text:
+                self.requirement_texts[key] = resolve(text)
+        for key, text in self.modifier_links.items():
+            if "⟦" in text:
+                self.modifier_links[key] = resolve(text)
         for entry in self.entries.values():
             for field in ("desc", "effects"):
                 if "⟦" in entry.get(field, ""):
@@ -1951,6 +1998,9 @@ class Entries:
                 for item in value:
                     scan(item)
 
+        scan(self.requirement_texts)
+        scan(self.modifier_links)
+
         for entry in self.entries.values():
             if isinstance(entry.get("desc"), str):
                 scan(entry["desc"])
@@ -1965,6 +2015,7 @@ class Entries:
     def glossary(self) -> dict:
         terms = {}
         aliases = {}
+        self.prepare_texts()
         token_refs = self.token_references()
         token_targets = set(token_refs)
 
@@ -2812,6 +2863,8 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
                     break
     if trigger_labels:
         names["scriptedTriggers"] = trigger_labels
+    names["requirementTexts"] = entries.requirement_texts
+    names["modifierLinks"] = entries.modifier_links
     return names
 
 

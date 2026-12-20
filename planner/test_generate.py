@@ -23,6 +23,7 @@ LOCALISATION = """l_english:
  civic_tooltip:0 "Effects:$TABBED_NEW_LINE$$hero_tooltip$"
  mining_tooltip:0 "Produces $r_minerals$"
  style_tooltip:0 "§YUnlocks Edict:§! §Ya later date§! §YUnlocks Policy§! §YUnlocks Feature:§!"
+ unquoted_link_tooltip:0 "Does NOT have a ['concept_leaders',leaders] Civic"
 """
 
 A = ["has_civic", "=", "civic_a"]
@@ -95,6 +96,10 @@ class NestedTooltipTests(unittest.TestCase):
     def test_a_heading_or_prose_emphasis_highlight_stays_plain(self) -> None:
         self.assertEqual(self.linked("style_tooltip"),
                          "Unlocks Edict: a later date Unlocks Policy Unlocks Feature:")
+
+    def test_a_concept_link_with_an_unquoted_label_keeps_its_link(self) -> None:
+        self.assertEqual(self.linked("unquoted_link_tooltip"),
+                         "Does NOT have a ⟦concept_leaders|leaders⟧ Civic")
 
 
 MODIFIER_LOCALISATION = """l_english:
@@ -1531,6 +1536,12 @@ GLOSSARY_LOCALISATION = """l_english:
  zz_swap_negative:0 "Negative swap effect line."
  zz_ethic_green:0 "Green Ethic"
  zz_ethic_green_desc:0 "A green ethic."
+ zz_civic_tip:0 "Tip Civic"
+ zz_civic_tip_desc:0 "A civic with a requirement text."
+ zz_civic_tip_effects:0 "No extra effects."
+ zz_tip_text:0 "Does NOT have a ['concept_zz_tip_group', Example Group] Civic"
+ concept_zz_tip_group:0 "Example Group"
+ MOD_ZZ_LINKED_STAT_MULT:0 "['concept_zz_tip_group', Example Group] Strength"
 """
 
 GLOSSARY_CONCEPTS = """
@@ -1551,6 +1562,21 @@ zz_civic_swap = {
         trigger = { has_ethic = zz_ethic_green }
         description = zz_swap_positive
         negative_description = zz_swap_negative
+    }
+}
+zz_civic_tip = {
+    potential = { always = yes }
+    possible = {
+        civics = {
+            NOR = {
+                text = zz_tip_text
+                value = civic_a
+                value = civic_b
+            }
+        }
+    }
+    modifier = {
+        zz_linked_stat_mult = 0.5
     }
 }
 """
@@ -1641,6 +1667,15 @@ class GlossaryLinkTests(unittest.TestCase):
     def test_a_swap_type_includes_its_negative_description(self) -> None:
         texts = [item["text"] for item in self.entries.entries["zz_civic_swap"]["triggeredDescs"]]
         self.assertEqual(texts, ["Positive swap line.", "Negative swap effect line."])
+
+    def test_a_requirement_block_text_key_gets_a_resolved_concept_link(self) -> None:
+        self.assertIn("⟦concept:zz_tip_group|Example Group⟧",
+                      self.entries.requirement_texts["zz_tip_text"])
+        self.assertIn("concept:zz_tip_group", self.terms)
+
+    def test_a_modifier_name_keeps_its_concept_link(self) -> None:
+        self.assertIn("⟦concept:zz_tip_group|Example Group⟧ Strength",
+                      self.entries.modifier_links["zz_linked_stat_mult"])
 
 
 if __name__ == "__main__":

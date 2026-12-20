@@ -521,8 +521,8 @@
       if (!node) return;
       if (node.type !== 'group' || node.op === 'if') { flat.push({node, ok: override ?? node.ok}); return; }
       if (!node.items.length) return;
-      if (node.items.length === 1) { add(node.items[0], override ?? node.ok); return; }
-      if (node.op === parentOp && override === undefined) { node.items.forEach(child => add(child)); return; }
+      if (node.items.length === 1 && !node.tip) { add(node.items[0], override ?? node.ok); return; }
+      if (node.op === parentOp && override === undefined && !node.tip) { node.items.forEach(child => add(child)); return; }
       flat.push({node, ok: override ?? node.ok});
     };
     items.forEach(node => add(node));
@@ -531,6 +531,7 @@
       const prev = merged.at(-1);
       const op = item.node.op;
       if (prev && prev.node.type === 'group' && item.node.type === 'group' && prev.node.op === op &&
+          !prev.node.tip && !item.node.tip &&
           ((parentOp === 'and' && op === 'nor') || (parentOp === 'or' && op === 'or'))) {
         merged[merged.length - 1] = {
           node: {...prev.node, items: [...prev.node.items, ...item.node.items]},
@@ -543,7 +544,11 @@
     const seen = new Set();
     return `<ul class="conditions">${merged.map(({node, ok})=>{
       let body;
-      if (node.type==='leaf') {
+      if (node.tip) {
+        const contents = node.type === 'group' ? conditionRows(node.items, context, node.op) : '';
+        body = marked(node.tip, context) +
+          (contents ? `<details class="condition-members"><summary>${plural(node.items.length, 'condition')}</summary>${contents}</details>` : '');
+      } else if (node.type==='leaf') {
         const label = node.text.charAt(0).toUpperCase()+node.text.slice(1);
         const key = `${ok}:${label}`;
         if (seen.has(key)) return '';
@@ -1324,7 +1329,7 @@
       ? `Ruler title: ${card.rulerTitle.from ? `${escape(card.rulerTitle.from)} → ` : ''}${escape(card.rulerTitle.to)}`
       : '';
     const rows = card.modifiers.map(({stat, value}) => {
-      const label = whole(modifierLabel(stat), card.variantId);
+      const label = modifierHTML(stat, card.variantId);
       return `<div class="stat-row"><span>${label}</span>${statAmount(stat, value, undefined, label)}</div>`;
     });
     const chips = rows.length ? `<div class="stat-grid">${uniqueRows(rows).join('')}</div>` : '';
@@ -1386,14 +1391,14 @@
     const {rows, conditional:apart} = Economy.summarize(picks, {modifiers, conditional}, valid);
     rows.sort((a, b) => modifierLabel(a.stat).localeCompare(modifierLabel(b.stat)));
     const modifierRows = rows.map(({stat, total, sources}) => `<details class="summary-row">
-      <summary><span>${whole(modifierLabel(stat))}</span>${statAmount(stat, total, undefined, modifierLabel(stat))}</summary>
+      <summary><span>${modifierHTML(stat)}</span>${statAmount(stat, total, undefined, modifierLabel(stat))}</summary>
       <div class="summary-sources">${sources.map(s => `<div class="stat-row"><span>${ref(s.id)}</span>${statAmount(stat, s.value, undefined, modifierLabel(stat))}</div>`).join('')}</div>
     </details>`).join('');
     const conditionalRows = apart.map(({id, stat, value, trigger, scale, applies}) => {
       const label = scale === undefined ? '' : scaleLabel(scale);
       const scaled = `<small>${label ? `Scaled by ${escape(label)} in game.` : 'Scaled in game.'} Not included above.</small>`;
       return `<div class="summary-conditional">
-      <div class="stat-row"><span>${ref(id)}: ${whole(modifierLabel(stat))}</span>${statAmount(stat, value, undefined, modifierLabel(stat))}</div>
+      <div class="stat-row"><span>${ref(id)}: ${modifierHTML(stat, id)}</span>${statAmount(stat, value, undefined, modifierLabel(stat))}</div>
       ${scale === undefined ? effectConditions(trigger, id, valid) : scaled}
       ${scale === undefined && applies === false ? '<small>Condition not met.</small>' : ''}
     </div>`;
@@ -1852,6 +1857,10 @@
     return block.map(([k,op,v]) => `${pad}${k} ${op} ${Array.isArray(v) ? `{\n${scriptText(v, pad+'  ')}\n${pad}}` : v}`).join('\n');
   }
 
+  function modifierHTML(stat, context) {
+    const linked = DATA.names?.modifierLinks?.[stat];
+    return linked ? tokenText(linked, context) : whole(modifierLabel(stat), context);
+  }
   function modifierLabel(stat) {
     const [, job, perPop] = stat.match(/^job_(\w+?)_(?:add|(per_pop))$/) || [];
     if (entries[job]?.kind === 'job') return `${entries[job].name} jobs${perPop ? ' per pop' : ''}`;
@@ -1880,8 +1889,8 @@
       if (job && entries[job]?.kind === 'job') {
         return [`<div class="stat-row"><span>${ref(Economy.activeVariant(entries[job], b) || job)} jobs${perPop ? ' per pop' : ''}</span>${amount(+value)}</div>`];
       }
-      const label = whole(modifierLabel(stat), e.id);
-      return [`<div class="stat-row"><span>${label}</span>${statAmount(stat, +value, undefined, label)}</div>`];
+      const label = modifierHTML(stat, e.id);
+      return [`<div class="stat-row"><span>${label}</span>${statAmount(stat, +value, undefined, modifierLabel(stat))}</div>`];
     });
   }
 
@@ -1948,7 +1957,7 @@
           return [`<div class="stat-row"><span>${ref(Economy.activeVariant(entries[job], b) || job)} jobs${perPop ? ' per pop' : ''}</span>${amount(+v)}</div>`];
         }
         const label = key === 'produces' ? resource(stat) : key === 'upkeep' || key === 'cost'
-          ? `${resource(stat)} ${key}` : whole(modifierLabel(stat),e.id);
+          ? `${resource(stat)} ${key}` : modifierHTML(stat,e.id);
         return [`<div class="stat-row"><span>${label}</span>${statAmount(stat,v,key,label)}</div>`];
       });
     });
@@ -2123,7 +2132,7 @@
         if (tip) continue;
         const perPop = stat.match(/^job_(\w+)_per_pop$/)?.[1];
         const label = perPop && entries[perPop]?.kind === 'job'
-          ? `${ref(Economy.activeVariant(entries[perPop], b) || perPop)} jobs per pop` : whole(modifierLabel(stat),e.id);
+          ? `${ref(Economy.activeVariant(entries[perPop], b) || perPop)} jobs per pop` : modifierHTML(stat,e.id);
         fold(trigger, ok, `<div class="stat-row"><span>${label}${escape(per)}</span>${perPop ? amount(+v * factor) : statAmount(stat, +v * factor, undefined, label)}</div>`);
       }
       for (const [job, count] of unsettled) possible.set(job, Math.max(possible.get(job) || 0, count));
@@ -2495,7 +2504,7 @@
     // Harmony Between Classes' Empire Size reduction "from Nobles".
     const wide = [...modifiers.get(id) || []]
       .filter(({stat}) => !/^job_\w+_per_pop$/.test(stat))
-      .map(({stat, value}) => `${whole(modifierLabel(stat))} ${statAmount(stat, value, undefined, modifierLabel(stat))}`);
+      .map(({stat, value}) => `${modifierHTML(stat)} ${statAmount(stat, value, undefined, modifierLabel(stat))}`);
     const actor = kind === 'origin' ? 'origin' : 'civic';
     return `<div class="overlap-card">
       ${wide.length ? `<p><small>The ${actor} also gives, empire-wide: ${wide.join(', ')}</small></p>` : ''}
@@ -2724,7 +2733,7 @@
         for (const line of lines) if (line.kind === 'base') base[resource] = (base[resource] || 0) + line.delta;
       const local = new Map();
       for (const {key, value} of row.local) local.set(key, (local.get(key) || 0) + value);
-      const planet = [...local].map(([key, value]) => `<span>${statAmount(key, value, undefined, modifierLabel(key))} ${whole(modifierLabel(key))}</span>`);
+      const planet = [...local].map(([key, value]) => `<span>${statAmount(key, value, undefined, modifierLabel(key))} ${modifierHTML(key, e.id)}</span>`);
       const factList = net => [...Object.entries(net).map(([key,value])=>`<span>${amount(value)} ${resource(key)}</span>`), ...planet].join('');
       const changed = Object.keys({...base, ...row.net}).some(key => Math.abs((base[key] || 0) - (row.net[key] || 0)) > 1e-8);
       const toggle = changed ? `<button type="button" class="tip-toggle" data-action="base-output" aria-pressed="${baseOutput}">Base values</button>` : '';
@@ -2822,7 +2831,7 @@
     const after = sum(rows), before = sum(baseRows);
     return [...new Set([...Object.keys(after), ...Object.keys(before)])].flatMap(key => {
       const delta = (after[key] || 0) - (before[key] || 0);
-      return Math.abs(delta) > 1e-8 ? [`${whole(modifierLabel(key))} ${statAmount(key, delta, undefined, modifierLabel(key))}`] : [];
+      return Math.abs(delta) > 1e-8 ? [`${modifierHTML(key)} ${statAmount(key, delta, undefined, modifierLabel(key))}`] : [];
     }).join(', ');
   }
 
@@ -2936,7 +2945,7 @@
       return groups;
     });
     return [...new Set(stats.flatMap(m => [...m.keys()]))].map(k =>
-      `<tr><td>${whole(modifierLabel(k))}</td>${stats.map(m => `<td>${m.get(k)?.join('<br>') || '—'}</td>`).join('')}</tr>`
+      `<tr><td>${modifierHTML(k)}</td>${stats.map(m => `<td>${m.get(k)?.join('<br>') || '—'}</td>`).join('')}</tr>`
     ).join('');
   }
 

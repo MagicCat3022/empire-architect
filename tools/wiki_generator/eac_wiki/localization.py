@@ -15,7 +15,7 @@ _MISMATCHED_RESOURCE_REFERENCE_RE = re.compile(r"\$(r_[A-Za-z0-9_.-]+)£")
 _ICON_RE = re.compile(r"£([A-Za-z0-9_.-]+)£")
 _COLOR_RE = re.compile(r"§.")
 _CONCEPT_WITH_LABEL_RE = re.compile(
-    r"\['([^']+)'\s*,\s*(?:\$([A-Za-z0-9_.-]+)\$|'([^']*)'|\"([^\"]*)\")\]"
+    r"\['([^']+)'\s*,\s*(?:\$([A-Za-z0-9_.-]+)\$|'([^']*)'|\"([^\"]*)\"|([^\]\n$£\[]+))\]"
 )
 _CONCEPT_RE = re.compile(r"\['([^']+)'\]")
 _DYNAMIC_NAME_RE = re.compile(r"\[([A-Za-z0-9_]+)\.GetName(Plural)?\]")
@@ -154,6 +154,8 @@ class LocalizationCatalog:
             concept = match.group(1)
             label_key = match.group(2)
             label = match.group(3) or match.group(4)
+            if label is None and match.group(5) is not None:
+                label = match.group(5).strip()
             if label_key:
                 label = self._render_key(label_key, link_for=None, stack=stack, fallback=label_key)
             if label is None:

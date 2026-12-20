@@ -45,6 +45,10 @@ globalThis.DATA = {
     livingStandards: { living_standard_stratified: 'Stratified Economy' },
     situationTypes: { PrimPlayer_situation: 'Through the Ages' },
     failTexts: { 'ancrel.10004.failtext': 'Requires schematics acquired from Arcane Deciphering' },
+    requirementTexts: {
+      civic_tooltip_group: 'Does NOT have a ⟦concept:group|Example Group⟧ Civic',
+      civic_tooltip_single: 'Does NOT have Example Civic',
+    },
     modifiers: { district_hab_mining_max_add: 'Max Astro-Mining Bays' },
     agreementPresets: { preset_pirate_enclave: 'Pirate Vassal' },
     situationApproaches: { planetary_revolt_situation_default_approach: 'Fight the Rebels!' },
@@ -93,6 +97,12 @@ globalThis.DATA = {
       eq('potential', [eq('species_archetype', [eq('NOT', [value('MACHINE')])])]),
       eq('possible', [eq('is_nomadic', 'no')])),
     civic_void_reavers: entry('civic', 'Void Reavers', eq('possible', [eq('is_nomadic', 'yes')])),
+    civic_group_tip: entry('civic', 'Group Tip', eq('potential', [eq('civics', [eq('NOR', [
+      eq('text', 'civic_tooltip_group'), value('civic_merchant_guilds'), value('civic_military_junta'),
+    ])])])),
+    civic_single_tip: entry('civic', 'Single Tip', eq('possible', [eq('civics', [eq('NOT', [
+      eq('text', 'civic_tooltip_single'), value('civic_merchant_guilds'),
+    ])])])),
     tech_basic_science_lab_1: entry('technology', 'Basic Science Lab', eq('start_tech', 'yes'),
       eq('prerequisites', [item('tech_primitive_quantum_electronics_theory')]),
       eq('starting_potential', [eq('is_low_tech_start', 'no')])),
@@ -307,6 +317,23 @@ test('NOR lists its members and each member is satisfied while absent', () => {
   assert.deepEqual(leaves(nor), [['Merchant Guilds', true], ['Military Junta', false]]);
   assert.equal(nor.holds, false);
   assert.equal(possible.ok, false);
+});
+
+test('a requirement block text key becomes the group line and keeps its members', () => {
+  const [potential] = Rules.requirements('civic_group_tip', build);
+  const nor = potential.tree.op === 'nor' ? potential.tree : potential.tree.items[0];
+  assert.equal(nor.tip, 'Does NOT have a ⟦concept:group|Example Group⟧ Civic');
+  assert.equal(nor.op, 'nor');
+  assert.deepEqual(nor.items.map(child => child.value), ['civic_merchant_guilds', 'civic_military_junta']);
+});
+
+test('a one-member negated requirement with a text key keeps the group and its tip', () => {
+  const [possible] = Rules.requirements('civic_single_tip', build);
+  const not = possible.tree.op === 'nor' ? possible.tree : possible.tree.items[0];
+  assert.equal(not.type, 'group');
+  assert.equal(not.op, 'nor');
+  assert.equal(not.tip, 'Does NOT have Example Civic');
+  assert.deepEqual(not.items.map(child => child.value), ['civic_merchant_guilds']);
 });
 
 test('an OR inside an AND keeps its alternatives nested and implicit lists flatten', () => {

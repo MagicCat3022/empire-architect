@@ -128,6 +128,11 @@
   const cmpSymbol = op => ({ '<=': '≤', '>=': '≥', '!=': '≠' }[op] || op);
   const flipCmp = { '=': '≠', '!=': '=', '>': '≤', '>=': '<', '<': '≥', '<=': '>' };
   const failTextLabel = key => (mapName('failTexts', key) || '').replace(/\bthe\s+(the|a|an)\b/gi, '$1');
+  const requirementTextLabel = key => mapName('requirementTexts', key) || '';
+  const blockTip = block => {
+    const key = blockValue(block, 'text');
+    return typeof key === 'string' ? requirementTextLabel(key) : '';
+  };
   const withThe = text => /^the\b/i.test(text) ? text : `the ${text}`;
   const resourceName = id => GLOSSARY.terms?.['resource:' + id]?.name || titleWords(String(id));
   const depositName = id => mapName('deposits', id) || DATA.entries[id]?.name || conceptName(id) || titleWords(String(id).replace(/^d_/, ''));
@@ -1168,7 +1173,7 @@
     hidden: true, ai: true, permanent: false,
   });
 
-  function seal(op, items, implicit) {
+  function seal(op, items, implicit, tip = '') {
     const wantFalse = op === 'nor' || op === 'nand';
     const andLike = op === 'and' || op === 'nand';
     const orLike = op === 'or' || op === 'nor';
@@ -1196,8 +1201,8 @@
       if (orLike && item.holds === true) prior.holds = true;
     }
     items = unique;
-    if (items.length === 1 && implicit) return items[0];
-    if (items.length === 1 && wantFalse && items[0].type === 'leaf') {
+    if (items.length === 1 && implicit && !tip) return items[0];
+    if (items.length === 1 && wantFalse && items[0].type === 'leaf' && !tip) {
       const leaf = items[0];
       leaf.invert = !leaf.invert;
       leaf.holds = flip(leaf.holds);
@@ -1210,10 +1215,10 @@
       leaf.permanent = false;
       return leaf;
     }
-    if (wantFalse && items.length === 1 && items[0].type === 'group' && negatedOp[items[0].op]) {
+    if (wantFalse && items.length === 1 && items[0].type === 'group' && negatedOp[items[0].op] && !tip) {
       return seal(negatedOp[items[0].op], items[0].items, false);
     }
-    if (op === 'and') items = items.flatMap(item => item.implicit && item.op === 'and' ? item.items : [item]);
+    if (op === 'and') items = items.flatMap(item => item.implicit && item.op === 'and' && !item.tip ? item.items : [item]);
     const merged = new Map();
     items = items.filter(item => {
       if (item.type !== 'leaf' || !item.text) return true;
@@ -1231,6 +1236,7 @@
     return {
       type: 'group', op, implicit, items, holds: combine(op, items),
       permanent: op === 'and' ? permanent.length > 0 : op === 'or' ? items.length > 0 && permanent.length === items.length : false,
+      ...(tip ? { tip } : {}),
     };
   }
 
@@ -1313,8 +1319,9 @@
     const value = substitute(ctx, val);
     const block = Array.isArray(value);
     const negate = op === '!=' && key !== 'capital_tier';
+    const tip = block && key !== 'custom_tooltip' && key !== 'custom_tooltip_fail' ? blockTip(value) : '';
     const wrap = (kind, inner, implicit = false) => inner.length
-      ? seal(negate ? negatedOp[kind] : kind, inner, implicit && !negate) : null;
+      ? seal(negate ? negatedOp[kind] : kind, inner, implicit && !negate, tip) : null;
     if (block) {
       if (key === 'custom_tooltip' || key === 'custom_tooltip_fail') {
         const fieldName = key === 'custom_tooltip_fail' ? 'text' : 'fail_text';
