@@ -738,7 +738,7 @@
           + block('Buildings', picks('building'), toTab('Add buildings', 'building'))
           + block('Technologies', picks('technology'), toTab('Add technologies', 'technology'))
           + block('Traditions', picks('tradition'), toTab('Add traditions', 'tradition')) : ''}
-        <button class="link about-link" data-action="about">Data from Stellaris ${escape(DATA.version)}</button>
+        <button class="link about-link" data-action="about">Data from Stellaris ${escape(DATA.version)}${DATA.playset.length ? ` and ${plural(DATA.playset.length, 'mod')}` : ''}</button>
       </div>`;
   }
 
@@ -3215,7 +3215,8 @@
       return row ? jobEffectsDossier(row.j) : '';
     }
     if (inspected === '#about') return `<h2>Stellaris ${escape(DATA.version)}</h2>
-      <p>The catalog combines your local Stellaris base game and Ethics &amp; Civics Classic mod scripts. Known requirements are validated live; unresolved in-game conditions are flagged for manual verification.</p>
+      <p>The catalog combines your local Stellaris base game with the mods of your active playset. Known requirements are validated live; unresolved in-game conditions are flagged for manual verification.</p>
+      ${DATA.playset.length ? `<h3>Playset in load order</h3><ol class="playset">${DATA.playset.map(mod => `<li>${escape(mod.name)}</li>`).join('')}</ol>` : '<p>The playset has no mods.</p>'}
       ${drawer('Generation warnings', list(DATA.warnings))}`;
     return `<div data-context="${escape([...inspectTrail, inspected].filter(id => entries[id]).join(' '))}">${dossier(inspected)}</div>`;
   }
