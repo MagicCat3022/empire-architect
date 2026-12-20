@@ -16,6 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 DATA_ROOT = Path("C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit")
+GAME_ROOT = Path("C:/Program Files (x86)/Steam/steamapps/common/Stellaris")
 
 ICON_RE = re.compile(r"£[A-Za-z0-9_.-]+£")
 COLOR_RE = re.compile(r"§.")
@@ -58,7 +59,96 @@ def popup_words(text: str) -> list[str]:
     return [word for word in tokens(text, plural_tolerant=True) if len(word) >= 2]
 
 
-def popup_coverage(expected: str, actual: str, fuzzy: float = 0.86) -> tuple[float, list[str]]:
+# Windows OCR of the game's font confuses these letters. Substituting one for the other costs
+# OCR_SUB_COST instead of 1 in the weighted edit distance.
+OCR_CONFUSIONS = frozenset(
+    frozenset(pair) for pair in (
+        ("q", "g"), ("q", "a"), ("q", "o"), ("l", "i"), ("l", "t"), ("l", "1"), ("i", "j"),
+        ("i", "1"), ("0", "o"), ("v", "y"), ("c", "e"), ("5", "s"),
+    )
+)
+OCR_SUB_COST = 0.25
+OCR_JUNK_COST = 0.35  # leading characters the OCR invents before a label ("fft", "@", "OG")
+OCR_JUNK_MAX = 3
+OCR_LABEL_DISTANCE = 0.2  # weighted distance per character of the longer label
+OCR_LABEL_MIN_LENGTH = 5
+OCR_WORD_DISTANCE = 0.15
+OCR_WORD_MIN_LENGTH = 5
+
+
+TIER_SUFFIX_RE = re.compile(r"\s*\([IVXOl1]{1,4}\)\s*$")
+NEGATION_PREFIX_RE = re.compile(r"^\s*non[-\s]+", re.IGNORECASE)
+
+
+def ocr_skeleton(text: str) -> str:
+    """Normalised label for OCR-tolerant matching.
+
+    Folds the letter pair rn/m together (OCR reads "rn" as "m"), and drops a trailing technology
+    tier such as "(II)" and a leading "non-", which the game underlines and the app leaves out
+    of the link label.
+    """
+    text = TIER_SUFFIX_RE.sub("", NEGATION_PREFIX_RE.sub("", str(text or "").replace("ß", "b")))
+    return normalize_label(text).replace("rn", "m")
+
+
+def weighted_distance(a: str, b: str) -> float:
+    previous = [float(j) for j in range(len(b) + 1)]
+    for i, ca in enumerate(a, 1):
+        current = [float(i)]
+        for j, cb in enumerate(b, 1):
+            if ca == cb:
+                sub = 0.0
+            elif frozenset((ca, cb)) in OCR_CONFUSIONS:
+                sub = OCR_SUB_COST
+            else:
+                sub = 1.0
+            current.append(min(previous[j] + 1.0, current[j - 1] + 1.0, previous[j - 1] + sub))
+        previous = current
+    return previous[-1]
+
+
+def ocr_distance(a: str, b: str, junk_max: int = 0) -> float:
+    """Weighted edit distance where up to junk_max leading characters of either string are cheap to drop."""
+    best = weighted_distance(a, b)
+    for k in range(1, junk_max + 1):
+        if k < len(a):
+            best = min(best, OCR_JUNK_COST * k + weighted_distance(a[k:], b))
+        if k < len(b):
+            best = min(best, OCR_JUNK_COST * k + weighted_distance(a, b[k:]))
+    return best
+
+
+def ocr_labels_match(expected: str, actual: str) -> float | None:
+    """Distance per character when the labels differ only by OCR noise, else None."""
+    a, b = ocr_skeleton(expected), ocr_skeleton(actual)
+    longest = max(len(a), len(b))
+    if longest < OCR_LABEL_MIN_LENGTH or not a or not b or abs(len(a) - len(b)) > OCR_JUNK_MAX + 0.2 * longest:
+        return None
+    distance = ocr_distance(a, b, OCR_JUNK_MAX) / longest
+    return distance if distance <= OCR_LABEL_DISTANCE else None
+
+
+def word_near(word: str, other: str) -> bool:
+    word, other = word.replace("rn", "m"), other.replace("rn", "m")
+    if len(word) < OCR_WORD_MIN_LENGTH or len(other) < OCR_WORD_MIN_LENGTH or abs(len(word) - len(other)) > 2:
+        return False
+    return ocr_distance(word, other) / max(len(word), len(other)) <= OCR_WORD_DISTANCE
+
+
+def popup_coverage(
+    expected: str,
+    actual: str,
+    fuzzy: float = 0.86,
+    vocabulary: set[str] | None = None,
+    accepted: list[dict] | None = None,
+) -> tuple[float, list[str]]:
+    """Share of the expected popup's distinct words found in the actual popup.
+
+    Without a vocabulary the match is strict (exact word or difflib ratio >= fuzzy). With one,
+    two more kinds of word count as covered and are appended to accepted: a word within OCR
+    distance of an actual word, and a non-numeric word that appears nowhere in the vocabulary
+    (the text of the checklist and the app), which can only be OCR garbage.
+    """
     expected_words = list(dict.fromkeys(popup_words(expected)))
     if not expected_words:
         return 1.0, []
@@ -72,8 +162,20 @@ def popup_coverage(expected: str, actual: str, fuzzy: float = 0.86) -> tuple[flo
             for other in actual_words
         ):
             covered += 1
-        else:
-            missing.append(word)
+            continue
+        if vocabulary is not None:
+            near = next((other for other in actual_words if word_near(word, other)), None)
+            if near is not None:
+                covered += 1
+                if accepted is not None:
+                    accepted.append({"word": word, "reason": "ocr-near", "appWord": near})
+                continue
+            if word not in vocabulary and not word.isdigit():
+                covered += 1
+                if accepted is not None:
+                    accepted.append({"word": word, "reason": "not-in-vocabulary"})
+                continue
+        missing.append(word)
     return covered / len(expected_words), missing
 
 
@@ -84,6 +186,38 @@ def labels_match(expected: str, actual: str, fuzzy: float = 0.9) -> bool:
     if a == b:
         return True
     return difflib.SequenceMatcher(None, a, b).ratio() >= fuzzy
+
+
+def localisation_words(directories: list[Path]) -> set[str]:
+    words: set[str] = set()
+    for directory in directories:
+        for path in directory.rglob("*.yml"):
+            words.update(popup_words(path.read_text(encoding="utf-8-sig", errors="replace")))
+    return words
+
+
+def build_vocabulary(checklist: dict, app: dict, localisation: list[Path] = ()) -> set[str]:
+    """Every word of the game and mod localisation, the checklist and the app: what the game text can contain."""
+    vocabulary: set[str] = localisation_words(list(localisation))
+
+    def add(text: str) -> None:
+        vocabulary.update(popup_words(text))
+
+    for entry in checklist.values():
+        add(entry.get("name", ""))
+        add(entry.get("tooltipText", ""))
+        for item in entry.get("underlines", []):
+            add(item.get("text", ""))
+            add(item.get("popupText", ""))
+    for entry in app.values():
+        add(entry.get("name", ""))
+        for surface in (entry.get("surfaces") or {}).values():
+            if isinstance(surface, dict):
+                add(surface.get("text", ""))
+                for item in surface.get("underlines", []):
+                    add(item.get("text", ""))
+                    add(item.get("popupText", ""))
+    return vocabulary
 
 
 def target_slug(target: str) -> str:
@@ -140,6 +274,7 @@ def game_entry(entry: dict) -> tuple[str, str, list[dict], str]:
             "text": item.get("text", ""),
             "target": item.get("concept", item.get("target", "")),
             "popupText": item.get("popupOcrText", item.get("popupText", "")),
+            "popupTitle": item.get("popupTitle", ""),
             "nested": item.get("nested", []),
         })
     return name, kind, underlines, tooltip
@@ -165,7 +300,10 @@ def app_surfaces(entry: dict) -> dict[str, dict]:
     return surfaces
 
 
-def compare_pair(left: str, right: str, data: dict[str, dict | None], threshold: float, use_game: bool) -> dict:
+def compare_pair(
+    left: str, right: str, data: dict[str, dict | None], threshold: float, use_game: bool,
+    localisation: list[Path] = (),
+) -> dict:
     pair_name = f"{left}_vs_{right}"
     checklist = data.get("checklist") or {}
     app = data.get("app") or {}
@@ -188,6 +326,7 @@ def compare_pair(left: str, right: str, data: dict[str, dict | None], threshold:
         other = "checklist"
 
     all_ids = sorted(set(checklist) | set(app) | set(game))
+    vocabulary = build_vocabulary(checklist, app, localisation)
     entry_reports: dict[str, dict] = {}
     missing_patterns: Counter = Counter()
     missing_pattern_entries: defaultdict[str, set[str]] = defaultdict(set)
@@ -262,23 +401,90 @@ def compare_pair(left: str, right: str, data: dict[str, dict | None], threshold:
         missing = []
         matched_app = {}
         label_variants = []
-        for expected in expected_underlines:
+        tolerated_labels = []
+        tolerated_popups = []
+        for position, expected in enumerate(expected_underlines):
             label = expected["text"]
             label_matches = [link for link in app_links if labels_match(label, link["text"])]
             matches = list(label_matches)
+            if not label_matches:
+                ocr_matches = [
+                    (link, distance) for link in app_links
+                    if (distance := ocr_labels_match(label, link["text"])) is not None
+                ]
+                if ocr_matches:
+                    matches = [link for link, _ in ocr_matches]
+                    nearest = min(ocr_matches, key=lambda pair: pair[1])
+                    tolerated_labels.append({
+                        "text": label,
+                        "appText": nearest[0]["text"],
+                        "distance": round(nearest[1], 3),
+                        "target": nearest[0].get("target", ""),
+                    })
+                    label_matches = matches
+                    counts["ocrToleratedLabels"] += 1
             if not label_matches:
                 matches = [
                     link for link in app_links
                     if targets_match(expected.get("target", ""), link.get("target", ""))
                 ]
+            title = expected.get("popupTitle", "")
+            if not matches and title:
+                # The game underlines each line of a wrapped link separately and the capture reads
+                # the fragment as a label ("Thermotechnic" / "Mentors"); the popup title names the
+                # whole link. Several labels can also open one concept.
+                matches = [
+                    link for link in app_links
+                    if labels_match(title, link["text"]) or ocr_labels_match(title, link["text"]) is not None
+                ]
+                if matches:
+                    label_matches = matches
+                    tolerated_labels.append({
+                        "text": label,
+                        "appText": matches[0]["text"],
+                        "distance": None,
+                        "via": "popup title " + title,
+                        "target": matches[0].get("target", ""),
+                    })
+                    counts["popupTitleMatchedLabels"] += 1
+            if not matches:
+                # A wrapped link read as two fragments: the label joined to the previous or next
+                # game underline names one app link.
+                neighbours = []
+                if position > 0:
+                    neighbours.append(expected_underlines[position - 1]["text"] + " " + label)
+                if position + 1 < len(expected_underlines):
+                    neighbours.append(label + " " + expected_underlines[position + 1]["text"])
+                for joined in neighbours:
+                    matches = [
+                        link for link in app_links
+                        if labels_match(joined, link["text"]) or ocr_labels_match(joined, link["text"]) is not None
+                    ]
+                    if matches:
+                        label_matches = matches
+                        tolerated_labels.append({
+                            "text": label,
+                            "appText": matches[0]["text"],
+                            "distance": None,
+                            "via": "joined with neighbour: " + joined,
+                            "target": matches[0].get("target", ""),
+                        })
+                        counts["popupTitleMatchedLabels"] += 1
+                        break
             best = None
             best_coverage = -1.0
             best_missing: list[str] = []
+            best_accepted: list[dict] = []
             for link in matches:
-                coverage, missing_words = popup_coverage(expected.get("popupText", ""), link.get("popupText", ""))
+                accepted: list[dict] = []
+                coverage, missing_words = popup_coverage(
+                    expected.get("popupText", ""), link.get("popupText", ""),
+                    vocabulary=vocabulary, accepted=accepted,
+                )
                 if coverage > best_coverage:
                     best_coverage = coverage
                     best_missing = missing_words
+                    best_accepted = accepted
                     best = link
             record = {
                 "text": label,
@@ -304,7 +510,20 @@ def compare_pair(left: str, right: str, data: dict[str, dict | None], threshold:
                     })
                     counts["targetMatchedLabelVariants"] += 1
                 if expected.get("popupText") and best is not None:
-                    coverage, missing_words = popup_coverage(expected.get("popupText", ""), best.get("popupText", ""))
+                    coverage, missing_words = best_coverage, best_missing
+                    if best_accepted:
+                        strict_coverage, _ = popup_coverage(expected.get("popupText", ""), best.get("popupText", ""))
+                        tolerated_popups.append({
+                            "text": label,
+                            "target": expected.get("target", ""),
+                            "strictCoverage": round(strict_coverage, 3),
+                            "coverage": round(coverage, 3),
+                            "newlyPassing": strict_coverage < threshold <= coverage,
+                            "accepted": best_accepted,
+                        })
+                        counts["ocrToleratedPopupWords"] += len(best_accepted)
+                        if strict_coverage < threshold <= coverage:
+                            counts["ocrToleratedPopupsNowPassing"] += 1
                     if coverage < threshold:
                         shortfall = {
                             "text": label,
@@ -356,6 +575,8 @@ def compare_pair(left: str, right: str, data: dict[str, dict | None], threshold:
             "popupShortfalls": popup_shortfalls,
             "derivationMisses": derivation_misses,
             "labelVariants": label_variants,
+            "toleratedLabels": tolerated_labels,
+            "toleratedPopups": tolerated_popups,
             "appSurfaces": sorted(surfaces),
         }
         if missing:
@@ -380,7 +601,8 @@ def compare_pair(left: str, right: str, data: dict[str, dict | None], threshold:
             "entriesCompared", "entriesWithNoIssues", "entriesWithMissingUnderlines",
             "entriesWithPopupShortfalls", "entriesWithDerivationMisses",
             "missingUnderlineOccurrences", "popupShortfallOccurrences", "derivationMissOccurrences",
-            "targetMatchedLabelVariants",
+            "targetMatchedLabelVariants", "ocrToleratedLabels", "popupTitleMatchedLabels", "ocrToleratedPopupWords",
+            "ocrToleratedPopupsNowPassing",
             "entriesUsingGameUnderlines", "entriesUsingChecklistUnderlines", "entriesWithoutGameCapture",
         )},
     }
@@ -402,7 +624,14 @@ def compare_pair(left: str, right: str, data: dict[str, dict | None], threshold:
         "rules": {
             "labelVariants": "app link with the same concept target slug as the expected underline matches even when its label differs; listed separately",
             "normalisation": "lowercase, icons and colour codes stripped, punctuation to spaces, plural-tolerant tokens",
-            "missingUnderline": "expected underline label has no matching app link in any surface (fuzzy 0.9)",
+            "missingUnderline": "expected underline label has no matching app link in any surface (fuzzy 0.9, then OCR-tolerant weighted edit distance)",
+            "ocrTolerance": (
+                "labels: weighted edit distance <= 0.2 per character after folding rn/m, ß/b, with q/g/a/o, l/i/t, i/j, v/y, c/e, 0/o cheap and "
+                "up to 3 junk leading characters dropped cheaply; popup words: a missing word counts as covered when it is within "
+                "OCR distance of an app popup word or is a non-numeric word found nowhere in the game and mod localisation, the checklist or the app text. "
+                "A label with no match whose game popup title matches an app link label counts as matched (wrapped links read as fragments). "
+                "Every accepted case is listed per entry under toleratedLabels and toleratedPopups"
+            ),
             "popupShortfall": "best matching app popup covers less than threshold of the expected popup's distinct words",
             "derivationMiss": "game underline label has no predicted checklist underline",
         },
@@ -528,6 +757,38 @@ def write_markdown(report: dict, path: Path) -> None:
     if patterns.get("derivationMisses"):
         pattern_table("derivation misses", patterns.get("derivationMisses", []))
 
+    tolerated = [
+        (ident, item)
+        for ident, entry in sorted(report["entries"].items())
+        for item in entry.get("toleratedLabels", [])
+    ]
+    if tolerated:
+        lines += ["", "## Underline labels accepted by OCR tolerance", ""]
+        lines += ["| Entry | Game label | App label | Distance or popup title |", "| --- | --- | --- | --- |"]
+        for ident, item in tolerated:
+            how = item.get("via") or item["distance"]
+            lines.append(
+                f"| {ident} | {escape_cell(item['text'])} | {escape_cell(item['appText'])} | {escape_cell(how)} |"
+            )
+    passing = [
+        (ident, item)
+        for ident, entry in sorted(report["entries"].items())
+        for item in entry.get("toleratedPopups", [])
+        if item.get("newlyPassing")
+    ]
+    if passing:
+        lines += ["", "## Popups that pass only through OCR tolerance", ""]
+        lines += ["| Entry | Link | Strict | Tolerant | Accepted words |", "| --- | --- | ---: | ---: | --- |"]
+        for ident, item in passing:
+            words = ", ".join(
+                f"{a['word']}" + (f"~{a['appWord']}" if a["reason"] == "ocr-near" else "?")
+                for a in item["accepted"]
+            )
+            lines.append(
+                f"| {ident} | {escape_cell(item['text'])} | {item['strictCoverage']:.0%} | "
+                f"{item['coverage']:.0%} | {escape_cell(words)} |"
+            )
+
     variants = [
         (ident, variant)
         for ident, entry in sorted(report["entries"].items())
@@ -578,6 +839,11 @@ def main() -> int:
     parser.add_argument("--dir", type=Path, default=DATA_ROOT)
     parser.add_argument("--out", type=Path, default=None, help="output path prefix (writes .md and .json)")
     parser.add_argument("--threshold", type=float, default=0.9)
+    parser.add_argument(
+        "--localisation", type=Path, nargs="*",
+        default=[path for path in (GAME_ROOT / "localisation" / "english", REPO / "localisation" / "english") if path.exists()],
+        help="localisation folders whose words count as game text (default: the game's and the mod's English folders)",
+    )
     args = parser.parse_args()
 
     data = {
@@ -590,7 +856,7 @@ def main() -> int:
             if name == "game":
                 raise SystemExit(f"{args.dir / 'game.json'} does not exist yet")
             raise SystemExit(f"{args.dir / (name + '.json')} does not exist")
-    report = compare_pair(args.left, args.right, data, args.threshold, use_game=True)
+    report = compare_pair(args.left, args.right, data, args.threshold, use_game=True, localisation=args.localisation)
     prefix = args.out or args.dir / "reports" / report["pair"]
     prefix.parent.mkdir(parents=True, exist_ok=True)
     json_path = prefix.with_suffix(".json")

@@ -54,6 +54,25 @@ target with a different label are listed under label variants. `--dir` selects t
 folder and `--out` the report path prefix. A `game vs app` run requires captured game
 entries; entries with a `not_listed` or failed status are reported as skipped.
 
+The comparison tolerates OCR noise in the game text and lists everything it accepts, per entry
+under `toleratedLabels` and `toleratedPopups` in the JSON and in two report sections:
+
+- A game underline label with no strict match matches an app link when a weighted edit
+  distance of at most 0.2 per character separates them. The distance folds `rn` into `m` and
+  `ß` into `b`, makes `q/g/a/o`, `l/i/t`, `i/j`, `v/y`, `c/e`, `0/o` cheap to swap, drops up to
+  three junk leading characters (`fft`, `@`, `OG`) cheaply, and ignores a trailing tier such as
+  `(II)` and a leading `non-`.
+- A label that still has no match matches the app link named by the game popup title, or the
+  app link named by the label joined with the previous or next game underline. The game
+  underlines each line of a wrapped link separately and the capture reads each fragment as a
+  label.
+- A game popup word missing from the app popup counts as covered when it is within OCR
+  distance (0.15 per character, at least 5 letters) of an app popup word, or when it is
+  not a number and appears nowhere in the game and mod English localisation, the checklist or
+  the app text (`--localisation` selects the folders). Such a word can only be OCR garbage.
+
+`ocr_tolerance_spotcheck.md` lists 38 accepted cases checked against the PNGs.
+
 ## make_userdir.py
 
 ```
