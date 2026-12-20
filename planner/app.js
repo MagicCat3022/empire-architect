@@ -115,7 +115,7 @@
   }
 
 
-  const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false, disabled:[]});
+  const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false, disabled:[], design:''});
   const speciesName = b => Rules.speciesTypes.find(s=>s.id===b.species)?.name || 'Automatic';
   const escape = str => String(str ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const pretty = key => key.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
@@ -350,6 +350,7 @@
     b.climate ??= 'wet';
     b.resort ??= false;
     b.disabled ??= [];
+    b.design ??= '';
     for (const id of Object.keys(b.jobs)) {
       const base = baseJob(id);
       if (base === id) continue;
@@ -361,19 +362,136 @@
   const sameBuild = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const unsavedDraft = () => !sameBuild(build, blank()) && !saved.some(b => sameBuild(b, build));
 
+  // Makes a checked build the draft. An unsaved draft goes to the saved empires first.
+  // Returns the notice that names the opened build.
+  function openDraft(next) {
+    const kept = unsavedDraft();
+    if (kept) Saves.save(saved, {...structuredClone(build), savedId:''});
+    normalize(next);
+    build = next;
+    persist();
+    return kept ? `Opened "${build.name}". Your earlier draft is in Load.` : `Opened "${build.name}".`;
+  }
+
   // Opens a share link from the URL hash as the draft. The decoded data is checked once here.
   function openShared() {
     if (!Saves.isLink(location.hash)) return false;
     const shared = Saves.decode(location.hash, blank());
     history.replaceState(null, '', location.pathname + location.search);
     if (!shared) { notify('The share link is not valid. Your draft is unchanged.'); return false; }
-    normalize(shared);
-    const kept = unsavedDraft();
-    if (kept) Saves.save(saved, {...structuredClone(build), savedId:''});
-    build = shared;
-    persist();
-    notify(kept ? `Opened "${build.name}". Your earlier draft is in Load.` : `Opened "${build.name}".`);
+    notify(openDraft(shared));
     return true;
+  }
+
+  // The game designs live in the Stellaris user folder, which only planner/serve.py reaches.
+  // Returns the JSON answer, or null after the sheet shows what failed.
+  async function designsApi(title, path, options) {
+    let data = null, status = 0;
+    try {
+      const response = await fetch(path, options);
+      status = response.status;
+      data = await response.json().catch(() => null);
+      if (response.ok && data) return data;
+    } catch { /* The sheet below reports a server that does not answer. */ }
+    const reason = data?.error || (status ? 'This server has no game designs.' : 'The planner server does not answer.');
+    sheet(`<h2>${title}</h2><p>${escape(reason)}</p><p>Start the planner with <code>python planner/serve.py</code> and open it from the address that command prints.</p>`, true);
+    return null;
+  }
+
+  const pickKinds = {species:'Species type', origin:'Origin', authority:'Authority', ethic:'Ethic', civic:'Civic'};
+  const inPlayset = (kind, id) => kind === 'species' ? Rules.speciesTypes.some(s => s.id === id) : entries[id]?.kind === kind;
+  const designPick = (kind, id) => {
+    const label = kind === 'species' ? Rules.speciesTypes.find(s => s.id === id)?.name : inPlayset(kind, id) && entries[id].name;
+    return label ? escape(label) : `<span class="bad">${escape(id)} (not in the playset)</span>`;
+  };
+
+  async function gameDesigns() {
+    const data = await designsApi('Import from game', 'api/designs');
+    if (!data) return;
+    const row = d => [d.species && designPick('species', d.species), d.origin && designPick('origin', d.origin),
+      d.authority && designPick('authority', d.authority), ...d.civics.map(id => designPick('civic', id))].filter(Boolean).join(', ');
+    sheet(`<h2>Import from game</h2><p>Designs in <code>${escape(data.file)}</code></p>` + (data.designs.length ? data.designs.map(d => `<div class="saved-card">
+        <div class="row"><h3>${escape(d.name)}</h3><small>${plural(d.ethics.length, 'ethic')}, ${plural(d.civics.length, 'civic')}</small></div>
+        <small>${row(d)}</small>
+        <div class="saved-actions">${button('game-open', 'Open', d.name, 'primary')}</div>
+      </div>`).join('') : '<p>The file holds no designs.</p>'), true);
+  }
+
+  // Opens a game design as the draft, without the picks the playset lacks.
+  async function openDesign(designName) {
+    const data = await designsApi('Import from game', `api/design?name=${encodeURIComponent(designName)}`);
+    if (!data) return;
+    const shaped = Saves.shape(data.build, blank());
+    if (!shaped) return sheet(`<h2>Import from game</h2><p>The planner cannot read the design "${escape(designName)}".</p>`, true);
+    const {build: next, dropped} = Saves.prune(shaped, inPlayset);
+    const opened = openDraft(next);
+    go('review');
+    if (!dropped.length) {
+      dialog.close();
+      return notify(opened);
+    }
+    sheet(`<h2>${escape(opened)}</h2><p>The playset lacks these parts of the design, so the planner left them out:</p>
+      <ul>${dropped.map(({kind, id}) => `<li>${pickKinds[kind]}: <code>${escape(id)}</code></li>`).join('')}</ul>
+      <div class="saved-actions">${button('close-modal', 'Done', '', 'primary')}</div>`);
+  }
+
+  async function exportForm() {
+    const data = await designsApi('Export to game', 'api/designs');
+    if (!data) return;
+    const missing = unavailable(build);
+    if (missing.length) return sheet(`<h2>Export to game</h2><p>Remove the unavailable entries first: ${missing.map(name).join(', ')}.</p>`, true);
+    const unspent = limits.ethics - check.points;
+    const warnings = [
+      check.errors.length && `The planner finds ${plural(check.errors.length, 'conflict')} in this build. Fix them here or in the game's empire designer.`,
+      unspent > 0 && `The game refuses to start an empire with unspent ethic points, and this build has ${plural(unspent, 'point')} left.`,
+      !build.design && 'This build did not come from a game design, so the design gets the game\'s default names, portrait, flag and ruler.',
+    ].filter(Boolean);
+    sheet(`<h2>Export to game</h2>
+      <label class="field">Design name <input id="design-name" maxlength="80" value="${escape(build.name)}"></label>
+      <p>The planner adds the open build as a new design at the end of <code>${escape(data.file)}</code>. Before it writes, it copies that file to <code>${escape(data.file)}.planner-&lt;date&gt;-&lt;time&gt;.bak</code> in the same folder. It changes no design already in the file. A name the file already holds gets a number.</p>
+      ${warnings.map(text => `<p class="is-warn">${escape(text)}</p>`).join('')}
+      <div class="saved-actions">${button('game-export', 'Export', '', 'primary')}${button('confirm-no', 'Cancel')}</div>`, true);
+    $('design-name').focus();
+  }
+
+  async function exportDesign() {
+    const designName = $('design-name').value.trim();
+    if (!designName) {
+      $('design-name').focus();
+      return notify('Name the design first.');
+    }
+    // One click or Enter adds one design: the button stays off until the server answers.
+    const control = dialog.querySelector('[data-action="game-export"]');
+    if (control.disabled) return;
+    control.disabled = true;
+    const {savedId, ...plain} = build;
+    const body = JSON.stringify({build:plain, name:designName, government:Governments.current(build).id || ''});
+    const data = await designsApi('Export to game', 'api/designs', {method:'POST', headers:{'Content-Type':'application/json'}, body});
+    control.disabled = false;
+    if (!data) return;
+    sheet(`<h2>Exported "${escape(data.name)}"</h2>
+      <p>The design is the last one in <code>${escape(data.file)}</code>.</p>
+      ${data.backup ? `<p>The file as it was before is in <code>${escape(data.backup)}</code>.</p>` : ''}
+      ${data.notes.length ? `<p>The export changed these parts to fit the playset:</p><ul>${data.notes.map(note => `<li>${escape(note)}</li>`).join('')}</ul>` : ''}
+      <div class="saved-actions">${button('close-modal', 'Done', '', 'primary')}</div>`);
+  }
+
+  function downloadBuild() {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([Saves.toFile(build)], {type:'application/json'}));
+    link.download = Saves.fileName(build);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    notify(`Downloaded ${link.download}.`);
+  }
+
+  async function openBuildFile(file) {
+    const loaded = Saves.fromFile(await file.text(), blank());
+    if (!loaded) return notify(`${file.name} is not a planner build file.`);
+    const opened = openDraft(loaded);
+    dialog.close();
+    go('review');
+    notify(opened);
   }
 
   function copyText(text, done) {
@@ -3334,7 +3452,14 @@
   }
 
   function stored() {
-    sheet(`<h2>Saved empires</h2>` +
+    sheet(`<h2>Saved empires</h2>
+      <div class="saved-actions transfer-actions">
+        ${button('game-import', 'Import from game', '', '', 'Open a design from the game\'s empire designs')}
+        ${button('game-export-form', 'Export to game', '', '', 'Add the open build to the game\'s empire designs')}
+        ${button('download-build', 'Download build', '', '', 'Save the open build as a .json file')}
+        ${button('load-build-file', 'Load build file', '', '', 'Open a build from a .json file')}
+        <input type="file" id="build-file" accept=".json,application/json" hidden>
+      </div>` +
       (saved.length ? saved.map((b, i) => `<div class="saved-card">
         <div class="row"><h3>${escape(b.name)}</h3><small>${b.savedId === build.savedId ? 'Open now. ' : ''}${plural(b.ethics.length, 'ethic')}, ${plural(b.civics.length, 'civic')}</small></div>
         <small>${[b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(id => ref(id) + offTag(b, id, true))].filter(Boolean).join(', ') || 'Blank draft'}</small>
@@ -3541,6 +3666,12 @@
         break;
       }
       case 'saved': return stored();
+      case 'game-import': return gameDesigns();
+      case 'game-open': return openDesign(id);
+      case 'game-export-form': return exportForm();
+      case 'game-export': return exportDesign();
+      case 'download-build': return downloadBuild();
+      case 'load-build-file': return $('build-file').click();
       case 'copy':
         Saves.duplicate(saved, +id);
         stored(); break;
@@ -3596,6 +3727,10 @@
   }, true);
 
   document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.id === 'design-name') {
+      exportDesign();
+      return;
+    }
     if (event.key === 'Enter' && event.target.id === 'query') {
       const first = document.querySelector('#finder [data-action="finder-add"]');
       if (first && query) first.click();
@@ -3645,6 +3780,10 @@
   });
 
   document.addEventListener('change', ({target:t}) => {
+    if (t.id === 'build-file') {
+      if (t.files.length) openBuildFile(t.files[0]);
+      return;
+    }
     if (t.id==='climate' || t.id==='resort') {
       build[t.id] = t.id==='resort' ? t.checked : t.value;
       persist();

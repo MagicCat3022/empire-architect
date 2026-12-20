@@ -424,7 +424,7 @@ input::placeholder { color: var(--muted); }
 .subtabs { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: calc(var(--gutter) - .8rem); }
 .subtabs button { flex: none; padding: .5rem .8rem; color: var(--text-soft); }
 .subtabs button:hover { color: white; background: var(--surface-2); }
-#query, .field select {
+#query, .field select, #design-name {
   border-image: url('icons/tiles/black_bg_green_frame_tile.png?v=7') 4 fill / 4px;
 }
 .results-list { padding-bottom: 1rem; }
@@ -760,6 +760,8 @@ button.wide:not(.btn-danger), .menu-btn {
   overflow-wrap: anywhere;
   padding-top: .5rem;
 }
+.transfer-actions { padding-bottom: .4rem; }
+#design-name { width: min(24rem, 100%); padding: .5rem .6rem; font-size: .94rem; color: var(--text); }
 .saved-card { padding: .6rem 0 0; }
 .saved-card > .row { flex-wrap: wrap; }
 #notice:not(:empty), .noscript-banner {

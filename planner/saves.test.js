@@ -75,6 +75,41 @@ test('malformed share links decode to null', () => {
   ]) assert.equal(Saves.decode(hash, blank()), null, hash);
 });
 
+test('a share link leaves out the game design', () => {
+  const template = {...blank(), design:''};
+  const build = {...template, name:'Mine', design:'"Mine"=\n{\n\tkey="Mine"\n}'};
+  assert.equal(Saves.decode(Saves.encode(build), template).design, '');
+});
+
+test('a build file restores the build with its game design', () => {
+  const template = {...blank(), design:''};
+  const build = {...template, name:'Zażółć ☆', civics:['b'], jobs:{miner:300}, design:'"Zażółć ☆"=\n{\n\tkey="x"\n}', savedId:'x1'};
+  const {savedId, ...expected} = build;
+  assert.deepEqual(Saves.fromFile(Saves.toFile(build), template), expected);
+});
+
+test('a build file of another version or with broken data loads as null', () => {
+  const file = (version, build) => JSON.stringify({version, build});
+  for (const text of ['', '{', '[]', '{"build":{}}', file(2, blank()), file('1', blank()), file(1, {...blank(), civics:'a'}), file(1, null)])
+    assert.equal(Saves.fromFile(text, blank()), null, text);
+});
+
+test('a build file name leaves out the characters file systems reject', () => {
+  assert.equal(Saves.fileName({...blank(), name:'A/B: "C"?'}), 'AB C.json');
+  assert.equal(Saves.fileName({...blank(), name:'<>|*'}), 'Empire.json');
+});
+
+test('pruning a game design drops the picks the playset lacks and lists them', () => {
+  const playset = new Set(['species:HUM', 'origin:o', 'ethic:e1', 'civic:c1']);
+  const known = (kind, id) => playset.has(`${kind}:${id}`);
+  const build = {...blank(), species:'PRE_HUM', origin:'o', authority:'auth_lost', ethics:['e1', 'e2'], civics:['c2', 'c1']};
+  const {build: kept, dropped} = Saves.prune(build, known);
+  assert.deepEqual([kept.species, kept.origin, kept.authority, kept.ethics, kept.civics], ['', 'o', '', ['e1'], ['c1']]);
+  assert.deepEqual(dropped, [
+    {kind:'species', id:'PRE_HUM'}, {kind:'authority', id:'auth_lost'}, {kind:'ethic', id:'e2'}, {kind:'civic', id:'c2'},
+  ]);
+});
+
 test('summary lists the build in plain text', () => {
   const nameOf = id => id.toUpperCase();
   const text = Saves.summary({...blank(), name:'Mine', origin:'o', ethics:['a','b'], jobs:{miner:100}}, nameOf);

@@ -67,8 +67,10 @@
 
   const isLink = hash => hash.startsWith(prefix);
 
+  // A share link leaves out the game design a build came from, which would make it several
+  // kilobytes long. A build file keeps it.
   function encode(build) {
-    const {savedId, ...rest} = build;
+    const {savedId, design, ...rest} = build;
     let binary = '';
     for (const byte of new TextEncoder().encode(JSON.stringify(rest))) binary += String.fromCharCode(byte);
     return prefix + btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -83,6 +85,38 @@
     } catch { return null; }
   }
 
+  const fileVersion = 1;
+
+  function toFile(build) {
+    const {savedId, ...rest} = build;
+    return JSON.stringify({version: fileVersion, build: rest}, null, 2);
+  }
+
+  // Returns a clean build from the text of a build file, or null when the file does not hold one.
+  function fromFile(text, template) {
+    try {
+      const data = JSON.parse(text);
+      return kind(data) === 'object' && data.version === fileVersion ? shape(data.build, template) : null;
+    } catch { return null; }
+  }
+
+  // A file name every desktop system accepts.
+  const fileName = build => `${build.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim() || 'Empire'}.json`;
+
+  // Splits a build read from a game design into the picks the playset has and those it lacks.
+  // known(kind, id) answers for the kinds species, origin, authority, ethic and civic.
+  function prune(build, known) {
+    const dropped = [];
+    const has = (kind, id) => known(kind, id) || (dropped.push({kind, id}), false);
+    const one = (kind, id) => id && has(kind, id) ? id : '';
+    const kept = {
+      ...build,
+      species: one('species', build.species), origin: one('origin', build.origin), authority: one('authority', build.authority),
+      ethics: build.ethics.filter(id => has('ethic', id)), civics: build.civics.filter(id => has('civic', id)),
+    };
+    return {build: kept, dropped};
+  }
+
   function summary(build, nameOf) {
     const names = ids => ids.map(nameOf).join(', ');
     const lines = [build.name];
@@ -95,5 +129,5 @@
     return lines.join('\n');
   }
 
-  globalThis.Saves = {ensureIds, save, duplicate, savedAt, isLink, encode, decode, summary};
+  globalThis.Saves = {ensureIds, save, duplicate, savedAt, shape, isLink, encode, decode, toFile, fromFile, fileName, prune, summary};
 })();
