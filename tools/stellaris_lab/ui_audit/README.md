@@ -53,3 +53,64 @@ misses (game underline not predicted by checklist) and top patterns. App links m
 target with a different label are listed under label variants. `--dir` selects the data
 folder and `--out` the report path prefix. A `game vs app` run requires captured game
 entries; entries with a `not_listed` or failed status are reported as skipped.
+
+## make_userdir.py
+
+```
+python tools/stellaris_lab/ui_audit/make_userdir.py
+```
+
+Builds the `--user-dir` snapshot `eac-stellaris-lab/ui-audit-userdir` for
+`run_sandbox.py --capture`. It copies `settings.txt`, `dlc_load.json` and the enabled mod
+descriptors from the real Stellaris user folder, which it only reads. The enabled EaC entry
+(the local `eac_magiccat` copy or the workshop item) becomes `eac_repo.mod`, which points at a
+`git archive` export of the repo's mod folders under `eac-stellaris-lab/ui-audit-mod/eac_<commit>`.
+The other enabled mods, UI Overhaul Dynamic and its patches among them, keep their place in
+the load order. `snapshot.json` lists the commit, the export and the enabled mods. `--rev`
+exports another revision (default `HEAD`); `--user-dir`, `--out` and `--export-root`
+override the paths.
+
+## capture.py
+
+Start a capture session (see "Capture mode" in `tools/stellaris_lab/README.md`), then:
+
+```
+python -X utf8 tools/stellaris_lab/ui_audit/capture.py --finalize
+```
+
+Captures the game side of the audit from the empire designer into `game.json` and
+`game/<id>/` under the data folder. The session must be at the main menu or in the designer;
+the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
+
+- The designer lists each civic whose `potential` passes for the current species, origin,
+  ethics, authority and nomadic setting, greyed when `possible` fails, and greyed civics show
+  tooltips too. `CONFIGS` holds 13 designer states that together list all 317 civics the
+  designer can show: no authority, corporate, hive mind and machine intelligence, each with
+  nomadic gameplay off and on where it adds civics, a machine species, and the Early Space Age
+  origin. The ethics come from the 25 icons of the ethics wheel.
+- For each state the script scrolls the civics list, reads the row names with OCR and maps
+  them to entry ids by name; duplicate names resolve to the civic whose `potential` passes in
+  that state. It hovers each row for its tooltip, finds the tooltip by its teal frame, saves
+  `tooltip.png`, finds underlined links (a flat two-pixel line in link colour under text),
+  hovers each link after the tooltip locks and saves the link popup as `uNN.png`.
+- Windows OCR reads every image (`ocr.py`); underlines are painted out first so they do not
+  change the letters above them. Each record has `ocrText`, the underlines with `text`,
+  `bbox` and `line` (in `tooltip.png` pixels), `popupPng`, `popupBox` (screen pixels),
+  `popupTitle`, `popupOcrText` and `nested` (link texts inside the popup), plus `titleOcr` and
+  `listName`. A record whose tooltip title does not match the entry name gets a `failed`
+  status.
+- `game.json` is written after every entry, and a rerun skips captured ids. `--only` limits
+  the run to some ids, `--configs` to some designer states, `--recapture` captures captured
+  ids again, `--skip-ethics` skips the wheel and `--ocr-only` redoes the OCR of the saved
+  images without a session. `--finalize` gives every id without a capture a status:
+  `not_listed: <reason>` from its `playable` and `potential` scripts (country types for AI and
+  special countries, civics only a script grants, origins the designer does not offer,
+  absolute ethics off the wheel) or `failed: <reason>`.
+- `game_capture_log.json` records each run: the mod list hash from `capture_plan.json`, the
+  rows read per designer state, unmatched rows and timings.
+- A run of 12 entries over 7 designer states with 63 link popups took 5.6 minutes (2026-12-20),
+  about 28 seconds per entry; the link popups take most of it.
+
+The helpers: `guest.py` sends command batches to the session, `vision.py` finds tooltip frames
+and underlines, and `ocr.py` keeps one `ocr.ps1` process (Windows.Media.Ocr) running and
+prepares each image (brightest channel, inverted, gamma 0.7, scaled 2x).
