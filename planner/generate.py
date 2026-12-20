@@ -27,6 +27,32 @@ from eac_wiki import render
 from eac_wiki.render import EntityLinker, _relation_effect_summaries, is_percentage, render_condition
 
 
+# Top-level script keys that only the "Game script" drawer reads in full. In data.js these rows keep
+# only their entry-id values, which the link walk in connections.js and the search index read.
+# scripts.js holds every full script and loads when a player opens that drawer.
+SCRIPT_ONLY_KEYS = frozenset({
+    "weight_modifier", "ai_weight", "swappable_data", "destroy_trigger", "on_queued", "icon",
+    "pop_attraction_tag", "country_attraction", "auto_trait_prio", "prereqfor_desc", "building_sets",
+    "convert_to", "triggered_desc", "pop_attraction", "show_tech_unlock_if", "random_weight", "tags",
+    "ai_resource_production", "area", "modification", "base_buildtime", "overlord_resources", "desc",
+    "on_enabled", "tier", "possible_precalc", "triggered_planet_pop_group_modifier_for_species",
+    "on_unqueued", "upgrades", "ai_playable", "on_built", "ruler_title_female", "ruler_title",
+    "building_icon", "on_destroy", "is_capped_by_modifier", "can_build", "negative_description",
+    "is_rare", "should_force_rename", "custom_tooltip_with_modifiers", "can_demolish",
+    "owned_planets_only", "condition_string", "picture",
+})
+
+def entry_references(block: list, ids) -> list:
+    rows = []
+    for key, op, value in block:
+        if isinstance(value, list):
+            if value := entry_references(value, ids):
+                rows.append([key, op, value])
+        elif value in ids:
+            rows.append([key, op, value])
+    return rows
+
+
 FOLDERS = {
     "civic": "governments/civics",
     "authority": "governments/authorities",
@@ -424,13 +450,14 @@ class Icons:
         with Image.open(ROOT / "gfx/event_pictures/new_babylon.dds") as image:
             image.convert("RGB").save(PLANNER / "icons/capital.webp", quality=92)
         for tile in ("tooltip", "subwindow_tile_plain_solid", "tile_header_bg", "black_bg_green_frame_tile", "tiling_selection"):
-            self.convert(f"gfx/interface/tiles/{tile}.dds", slate=tile != "tiling_selection")
+            self.convert(f"gfx/interface/tiles/{tile}.dds", slate=tile != "tiling_selection", png=True)
         for icon in ("trigger_yes", "trigger_no"):
-            self.convert(f"gfx/interface/icons/text_icons/{icon}.dds")
-        self.convert("gfx/interface/buttons/tiling_button_standard.dds", frames=("normal", "hover", "pressed"), slate=True)
+            self.convert(f"gfx/interface/icons/text_icons/{icon}.dds", png=True)
+        self.convert("gfx/interface/buttons/tiling_button_standard.dds", frames=("normal", "hover", "pressed"), slate=True, png=True)
 
+    # Interface tiles and marks stay lossless PNG; catalog icons use lossy WebP to cut downloads.
     @cache
-    def convert(self, relative: str, frames: tuple[str, ...] = (), *, slate: bool = False) -> str:
+    def convert(self, relative: str, frames: tuple[str, ...] = (), *, slate: bool = False, png: bool = False) -> str:
         if not relative.startswith("gfx/interface/") or not relative.endswith(".dds"):
             return ""
         source = Path(relative.removeprefix("gfx/interface/"))
@@ -441,7 +468,8 @@ class Icons:
             path = self.game / relative
             if not path.is_file():
                 return ""
-        output = (source if source.parts[0] == "icons" else Path("icons") / source).with_suffix(".png")
+        output = (source if source.parts[0] == "icons" else Path("icons") / source).with_suffix(".png" if png else ".webp")
+        options = {} if png else {"quality": 90, "method": 6}
         destination = PLANNER / output
         destination.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -458,10 +486,10 @@ class Icons:
                     width = image.width // len(frames)
                     for i, state in enumerate(frames):
                         frame = image.crop((i * width, 0, (i + 1) * width, image.height))
-                        frame.save(destination.with_stem(f"{destination.stem}_{state}"))
+                        frame.save(destination.with_stem(f"{destination.stem}_{state}"), **options)
                     output = output.with_stem(f"{output.stem}_{frames[0]}")
                 else:
-                    image.save(destination)
+                    image.save(destination, **options)
         except (OSError, ValueError, NotImplementedError) as exc:
             self.warnings.append(f"Cannot convert {relative}: {exc}")
             return ""
@@ -1998,7 +2026,14 @@ def main():
     if not wiki.game_root or not (wiki.game_root / "common/pop_jobs").is_dir():
         parser.error("Set STELLARIS_GAME_ROOT or pass --game-root with your Stellaris installation directory.")
     data, glossary = generate(wiki)
-    for variable, payload in (("GLOSSARY", glossary), ("DATA", data)):
+    scripts = {}
+    for id, entry in data["entries"].items():
+        scripts[id] = entry["script"]
+        entry["script"] = [
+            kept for row in entry["script"]
+            for kept in ([row] if row[0] not in SCRIPT_ONLY_KEYS else entry_references([row], data["entries"]))
+        ]
+    for variable, payload in (("GLOSSARY", glossary), ("DATA", data), ("SCRIPTS", scripts)):
         destination = PLANNER / f"{variable.lower()}.js"
         temporary = destination.with_suffix(".js.tmp")
         with temporary.open("w", encoding="utf-8", newline="\n") as output:

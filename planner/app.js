@@ -1615,7 +1615,7 @@
       ${conditions}
       ${description(e, b)}
       ${drawer('Selection weight', governmentWeight(e, b))}
-      ${drawer('Game script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`)}`;
+      ${scriptDrawer(e)}`;
   }
 
   function governmentListHTML(rows, ascensionResults, notes) {
@@ -1832,6 +1832,17 @@
       return entryRow(entries[base]) + fold;
     }).join('');
   }
+
+  // data.js leaves out script keys only this drawer shows; scripts.js holds every full script.
+  const scriptDrawer = e => `<details class="drawer lazy-script" data-value="${escape(e.id)}"><summary>Game script</summary><div class="drawer-body"><small>${escape(e.source)}</small><pre>Loading…</pre></div></details>`;
+  let fullScripts;
+  const loadScripts = () => fullScripts ??= new Promise((resolve, reject) => {
+    const tag = document.createElement('script');
+    tag.src = 'scripts.js';
+    tag.onload = () => resolve(globalThis.SCRIPTS);
+    tag.onerror = () => { fullScripts = undefined; tag.remove(); reject(); };
+    document.head.append(tag);
+  });
 
   function scriptText(block, pad='') {
     return block.map(([k,op,v]) => `${pad}${k} ${op} ${Array.isArray(v) ? `{\n${scriptText(v, pad+'  ')}\n${pad}}` : v}`).join('\n');
@@ -2428,6 +2439,16 @@
       || '<small>No job changes for this empire.</small>';
   }, true);
 
+  document.addEventListener('toggle', event => {
+    const drawer = event.target;
+    if (!drawer.matches?.('.lazy-script') || !drawer.open || drawer.dataset.filled) return;
+    drawer.dataset.filled = 'yes';
+    const pre = drawer.querySelector('pre');
+    loadScripts().then(
+      scripts => { pre.textContent = scriptText(scripts[drawer.dataset.value] ?? entries[drawer.dataset.value].script); },
+      () => { pre.textContent = 'The game script did not load. Close and reopen this drawer to try again.'; delete drawer.dataset.filled; });
+  }, true);
+
   function sampleJob(id, b) {
     const job = baseJob(id);
     const jobs = {...b.jobs, [job]:limits.popUnit};
@@ -2660,7 +2681,7 @@
         drawer('Shared targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join('')),
         drawer('Job interactions', evidence(pick, b)),
         drawer('Related entries', related.map(x => `<div class="row" style="padding:.15rem 0">${ref(x)}<small>${labels[entries[x].kind]}</small></div>`).join('')),
-        drawer('Game script', `<small>${escape(e.source)}</small><pre>${escape(scriptText(e.script))}</pre>`),
+        scriptDrawer(e),
       ].join(''))}`;
   }
 
