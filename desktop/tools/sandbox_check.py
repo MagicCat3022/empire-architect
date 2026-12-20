@@ -3,11 +3,11 @@
 Usage: flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock python desktop/tools/sandbox_check.py
 
 The sandbox maps the Stellaris folder, the Workshop mods and the local mods read-only at their host
-paths, so the copied playset descriptors resolve. Inside, boot.ps1 runs the NSIS installer silently,
-starts the installed app and waits for the planner. When the installer leaves no app behind, it starts
-the unpacked build from desktop/dist/win-unpacked instead. The lab out folder receives boot.log,
-app.log, generator.log and screenshots. The sandbox starts on a hidden desktop through the Stellaris
-lab's launcher, so no window reaches the user's screen.
+paths, so the copied playset descriptors resolve. Inside, boot.ps1 logs the WebView2 runtime, runs the
+NSIS installer silently, starts the installed app and waits for the planner. The sandbox has no
+network, so the installer cannot download WebView2. The lab out folder receives boot.log, app.log,
+generator.log and screenshots. The sandbox starts on a hidden desktop through the Stellaris lab's
+launcher, so no window reaches the user's screen.
 """
 
 from __future__ import annotations
@@ -24,8 +24,7 @@ sys.path.insert(0, str(REPO / "tools" / "stellaris_lab"))
 import run_sandbox as lab  # noqa: E402
 
 LAB = Path(r"C:\Users\Magic\AppData\Local\eac-desktop-lab")
-SETUP = REPO / "desktop" / "dist" / "Stellaris Empire Planner Setup 0.1.0.exe"
-UNPACKED = REPO / "desktop" / "dist" / "win-unpacked"
+INSTALLERS = REPO / "desktop" / "src-tauri" / "target" / "release" / "bundle" / "nsis"
 USER_DIR = Path(r"C:\Users\Magic\Documents\Paradox Interactive\Stellaris")
 READ_ONLY = [
     lab.DEFAULT_GAME_DIR,
@@ -50,6 +49,11 @@ foreach ($tool in 'python', 'python3', 'py', 'node', 'npm') {
   Log "$tool on PATH: $(if ($found) { $found.Source } else { 'no' })"
 }
 Log "Python install folders: $(@(Get-ChildItem "$env:LOCALAPPDATA\Programs\Python", 'C:\Program Files\Python*' -ErrorAction SilentlyContinue).Count)"
+$webview = 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+foreach ($hive in 'HKLM:', 'HKCU:') {
+  Log "WebView2 runtime in $($hive): $((Get-ItemProperty "$hive\$webview" -ErrorAction SilentlyContinue).pv)"
+}
+Log "WebView2 folders: $((Get-ChildItem 'C:\Program Files (x86)\Microsoft\EdgeWebView\Application' -ErrorAction SilentlyContinue).Name -join ', ')"
 $policy = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
 Log "Smart App Control state (0 off, 1 on, 2 evaluation): $((Get-ItemProperty $policy -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState)"
 # Smart App Control blocks unsigned programs. The sandbox is thrown away, so the check turns it off there.
@@ -73,26 +77,23 @@ $setup = Start-Process "$env:TEMP\setup.exe" -ArgumentList '/S' -PassThru
 $null = $setup.Handle
 $setup.WaitForExit()
 Log "setup exit $($setup.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
-$exe = "$env:LOCALAPPDATA\Programs\stellaris-empire-planner\Stellaris Empire Planner.exe"
+$install = "$env:LOCALAPPDATA\Stellaris Empire Planner"
+$exe = "$install\stellaris-empire-planner.exe"
 for ($i = 0; $i -lt 60 -and -not (Test-Path $exe); $i++) { Start-Sleep 1 }
 Log "installed after $([int]((Get-Date) - $started).TotalSeconds) s: $(Test-Path $exe)"
-Log "Programs: $((Get-ChildItem "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue).Name -join ', ')"
+Log "installed files: $([math]::Round((Get-ChildItem $install -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB, 1)) MB"
 Log "processes: $((Get-Process | Where-Object { $_.Name -match 'setup|stellaris|un_' }).Name -join ', ')"
 Shot 'setup.png'
-if (-not (Test-Path $exe)) {
-  $exe = 'C:\app\Stellaris Empire Planner.exe'
-  Log "starting the unpacked build: $(Test-Path $exe)"
-}
 
-$data = "$env:LOCALAPPDATA\Stellaris Empire Planner"
+$data = "$env:LOCALAPPDATA\local.stellaris-empire-planner"
 try { Start-Process $exe -ErrorAction Stop } catch { Log "start failed: $_" }
 Start-Sleep 8
 Shot 'progress.png'
-Log "app processes after 8 s: $(@(Get-Process 'Stellaris Empire Planner', 'planner-core' -ErrorAction SilentlyContinue).Count)"
+Log "app processes after 8 s: $((Get-Process 'stellaris-empire-planner', 'planner-core', 'msedgewebview2' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
 Blocks
 for ($i = 0; $i -lt 600; $i++) {
   if ((Test-Path "$data\app.log") -and (Select-String -Path "$data\app.log" -Pattern 'Planner loaded|Build failed' -Quiet)) { break }
-  if ($i -gt 60 -and -not (Get-Process 'Stellaris Empire Planner' -ErrorAction SilentlyContinue)) { Log 'the app is not running'; break }
+  if ($i -gt 60 -and -not (Get-Process 'stellaris-empire-planner' -ErrorAction SilentlyContinue)) { Log 'the app is not running'; break }
   Start-Sleep 1
 }
 Start-Sleep 4
@@ -114,9 +115,9 @@ def write_lab() -> Path:
         shutil.copy2(USER_DIR / name, LAB / "userdir" / name)
     for descriptor in (USER_DIR / "mod").glob("*.mod"):
         shutil.copy2(descriptor, LAB / "userdir" / "mod" / descriptor.name)
-    shutil.copy2(SETUP, LAB / "setup.exe")
+    shutil.copy2(next(INSTALLERS.glob("*-setup.exe")), LAB / "setup.exe")
     (LAB / "boot.ps1").write_text(BOOT, encoding="utf-8-sig")
-    folders = [(LAB, r"C:\lab", False), (UNPACKED, r"C:\app", True)] + [(folder, folder, True) for folder in READ_ONLY]
+    folders = [(LAB, r"C:\lab", False)] + [(folder, folder, True) for folder in READ_ONLY]
     mapped = "".join(
         f"<MappedFolder><HostFolder>{host}</HostFolder><SandboxFolder>{inside}</SandboxFolder>"
         f"<ReadOnly>{str(read_only).lower()}</ReadOnly></MappedFolder>"
