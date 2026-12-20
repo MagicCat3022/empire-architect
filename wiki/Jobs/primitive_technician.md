@@ -42,11 +42,11 @@ tags:
 ### Planet and empire effects
 
 - **Planet** — when (Owner **and** not Building: Voltaic Production Yard)
-  - **Environment Tolerance:** -0.03
+  - **Environment Tolerance:** -3%
 - **Planet** — when (Owner **and** (Type: Voltaic Production Yard **and** Value: 1 **and** not Disabled))
-  - **Environment Tolerance:** -0.02
+  - **Environment Tolerance:** -2%
 - **Planet** — when (Owner **and** (Type: Voltaic Production Yard **and** Value: 2 **and** not Disabled))
-  - **Environment Tolerance:** -0.01
+  - **Environment Tolerance:** -1%
 
 ## Job variants
 
@@ -64,7 +64,9 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:1626-1762`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:1626-1762`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

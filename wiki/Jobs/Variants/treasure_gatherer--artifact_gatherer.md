@@ -46,7 +46,7 @@ Priority weight: **5**
 >
 > **Base job:** `treasure_gatherer`
 >
-> **Source:** [`common/pop_jobs/14_grand_archive_jobs_EaC.txt:9-16`](../../../common/pop_jobs/14_grand_archive_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/14_grand_archive_jobs_EaC.txt:9-16`
 >
 > **Parsed swap block**
 >

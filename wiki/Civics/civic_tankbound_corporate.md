@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 3
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_tankbound_corporate.png]]"
 cssclasses:
   - "eac-entry"
@@ -94,6 +94,18 @@ tags:
     - Aquatic
     - Thermophile
 
+## Council position
+
+### Executive Vessel
+
+**Eligible leaders:** Scientist, Official
+
+**Per Councilor level**
+
+- **Bonus Automated Workforce:** +1%
+
+_Source: `vanilla:common/governments/councilors/06_shroud_councilors.txt:257-276`_
+
 ## Alternate versions
 
 - [[Civics/civic_tankbound|Tankbound]]
@@ -103,14 +115,16 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:10558-10635`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10559-10636`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/farmer|Farmer]] · modifies the job** (`exact`) — modifier `job_farmer_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10629`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/farmer|Farmer]] · modifies the job** (`exact`) — modifier `job_farmer_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10630`
 > >   - Interaction: Automated Workforce: +100%
-> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/miner|Miner]] · modifies the job** (`exact`) — modifier `job_miner_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10630`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/miner|Miner]] · modifies the job** (`exact`) — modifier `job_miner_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10631`
 > >   - Interaction: Automated Workforce: +100%
-> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/technician|Technician]] · modifies the job** (`exact`) — modifier `job_technician_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10631`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/technician|Technician]] · modifies the job** (`exact`) — modifier `job_technician_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10632`
 > >   - Interaction: Automated Workforce: +100%
 
 <!-- END GENERATED: eac-wiki -->

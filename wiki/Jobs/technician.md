@@ -77,14 +77,16 @@ Technicians produce Energy Credits
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/03_worker_jobs_EaC.txt:231-397`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:231-397`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/technician|Technician]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2364`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/technician|Technician]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2364`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_tankbound|Tankbound]] → [[Jobs/technician|Technician]] · modifies the job** (`exact`) — modifier `job_technician_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10552`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_tankbound|Tankbound]] → [[Jobs/technician|Technician]] · modifies the job** (`exact`) — modifier `job_technician_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10553`
 > >   - Interaction: Automated Workforce: +100%
-> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/technician|Technician]] · modifies the job** (`exact`) — modifier `job_technician_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10631`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/technician|Technician]] · modifies the job** (`exact`) — modifier `job_technician_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10632`
 > >   - Interaction: Automated Workforce: +100%
 
 <!-- END GENERATED: eac-wiki -->

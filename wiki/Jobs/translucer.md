@@ -61,17 +61,19 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:1964-2059`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1963-2058`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **4 civics → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_catalytic_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1994-1999`](../../common/pop_jobs/02_specialist_jobs_EaC.txt); conditional job block `resources.upkeep` via `is_catalytic_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2013-2018`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_catalytic_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1993-1998`; conditional job block `resources.upkeep` via `is_catalytic_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2012-2017`
 > >   - Civics: [[Civics/civic_catalytic_processing|Catalytic Processing]], [[Civics/civic_corporate_catalytic_processing|Catalytic Recyclers]], [[Civics/civic_hive_catalytic_processing|Organic Reprocessing]], [[Civics/civic_machine_catalytic_processing|Organic Retrofitting]]
 > >   - Interaction: Produces +2.5 Rare Crystals; Costs 15 Food — when Catalytic Empire condition
 > >   - Condition: Catalytic Empire condition
-> > - **[[Civics/civic_circular_economy|Circular Economy]] / [[Civics/civic_machine_zero_waste_protocols|Zero-Waste Protocols]] → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2019-2034`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_circular_economy|Circular Economy]] / [[Civics/civic_machine_zero_waste_protocols|Zero-Waste Protocols]] → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2018-2033`
 > >   - Interaction: Costs -1 Minerals
 > >   - Condition: ([[Civics/civic_circular_economy|Circular Economy]] **or** ([[Civics/civic_machine_zero_waste_protocols|Zero-Waste Protocols]] **and** (Ecocentrist **or** Fanatic Ecocentrist)))
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2001-2006`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2000-2005`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
 

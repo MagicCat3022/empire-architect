@@ -44,7 +44,7 @@ _Linked civics are parts of the complete expression above; an individual civic i
 >
 > **Base job:** `cruise_passenger_unemployment`
 >
-> **Source:** [`common/pop_jobs/17_nomads_jobs_EaC.txt:118-129`](../../../common/pop_jobs/17_nomads_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/17_nomads_jobs_EaC.txt:118-129`
 >
 > **Parsed swap block**
 >

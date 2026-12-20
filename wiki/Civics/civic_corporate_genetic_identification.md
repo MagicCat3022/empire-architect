@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_corporate_genetic_identification.png]]"
 cssclasses:
   - "eac-entry"
@@ -64,12 +64,27 @@ _No job interaction was inferred._
     - Fanatic Competitive
 - **Species Archetype:** not Machine
 
+## Council position
+
+### Sequence Broker
+
+**Eligible leaders:** Scientist, Official, Commander
+
+**Per Councilor level**
+
+- **Category Biology Research Speed:** +2.5%
+- **Bureaucrats Upkeep:** -1.5%
+
+_Source: `vanilla:common/governments/councilors/05_biogenesis_councilors.txt:20-37`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_corporate_genetic_identification`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3798-3840`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3799-3841`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

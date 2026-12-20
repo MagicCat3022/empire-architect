@@ -35,7 +35,7 @@ tags:
 ### Scripted modifiers
 
 - **Intel Encryption:** +1
-- **Trust Growth:** -0.5
+- **Trust Growth:** -50%
 
 ## Job interactions
 
@@ -52,7 +52,7 @@ _No job interaction was inferred._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_PrimPlayer_civics.txt:153-162`](../../common/governments/civics/EaC_PrimPlayer_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_PrimPlayer_civics.txt:153-162`
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -86,25 +86,25 @@ tags:
 
 - **Minerals Upkeep:** -2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:174-188`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:174-188`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_circular_economy`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4032-4058`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4033-4059`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_circular_economy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4764`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_circular_economy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4764`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/chemist|Chemist]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1927-1942`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/chemist|Chemist]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1926-1941`
 > >   - Interaction: Costs -1 Minerals
 > >   - Condition: ([[Civics/civic_circular_economy|Circular Economy]] **or** ([[Civics/civic_machine_zero_waste_protocols|Zero-Waste Protocols]] **and** (Ecocentrist **or** Fanatic Ecocentrist)))
-> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/gas_refiner|Gas Refiner]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2117-2132`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/gas_refiner|Gas Refiner]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2116-2131`
 > >   - Interaction: Costs -1 Minerals
 > >   - Condition: ([[Civics/civic_circular_economy|Circular Economy]] **or** ([[Civics/civic_machine_zero_waste_protocols|Zero-Waste Protocols]] **and** (Ecocentrist **or** Fanatic Ecocentrist)))
-> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2019-2034`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2018-2033`
 > >   - Interaction: Costs -1 Minerals
 > >   - Condition: ([[Civics/civic_circular_economy|Circular Economy]] **or** ([[Civics/civic_machine_zero_waste_protocols|Zero-Waste Protocols]] **and** (Ecocentrist **or** Fanatic Ecocentrist)))
 

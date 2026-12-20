@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_meritocracy.png]]"
 cssclasses:
   - "eac-entry"
@@ -40,7 +40,7 @@ tags:
 - **Specialist Production:** +10%
 - **Leader Pool Size:** +1
 - **Negative Traits Country:** -1
-- **Cat Specialist Political Power:** +0.5
+- **Cat Specialist Political Power:** +50%
 - **Leaders Cost:** +25%
 - **Attunement The Cradle Of Souls:** `@civic_attunement1`
 
@@ -74,12 +74,26 @@ _No job interaction was inferred._
     - [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]]
     - [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]]
 
+## Council position
+
+### Principal Instructor
+
+**Eligible leaders:** Commander, Scientist, Official
+
+**Per Councilor level**
+
+- **Species Leader Exp Gain:** +2.5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:883-899`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_meritocracy`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:582-669`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:582-669`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

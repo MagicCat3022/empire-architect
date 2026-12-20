@@ -58,7 +58,9 @@ _No direct resource entries are defined here; this job works through indirect or
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:300-359`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:308-367`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

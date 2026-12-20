@@ -47,7 +47,7 @@ Priority weight: **10**
 >
 > **Base job:** `politician`
 >
-> **Source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:31-39`](../../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:31-39`
 >
 > **Parsed swap block**
 >

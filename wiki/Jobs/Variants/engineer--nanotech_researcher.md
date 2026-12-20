@@ -34,7 +34,7 @@ tags:
 
 ## Activation condition
 
-- (Nanite Research Facility **or** Nanite Research Complex)
+- (Frameworld Has Active Nanite Upgrade condition **or** Nanite Research Facility **or** Nanite Research Complex)
 
 ## Swap priority
 
@@ -45,7 +45,7 @@ Priority weight: **15**
 >
 > **Base job:** `engineer`
 >
-> **Source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:642-650`](../../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:641-649`
 >
 > **Parsed swap block**
 >

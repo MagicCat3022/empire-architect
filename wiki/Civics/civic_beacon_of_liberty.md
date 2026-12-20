@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_beacon_of_liberty.png]]"
 cssclasses:
   - "eac-entry"
@@ -37,11 +37,11 @@ tags:
 
 ### Scripted modifiers
 
-- **Refugee Attraction:** +0.25
+- **Refugee Attraction:** +25%
 - **Starbase Influence Cost:** -33%
 - **Tech Cost Empire Size:** -50%
 - **Ethics Shift Speed:** +25%
-- **Government Ethic Attraction:** -0.2
+- **Government Ethic Attraction:** -20%
 - **Authoritarian Ethic Attraction:** -20%
 - **Socialism Ethic Attraction:** -30%
 - **Unity Production:** +10%
@@ -81,12 +81,26 @@ _No job interaction was inferred._
     - [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]]
 - **Origin:** not Heirs of the Khan
 
+## Council position
+
+### Protector of Liberty
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Egalitarian Ethic Attraction:** +7.5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:500-512`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_beacon_of_liberty`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:325-429`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:325-429`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 4
 job_variant_count: 2
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_citizen_service.png]]"
 cssclasses:
   - "eac-entry"
@@ -60,7 +60,7 @@ tags:
 
 - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
 - Produces +1 Unity
-- Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+- Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 
 **Job variants**
 
@@ -95,41 +95,56 @@ tags:
       - [[Civics/civic_technocracy|Technocracy]]
       - [[Civics/civic_stratocracy|Ordered Stratocracy]]
 
+## Council position
+
+### Chief of Service
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Army Starting Experience:** +25
+- **Armies Upkeep:** -1.5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:542-555`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_citizen_service`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:672-746`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:672-746`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_citizen_service_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2449`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_citizen_service_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2449`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/commandante_pirate_offworld|Offworld Pirate Captain]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:1056-1059`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/commandante_pirate_offworld|Offworld Pirate Captain]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1056-1059`
 > >   - Interaction: Pop priority scales with Job Amenities modifiers
 > >   - Condition: [[Civics/civic_citizen_service|Stratocratic Republic]]
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/commandante_pirate_offworld|Offworld Pirate Captain]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:984-990`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:1030-1037`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/commandante_pirate_offworld|Offworld Pirate Captain]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:984-990`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1030-1037`
 > >   - Interaction: Produces +1 Unity; Planet effects — Amenities: +300 (scales with Job Amenities modifiers)
 > >   - Condition: [[Civics/civic_citizen_service|Stratocratic Republic]]
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`
 > >   - Interaction: Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
 > >   - Condition: (Commandante condition **or** Commandante Pirate condition)
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:476-482`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:476-482`
 > >   - Interaction: Produces +1 Unity
 > >   - Condition: [[Civics/civic_citizen_service|Stratocratic Republic]]
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
-> >   - Interaction: Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`; conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`
+> >   - Interaction: Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > >   - Condition: Commandante condition
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/steward_pirate_offworld|Offworld Steward Captain]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3397-3400`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/steward_pirate_offworld|Offworld Steward Captain]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3396-3399`
 > >   - Interaction: Pop priority scales with Job Amenities modifiers
 > >   - Condition: [[Civics/civic_citizen_service|Stratocratic Republic]]
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/steward_pirate_offworld|Offworld Steward Captain]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3331-3337`](../../common/pop_jobs/02_specialist_jobs_EaC.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3373-3379`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/steward_pirate_offworld|Offworld Steward Captain]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3330-3336`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3372-3378`
 > >   - Interaction: Produces +1 Unity; Planet effects — Amenities: +300 (scales with Job Amenities modifiers)
 > >   - Condition: [[Civics/civic_citizen_service|Stratocratic Republic]]
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/Variants/politician--commandante|Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:215-223`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/Variants/politician--commandante|Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:215-223`
 > >   - Interaction: Part of the activation condition: Stratocracy condition
 > >   - Condition: Stratocracy condition
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/Variants/politician--noble_commandante|Noble Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:252-261`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/Variants/politician--noble_commandante|Noble Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:252-261`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** Commandante condition)
 > >   - Condition: (Noble condition **and** Commandante condition)
 

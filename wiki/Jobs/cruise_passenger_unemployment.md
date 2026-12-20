@@ -61,7 +61,9 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/17_nomads_jobs_EaC.txt:110-173`](../../common/pop_jobs/17_nomads_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/17_nomads_jobs_EaC.txt:110-173`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

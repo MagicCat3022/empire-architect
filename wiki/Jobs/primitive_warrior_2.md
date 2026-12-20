@@ -116,23 +116,25 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2176-2500`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2176-2500`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **4 civics → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_mercenary` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2450-2455`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt); conditional job block `resources.upkeep` via `soldier_is_mercenary` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2480-2485`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **4 civics → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_mercenary` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2450-2455`; conditional job block `resources.upkeep` via `soldier_is_mercenary` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2480-2485`
 > >   - Civics: [[Civics/civic_corporate_hired_guns|Asset Protection Specialists]], [[Civics/civic_hired_guns|Hired Guns]], [[Civics/civic_private_militaries|Private Militaries]], [[Civics/civic_private_military_companies|Private Military Companies]]
 > >   - Interaction: Produces +2 Trade; Costs 0.5 Consumer Goods — when Mercenary condition
 > >   - Condition: Mercenary condition
-> > - **[[Civics/civic_crusader_spirit|Crusader Spirit]] / [[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `soldier_is_templar` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2405-2414`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt); conditional job block `resources.produces` via `soldier_is_templar` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2462-2469`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_crusader_spirit|Crusader Spirit]] / [[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `soldier_is_templar` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2405-2414`; conditional job block `resources.produces` via `soldier_is_templar` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2462-2469`
 > >   - Interaction: Produces +2 Unity; Planet effects — Stability: +2 — when Templar condition **and** Modifier: Witch Hunt
 > >   - Condition: (Templar condition **and** Modifier: Witch Hunt)
-> > - **[[Civics/civic_crusader_spirit|Crusader Spirit]] / [[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_templar` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2456-2461`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_crusader_spirit|Crusader Spirit]] / [[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_templar` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2456-2461`
 > >   - Interaction: Produces +2 Unity — when Templar condition
 > >   - Condition: Templar condition
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2435-2442`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2435-2442`
 > >   - Interaction: Produces +2 Unity
 > >   - Condition: [[Civics/civic_martial_brotherhood|Martial Brotherhood]]
-> > - **[[Civics/civic_reanimated_armies|Reanimators]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_necromancer` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2443-2449`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt); conditional job block `resources.upkeep` via `soldier_is_necromancer` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2474-2479`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_reanimated_armies|Reanimators]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_necromancer` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2443-2449`; conditional job block `resources.upkeep` via `soldier_is_necromancer` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2474-2479`
 > >   - Interaction: Produces +2 Physics Research; Produces +2 Society Research; Costs 1 Consumer Goods — when Necromancer condition
 > >   - Condition: Necromancer condition
 

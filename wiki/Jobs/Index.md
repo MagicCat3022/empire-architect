@@ -15,7 +15,7 @@ tags:
 
 # Jobs
 
-171 generated jobs pages. **69** mod new · **81** vanilla override · **21** vanilla reference.
+258 generated jobs pages. **156** mod new · **79** vanilla override · **23** vanilla reference.
 
 Use the gallery for visual browsing or switch the embedded Base to its table views for filtering and comparison.
 

@@ -47,7 +47,9 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:1194-1207`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1194-1207`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

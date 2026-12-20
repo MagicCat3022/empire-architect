@@ -62,10 +62,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:3814-3980`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3822-3988`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_shared_burden|Syndicalism]] → [[Jobs/labour_hero|Labor Hero]] · grants jobs** (`exact`) — modifier `job_labour_hero_per_pop` — [`common/governments/civics/EaC_civics.txt:2430`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_shared_burden|Syndicalism]] → [[Jobs/labour_hero|Labor Hero]] · grants jobs** (`exact`) — modifier `job_labour_hero_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2431`
 > >   - Interaction: +1 [[Jobs/labour_hero|Labor Hero]] job per 12.5 Pops
 
 <!-- END GENERATED: eac-wiki -->

@@ -46,7 +46,7 @@ Priority weight: **10**
 >
 > **Base job:** `bio_trophy_unemployment`
 >
-> **Source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:309-317`](../../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:317-325`
 >
 > **Parsed swap block**
 >

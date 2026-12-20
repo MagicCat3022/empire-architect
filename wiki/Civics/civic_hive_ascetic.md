@@ -35,7 +35,7 @@ tags:
 ### Scripted modifiers
 
 - **Councilor Gestalt Growth Exp Gain:** `@gestalt_civic_node_xp_rate`
-- **Environment Tolerance:** +0.05
+- **Environment Tolerance:** +5%
 - **Amenities Usage No Happiness:** -15%
 - **Attunement The Composer Of Strands:** `@civic_attunement1`
 
@@ -61,7 +61,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:100-125`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:100-125`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_corporate_dark_consortium.png]]"
 cssclasses:
   - "eac-entry"
@@ -59,6 +59,18 @@ _No job interaction was inferred._
 - **Civics:** not Dark Consortium
 - **Origin:** not Hard Reset
 
+## Council position
+
+### Shadow Broker
+
+**Eligible leaders:** Official, Scientist
+
+**Per Councilor level**
+
+- **Station Researchers Sr Dark Matter Production:** +20%
+
+_Source: `vanilla:common/governments/councilors/01_astral_planes_councilors.txt:105-120`_
+
 ## Alternate versions
 
 - `civic_dark_consortium`
@@ -68,7 +80,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:9783-9818`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:9784-9819`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_idyllic_bloom.png]]"
 cssclasses:
   - "eac-entry"
@@ -69,12 +69,24 @@ _No job interaction was inferred._
       - Thermal Optimizers
       - Planetary Architects
 
+## Council position
+
+### Bloom Herald
+
+**Eligible leaders:** Scientist
+
+- Upkeep and Build Cost of Gaia Seeders: -5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:800-810`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_idyllic_bloom`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:2971-3034`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2972-3035`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

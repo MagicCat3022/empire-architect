@@ -43,7 +43,7 @@ tags:
 ### Planet and empire effects
 
 - **Planet** — always
-  - **Happiness:** +0.01
+  - **Happiness:** +1%
 
 ## Related civics
 
@@ -67,9 +67,9 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/08_overlord_jobs.txt:1717-1766`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] / [[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/overlord_bio_trophy|Overlord Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `holding_organic_sanctuary` — [`common/buildings/ethic_15_overlord_holdings.txt:345`](../../common/buildings/ethic_15_overlord_holdings.txt)
+> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] / [[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/overlord_bio_trophy|Overlord Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `holding_organic_sanctuary` — `Ethics and Civics Classic:common/buildings/ethic_15_overlord_holdings.txt:345`
 > >   - Interaction: Provided through **Organic Haven** (+500 jobs)
-> >   - Condition: (((([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]) **and** not Hospitality Servitor Empire **and** not Hospitality Machine Cult Machine Empire) **and** not Machine Empire) **and** (Fail Text: The Wilderness is unfit for long-term habitation by [[Jobs/bio_trophy|Bio-Trophies]]. **and** not Wilderness Empire))
+> >   - Condition: ((([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]) **and** not Hospitality Servitor Empire **and** not Hospitality Machine Cult Machine Empire) **and** not Machine Empire **and** (Fail Text: The Wilderness is unfit for long-term habitation by [[Jobs/bio_trophy|Bio-Trophies]]. **and** not Wilderness Empire))
 
 <!-- END GENERATED: eac-wiki -->
 

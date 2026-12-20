@@ -88,24 +88,26 @@ Traders turn Consumer Goods into Trade
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:2780-2963`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2779-2962`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] / [[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/trader|Trader]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2923-2935`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] / [[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/trader|Trader]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2922-2934`
 > >   - Interaction: Planet effects — Amenities: +100 (scales with Job Amenities modifiers)
 > >   - Condition: (([[Civics/civic_consumerism|Wasteful Consumerism]] **or** [[Civics/civic_consumerism_corporate|Dark Pattern Marketing]]) **and** not [[Civics/civic_dystopian_society|Oppressive Autocracy]])
-> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] / [[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/trader|Trader]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2841-2851`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] / [[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/trader|Trader]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2840-2850`
 > >   - Interaction: Produces +1 Trade — when [[Civics/civic_consumerism|Wasteful Consumerism]] **or** [[Civics/civic_consumerism_corporate|Dark Pattern Marketing]]
 > >   - Condition: ([[Civics/civic_consumerism|Wasteful Consumerism]] **or** [[Civics/civic_consumerism_corporate|Dark Pattern Marketing]])
-> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] → [[Jobs/trader|Trader]] · provides jobs through a structure** (`derived`) — structure availability in `building_smuggling_rings` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:4797`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] → [[Jobs/trader|Trader]] · provides jobs through a structure** (`derived`) — structure availability in `building_smuggling_rings` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:4797`
 > >   - Interaction: Provided through **Smuggler's Port** (+100 jobs)
 > >   - Condition: (Branch Office **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** Illegal Criminal condition))
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/trader|Trader]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2834-2839`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/trader|Trader]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2833-2838`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] / [[Civics/civic_natural_capitalism|Natural Capitalism]] → [[Jobs/trader|Trader]] · provides jobs through a structure** (`derived`) — structure availability in `building_ecotourism_center` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2274`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] / [[Civics/civic_natural_capitalism|Natural Capitalism]] → [[Jobs/trader|Trader]] · provides jobs through a structure** (`derived`) — structure availability in `building_ecotourism_center` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2274`
 > >   - Interaction: Provided through **Eco-Tourism Center** (+100 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** not Nomadic) **and** ([[Civics/civic_natural_capitalism|Natural Capitalism]] **or** [[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]])) **and** ((Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition))
+> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** not Nomadic) **and** ([[Civics/civic_natural_capitalism|Natural Capitalism]] **or** [[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition)
 
 <!-- END GENERATED: eac-wiki -->
 

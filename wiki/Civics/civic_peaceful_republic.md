@@ -93,23 +93,23 @@ tags:
 - **Category Statecraft Research Speed:** +3%
 - **Category New Worlds Research Speed:** +3%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1229-1246`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1229-1246`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_peaceful_republic`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6337-6375`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6338-6376`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_peaceful_republic|Utopian Democracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_utopic_gov`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:452-460`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_utopic_gov`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:614-620`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_peaceful_republic|Utopian Democracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_utopic_gov`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:452-460`; conditional job block `triggered_planet_modifier` via `is_utopic_gov`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:614-620`
 > >   - Interaction: Produces +0.5 Unity; Produces +1.5 Society Research; Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when Supervisor condition
 > >   - Condition: Supervisor condition
-> > - **[[Civics/civic_peaceful_republic|Utopian Democracy]] → [[Jobs/Variants/politician--noble_supervisor|Sage Aristocrat]] · is part of the variant condition** (`exact`) — swap trigger via `is_utopic_gov`, `politician_is_noble`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:242-251`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_peaceful_republic|Utopian Democracy]] → [[Jobs/Variants/politician--noble_supervisor|Sage Aristocrat]] · is part of the variant condition** (`exact`) — swap trigger via `is_utopic_gov`, `politician_is_noble`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:242-251`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** Supervisor condition)
 > >   - Condition: (Noble condition **and** Supervisor condition)
-> > - **[[Civics/civic_peaceful_republic|Utopian Democracy]] → [[Jobs/Variants/politician--supervisor|Thinker]] · is part of the variant condition** (`exact`) — swap trigger via `is_utopic_gov`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:206-214`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_peaceful_republic|Utopian Democracy]] → [[Jobs/Variants/politician--supervisor|Thinker]] · is part of the variant condition** (`exact`) — swap trigger via `is_utopic_gov`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:206-214`
 > >   - Interaction: Part of the activation condition: Utopic Gov condition
 > >   - Condition: Utopic Gov condition
 

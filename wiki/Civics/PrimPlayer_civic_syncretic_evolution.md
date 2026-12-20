@@ -71,7 +71,7 @@ _No job interaction was inferred._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_origins.txt:694-752`](../../common/governments/civics/EaC_origins.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_origins.txt:694-752`
 
 <!-- END GENERATED: eac-wiki -->
 

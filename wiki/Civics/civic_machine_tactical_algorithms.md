@@ -36,7 +36,7 @@ Commanders start with the Tactical Algorithms trait
 Can trade Commanders to other Empires
 Can create Mercenary Enclaves
 Starts game with Military Academy
-Military Academy grants ['concept_military_academy', Tactical Insights]
+Military Academy grants Tactical Insights
 
 ### Scripted modifiers
 
@@ -67,7 +67,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:1968-2004`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:1968-2004`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -39,10 +39,10 @@ tags:
 
 ### Scripted modifiers
 
-- **Cat Worker Happiness:** +0.05
+- **Cat Worker Happiness:** +5%
 - **Empire Size Districts:** -15%
 - **Worker Production:** +10%
-- **Cat Worker Political Power:** +1
+- **Cat Worker Political Power:** +100%
 
 ## Job interactions
 
@@ -80,17 +80,17 @@ _No job interaction was inferred._
 
 **Per Councilor level**
 
-- **Cat Worker Political Power:** +0.1
-- **Cat Worker Happiness:** +0.005
+- **Cat Worker Political Power:** +10%
+- **Cat Worker Happiness:** +0.5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:956-972`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:956-972`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_labour_unions`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5933-5978`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5934-5979`
 
 <!-- END GENERATED: eac-wiki -->
 

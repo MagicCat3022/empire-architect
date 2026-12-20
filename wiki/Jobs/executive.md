@@ -54,16 +54,18 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:1179-1192`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1179-1192`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_tooltip_aristocratic_elite_corporate_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3204`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_tooltip_aristocratic_elite_corporate_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3204`
 > >   - Interaction: Mentions the job
 > > - **[[Civics/civic_augmentation_bazaars|Augmentation Bazaars]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_tooltip_augmentation_bazaars_effects` — `vanilla:localisation/english/machine_age_l_english.yml:1216`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4106`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4106`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:930`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:930`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

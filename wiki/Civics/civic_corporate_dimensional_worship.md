@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_corporate_dimensional_worship.png]]"
 cssclasses:
   - "eac-entry"
@@ -65,12 +65,26 @@ _No job interaction was inferred._
     - [[Civics/civic_death_cult|Death Cult]]
     - [[Civics/civic_death_cult_corporate|Corporate Death Cult]]
 
+## Council position
+
+### Astral Minister
+
+**Eligible leaders:** Official, Scientist
+
+**Per Councilor level**
+
+- **Astral Threads Production:** +2%
+
+_Source: `vanilla:common/governments/councilors/01_astral_planes_councilors.txt:88-103`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_corporate_dimensional_worship`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:8899-8932`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:8900-8933`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

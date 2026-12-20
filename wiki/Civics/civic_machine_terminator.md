@@ -43,7 +43,7 @@ May use Armageddon bombardment stance
 
 - **Councilor Gestalt Legion Exp Gain:** `@gestalt_civic_node_xp_rate`
 - **Starbase Influence Cost:** -30%
-- **Ship Weapon Damage:** +0.25
+- **Ship Weapon Damage:** +25%
 - **Starbase Shipyard Build Cost:** -15%
 - **Naval Cap:** +33%
 - **Attunement The Eater Of Worlds:** `@civic_attunement1`
@@ -90,7 +90,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:1234-1314`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:1234-1314`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

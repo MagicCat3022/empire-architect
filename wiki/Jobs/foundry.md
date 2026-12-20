@@ -56,10 +56,12 @@ _No direct resource entries are defined here; this job works through indirect or
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:2459-2535`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2458-2534`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/foundry|Metallurgist]] · mentions the job** (`textual`) — localization `civic_tooltip_eco_warfare_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4621`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/foundry|Metallurgist]] · mentions the job** (`textual`) — localization `civic_tooltip_eco_warfare_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4621`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

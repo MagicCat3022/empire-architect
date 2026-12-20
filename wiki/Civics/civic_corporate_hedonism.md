@@ -5,9 +5,9 @@ name: "Corporate Hedonism"
 aliases:
   - "Corporate Hedonism"
 source_type: "vanilla-override"
-job_count: 2
+job_count: 3
 job_variant_count: 2
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_corporate_hedonism.png]]"
 cssclasses:
   - "eac-entry"
@@ -61,6 +61,10 @@ tags:
 
 - Planet effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition **and** not Individual Machine
 
+### [[Jobs/giga_media_coordinator|Media Mogul]]
+
+- Empire effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition
+
 ## Requirements
 
 ### Empire availability
@@ -86,24 +90,41 @@ tags:
       - [[Civics/civic_barbaric_despoilers_khan|The Great Khan's Plan]]
       - [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]]
 
+## Council position
+
+### Chief Morale Officer
+
+**Eligible leaders:** Commander, Scientist, Official
+
+**Per Councilor level**
+
+- **Entertainer Bonus Workforce:** +1%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1424-1440`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_corporate_hedonism`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7885-7947`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7886-7948`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · provides jobs through a structure** (`derived`) — structure availability in `building_high_society_clubs` — [`common/buildings/expanded_branch_office_buildings.txt:111`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · provides jobs through a structure** (`derived`) — structure availability in `building_high_society_clubs` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:111`
 > >   - Interaction: Provided through **High Society Clubs** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (([[Civics/civic_corporate_hedonism|Corporate Hedonism]] **or** [[Civics/civic_secret_societies_corporate|Influential Cartel]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))) **and** ((Fail Text: cannot form High Society Clubs! **and** not (Worker Coop Empire condition **and** Anarchist Empire condition **and** [[Civics/civic_shared_burden|Syndicalism]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace))))
-> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_pleasure_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3267-3278`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> >   - Condition: (Branch Office **and** (([[Civics/civic_corporate_hedonism|Corporate Hedonism]] **or** [[Civics/civic_secret_societies_corporate|Influential Cartel]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** (Fail Text: cannot form High Society Clubs! **and** not (Worker Coop Empire condition **and** Anarchist Empire condition **and** [[Civics/civic_shared_burden|Syndicalism]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
+> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/giga_media_coordinator|Media Mogul]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_pleasure_seeker_empire` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_virtual_jobs.txt:84-92`
+> >   - Interaction: Empire effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition
+> >   - Condition: Pleasure Seeker Empire condition
+> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_pleasure_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3275-3286`
 > >   - Interaction: Planet effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition **and** not Individual Machine
 > >   - Condition: (Pleasure Seeker Empire condition **and** not Individual Machine)
-> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/Variants/civilian--fe_hedonist|Hedonist]] · is part of the variant condition** (`exact`) — swap trigger via `is_pleasure_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:440-449`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/Variants/civilian--fe_hedonist|Hedonist]] · is part of the variant condition** (`exact`) — swap trigger via `is_pleasure_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:448-457`
 > >   - Interaction: Part of the activation condition: ([[Civics/civic_pleasure_seekers|Pleasure Seekers]] **or** [[Civics/civic_corporate_hedonism|Corporate Hedonism]])
 > >   - Condition: ([[Civics/civic_pleasure_seekers|Pleasure Seekers]] **or** [[Civics/civic_corporate_hedonism|Corporate Hedonism]])
-> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/Variants/civilian--transcend_hedonist|Transcendant Hedonist]] · is part of the variant condition** (`exact`) — swap trigger via `is_pleasure_seeker_empire`, `is_spiritual_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:465-478`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] → [[Jobs/Variants/civilian--transcend_hedonist|Transcendant Hedonist]] · is part of the variant condition** (`exact`) — swap trigger via `is_pleasure_seeker_empire`, `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:473-486`
 > >   - Interaction: Part of the activation condition: (Spiritual Seeker Empire condition **and** Pleasure Seeker Empire condition)
 > >   - Condition: (Spiritual Seeker Empire condition **and** Pleasure Seeker Empire condition)
 

@@ -102,30 +102,30 @@ Divine Symbiosis:
 - **Consumer Goods Upkeep:** -2%
 - **Spiritualist Ethic Attraction:** +5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:302-319`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:302-319`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_keepers_harmony`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4396-4459`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4397-4460`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1790`](../../common/buildings/ethic_rebuild_buildings.txt); structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1798`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1790`; structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1798`
 > >   - Interaction: Provided through **Garden Sanctuary** (+100 jobs)
-> >   - Condition: ((Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_keepers_harmony|Keepers of Harmony]] **and** (Regular Empire condition **and** Nomadic)) **and** not Ark Biosphere) **and** Type: Any)
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — [`common/governments/civics/EaC_civics.txt:4444`](../../common/governments/civics/EaC_civics.txt)
+> >   - Condition: (Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_keepers_harmony|Keepers of Harmony]] **and** (Regular Empire condition **and** Nomadic)) **and** not Ark Biosphere **and** Type: )
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4445`
 > >   - Interaction: +1 [[Jobs/bureaucrat|Bureaucrat]] job per 25 Pops
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1692`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1692`
 > >   - Interaction: Provided through **Nature Sanctuary** (+100 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** not Nomadic) **and** [[Civics/civic_keepers_harmony|Keepers of Harmony]]) **and** ((Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition))
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1816`](../../common/buildings/ethic_rebuild_buildings.txt)
+> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** not Nomadic) **and** [[Civics/civic_keepers_harmony|Keepers of Harmony]]) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition)
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1816`
 > >   - Interaction: Provided through **Garden Sanctuary** (+100 jobs)
-> >   - Condition: ((Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_keepers_harmony|Keepers of Harmony]] **and** (Regular Empire condition **and** Nomadic)) **and** not Ark Biosphere) **and** Type: Any)
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/druid|Druid]] · mentions the job** (`textual`) — localization `civic_tooltip_keepers_harmony_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4610`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> >   - Condition: (Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_keepers_harmony|Keepers of Harmony]] **and** (Regular Empire condition **and** Nomadic)) **and** not Ark Biosphere **and** Type: )
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/druid|Druid]] · mentions the job** (`textual`) — localization `civic_tooltip_keepers_harmony_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4610`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/Variants/bureaucrat--druid|Druid]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_druid` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1533-1543`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/Variants/bureaucrat--druid|Druid]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_druid` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1532-1542`
 > >   - Interaction: Part of the activation condition: [[Civics/civic_keepers_harmony|Keepers of Harmony]]
 > >   - Condition: [[Civics/civic_keepers_harmony|Keepers of Harmony]]
 

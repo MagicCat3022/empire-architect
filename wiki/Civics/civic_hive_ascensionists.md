@@ -64,7 +64,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:477-527`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:477-527`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -6,9 +6,9 @@ aliases:
   - "Byzantine Bureaucracy"
   - "Complex Bureaucracy"
 source_type: "vanilla-override"
-job_count: 5
+job_count: 6
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_byzantine_bureaucracy.png]]"
 cssclasses:
   - "eac-entry"
@@ -48,6 +48,10 @@ tags:
 
 - Produces +1 Unity; Empire effects — Empire Size Pops: -0.5%
 
+### [[Jobs/giga_shroud_conduit_worker|Shroud Conduit Technician]]
+
+- Planet effects — Stability: +1
+
 ### [[Jobs/unifier|Unification Officer]]
 
 - Planet effects — Stability: +1
@@ -65,26 +69,43 @@ tags:
 - **Civics:** not [[Civics/civic_efficient_bureaucracy|Efficient Bureaucracy]]
 - **Authority:** not Direct Democracy
 
+## Council position
+
+### Administrative Coordinator
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Bureaucrats Upkeep:** -2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:514-526`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_byzantine_bureaucracy`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:2663-2711`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2664-2712`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — [`common/governments/civics/EaC_civics.txt:2706`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2707`
 > >   - Interaction: +1 [[Jobs/bureaucrat|Bureaucrat]] job per 25 Pops
-> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/commandante_pirate_offworld|Offworld Pirate Captain]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:991-997`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_country_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:1039-1047`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/commandante_pirate_offworld|Offworld Pirate Captain]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:991-997`; conditional job block `triggered_country_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1039-1047`
 > >   - Interaction: Produces +1 Unity; Empire effects — Empire Size Pops: -0.5%
 > >   - Condition: [[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]]
-> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1332-1337`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `resources.upkeep` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1338-1343`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `triggered_country_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1548-1554`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/giga_shroud_conduit_worker|Shroud Conduit Technician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_jobs.txt:197-205`
+> >   - Interaction: Planet effects — Stability: +1
+> >   - Condition: [[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]]
+> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1340-1345`; conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1346-1351`; conditional job block `triggered_country_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1556-1562`
 > >   - Interaction: Produces +1 Unity; Costs -1 Consumer Goods; Empire effects — Empire Size Pops: -0.5%
 > >   - Condition: [[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]]
-> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/steward_pirate_offworld|Offworld Steward Captain]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3338-3344`](../../common/pop_jobs/02_specialist_jobs_EaC.txt); conditional job block `triggered_country_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3381-3388`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/steward_pirate_offworld|Offworld Steward Captain]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3337-3343`; conditional job block `triggered_country_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3380-3387`
 > >   - Interaction: Produces +1 Unity; Empire effects — Empire Size Pops: -0.5%
 > >   - Condition: [[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]]
-> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/unifier|Unification Officer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:497-504`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/unifier|Unification Officer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:497-504`
 > >   - Interaction: Planet effects — Stability: +1
 > >   - Condition: [[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]]
 

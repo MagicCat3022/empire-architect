@@ -148,47 +148,49 @@ Branch Offices force Labor Right Factions if able.
 
 - **Bureaucrats Trade Production:** +0.25
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:12-28`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:12-28`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_worker_coop`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:9708-9781`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:9709-9782`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/bath_attendant|Spa Attendant]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_non_hierarchical`, `is_socialism` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2415-2426`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/bath_attendant|Spa Attendant]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_non_hierarchical`, `is_socialism` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2414-2425`
 > >   - Interaction: Planet effects — Bureaucrat Bonus Workforce: +2.5% — when Non Hierarchical condition **and** (not Forever Cruise **or** Country Flag: Forever Cruise Over)
 > >   - Condition: (Non Hierarchical condition **and** (not Forever Cruise **or** Country Flag: Forever Cruise Over))
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:930`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:930`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/general_striker|General Strike]] · provides jobs through a structure** (`derived`) — structure availability in `building_local_union_headquaters` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:52`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/general_striker|General Strike]] · provides jobs through a structure** (`derived`) — structure availability in `building_local_union_headquaters` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:52`
 > >   - Interaction: Provided through **Local Union Office** (+100 jobs)
 > >   - Condition: (Branch Office **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_worker_coop|Worker Cooperative]]) **and** Worker Coop Empire condition))
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/general_striker|General Strike]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:200`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/general_striker|General Strike]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:200`
 > >   - Interaction: Provided through **Underground Railroad** (+100 jobs)
 > >   - Condition: (Branch Office **and** Worker Coop Empire condition **and** (Policy Flag: Allowed **or** Type: Stratified Economy))
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/manager|Manager]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:930`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/manager|Manager]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:930`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/miner|Miner]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:214`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/miner|Miner]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:214`
 > >   - Interaction: Provided through **Underground Railroad** (+500 jobs)
 > >   - Condition: (Branch Office **and** Worker Coop Empire condition **and** (Policy Flag: Allowed **or** Type: Stratified Economy))
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/steward|Steward]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:930`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/steward|Steward]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:930`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/underground_railroad_conductor|Underground Railroad Conductor]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:191`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/underground_railroad_conductor|Underground Railroad Conductor]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:191`
 > >   - Interaction: Provided through **Underground Railroad** (+100 jobs)
 > >   - Condition: (Branch Office **and** Worker Coop Empire condition **and** (Policy Flag: Allowed **or** Type: Stratified Economy))
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/Variants/bureaucrat--steward|Steward]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_steward`, `is_megacorp`, `is_worker_coop_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1455-1465`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/Variants/bureaucrat--steward|Steward]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_steward`, `is_megacorp`, `is_worker_coop_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1454-1464`
 > >   - Interaction: Part of the activation condition: (Megacorp condition **and** Worker Coop Empire condition)
 > >   - Condition: (Megacorp condition **and** Worker Coop Empire condition)
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/Variants/bureaucrat--steward_anarchy|Labor Organizer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `bureaucrat_is_steward`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_megacorp`, `is_socialism`, `is_worker_coop_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1725-1736`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/Variants/bureaucrat--steward_anarchy|Labor Organizer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `bureaucrat_is_steward`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_megacorp`, `is_socialism`, `is_worker_coop_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1724-1735`
 > >   - Interaction: Part of the activation condition: (Organizer condition **and** Steward condition)
 > >   - Condition: (Organizer condition **and** Steward condition)
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/Variants/bureaucrat--steward_pirate|Steward Captain]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_steward_pirate`, `is_pirate_empire`, `is_worker_coop_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1750-1761`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/Variants/bureaucrat--steward_pirate|Steward Captain]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_steward_pirate`, `is_pirate_empire`, `is_worker_coop_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1749-1760`
 > >   - Interaction: Part of the activation condition: ((Pirate Empire condition **and** Worker Coop Empire condition) **and** not Bureaucrat Is Organizer)
 > >   - Condition: ((Pirate Empire condition **and** Worker Coop Empire condition) **and** not Bureaucrat Is Organizer)
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/Variants/bureaucrat--steward_pirate_anarchy|Syndicalist Officer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `bureaucrat_is_steward_pirate`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_pirate_empire`, `is_socialism`, `is_worker_coop_empire`, `politician_is_commandante_pirate` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1763-1777`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/Variants/bureaucrat--steward_pirate_anarchy|Syndicalist Officer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `bureaucrat_is_steward_pirate`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_pirate_empire`, `is_socialism`, `is_worker_coop_empire`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1762-1776`
 > >   - Interaction: Part of the activation condition: ((Steward Pirate condition **or** Commandante Pirate condition) **and** Organizer condition)
 > >   - Condition: ((Steward Pirate condition **or** Commandante Pirate condition) **and** Organizer condition)
 

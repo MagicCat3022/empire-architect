@@ -6,7 +6,7 @@ aliases:
   - "Politician"
 source_type: "vanilla-override"
 category: "ruler"
-related_civic_count: 42
+related_civic_count: 43
 variant_count: 28
 cover: "[[Assets/Icons/Jobs/politician.png]]"
 cssclasses:
@@ -88,11 +88,11 @@ tags:
 > - **Planet** — when (not Gestalt **and** Politician Is High Priest)
 >   - **Spiritualist Ethic Attraction:** +10%
 > - **Planet** — when Politician Is Commandante
->   - **Orbital Bombardment Damage:** -0.075
+>   - **Orbital Bombardment Damage:** -7.5%
 >   - **Stability:** +1.5
 >   - **Defense Armies:** +1
 > - **Planet** — when Politician Is Commandante Pirate
->   - **Orbital Bombardment Damage:** -0.1
+>   - **Orbital Bombardment Damage:** -10%
 >   - **Stability:** +3
 >   - **Defense Armies:** +1
 > - **Planet** — when Politician Is Supervisor
@@ -122,7 +122,7 @@ tags:
 >   - **Naval Cap:** +1.5
 > - **Empire** — when Politician Is Commandante Pirate
 >   - **Naval Cap:** +2
->   - **Government Ethic Attraction:** -0.015
+>   - **Government Ethic Attraction:** -1.5%
 
 ## Related civics
 
@@ -189,15 +189,15 @@ tags:
 >   - Produces +1 Unity — when High Priest condition **or** Fire Oracle condition
 > - [[Civics/civic_crusader_spirit_corporate|Letters of Marque]]
 >   - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
->   - Produces +3 Trade; Planet effects — Orbital Bombardment Damage: -0.1; Stability: +3; Defense Armies: +1; Empire effects — Naval Cap: +2; Government Ethic Attraction: -0.015 — when Commandante Pirate condition
+>   - Produces +3 Trade; Planet effects — Orbital Bombardment Damage: -10%; Stability: +3; Defense Armies: +1; Empire effects — Naval Cap: +2; Government Ethic Attraction: -1.5% — when Commandante Pirate condition
 > - [[Civics/civic_machine_cult|Machine Cult]] — Planet effects — Engineering Research Production: +3%; Robotic Pop Cat Specialist Bonus Workforce: +2%; Robotic Pop Cat Worker Bonus Workforce: +2%; Robotic Pop Cat Civilian Bonus Workforce: +2% — when [[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]
 > - [[Civics/civic_machine_cult_machine|Machine Spirit]] — Planet effects — Engineering Research Production: +3%; Robotic Pop Cat Specialist Bonus Workforce: +2%; Robotic Pop Cat Worker Bonus Workforce: +2%; Robotic Pop Cat Civilian Bonus Workforce: +2% — when [[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]
 > - [[Civics/civic_military_junta|Military Council]]
 >   - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
->   - Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+>   - Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > - [[Civics/civic_stratocracy|Ordered Stratocracy]]
 >   - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
->   - Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+>   - Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > - [[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]]
 >   - Planet effects — Amenities: +400 (scales with Job Amenities modifiers)
 >   - Produces +2 Unity; Planet effects — Stability: `@inf_dancer_stability` — when Blazing Harbinger condition
@@ -216,10 +216,10 @@ tags:
 > - [[Civics/civic_executive_committee|Philosophers Assembly]] — Produces +0.5 Unity; Produces +1.5 Society Research; Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when Supervisor condition
 > - [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]]
 >   - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
->   - Produces +3 Trade; Planet effects — Orbital Bombardment Damage: -0.1; Stability: +3; Defense Armies: +1; Empire effects — Naval Cap: +2; Government Ethic Attraction: -0.015 — when Commandante Pirate condition
+>   - Produces +3 Trade; Planet effects — Orbital Bombardment Damage: -10%; Stability: +3; Defense Armies: +1; Empire effects — Naval Cap: +2; Government Ethic Attraction: -1.5% — when Commandante Pirate condition
 > - [[Civics/civic_military_dictatorship_corporate|Pirate Lord]]
 >   - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
->   - Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+>   - Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > - [[Civics/civic_shadow_council|Political Trickerism]] — Planet effects — Stability: +0.5
 > - [[Civics/civic_state_monopoly|Ruthless Capitalism]]
 >   - Planet effects — Amenities: +400 (scales with Job Amenities modifiers)
@@ -232,7 +232,7 @@ tags:
 > - [[Civics/civic_citizen_service|Stratocratic Republic]]
 >   - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
 >   - Produces +1 Unity
->   - Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+>   - Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > - [[Civics/civic_superstitious_beliefs|Superstitious Beliefs]]
 >   - Produces +1.5 Unity — when Blazewright condition **and** Radiant Priest condition
 >   - Planet effects — Amenities: +400 (scales with Job Amenities modifiers)
@@ -257,10 +257,10 @@ tags:
 > - [[Civics/civic_peaceful_republic|Utopian Democracy]] — Produces +0.5 Unity; Produces +1.5 Society Research; Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when Supervisor condition
 > - [[Civics/civic_void_reavers|Void Reavers]]
 >   - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
->   - Produces +3 Trade; Planet effects — Orbital Bombardment Damage: -0.1; Stability: +3; Defense Armies: +1; Empire effects — Naval Cap: +2; Government Ethic Attraction: -0.015 — when Commandante Pirate condition
+>   - Produces +3 Trade; Planet effects — Orbital Bombardment Damage: -10%; Stability: +3; Defense Armies: +1; Empire effects — Naval Cap: +2; Government Ethic Attraction: -1.5% — when Commandante Pirate condition
 > - [[Civics/civic_military_dictatorship|War Lord]]
 >   - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
->   - Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+>   - Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > - [[Civics/civic_hive_superstitious_beliefs|Zodiac Nexus]]
 >   - Produces +1.5 Unity — when Blazewright condition **and** Radiant Priest condition
 >   - Planet effects — Amenities: +400 (scales with Job Amenities modifiers)
@@ -269,11 +269,14 @@ tags:
 >   - Produces +6 Trade — when Superstitious Beliefs High Priest Corporate condition
 >   - Produces +1 Unity — when Superstitious Beliefs High Priest condition
 
-> [!info]- Structure-mediated interactions (9)
+> [!info]- Structure-mediated interactions (10)
 > - [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] — Provided through **Noble Estates** (+0.03 jobs)
 > - [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]] — Provided through **Noble Estates** (+0.03 jobs)
 > - [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]] — Provided through **Noble Estates** (+0.03 jobs)
 > - [[Civics/civic_crusader_spirit_corporate|Letters of Marque]] — Provided through **Pirate Haven** (+100 jobs)
+> - [[Civics/civic_dystopian_society|Oppressive Autocracy]]
+>   - Provided through **Elite Resort District** (+50 jobs)
+>   - Provided through **Elite Resort District Expansion** (+50 jobs)
 > - [[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]] — Provided through **Noble Estates** (+0.03 jobs)
 > - [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] — Provided through **Noble Estates** (+0.03 jobs)
 > - [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] — Provided through **Pirate Haven** (+100 jobs)
@@ -333,134 +336,142 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:5-759`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:5-759`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_anarchy_ideals|Anarchist Ideals]] → [[Jobs/politician|Politician]] · mentions the job** (`textual`) — localization `civic_anarchy_ideals_effects` — [`localisation/english/EaC_l_english.yml:459`](../../localisation/english/EaC_l_english.yml)
+> > - **[[Civics/civic_anarchy_ideals|Anarchist Ideals]] → [[Jobs/politician|Politician]] · mentions the job** (`textual`) — localization `civic_anarchy_ideals_effects` — `Ethics and Civics Classic:localisation/english/EaC_l_english.yml:459`
 > >   - Interaction: Mentions the job
-> > - **16 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:503-516`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:713-726`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **16 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:503-516`; conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:713-726`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_merchant_guilds|Financial Elite]], [[Civics/civic_pyrolatry|Fire Cult]], [[Civics/civic_corporate_superstitious_beliefs|Fortune Enterprise]], [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]], [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]]
 > >   - Civics continued: [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]], [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]], [[Civics/civic_machine_superstitious_beliefs|Pattern Finders]], [[Civics/civic_state_monopoly|Ruthless Capitalism]]
 > >   - Civics continued: [[Civics/civic_superstitious_beliefs|Superstitious Beliefs]], [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]], [[Civics/civic_hive_superstitious_beliefs|Zodiac Nexus]]
 > >   - Interaction: Planet effects — Amenities: +400 (scales with Job Amenities modifiers)
 > >   - Condition: (Fire Oracle condition **or** Blazewright condition **or** Blazing Harbinger condition **or** Radiant Priest condition **or** Pyrocrat condition **or** Ashbroker condition)
-> > - **10 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_superstitious_beliefs_empire`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:388-395`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_superstitious_beliefs_empire`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:517-522`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_superstitious_beliefs_empire`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:727-732`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **10 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_superstitious_beliefs_empire`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:388-395`; conditional job block `triggered_planet_modifier` via `is_superstitious_beliefs_empire`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:517-522`; conditional job block `triggered_planet_modifier` via `is_superstitious_beliefs_empire`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:727-732`
 > >   - Civics: [[Civics/civic_pyrolatry|Fire Cult]], [[Civics/civic_corporate_superstitious_beliefs|Fortune Enterprise]], [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]], [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]], [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]], [[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]]
 > >   - Civics continued: [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]], [[Civics/civic_machine_superstitious_beliefs|Pattern Finders]], [[Civics/civic_superstitious_beliefs|Superstitious Beliefs]], [[Civics/civic_hive_superstitious_beliefs|Zodiac Nexus]]
 > >   - Interaction: Produces +2 Unity; Planet effects — Stability: `@inf_dancer_stability` — when Blazing Harbinger condition
 > >   - Condition: Blazing Harbinger condition
-> > - **5 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:524-532`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **5 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:524-532`
 > >   - Civics: [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]], [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]], [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]], [[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]], [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]]
 > >   - Interaction: Planet effects — Stability: +0.5 — when Noble condition
 > >   - Condition: Noble condition
-> > - **5 civics → [[Jobs/politician|Politician]] · provides jobs through a structure** (`derived`) — structure availability in `building_noble_estates` — [`common/buildings/ethic_02_government_buildings.txt:89`](../../common/buildings/ethic_02_government_buildings.txt)
+> > - **5 civics → [[Jobs/politician|Politician]] · provides jobs through a structure** (`derived`) — structure availability in `building_noble_estates` — `Ethics and Civics Classic:common/buildings/ethic_02_government_buildings.txt:89`
 > >   - Civics: [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]], [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]], [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]], [[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]], [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]]
 > >   - Interaction: Provided through **Noble Estates** (+0.03 jobs)
-> >   - Condition: ((([[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]] **or** [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] **or** [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] **or** [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]] **or** Heirs of the Khan **or** Civic: [[Civics/PrimPlayer_civic_heirs_of_the_khan|Heirs of the Khan]] **or** [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]]) **and** not Modifier: Thrall-World) **and** (Ring: Ring Noble Estates **and** Arkship: Arkship Noble Estates))
-> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_plutocracy`, `politician_is_ashbroker`, `politician_is_augmentation_merchant`, `politician_is_fire_oracle`, `politician_is_merchant` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:415-427`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> >   - Condition: (([[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]] **or** [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] **or** [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] **or** [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]] **or** Heirs of the Khan **or** Civic: [[Civics/PrimPlayer_civic_heirs_of_the_khan|Heirs of the Khan]] **or** [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]]) **and** not Modifier: Thrall-World **and** (Ring: Ring Noble Estates **and** Arkship: Arkship Noble Estates))
+> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_plutocracy`, `politician_is_ashbroker`, `politician_is_augmentation_merchant`, `politician_is_fire_oracle`, `politician_is_merchant` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:415-427`
 > >   - Civics: [[Civics/civic_augmentation_bazaars|Augmentation Bazaars]], [[Civics/civic_merchant_guilds|Financial Elite]], [[Civics/civic_pyrolatry|Fire Cult]], [[Civics/civic_state_monopoly|Ruthless Capitalism]]
 > >   - Interaction: Produces -1.5 Unity; Produces +6 Trade — when Merchant condition **or** Augmentation Merchant condition **or** Ashbroker condition
 > >   - Condition: (Merchant condition **or** Augmentation Merchant condition **or** Ashbroker condition)
-> > - **[[Civics/civic_augmentation_bazaars|Augmentation Bazaars]] / [[Civics/civic_merchant_guilds|Financial Elite]] / [[Civics/civic_state_monopoly|Ruthless Capitalism]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `politician_is_augmentation_merchant`, `politician_is_merchant` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:622-631`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_augmentation_bazaars|Augmentation Bazaars]] / [[Civics/civic_merchant_guilds|Financial Elite]] / [[Civics/civic_state_monopoly|Ruthless Capitalism]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `politician_is_augmentation_merchant`, `politician_is_merchant` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:622-631`
 > >   - Interaction: Planet effects — Amenities: +100 (scales with Job Amenities modifiers) — when Merchant condition **or** Augmentation Merchant condition
 > >   - Condition: (Merchant condition **or** Augmentation Merchant condition)
-> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_utopic_gov`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:452-460`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_utopic_gov`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:614-620`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_utopic_gov`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:452-460`; conditional job block `triggered_planet_modifier` via `is_utopic_gov`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:614-620`
 > >   - Civics: [[Civics/civic_bureaucracy|Enlightened Bureaucracy]], [[Civics/civic_executive_committee|Philosophers Assembly]], [[Civics/civic_philosopher_king|Sage King]], [[Civics/civic_peaceful_republic|Utopian Democracy]]
 > >   - Interaction: Produces +0.5 Unity; Produces +1.5 Society Research; Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when Supervisor condition
 > >   - Condition: Supervisor condition
-> > - **8 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **8 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`
 > >   - Civics: [[Civics/civic_crusader_spirit_corporate|Letters of Marque]], [[Civics/civic_military_junta|Military Council]], [[Civics/civic_stratocracy|Ordered Stratocracy]], [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]], [[Civics/civic_military_dictatorship_corporate|Pirate Lord]], [[Civics/civic_citizen_service|Stratocratic Republic]]
 > >   - Civics continued: [[Civics/civic_void_reavers|Void Reavers]], [[Civics/civic_military_dictatorship|War Lord]]
 > >   - Interaction: Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
 > >   - Condition: (Commandante condition **or** Commandante Pirate condition)
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:476-482`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:476-482`
 > >   - Interaction: Produces +1 Unity
 > >   - Condition: [[Civics/civic_citizen_service|Stratocratic Republic]]
-> > - **5 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **5 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`; conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`
 > >   - Civics: [[Civics/civic_military_junta|Military Council]], [[Civics/civic_stratocracy|Ordered Stratocracy]], [[Civics/civic_military_dictatorship_corporate|Pirate Lord]], [[Civics/civic_citizen_service|Stratocratic Republic]], [[Civics/civic_military_dictatorship|War Lord]]
-> >   - Interaction: Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+> >   - Interaction: Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > >   - Condition: Commandante condition
-> > - **9 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_blazewright`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:379-387`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **9 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_blazewright`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:379-387`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_pyrolatry|Fire Cult]], [[Civics/civic_corporate_superstitious_beliefs|Fortune Enterprise]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_machine_superstitious_beliefs|Pattern Finders]], [[Civics/civic_superstitious_beliefs|Superstitious Beliefs]]
 > >   - Civics continued: [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]], [[Civics/civic_hive_superstitious_beliefs|Zodiac Nexus]]
 > >   - Interaction: Produces +1.5 Unity — when Blazewright condition **and** Radiant Priest condition
 > >   - Condition: (Blazewright condition **and** Radiant Priest condition)
-> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_megacorp`, `is_superstitious_beliefs_empire`, `politician_is_superstitious_beliefs_high_priest`, `politician_is_superstitious_beliefs_high_priest_corporate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:535-543`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_megacorp`, `is_superstitious_beliefs_empire`, `politician_is_superstitious_beliefs_high_priest`, `politician_is_superstitious_beliefs_high_priest_corporate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:535-543`
 > >   - Civics: [[Civics/civic_corporate_superstitious_beliefs|Fortune Enterprise]], [[Civics/civic_machine_superstitious_beliefs|Pattern Finders]], [[Civics/civic_superstitious_beliefs|Superstitious Beliefs]], [[Civics/civic_hive_superstitious_beliefs|Zodiac Nexus]]
 > >   - Interaction: Planet effects — Stability: +0.5 — when Superstitious Beliefs High Priest condition **or** Superstitious Beliefs High Priest Corporate condition
 > >   - Condition: (Superstitious Beliefs High Priest condition **or** Superstitious Beliefs High Priest Corporate condition)
-> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_megacorp`, `is_superstitious_beliefs_empire`, `politician_is_superstitious_beliefs_high_priest_corporate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:406-413`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_megacorp`, `is_superstitious_beliefs_empire`, `politician_is_superstitious_beliefs_high_priest_corporate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:406-413`
 > >   - Civics: [[Civics/civic_corporate_superstitious_beliefs|Fortune Enterprise]], [[Civics/civic_machine_superstitious_beliefs|Pattern Finders]], [[Civics/civic_superstitious_beliefs|Superstitious Beliefs]], [[Civics/civic_hive_superstitious_beliefs|Zodiac Nexus]]
 > >   - Interaction: Produces +6 Trade — when Superstitious Beliefs High Priest Corporate condition
 > >   - Condition: Superstitious Beliefs High Priest Corporate condition
-> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_superstitious_beliefs_empire`, `politician_is_superstitious_beliefs_high_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:397-404`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_superstitious_beliefs_empire`, `politician_is_superstitious_beliefs_high_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:397-404`
 > >   - Civics: [[Civics/civic_corporate_superstitious_beliefs|Fortune Enterprise]], [[Civics/civic_machine_superstitious_beliefs|Pattern Finders]], [[Civics/civic_superstitious_beliefs|Superstitious Beliefs]], [[Civics/civic_hive_superstitious_beliefs|Zodiac Nexus]]
 > >   - Interaction: Produces +1 Unity — when Superstitious Beliefs High Priest condition
 > >   - Condition: Superstitious Beliefs High Priest condition
-> > - **[[Civics/civic_crusader_spirit_corporate|Letters of Marque]] / [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] / [[Civics/civic_void_reavers|Void Reavers]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `politician_is_commandante_pirate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:441-450`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_country_modifier` via `is_pirate_empire`, `politician_is_commandante_pirate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:597-604`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_pirate_empire`, `politician_is_commandante_pirate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:605-612`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
-> >   - Interaction: Produces +3 Trade; Planet effects — Orbital Bombardment Damage: -0.1; Stability: +3; Defense Armies: +1; Empire effects — Naval Cap: +2; Government Ethic Attraction: -0.015 — when Commandante Pirate condition
+> > - **[[Civics/civic_crusader_spirit_corporate|Letters of Marque]] / [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] / [[Civics/civic_void_reavers|Void Reavers]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:441-450`; conditional job block `triggered_country_modifier` via `is_pirate_empire`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:597-604`; conditional job block `triggered_planet_modifier` via `is_pirate_empire`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:605-612`
+> >   - Interaction: Produces +3 Trade; Planet effects — Orbital Bombardment Damage: -10%; Stability: +3; Defense Armies: +1; Empire effects — Naval Cap: +2; Government Ethic Attraction: -1.5% — when Commandante Pirate condition
 > >   - Condition: Commandante Pirate condition
-> > - **4 civics → [[Jobs/politician|Politician]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:3993`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **4 civics → [[Jobs/politician|Politician]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:3993`
 > >   - Civics: [[Civics/civic_crusader_spirit_corporate|Letters of Marque]], [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]], [[Civics/civic_ruthless_competition|Ruthless Competition]], [[Civics/civic_void_reavers|Void Reavers]]
 > >   - Interaction: Provided through **Pirate Haven** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (Pirate Empire condition **or** Illegal Criminal condition)) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
-> > - **[[Civics/civic_crusader_spirit_corporate|Letters of Marque]] / [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] / [[Civics/civic_void_reavers|Void Reavers]] → [[Jobs/politician|Politician]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven_2` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:935`](../../common/buildings/ethic_rebuild_buildings.txt)
+> >   - Condition: (Branch Office **and** (Pirate Empire condition **or** Illegal Criminal condition) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
+> > - **[[Civics/civic_crusader_spirit_corporate|Letters of Marque]] / [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] / [[Civics/civic_void_reavers|Void Reavers]] → [[Jobs/politician|Politician]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven_2` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:935`
 > >   - Interaction: Provided through **Pirate Haven** (+100 jobs)
 > >   - Condition: Pirate Empire condition
-> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy`, `politician_is_science_director` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:337-347`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy`, `politician_is_science_director` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:337-347`
 > >   - Civics: [[Civics/civic_cyber_demos_cratos|Cyber Democracy]], [[Civics/civic_cyber_dictatorship|Cyber Dictatorship]], [[Civics/civic_science_directorate|Science Directorate]], [[Civics/civic_technocracy|Technocracy]]
 > >   - Interaction: Produces -1 Unity; Produces +1 Physics Research; Produces +1 Society Research; Produces +1 Engineering Research — when Science Director condition
 > >   - Condition: Science Director condition
-> > - **[[Civics/civic_divine_council|Divine Council]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:6498`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_divine_council|Divine Council]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6499`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **4 civics → [[Jobs/politician|Politician]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_gestalt`, `is_individual_machine`, `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:307-317`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/politician|Politician]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_gestalt`, `is_individual_machine`, `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:307-317`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]]
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (High Priest condition **and** (Spiritualist **or** Cybernetic Cult **or** Individual Machine condition **or** Gestalt condition))
-> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:572-579`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:572-579`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]]
 > >   - Interaction: Planet effects — Spiritualist Ethic Attraction: +10% — when not Gestalt **and** High Priest condition
 > >   - Condition: (not Gestalt **and** High Priest condition)
-> > - **5 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy`, `is_transcendent_authority`, `politician_is_fire_oracle`, `politician_is_high_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:349-359`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **5 civics → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy`, `is_transcendent_authority`, `politician_is_fire_oracle`, `politician_is_high_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:349-359`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_pyrolatry|Fire Cult]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]]
 > >   - Interaction: Produces +1 Unity — when High Priest condition **or** Fire Oracle condition
 > >   - Condition: (High Priest condition **or** Fire Oracle condition)
-> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:6629`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_dystopian_society|Oppressive Autocracy]] → [[Jobs/politician|Politician]] · provides jobs through a structure** (`derived`) — structure availability in `district_giga_frameworld_amenities_dystopian` (scripted triggers followed) — `Gigastructural Engineering & More (4.6):common/districts/giga_frameworld_districts.txt:2945`
+> >   - Interaction: Provided through **Elite Resort District** (+50 jobs)
+> >   - Condition: ((not Gestalt **and** [[Civics/civic_dystopian_society|Oppressive Autocracy]] **and** Colonial Centralization) **and** Uses District Set: Giga Frameworld **and** Giga Has Frameworld Origin condition **and** not Gestalt **and** [[Civics/civic_dystopian_society|Oppressive Autocracy]])
+> > - **[[Civics/civic_dystopian_society|Oppressive Autocracy]] → [[Jobs/politician|Politician]] · provides jobs through a structure** (`derived`) — structure availability in `zone_giga_frameworld_amenities_dystopian` — `Gigastructural Engineering & More (4.6):common/zones/giga_frame_zones.txt:329`
+> >   - Interaction: Provided through **Elite Resort District Expansion** (+50 jobs)
+> >   - Condition: [[Civics/civic_dystopian_society|Oppressive Autocracy]]
+> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6630`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `has_corporate_government`, `is_megacorp`, `politician_is_executive` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:330-335`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `has_corporate_government`, `is_megacorp`, `politician_is_executive` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:330-335`
 > >   - Interaction: Produces +4 Trade — when Executive condition
 > >   - Condition: Executive condition
-> > - **[[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] / [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:462-474`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:666-676`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:677-688`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] / [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:462-474`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:666-676`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:677-688`
 > >   - Interaction: Produces +1 Unity; Planet effects — Stability: +1; Amenities: +500 (scales with Job Amenities modifiers) — when [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] **or** [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]]
 > >   - Condition: ([[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] **or** [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]])
-> > - **[[Civics/civic_machine_cult|Machine Cult]] / [[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:690-703`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_machine_cult|Machine Cult]] / [[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:690-703`
 > >   - Interaction: Planet effects — Engineering Research Production: +3%; Robotic Pop Cat Specialist Bonus Workforce: +2%; Robotic Pop Cat Worker Bonus Workforce: +2%; Robotic Pop Cat Civilian Bonus Workforce: +2% — when [[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]
 > >   - Condition: ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]])
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:2772`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2773`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:632-639`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:632-639`
 > >   - Interaction: Planet effects — Energy Production: +3.5%
 > >   - Condition: [[Civics/civic_merchant_guilds|Financial Elite]]
-> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:6533`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6534`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_mining_guilds|Mining League]] → [[Jobs/politician|Politician]] · mentions the job** (`textual`) — localization `civic_tooltip_mining_guilds_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4418`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_mining_guilds|Mining League]] → [[Jobs/politician|Politician]] · mentions the job** (`textual`) — localization `civic_tooltip_mining_guilds_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4418`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/politician|Politician]] · mentions the job** (`textual`) — localization `civic_primitive_enthusiasts_effects` — [`localisation/english/EaC_l_english.yml:469`](../../localisation/english/EaC_l_english.yml)
+> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/politician|Politician]] · mentions the job** (`textual`) — localization `civic_primitive_enthusiasts_effects` — `Ethics and Civics Classic:localisation/english/EaC_l_english.yml:469`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:6565`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6566`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_shadow_council|Political Trickerism]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:650-655`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_shadow_council|Political Trickerism]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:650-655`
 > >   - Interaction: Planet effects — Stability: +0.5
 > >   - Condition: [[Civics/civic_shadow_council|Political Trickerism]]
-> > - **[[Civics/civic_spiritual_democracy|Theocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:484-490`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:706-712`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_spiritual_democracy|Theocratic Republic]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:484-490`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:706-712`
 > >   - Interaction: Produces +1 Society Research; Planet effects — Amenities: +200 (scales with Job Amenities modifiers)
 > >   - Condition: [[Civics/civic_spiritual_democracy|Theocratic Republic]]
-> > - **[[Civics/civic_state_monopoly|Ruthless Capitalism]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:4380`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_state_monopoly|Ruthless Capitalism]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4381`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_state_monopoly|Ruthless Capitalism]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:640-648`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_state_monopoly|Ruthless Capitalism]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:640-648`
 > >   - Interaction: Planet effects — Energy Production: +3.5%; Minerals Production: +3.5%
 > >   - Condition: [[Civics/civic_state_monopoly|Ruthless Capitalism]]
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:657-663`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:657-663`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers)
 > >   - Condition: [[Civics/civic_welfare_state|Social State]]
 

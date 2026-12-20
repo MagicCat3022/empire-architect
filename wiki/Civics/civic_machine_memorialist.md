@@ -71,12 +71,14 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:1666-1687`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:1666-1687`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
 > > - **[[Civics/civic_machine_memorialist|Memorialist]] → [[Jobs/chronicle_drone|Chronicle Drone]] · mentions the job** (`textual`) — localization `civic_tooltip_memorialist_gestalt_effects` — `vanilla:localisation/english/main_2_l_english.yml:5621`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_machine_memorialist|Memorialist]] → [[Jobs/Variants/bureaucrat--memorialist|Death Chronicler]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_memorialist`, `is_memorialist_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1622-1632`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_machine_memorialist|Memorialist]] → [[Jobs/Variants/bureaucrat--memorialist|Death Chronicler]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_memorialist`, `is_memorialist_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1621-1631`
 > >   - Interaction: Part of the activation condition: Memorialist Empire condition
 > >   - Condition: Memorialist Empire condition
 

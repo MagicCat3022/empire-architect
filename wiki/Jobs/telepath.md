@@ -50,7 +50,9 @@ _No direct resource entries are defined here; this job works through indirect or
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:1034-1094`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1033-1093`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

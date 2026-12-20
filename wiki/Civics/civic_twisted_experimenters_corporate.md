@@ -6,9 +6,9 @@ aliases:
   - "Judicial R&D"
   - "Twisted Experimenters Corporate"
 source_type: "vanilla-override"
-job_count: 1
+job_count: 2
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_twisted_experimenters_corporate.png]]"
 cssclasses:
   - "eac-entry"
@@ -40,7 +40,7 @@ Access to Slave Army: Abominations
 
 ### Scripted modifiers
 
-- **Refugee Attraction:** -0.15
+- **Refugee Attraction:** -15%
 
 ## Job interactions
 
@@ -48,11 +48,16 @@ Access to Slave Army: Abominations
 
 - Provided through **Unregulated Research Labs** (+100 jobs)
 
+### [[Jobs/giga_virtual_hell_inmate|Virtual Damned]]
+
+- Costs 3 Energy; Planet effects — Experiment Engineer Production: +5%; Test Subjects Production: +5% — when Twisted Experimenters Empire condition
+
 ## Requirements
 
 ### Empire availability
 
-- **Civics:** not Experimental Sentencing
+- **Ethics:** not Gestalt Consciousness
+- **Civics:** not [[Civics/civic_twisted_experimenters|Experimental Sentencing]]
 
 ### Selection requirements
 
@@ -69,21 +74,39 @@ Access to Slave Army: Abominations
 - **Civics:** not [[Civics/civic_natural_design|Natural Design]]
 - **Species Archetype:** not Machine
 
+## Council position
+
+### Test Marketer
+
+**Eligible leaders:** Commander, Scientist, Official
+
+**Per Councilor level**
+
+- **Test Subjects Production:** +2%
+- **Experimental Testing Test Subjects Death:** `@experimental_testing_test_subject_councilor_death_mult`
+
+_Source: `vanilla:common/governments/councilors/06_shroud_councilors.txt:219-240`_
+
 ## Alternate versions
 
-- `civic_twisted_experimenters`
+- [[Civics/civic_twisted_experimenters|Experimental Sentencing]]
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_twisted_experimenters_corporate`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:2341-2392`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2341-2393`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] → [[Jobs/corrupt_researcher|Corrupt Researcher]] · provides jobs through a structure** (`derived`) — structure availability in `building_unregulated_research_labs` — [`common/buildings/expanded_branch_office_buildings.txt:400`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] → [[Jobs/corrupt_researcher|Corrupt Researcher]] · provides jobs through a structure** (`derived`) — structure availability in `building_unregulated_research_labs` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:400`
 > >   - Interaction: Provided through **Unregulated Research Labs** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (([[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] **or** [[Civics/civic_augmentation_bazaars|Augmentation Bazaars]]) **and** (Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
+> >   - Condition: (Branch Office **and** (([[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] **or** [[Civics/civic_augmentation_bazaars|Augmentation Bazaars]]) **and** (Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
+> > - **[[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] → [[Jobs/giga_virtual_hell_inmate|Virtual Damned]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` via `is_twisted_experimenters_empire` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_virtual_jobs.txt:307-315`; conditional job block `triggered_planet_modifier` via `is_twisted_experimenters_empire` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_virtual_jobs.txt:334-343`
+> >   - Interaction: Costs 3 Energy; Planet effects — Experiment Engineer Production: +5%; Test Subjects Production: +5% — when Twisted Experimenters Empire condition
+> >   - Condition: Twisted Experimenters Empire condition
 
 <!-- END GENERATED: eac-wiki -->
 

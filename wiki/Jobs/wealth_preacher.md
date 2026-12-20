@@ -78,16 +78,16 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:2724-2870`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2732-2878`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/wealth_preacher|Wealth Preacher]] · grants jobs** (`exact`) — modifier `job_wealth_preacher_per_pop` — [`common/governments/civics/EaC_civics.txt:5169`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/wealth_preacher|Wealth Preacher]] · grants jobs** (`exact`) — modifier `job_wealth_preacher_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5170`
 > >   - Interaction: +1 [[Jobs/wealth_preacher|Wealth Preacher]] job per 25 Pops
-> > - **4 civics → [[Jobs/wealth_preacher|Wealth Preacher]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` via `is_theocracy` — [`common/pop_jobs/ethic_rebuild_jobs.txt:2778-2782`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **4 civics → [[Jobs/wealth_preacher|Wealth Preacher]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` via `is_theocracy` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2786-2790`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]]
 > >   - Interaction: Multiplies Pop priority by 2 — when Theocracy condition
 > >   - Condition: Theocracy condition
-> > - **4 civics → [[Jobs/wealth_preacher|Wealth Preacher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy` — [`common/pop_jobs/ethic_rebuild_jobs.txt:2750-2758`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **4 civics → [[Jobs/wealth_preacher|Wealth Preacher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2758-2766`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]]
 > >   - Interaction: Produces +1 Unity — when Theocracy condition
 > >   - Condition: Theocracy condition

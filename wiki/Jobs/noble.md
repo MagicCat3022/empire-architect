@@ -53,14 +53,16 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:1148-1161`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1148-1161`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]] → [[Jobs/noble|Noble]] · mentions the job** (`textual`) — localization `civic_tooltip_aristocratic_elite_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3200`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]] → [[Jobs/noble|Noble]] · mentions the job** (`textual`) — localization `civic_tooltip_aristocratic_elite_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3200`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] → [[Jobs/noble|Noble]] · mentions the job** (`textual`) — localization `civic_tooltip_aristocratic_elite_corporate_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3204`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] → [[Jobs/noble|Noble]] · mentions the job** (`textual`) — localization `civic_tooltip_aristocratic_elite_corporate_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3204`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] → [[Jobs/noble|Noble]] · mentions the job** (`textual`) — localization `civic_tooltip_harmonious_hierarchy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4443`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] → [[Jobs/noble|Noble]] · mentions the job** (`textual`) — localization `civic_tooltip_harmonious_hierarchy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4443`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

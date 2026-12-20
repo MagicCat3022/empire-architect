@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 1
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_astrometeorology_megacorp.png]]"
 cssclasses:
   - "eac-entry"
@@ -59,15 +59,29 @@ tags:
     - Industrialist
     - Fanatic Industrialist
 
+## Council position
+
+### Chief Executive Forecaster
+
+**Eligible leaders:** Scientist
+
+**Per Councilor level**
+
+- **Physicists Production:** +2%
+
+_Source: `vanilla:common/governments/councilors/03_cosmic_storms_councilors.txt:15-27`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_astrometeorology_megacorp`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:10141-10180`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10142-10181`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_astrometeorology_megacorp|Weather Exploitation]] → [[Jobs/astrometeorologist|Astrometeorologist]] · mentions the job** (`textual`) — localization `civic_astrometeorology_effect_tooltip` — [`localisation/english/replace/ethic_rebuild_l_english.yml:5295`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_astrometeorology_megacorp|Weather Exploitation]] → [[Jobs/astrometeorologist|Astrometeorologist]] · mentions the job** (`textual`) — localization `civic_astrometeorology_effect_tooltip` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:5295`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

@@ -53,12 +53,12 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:3483-3496`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3482-3495`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_anarchy_ideals|Anarchist Ideals]] → [[Jobs/organizer|Community Organizer]] · mentions the job** (`textual`) — localization `civic_anarchy_ideals_effects` — [`localisation/english/EaC_l_english.yml:459`](../../localisation/english/EaC_l_english.yml)
+> > - **[[Civics/civic_anarchy_ideals|Anarchist Ideals]] → [[Jobs/organizer|Community Organizer]] · mentions the job** (`textual`) — localization `civic_anarchy_ideals_effects` — `Ethics and Civics Classic:localisation/english/EaC_l_english.yml:459`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/organizer|Community Organizer]] · mentions the job** (`textual`) — localization `civic_primitive_enthusiasts_effects` — [`localisation/english/EaC_l_english.yml:469`](../../localisation/english/EaC_l_english.yml)
+> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/organizer|Community Organizer]] · mentions the job** (`textual`) — localization `civic_primitive_enthusiasts_effects` — `Ethics and Civics Classic:localisation/english/EaC_l_english.yml:469`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

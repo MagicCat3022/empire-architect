@@ -47,7 +47,7 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4398-4410`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4406-4418`
 
 <!-- END GENERATED: eac-wiki -->
 

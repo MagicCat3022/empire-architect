@@ -72,7 +72,7 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/05_primitive_jobs.txt:396-443`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_warrior_culture|Warrior Culture]] → [[Jobs/xeno_zoo_beast|Gladiatorial Beast]] · mentions the job** (`textual`) — localization `civic_tooltip_warrior_culture_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3430`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_warrior_culture|Warrior Culture]] → [[Jobs/xeno_zoo_beast|Gladiatorial Beast]] · mentions the job** (`textual`) — localization `civic_tooltip_warrior_culture_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3430`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

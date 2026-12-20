@@ -59,10 +59,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:2873-3024`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2881-3032`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/corporate_researcher|Corporate Researcher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:2913-2918`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/corporate_researcher|Corporate Researcher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2921-2926`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
 

@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-reference"
 job_count: 0
 job_variant_count: 1
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_memorialist.png]]"
 cssclasses:
   - "eac-entry"
@@ -64,6 +64,18 @@ Has Vault of Knowledge Civic:
     - [[Civics/civic_relentless_industrialists|Relentless Industrialists]]
     - [[Civics/civic_corporate_relentless_industrialists|Shareholder Values]]
 
+## Council position
+
+### High Curator
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Unity Production:** +2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:841-853`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_memorialist`
 >
@@ -72,7 +84,7 @@ Has Vault of Knowledge Civic:
 > **Effective source:** `vanilla:common/governments/civics/00_civics.txt:2142-2202`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_memorialist|Memorialists]] → [[Jobs/Variants/bureaucrat--memorialist|Death Chronicler]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_memorialist`, `is_memorialist_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1622-1632`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_memorialist|Memorialists]] → [[Jobs/Variants/bureaucrat--memorialist|Death Chronicler]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_memorialist`, `is_memorialist_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1621-1631`
 > >   - Interaction: Part of the activation condition: Memorialist Empire condition
 > >   - Condition: Memorialist Empire condition
 

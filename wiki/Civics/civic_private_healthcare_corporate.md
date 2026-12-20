@@ -6,9 +6,9 @@ aliases:
   - "Pharma State"
   - "Private Healthcare Corporate"
 source_type: "vanilla-override"
-job_count: 2
+job_count: 3
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_private_healthcare_corporate.png]]"
 cssclasses:
   - "eac-entry"
@@ -68,6 +68,10 @@ tags:
 - Provided through **Cyto-Revitalization Centers** (+300 jobs)
 - Provided through **Cyto-Revitalization Centers** (`@building_medical_3_organics_upkeep`)
 
+### [[Jobs/giga_extra_healthcare|Secondary Healthcare Worker]]
+
+- Planet effects — Amenities: +100 (scales with Job Amenities modifiers)
+
 ## Requirements
 
 ### Empire availability
@@ -91,6 +95,19 @@ tags:
 - **Civics:** not [[Civics/civic_welfare_state|Social State]]
 - **Species Archetype:** not Machine
 
+## Council position
+
+### Pharmaceutical Executive
+
+**Eligible leaders:** Official, Scientist
+
+**Per Councilor level**
+
+- **Logistic Growth:** +1%
+- **Environment Tolerance:** +1%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1320-1336`_
+
 ## Alternate versions
 
 - [[Civics/civic_welfare_state|Social State]]
@@ -100,42 +117,47 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:9631-9673`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:9632-9674`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:140-152`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:140-152`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]]
 > >   - Condition: ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]])
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/heritage_criminal_jobs.txt:78-87`](../../common/pop_jobs/heritage_criminal_jobs.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:170-180`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:78-87`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:170-180`
 > >   - Interaction: Produces +2 Trade; Planet effects — Amenities: +100 — when Modifier: Revolutionary Medi-Gel
 > >   - Condition: (Modifier: Revolutionary Medi-Gel **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_corporate_clinics` — [`common/buildings/ethic_branch_office_buildings.txt:6280`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_corporate_clinics` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:6280`
 > >   - Interaction: Provided through **Corporate Clinic** (+100 jobs)
-> >   - Condition: ((Branch Office **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]])) **and** (Branch Office **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]))))
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2307-2315`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> >   - Condition: (Branch Office **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]) **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]])))
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/giga_extra_healthcare|Secondary Healthcare Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_growth_jobs.txt:153-160`
+> >   - Interaction: Planet effects — Amenities: +100 (scales with Job Amenities modifiers)
+> >   - Condition: [[Civics/civic_private_healthcare_corporate|Pharma State]]
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2306-2314`
 > >   - Interaction: Multiplies Pop priority by 2 — when [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]]
 > >   - Condition: ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]])
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2316-2324`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2315-2323`
 > >   - Interaction: Multiplies Pop priority by 1.5 — when Branch Office
 > >   - Condition: (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2240-2248`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2239-2247`
 > >   - Interaction: Produces +2 Trade — when Modifier: Revolutionary Medi-Gel
 > >   - Condition: (Modifier: Revolutionary Medi-Gel **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_corporate_clinics` — [`common/buildings/ethic_branch_office_buildings.txt:6279`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_corporate_clinics` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:6279`
 > >   - Interaction: Provided through **Corporate Clinic** (-100 jobs)
-> >   - Condition: ((Branch Office **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]])) **and** (Branch Office **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]))))
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_corporate_clinics` — [`common/buildings/ethic_branch_office_buildings.txt:6252`](../../common/buildings/ethic_branch_office_buildings.txt); structure availability in `building_corporate_clinics` — [`common/buildings/ethic_branch_office_buildings.txt:6253`](../../common/buildings/ethic_branch_office_buildings.txt); structure availability in `building_corporate_clinics` — [`common/buildings/ethic_branch_office_buildings.txt:6269`](../../common/buildings/ethic_branch_office_buildings.txt)
+> >   - Condition: (Branch Office **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]) **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]])))
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_corporate_clinics` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:6252`; structure availability in `building_corporate_clinics` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:6253`; structure availability in `building_corporate_clinics` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:6269`
 > >   - Interaction: Provided through **Corporate Clinic** (+100 jobs)
-> >   - Condition: ((Branch Office **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]])) **and** (Branch Office **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]))))
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_2` (scripted triggers followed) — [`common/buildings/ethic_07_amenity_buildings.txt:776`](../../common/buildings/ethic_07_amenity_buildings.txt)
+> >   - Condition: (Branch Office **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]) **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]])))
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_2` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_07_amenity_buildings.txt:776`
 > >   - Interaction: Provided through **Gene Clinics** (+200 jobs)
-> >   - Condition: (not Can Build **and** (not Individual Machine **and** (Regular Empire condition **or** (Fear of the Dark **and** Country Type: Primitive)) **and** (not Ai **or** [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer))))
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_3` (scripted triggers followed) — [`common/buildings/ethic_07_amenity_buildings.txt:1042`](../../common/buildings/ethic_07_amenity_buildings.txt)
+> >   - Condition: (not Individual Machine **and** (Regular Empire condition **or** (Fear of the Dark **and** Country Type: Primitive)) **and** (not Ai **or** [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer)))
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_3` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_07_amenity_buildings.txt:1042`
 > >   - Interaction: Provided through **Cyto-Revitalization Centers** (+300 jobs)
-> >   - Condition: (not Can Build **and** (Has Upgraded Capital condition **and** (([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** not Ai) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer) **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]))) **and** Regular Empire condition)
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_3` (scripted triggers followed) — [`common/buildings/ethic_07_amenity_buildings.txt:980`](../../common/buildings/ethic_07_amenity_buildings.txt)
+> >   - Condition: (Has Upgraded Capital condition **and** (([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** not Ai) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer) **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])) **and** Regular Empire condition)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_3` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_07_amenity_buildings.txt:980`
 > >   - Interaction: Provided through **Cyto-Revitalization Centers** (`@building_medical_3_organics_upkeep`)
-> >   - Condition: (not Can Build **and** (Has Upgraded Capital condition **and** (([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** not Ai) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer) **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]))) **and** Regular Empire condition)
+> >   - Condition: (Has Upgraded Capital condition **and** (([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** not Ai) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer) **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])) **and** Regular Empire condition)
 
 <!-- END GENERATED: eac-wiki -->
 

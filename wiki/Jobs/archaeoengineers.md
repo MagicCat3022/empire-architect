@@ -57,11 +57,11 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/02_specialist_jobs.txt:3668-3691`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/PrimPlayer_civic_shattered_ring|Ancient Shattered Ring]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_shattered_ring_effects` — [`localisation/english/replace/primitive_players_l_english.yml:1081`](../../localisation/english/replace/primitive_players_l_english.yml)
+> > - **[[Civics/PrimPlayer_civic_shattered_ring|Ancient Shattered Ring]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_shattered_ring_effects` — `Ethics and Civics Classic:localisation/english/replace/primitive_players_l_english.yml:1081`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/PrimPlayer_civic_void_dwellers|Ancient Void Dwellers]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_void_dwellers_effects` — [`localisation/english/replace/primitive_players_l_english.yml:1092`](../../localisation/english/replace/primitive_players_l_english.yml)
+> > - **[[Civics/PrimPlayer_civic_void_dwellers|Ancient Void Dwellers]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_void_dwellers_effects` — `Ethics and Civics Classic:localisation/english/replace/primitive_players_l_english.yml:1092`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/PrimPlayer_civic_void_machines|Ancient Voidforged]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_void_machines_effects` — [`localisation/english/replace/primitive_players_l_english.yml:1101`](../../localisation/english/replace/primitive_players_l_english.yml)
+> > - **[[Civics/PrimPlayer_civic_void_machines|Ancient Voidforged]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_void_machines_effects` — `Ethics and Civics Classic:localisation/english/replace/primitive_players_l_english.yml:1101`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

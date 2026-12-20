@@ -91,13 +91,15 @@ Adds the Stargazer trait:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:8798-8862`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:8799-8863`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_machine_exploration_protocol|Exploration Protocols]] → [[Jobs/low_tech_miner|Prospector]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:4234-4242`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_machine_exploration_protocol|Exploration Protocols]] → [[Jobs/low_tech_miner|Prospector]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:4234-4242`
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (Low Tech Start condition **or** [[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]])
-> > - **[[Civics/civic_machine_exploration_protocol|Exploration Protocols]] → [[Jobs/low_tech_technician|Reactor Engineer]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:4285-4293`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_machine_exploration_protocol|Exploration Protocols]] → [[Jobs/low_tech_technician|Reactor Engineer]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:4285-4293`
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (Low Tech Start condition **or** [[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]])
 

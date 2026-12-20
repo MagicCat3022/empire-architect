@@ -116,50 +116,52 @@ _No direct resource entries are defined here; this job works through indirect or
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:1425-1869`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1424-1868`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_anarchy_ideals|Anarchist Ideals]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_anarchy_ideals_effects` — [`localisation/english/EaC_l_english.yml:459`](../../localisation/english/EaC_l_english.yml)
+> > - **[[Civics/civic_anarchy_ideals|Anarchist Ideals]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_anarchy_ideals_effects` — `Ethics and Civics Classic:localisation/english/EaC_l_english.yml:459`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — [`common/governments/civics/EaC_civics.txt:2706`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2707`
 > >   - Interaction: +1 [[Jobs/bureaucrat|Bureaucrat]] job per 25 Pops
-> > - **4 civics → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:4017`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **4 civics → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:4017`
 > >   - Civics: [[Civics/civic_crusader_spirit_corporate|Letters of Marque]], [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]], [[Civics/civic_ruthless_competition|Ruthless Competition]], [[Civics/civic_void_reavers|Void Reavers]]
 > >   - Interaction: Provided through **Pirate Haven** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (Pirate Empire condition **or** Illegal Criminal condition)) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
-> > - **[[Civics/civic_crusader_spirit_corporate|Letters of Marque]] / [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] / [[Civics/civic_void_reavers|Void Reavers]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven_2` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:923`](../../common/buildings/ethic_rebuild_buildings.txt); structure availability in `building_pirate_haven_2` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:943`](../../common/buildings/ethic_rebuild_buildings.txt)
+> >   - Condition: (Branch Office **and** (Pirate Empire condition **or** Illegal Criminal condition) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
+> > - **[[Civics/civic_crusader_spirit_corporate|Letters of Marque]] / [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] / [[Civics/civic_void_reavers|Void Reavers]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven_2` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:923`; structure availability in `building_pirate_haven_2` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:943`
 > >   - Interaction: Provided through **Pirate Haven** (+100 jobs)
 > >   - Condition: Pirate Empire condition
-> > - **4 civics → [[Jobs/bureaucrat|Bureaucrat]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` via `is_theocracy` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1840-1845`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/bureaucrat|Bureaucrat]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` via `is_theocracy` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1839-1844`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]]
 > >   - Interaction: Multiplies Pop priority by 2 — when Theocracy condition
 > >   - Condition: Theocracy condition
-> > - **[[Civics/civic_efficient_bureaucracy|Efficient Bureaucracy]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_tooltip_efficient_bureaucracy_effects` — `vanilla:localisation/english/main_2_l_english.yml:5634`
+> > - **[[Civics/civic_efficient_bureaucracy|Efficient Bureaucracy]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_tooltip_efficient_bureaucracy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4395`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_enlightment|Peaceful Commonwealth]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — [`common/governments/civics/EaC_civics.txt:4928`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_enlightment|Peaceful Commonwealth]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4929`
 > >   - Interaction: +1 [[Jobs/bureaucrat|Bureaucrat]] job per 16.667 Pops
-> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] / [[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_temple_of_prosperity` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:5542`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] / [[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_temple_of_prosperity` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:5542`
 > >   - Interaction: Provided through **Temple of Prosperity** (+200 jobs)
 > >   - Condition: (Branch Office **and** ([[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] **and** Legit Or Legal Criminal condition))
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — [`common/governments/civics/EaC_civics.txt:4444`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4445`
 > >   - Interaction: +1 [[Jobs/bureaucrat|Bureaucrat]] job per 25 Pops
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1692`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1692`
 > >   - Interaction: Provided through **Nature Sanctuary** (+100 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** not Nomadic) **and** [[Civics/civic_keepers_harmony|Keepers of Harmony]]) **and** ((Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition))
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1816`](../../common/buildings/ethic_rebuild_buildings.txt)
+> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** not Nomadic) **and** [[Civics/civic_keepers_harmony|Keepers of Harmony]]) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition)
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1816`
 > >   - Interaction: Provided through **Garden Sanctuary** (+100 jobs)
-> >   - Condition: ((Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_keepers_harmony|Keepers of Harmony]] **and** (Regular Empire condition **and** Nomadic)) **and** not Ark Biosphere) **and** Type: Any)
-> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/bureaucrat|Bureaucrat]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1859-1865`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> >   - Condition: (Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_keepers_harmony|Keepers of Harmony]] **and** (Regular Empire condition **and** Nomadic)) **and** not Ark Biosphere **and** Type: )
+> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/bureaucrat|Bureaucrat]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1858-1864`
 > >   - Interaction: Sets Pop priority to zero — when Mechanical
 > >   - Condition: (Mechanical **and** [[Civics/civic_machine_cult|Machine Cult]])
-> > - **[[Civics/civic_machine_cult|Machine Cult]] / [[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_mecha_monastery` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2941`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_machine_cult|Machine Cult]] / [[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_mecha_monastery` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2941`
 > >   - Interaction: Provided through **Mecha-Monastery** (+200 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_tooltip_naturalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4480`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_tooltip_naturalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4480`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_primitive_enthusiasts_effects` — [`localisation/english/EaC_l_english.yml:469`](../../localisation/english/EaC_l_english.yml)
+> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_primitive_enthusiasts_effects` — `Ethics and Civics Classic:localisation/english/EaC_l_english.yml:469`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_stratocracy|Ordered Stratocracy]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_stratocracy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2445`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_stratocracy|Ordered Stratocracy]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_stratocracy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2445`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

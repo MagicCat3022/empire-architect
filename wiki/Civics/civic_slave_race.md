@@ -105,16 +105,16 @@ _No job interaction was inferred._
 
 **Per Councilor level**
 
-- **Slave Happiness:** -0.05
+- **Slave Happiness:** -5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:659-674`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:659-674`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_slave_race`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5304-5394`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5305-5395`
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 2
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_privatized_exploration.png]]"
 cssclasses:
   - "eac-entry"
@@ -108,6 +108,20 @@ Adds the Stargazer trait:
     - Biogenesis 01
     - Biogenesis 02
 
+## Council position
+
+### Orbital Development Officer
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Starbase Modules Cost:** -2.5%
+- **Starbase Buildings Cost:** -2.5%
+- **Stations Cost:** -2.5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1645-1659`_
+
 ## Alternate versions
 
 - [[Civics/civic_eager_explorers|Eager Explorers]]
@@ -117,13 +131,15 @@ Adds the Stargazer trait:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:8639-8739`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:8640-8740`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_privatized_exploration|Privatized Exploration]] → [[Jobs/low_tech_miner|Prospector]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:4234-4242`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_privatized_exploration|Privatized Exploration]] → [[Jobs/low_tech_miner|Prospector]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:4234-4242`
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (Low Tech Start condition **or** [[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]])
-> > - **[[Civics/civic_privatized_exploration|Privatized Exploration]] → [[Jobs/low_tech_technician|Reactor Engineer]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:4285-4293`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_privatized_exploration|Privatized Exploration]] → [[Jobs/low_tech_technician|Reactor Engineer]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:4285-4293`
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (Low Tech Start condition **or** [[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]])
 

@@ -43,8 +43,8 @@ tags:
 - **Planet** — always
   - **Ethics Shift Speed:** +1%
   - **Category Slave Upkeep:** +10%
-  - **Slave Happiness:** -0.1
-  - **Slave Political Power:** +0.5
+  - **Slave Happiness:** -10%
+  - **Slave Political Power:** +50%
   - **Stability:** -2
 
 - **Planet** — when not Gestalt
@@ -68,10 +68,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4318-4391`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4326-4399`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/underground_railroad_conductor|Underground Railroad Conductor]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:191`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/underground_railroad_conductor|Underground Railroad Conductor]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:191`
 > >   - Interaction: Provided through **Underground Railroad** (+100 jobs)
 > >   - Condition: (Branch Office **and** Worker Coop Empire condition **and** (Policy Flag: Allowed **or** Type: Stratified Economy))
 

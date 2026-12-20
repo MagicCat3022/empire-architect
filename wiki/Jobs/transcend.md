@@ -52,10 +52,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4743-4838`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4751-4846`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_spiritual_seekers|Spiritual Seekers]] → [[Jobs/transcend|Transcendant]] · mentions the job** (`textual`) — localization `civic_tooltip_spiritual_seekers_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3527`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_spiritual_seekers|Spiritual Seekers]] → [[Jobs/transcend|Transcendant]] · mentions the job** (`textual`) — localization `civic_tooltip_spiritual_seekers_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3527`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

@@ -57,7 +57,7 @@ _No job interaction was inferred._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_PrimPlayer_civics.txt:1413-1463`](../../common/governments/civics/EaC_PrimPlayer_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_PrimPlayer_civics.txt:1413-1463`
 
 <!-- END GENERATED: eac-wiki -->
 

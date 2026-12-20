@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 2
 job_variant_count: 2
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_crafters.png]]"
 cssclasses:
   - "eac-entry"
@@ -64,23 +64,37 @@ tags:
     - Fanatic Industrialist
 - **Civics:** not [[Civics/civic_corporate_crafters|Mastercraft Inc.]]
 
+## Council position
+
+### Master Crafter
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Ship Armor:** +1%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:584-596`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_crafters`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:2858-2904`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2859-2905`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/artificer|Artificer]] · mentions the job** (`textual`) — localization `civic_tooltip_crafters_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:5052`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/artificer|Artificer]] · mentions the job** (`textual`) — localization `civic_tooltip_crafters_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:5052`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/artisan|Artisan]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `artisan_is_artificer_trigger`, `is_crafter_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2608-2614`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/artisan|Artisan]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `artisan_is_artificer_trigger`, `is_crafter_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2607-2613`
 > >   - Interaction: Produces +2 Consumer Goods; Produces +2 Trade — when Artificer condition
 > >   - Condition: Artificer condition
-> > - **[[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/Variants/artisan--artificer|Artificer]] · is part of the variant condition** (`exact`) — swap trigger via `artisan_is_artificer_trigger`, `is_crafter_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2545-2553`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/Variants/artisan--artificer|Artificer]] · is part of the variant condition** (`exact`) — swap trigger via `artisan_is_artificer_trigger`, `is_crafter_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2544-2552`
 > >   - Interaction: Part of the activation condition: Crafter Empire condition
 > >   - Condition: Crafter Empire condition
-> > - **[[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/Variants/artisan--pearl_crafter|Pearl Crafter]] · is part of the variant condition** (`exact`) — swap trigger via `artisan_is_artificer_trigger`, `artisan_is_pearl_diver_trigger`, `is_anglers_empire`, `is_crafter_empire`, `is_wet` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2564-2574`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/Variants/artisan--pearl_crafter|Pearl Crafter]] · is part of the variant condition** (`exact`) — swap trigger via `artisan_is_artificer_trigger`, `artisan_is_pearl_diver_trigger`, `giga_angler_jobs_trigger`, `is_anglers_empire`, `is_crafter_empire`, `is_wet` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2563-2573`
 > >   - Interaction: Part of the activation condition: (Artificer condition **and** Pearl Diver condition)
 > >   - Condition: (Artificer condition **and** Pearl Diver condition)
 

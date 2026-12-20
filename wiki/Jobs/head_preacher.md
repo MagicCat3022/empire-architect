@@ -54,37 +54,37 @@ tags:
 > [!example]- Conditional planet and empire effects (28)
 > - **Empire** — when (Number of Species >= 10 **and** Number of Species < 25)
 >   - **Unity Production:** +10%
->   - **Citizen Happiness:** +0.04
+>   - **Citizen Happiness:** +4%
 >   - **Diplo Weight Pops Mult:** +0.04
 >   - **Resettlement Unemployed Destination:** +10%
 > - **Empire** — when (Number of Species >= 25 **and** Number of Species < 40)
 >   - **Unity Production:** +14%
->   - **Citizen Happiness:** +0.05
+>   - **Citizen Happiness:** +5%
 >   - **Diplo Weight Pops Mult:** +0.05
 >   - **Resettlement Unemployed Destination:** +16%
 > - **Empire** — when (Number of Species >= 40 **and** Number of Species < 55)
 >   - **Unity Production:** +17%
->   - **Citizen Happiness:** +0.06
+>   - **Citizen Happiness:** +6%
 >   - **Diplo Weight Pops Mult:** +0.06
 >   - **Resettlement Unemployed Destination:** +24%
 > - **Empire** — when (Number of Species >= 55 **and** Number of Species < 70)
 >   - **Unity Production:** +19%
->   - **Citizen Happiness:** +0.07
+>   - **Citizen Happiness:** +7%
 >   - **Diplo Weight Pops Mult:** +0.07
 >   - **Resettlement Unemployed Destination:** +28%
 > - **Empire** — when (Number of Species >= 70 **and** Number of Species < 85)
 >   - **Unity Production:** +21%
->   - **Citizen Happiness:** +0.08
+>   - **Citizen Happiness:** +8%
 >   - **Diplo Weight Pops Mult:** +0.08
 >   - **Resettlement Unemployed Destination:** +32%
 > - **Empire** — when (Number of Species >= 85 **and** Number of Species < 100)
 >   - **Unity Production:** +23%
->   - **Citizen Happiness:** +0.09
+>   - **Citizen Happiness:** +9%
 >   - **Diplo Weight Pops Mult:** +0.09
 >   - **Resettlement Unemployed Destination:** +36%
 > - **Empire** — when Number of Species >= 100
 >   - **Unity Production:** +25%
->   - **Citizen Happiness:** +0.1
+>   - **Citizen Happiness:** +10%
 >   - **Diplo Weight Pops Mult:** +0.1
 >   - **Resettlement Unemployed Destination:** +40%
 
@@ -102,10 +102,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:1624-1893`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1632-1901`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_evangelism|Evangelism]] → [[Jobs/head_preacher|High Preacher]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_temple` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2018`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_evangelism|Evangelism]] → [[Jobs/head_preacher|High Preacher]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_temple` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2018`
 > >   - Interaction: Provided through **Temple of Galactic Unity** (+100 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** not Temple of Galactic Unity **and** Regular Empire condition **and** [[Civics/civic_evangelism|Evangelism]]) **and** (Has Upgraded Capital condition **and** (Regular Empire condition **and** not Policy Flag: Closed **and** not (Temple of Galactic Unity **or** Pan-Galactic Forum **or** Interstellar Trade Center **or** Interstellar Military Coordination Center))))
 

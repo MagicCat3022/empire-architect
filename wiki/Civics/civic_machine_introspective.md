@@ -35,7 +35,7 @@ tags:
 ### Scripted modifiers
 
 - **Councilor Gestalt Cognitive Exp Gain:** `@gestalt_civic_node_xp_rate`
-- **Engineering Tech Research Speed:** +0.2
+- **Engineering Tech Research Speed:** +20%
 - **Intel Encryption:** +1
 
 ## Job interactions
@@ -53,7 +53,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:1561-1585`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:1561-1585`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

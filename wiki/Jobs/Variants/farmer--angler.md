@@ -34,7 +34,7 @@ tags:
 
 ## Activation condition
 
-- ((Anglers Empire condition **and** Wet condition) **and** not Modifier: Resort World)
+- (((Anglers Empire condition **and** Wet condition) **or** Giga Angler Jobs condition) **and** not Modifier: Resort World)
 
 _Linked civics are parts of the complete expression above; an individual civic is not necessarily sufficient on its own._
 
@@ -47,7 +47,7 @@ Priority weight: **50**
 >
 > **Base job:** `farmer`
 >
-> **Source:** [`common/pop_jobs/03_worker_jobs_EaC.txt:434-443`](../../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:434-443`
 >
 > **Parsed swap block**
 >

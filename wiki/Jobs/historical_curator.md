@@ -55,7 +55,7 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/99_swap_jobs.txt:23-35`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/PrimPlayer_civic_barbaric_despoilers_khan|The Great Khan's Plan]] / [[Civics/civic_barbaric_despoilers_khan|The Great Khan's Plan]] → [[Jobs/historical_curator|Historical Curator]] · mentions the job** (`textual`) — localization `civic_tooltip_barbaric_despoilers_PrimPlayer_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4137`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/PrimPlayer_civic_barbaric_despoilers_khan|The Great Khan's Plan]] / [[Civics/civic_barbaric_despoilers_khan|The Great Khan's Plan]] → [[Jobs/historical_curator|Historical Curator]] · mentions the job** (`textual`) — localization `civic_tooltip_barbaric_despoilers_PrimPlayer_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4137`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

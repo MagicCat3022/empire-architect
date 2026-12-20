@@ -89,19 +89,21 @@ Miners produce Minerals
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/03_worker_jobs_EaC.txt:5-229`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:5-229`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/miner|Miner]] · provides jobs through a structure** (`derived`) — structure availability in `building_wildcat_miners` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:3196`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/miner|Miner]] · provides jobs through a structure** (`derived`) — structure availability in `building_wildcat_miners` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:3196`
 > >   - Interaction: Provided through **Wildcat Mining Operations** (+100 jobs)
 > >   - Condition: (Branch Office **and** ((Illegal Criminal condition **and** [[Civics/civic_criminal_heritage|Criminal Heritage]]) **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **and** not Artificial **and** not (Planet Class: Hive World **or** Planet Class: Machine World **or** Planet Class: Ecumenopolis))
-> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/miner|Miner]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2364`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/miner|Miner]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2364`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_tankbound|Tankbound]] → [[Jobs/miner|Miner]] · modifies the job** (`exact`) — modifier `job_miner_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10551`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_tankbound|Tankbound]] → [[Jobs/miner|Miner]] · modifies the job** (`exact`) — modifier `job_miner_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10552`
 > >   - Interaction: Automated Workforce: +100%
-> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/miner|Miner]] · modifies the job** (`exact`) — modifier `job_miner_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10630`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/miner|Miner]] · modifies the job** (`exact`) — modifier `job_miner_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10631`
 > >   - Interaction: Automated Workforce: +100%
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/miner|Miner]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:214`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/miner|Miner]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:214`
 > >   - Interaction: Provided through **Underground Railroad** (+500 jobs)
 > >   - Condition: (Branch Office **and** Worker Coop Empire condition **and** (Policy Flag: Allowed **or** Type: Stratified Economy))
 

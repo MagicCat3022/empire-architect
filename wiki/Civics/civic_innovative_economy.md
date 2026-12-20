@@ -51,7 +51,7 @@ Corporate Research:
 
 ### [[Jobs/biologist|Biologist]]
 
-- Planet effects — Amenities: +150 (scales with Job Amenities modifiers)
+- Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
 
 ### [[Jobs/engineer|Engineer]]
 
@@ -98,26 +98,26 @@ Corporate Research:
 - **Category Computing Research Speed:** +6%
 - **Category Biology Research Speed:** +2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:452-470`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:452-470`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_innovative_economy`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4818-4857`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4819-4858`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:536-548`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
-> >   - Interaction: Planet effects — Amenities: +150 (scales with Job Amenities modifiers)
-> >   - Condition: (([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]) **and** not [[Civics/civic_dystopian_society|Oppressive Autocracy]])
-> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:772-783`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:536-547`
 > >   - Interaction: Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
 > >   - Condition: ([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]])
-> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:214-225`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:771-782`
 > >   - Interaction: Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
 > >   - Condition: ([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]])
-> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_innovative_economy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4427`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:214-225`
+> >   - Interaction: Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
+> >   - Condition: ([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]])
+> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_innovative_economy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4427`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

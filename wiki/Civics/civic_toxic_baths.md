@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_toxic_baths.png]]"
 cssclasses:
   - "eac-entry"
@@ -64,12 +64,26 @@ _No job interaction was inferred._
     - Industrialist
     - Fanatic Industrialist
 
+## Council position
+
+### Warden of the Baths
+
+**Eligible leaders:** Scientist, Official
+
+- Spa Attendant Jobs from Mutagenic Spas: +20
+Additional Effects from Substance Abuser:
+- Spa Attendant Jobs from Mutagenic Spas: +10
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1133-1146`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_toxic_baths`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3342-3402`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3343-3403`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

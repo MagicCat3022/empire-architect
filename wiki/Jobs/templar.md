@@ -51,10 +51,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4412-4583`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4420-4591`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/templar|Templar]] · mentions the job** (`textual`) — localization `civic_tooltip_defenders_faith_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3358`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/templar|Templar]] · mentions the job** (`textual`) — localization `civic_tooltip_defenders_faith_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3358`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

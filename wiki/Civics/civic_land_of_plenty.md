@@ -86,20 +86,20 @@ tags:
 - **Amenities:** +3%
 - **Consumer Goods Production:** +1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:415-431`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:415-431`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_land_of_plenty`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4746-4783`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4747-4784`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_land_of_plenty|Land of Plenty]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3251-3257`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_land_of_plenty|Land of Plenty]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3259-3265`
 > >   - Interaction: Produces +2 Society Research
 > >   - Condition: [[Civics/civic_land_of_plenty|Land of Plenty]]
-> > - **[[Civics/civic_land_of_plenty|Land of Plenty]] → [[Jobs/uav_dispatcher|UAV Dispatcher]] · grants jobs** (`exact`) — modifier `job_uav_dispatcher_per_pop` — [`common/governments/civics/EaC_civics.txt:4776`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_land_of_plenty|Land of Plenty]] → [[Jobs/uav_dispatcher|UAV Dispatcher]] · grants jobs** (`exact`) — modifier `job_uav_dispatcher_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4777`
 > >   - Interaction: +1 [[Jobs/uav_dispatcher|UAV Dispatcher]] job per 20 Pops
 
 <!-- END GENERATED: eac-wiki -->

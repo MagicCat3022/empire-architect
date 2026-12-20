@@ -80,24 +80,24 @@ tags:
 
 **Per Councilor level**
 
-- **All Technology Research Speed:** +0.01
+- **All Technology Research Speed:** +1%
 - **Researchers Upkeep:** +1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1341-1356`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1341-1356`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_research_cooperatives`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6572-6602`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6573-6603`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/biologist|Biologist]] · grants jobs** (`exact`) — modifier `job_biologist_per_pop` — [`common/governments/civics/EaC_civics.txt:6596`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/biologist|Biologist]] · grants jobs** (`exact`) — modifier `job_biologist_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6597`
 > >   - Interaction: +1 [[Jobs/biologist|Biologist]] job per 20 Pops
-> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/engineer|Engineer]] · grants jobs** (`exact`) — modifier `job_engineer_per_pop` — [`common/governments/civics/EaC_civics.txt:6597`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/engineer|Engineer]] · grants jobs** (`exact`) — modifier `job_engineer_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6598`
 > >   - Interaction: +1 [[Jobs/engineer|Engineer]] job per 20 Pops
-> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/physicist|Physicist]] · grants jobs** (`exact`) — modifier `job_physicist_per_pop` — [`common/governments/civics/EaC_civics.txt:6595`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/physicist|Physicist]] · grants jobs** (`exact`) — modifier `job_physicist_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6596`
 > >   - Interaction: +1 [[Jobs/physicist|Physicist]] job per 20 Pops
 
 <!-- END GENERATED: eac-wiki -->

@@ -44,8 +44,8 @@ Trade First Infrastructure:
 
 ### Scripted modifiers
 
-- **Trade Attractiveness:** +0.25
-- **Trade Fee:** -0.1
+- **Trade Attractiveness:** +25%
+- **Trade Fee:** -10%
 - **Diplo Weight Economy:** +25%
 - **Diplo Weight Technology:** +15%
 
@@ -87,21 +87,21 @@ Trade First Infrastructure:
 
 **Per Councilor level**
 
-- **Trade Fee:** -0.003
+- **Trade Fee:** -0.3%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1395-1409`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1395-1409`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_globalism`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6684-6720`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6685-6721`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_globalism|Globalism]] → [[Jobs/head_trader|Trade Coordinator]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_trade_center` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2112`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_globalism|Globalism]] → [[Jobs/head_trader|Trade Coordinator]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_trade_center` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2112`
 > >   - Interaction: Provided through **Interstellar Trade Center** (+100 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** not Interstellar Trade Center **and** Regular Empire condition **and** ([[Civics/civic_globalism|Globalism]] **or** [[Civics/civic_globalism_corporate|Globalism]])) **and** (Has Upgraded Capital condition **and** not (Interstellar Trade Center **or** Pan-Galactic Forum **or** Temple of Galactic Unity **or** Interstellar Military Coordination Center) **and** (Regular Empire condition **and** not Policy Flag: Closed)))
+> >   - Condition: ((not Modifier: Thrall-World **and** not Interstellar Trade Center **and** Regular Empire condition **and** ([[Civics/civic_globalism|Globalism]] **or** [[Civics/civic_globalism_corporate|Globalism]])) **and** Has Upgraded Capital condition **and** not (Interstellar Trade Center **or** Pan-Galactic Forum **or** Temple of Galactic Unity **or** Interstellar Military Coordination Center) **and** (Regular Empire condition **and** not Policy Flag: Closed))
 
 <!-- END GENERATED: eac-wiki -->
 

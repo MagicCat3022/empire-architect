@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_corporate_crowdsourcing.png]]"
 cssclasses:
   - "eac-entry"
@@ -68,12 +68,27 @@ _No job interaction was inferred._
     - [[Civics/civic_parliamentary_system|Political Pluralism]]
     - [[Civics/civic_anarchy_utopia|Anarchist Utopia]]
 
+## Council position
+
+### Umpire of Ideas
+
+**Eligible leaders:** Scientist
+
+**Per Councilor level**
+
+- **Factions Production:** +4%
+- **Government Ethic Attraction:** -1%
+
+_Source: `vanilla:common/governments/councilors/05_biogenesis_councilors.txt:54-67`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_corporate_crowdsourcing`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3752-3796`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3753-3797`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

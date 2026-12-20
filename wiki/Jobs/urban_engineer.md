@@ -69,13 +69,13 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:2587-2722`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2595-2730`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/urban_engineer|Urban Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:2618-2623`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/urban_engineer|Urban Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2626-2631`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_peaceful_urbanism|Peaceful Urbanism]] → [[Jobs/urban_engineer|Urban Engineer]] · grants jobs** (`exact`) — modifier `job_urban_engineer_per_pop` — [`common/governments/civics/EaC_civics.txt:4270`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_peaceful_urbanism|Peaceful Urbanism]] → [[Jobs/urban_engineer|Urban Engineer]] · grants jobs** (`exact`) — modifier `job_urban_engineer_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4271`
 > >   - Interaction: +1 [[Jobs/urban_engineer|Urban Engineer]] job per 12.5 Pops
 
 <!-- END GENERATED: eac-wiki -->

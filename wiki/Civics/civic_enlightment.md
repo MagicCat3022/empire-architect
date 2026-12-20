@@ -88,23 +88,23 @@ tags:
 
 **Per Councilor level**
 
-- **Faction Approval:** +0.02
+- **Faction Approval:** +2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:492-508`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:492-508`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_enlightment`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4898-4949`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4899-4950`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_enlightment|Peaceful Commonwealth]] → [[Jobs/artisan|Artisan]] · grants jobs** (`exact`) — modifier `job_artisan_per_pop` — [`common/governments/civics/EaC_civics.txt:4929`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_enlightment|Peaceful Commonwealth]] → [[Jobs/artisan|Artisan]] · grants jobs** (`exact`) — modifier `job_artisan_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4930`
 > >   - Interaction: +1 [[Jobs/artisan|Artisan]] job per 16.667 Pops
-> > - **[[Civics/civic_enlightment|Peaceful Commonwealth]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — [`common/governments/civics/EaC_civics.txt:4928`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_enlightment|Peaceful Commonwealth]] → [[Jobs/bureaucrat|Bureaucrat]] · grants jobs** (`exact`) — modifier `job_bureaucrat_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4929`
 > >   - Interaction: +1 [[Jobs/bureaucrat|Bureaucrat]] job per 16.667 Pops
-> > - **[[Civics/civic_enlightment|Peaceful Commonwealth]] → [[Jobs/healthcare|Medical Worker]] · mentions the job** (`textual`) — localization `civic_tooltip_enlightment_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3504`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_enlightment|Peaceful Commonwealth]] → [[Jobs/healthcare|Medical Worker]] · mentions the job** (`textual`) — localization `civic_tooltip_enlightment_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3504`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

@@ -46,7 +46,7 @@ Priority weight: **5**
 >
 > **Base job:** `low_tech_miner`
 >
-> **Source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:4217-4224`](../../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:4217-4224`
 >
 > **Parsed swap block**
 >

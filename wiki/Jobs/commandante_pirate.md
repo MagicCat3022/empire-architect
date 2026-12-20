@@ -52,10 +52,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:1102-1114`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1102-1114`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/commandante_pirate|Pirate Captain]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4106`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/commandante_pirate|Pirate Captain]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4106`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

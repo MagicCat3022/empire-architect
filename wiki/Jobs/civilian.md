@@ -97,13 +97,15 @@ Civilians produce Unity, Trade, Amenities
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:380-612`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:388-620`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/civilian|Civilian]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:529-534`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/civilian|Civilian]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:537-542`
 > >   - Interaction: Produces +1 Food
 > >   - Condition: [[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]]
-> > - **[[Civics/civic_spiritual_seekers|Spiritual Seekers]] → [[Jobs/civilian|Civilian]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_spiritual_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:544-554`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `resources.upkeep` via `is_spiritual_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:557-564`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `triggered_planet_modifier` via `is_spiritual_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:590-597`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `triggered_country_modifier` via `is_spiritual_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:598-605`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_spiritual_seekers|Spiritual Seekers]] → [[Jobs/civilian|Civilian]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:552-562`; conditional job block `resources.upkeep` via `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:565-572`; conditional job block `triggered_planet_modifier` via `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:598-605`; conditional job block `triggered_country_modifier` via `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:606-613`
 > >   - Interaction: Produces +0.3 Unity; Produces +0.1 Society Research; Produces +0.1 Physics Research; Produces +0.05 Engineering Research; Costs 0.5 Energy; Planet effects — Crime: -1; Empire effects — Edict Fund: +0.75 — when Spiritual Seeker Empire condition
 > >   - Condition: Spiritual Seeker Empire condition
 

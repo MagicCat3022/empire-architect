@@ -63,7 +63,7 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/fe_player_jobs.txt:1-122`](../../common/pop_jobs/fe_player_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/fe_player_jobs.txt:1-122`
 
 <!-- END GENERATED: eac-wiki -->
 

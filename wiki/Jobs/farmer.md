@@ -6,7 +6,7 @@ aliases:
   - "Farmer"
 source_type: "vanilla-override"
 category: "worker"
-related_civic_count: 15
+related_civic_count: 16
 variant_count: 5
 cover: "[[Assets/Icons/Jobs/farmer.png]]"
 cssclasses:
@@ -80,7 +80,7 @@ Farmers produce Food
 >   - Planet effects — Amenities: -100 (scales with Job Amenities modifiers) — when Angler condition **and** Modifier: Resort World
 >   - Produces +2 Trade — when Angler condition
 
-> [!info]- Structure-mediated interactions (12)
+> [!info]- Structure-mediated interactions (13)
 > - [[Civics/civic_agrarian_idyll|Agrarian Idyll]] — Provided through **Coastal Hamlets** (-25 jobs)
 > - [[Civics/civic_anglers|Anglers]]
 >   - Provided through **Coastal Hamlets** (-25 jobs)
@@ -97,6 +97,7 @@ Farmers produce Food
 >   - Provided through **Aquaculture** (-25 jobs)
 > - [[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]] — Provided through **Noble Estates** (+100 jobs)
 > - [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] — Provided through **Noble Estates** (+100 jobs)
+> - [[Civics/civic_machine_servitor|Rogue Servitor]] — Provided through **Organic Sanctuary District** (+1 jobs)
 > - [[Civics/civic_ruthless_competition|Ruthless Competition]] — Provided through **Bio-Reprocessing Plants** (+100 jobs)
 > - [[Civics/civic_corporate_anglers|Trawling Operations]]
 >   - Provided through **Coastal Hamlets** (-25 jobs)
@@ -107,8 +108,8 @@ Farmers produce Food
 
 ## Job variants
 
-- [[Jobs/Variants/farmer--angler|Angler]] — replaces Farmer when ((Anglers Empire condition **and** Wet condition) **and** not Modifier: Resort World)
-- [[Jobs/Variants/farmer--angler_tourist|Angler Tourist]] — replaces Farmer when ((Anglers Empire condition **and** Wet condition) **and** Modifier: Resort World)
+- [[Jobs/Variants/farmer--angler|Angler]] — replaces Farmer when (((Anglers Empire condition **and** Wet condition) **or** Giga Angler Jobs condition) **and** not Modifier: Resort World)
+- [[Jobs/Variants/farmer--angler_tourist|Angler Tourist]] — replaces Farmer when (((Anglers Empire condition **and** Wet condition) **or** Giga Angler Jobs condition) **and** Modifier: Resort World)
 - [[Jobs/Variants/farmer--gas_extractor|Gas Extractor]] — replaces Farmer when Has Any Exotic Gases Zone condition
 - [[Jobs/Variants/farmer--puddle_technician|Puddle Technician]] — replaces Farmer when Deposit: Metallic Puddles
 - [[Jobs/Variants/farmer--titan_hunter|Titan Hunter]] — replaces Farmer when (Modifier: Delicious Titans **or** Modifier: Delicious Titans)
@@ -122,46 +123,51 @@ Farmers produce Food
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/03_worker_jobs_EaC.txt:399-626`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:399-626`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/03_worker_jobs_EaC.txt:582-585`](../../common/pop_jobs/03_worker_jobs_EaC.txt); conditional job block `weight.modifier` — [`common/pop_jobs/03_worker_jobs_EaC.txt:614-617`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:582-585`; conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:614-617`
 > >   - Interaction: Multiplies Pop priority by 1.1; Pop priority scales with Job Amenities modifiers
 > >   - Condition: [[Civics/civic_agrarian_idyll|Agrarian Idyll]]
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/03_worker_jobs_EaC.txt:553-564`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:553-564`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when not [[Civics/civic_dystopian_society|Oppressive Autocracy]]
 > >   - Condition: ([[Civics/civic_agrarian_idyll|Agrarian Idyll]] **and** not [[Civics/civic_dystopian_society|Oppressive Autocracy]])
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/03_worker_jobs_EaC.txt:529-536`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:529-536`
 > >   - Interaction: Produces +1 Unity
 > >   - Condition: [[Civics/civic_agrarian_idyll|Agrarian Idyll]]
-> > - **5 civics → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `zone_agrarian_anglers` (scripted triggers followed) — [`common/zones/ethic_rebuild_zones.txt:2040`](../../common/zones/ethic_rebuild_zones.txt)
+> > - **5 civics → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `zone_agrarian_anglers` (scripted triggers followed) — `Ethics and Civics Classic:common/zones/ethic_rebuild_zones.txt:2040`
 > >   - Civics: [[Civics/civic_agrarian_idyll|Agrarian Idyll]], [[Civics/civic_anglers|Anglers]], [[Civics/civic_machine_anglers|Marine Machines]], [[Civics/civic_corporate_machine_anglers|Maritime Robotics]], [[Civics/civic_corporate_anglers|Trawling Operations]]
 > >   - Interaction: Provided through **Coastal Hamlets** (-25 jobs)
 > >   - Condition: (([[Civics/civic_agrarian_idyll|Agrarian Idyll]] **and** Anglers Empire condition) **and** Wet condition)
-> > - **4 civics → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `farmer_is_angler_trigger`, `is_anglers_empire`, `is_wet` — [`common/pop_jobs/03_worker_jobs_EaC.txt:567-575`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `farmer_is_angler_trigger`, `giga_angler_jobs_trigger`, `is_anglers_empire`, `is_wet` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:567-575`
 > >   - Civics: [[Civics/civic_anglers|Anglers]], [[Civics/civic_machine_anglers|Marine Machines]], [[Civics/civic_corporate_machine_anglers|Maritime Robotics]], [[Civics/civic_corporate_anglers|Trawling Operations]]
 > >   - Interaction: Planet effects — Amenities: -100 (scales with Job Amenities modifiers) — when Angler condition **and** Modifier: Resort World
 > >   - Condition: (Angler condition **and** Modifier: Resort World)
-> > - **4 civics → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `farmer_is_angler_trigger`, `is_anglers_empire`, `is_wet` — [`common/pop_jobs/03_worker_jobs_EaC.txt:488-495`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `farmer_is_angler_trigger`, `giga_angler_jobs_trigger`, `is_anglers_empire`, `is_wet` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:488-495`
 > >   - Civics: [[Civics/civic_anglers|Anglers]], [[Civics/civic_machine_anglers|Marine Machines]], [[Civics/civic_corporate_machine_anglers|Maritime Robotics]], [[Civics/civic_corporate_anglers|Trawling Operations]]
 > >   - Interaction: Produces +2 Trade — when Angler condition
 > >   - Condition: Angler condition
-> > - **4 civics → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `zone_anglers` (scripted triggers followed) — [`common/zones/ethic_rebuild_zones.txt:1577`](../../common/zones/ethic_rebuild_zones.txt)
+> > - **4 civics → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `zone_anglers` (scripted triggers followed) — `Ethics and Civics Classic:common/zones/ethic_rebuild_zones.txt:1577`
 > >   - Civics: [[Civics/civic_anglers|Anglers]], [[Civics/civic_machine_anglers|Marine Machines]], [[Civics/civic_corporate_machine_anglers|Maritime Robotics]], [[Civics/civic_corporate_anglers|Trawling Operations]]
 > >   - Interaction: Provided through **Aquaculture** (-25 jobs)
 > >   - Condition: ((Anglers Empire condition **or** Modifier: Ocean Paradise **or** Modifier: Ocean Paradise) **and** Wet condition)
-> > - **5 civics → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `building_noble_estates` — [`common/buildings/ethic_02_government_buildings.txt:110`](../../common/buildings/ethic_02_government_buildings.txt)
+> > - **5 civics → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `building_noble_estates` — `Ethics and Civics Classic:common/buildings/ethic_02_government_buildings.txt:110`
 > >   - Civics: [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]], [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]], [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]], [[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]], [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]]
 > >   - Interaction: Provided through **Noble Estates** (+100 jobs)
-> >   - Condition: ((([[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]] **or** [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] **or** [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] **or** [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]] **or** Heirs of the Khan **or** Civic: [[Civics/PrimPlayer_civic_heirs_of_the_khan|Heirs of the Khan]] **or** [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]]) **and** not Modifier: Thrall-World) **and** (Ring: Ring Noble Estates **and** Arkship: Arkship Noble Estates))
-> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `building_bio_reprocessing_facilities` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:3376`](../../common/buildings/ethic_branch_office_buildings.txt)
+> >   - Condition: (([[Civics/civic_aristocratic_elite|Patrimonial Aristocracy]] **or** [[Civics/civic_aristocratic_elite_corporate|Patrimonial Aristocracy]] **or** [[Civics/civic_harmonious_hierarchy|Harmonious Hierarchy]] **or** [[Civics/civic_harmonious_hierarchy_corporate|Harmony Between Classes]] **or** Heirs of the Khan **or** Civic: [[Civics/PrimPlayer_civic_heirs_of_the_khan|Heirs of the Khan]] **or** [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]]) **and** not Modifier: Thrall-World **and** (Ring: Ring Noble Estates **and** Arkship: Arkship Noble Estates))
+> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `building_bio_reprocessing_facilities` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:3376`
 > >   - Interaction: Provided through **Bio-Reprocessing Plants** (+100 jobs)
 > >   - Condition: (Branch Office **and** (not Ai **and** ((Illegal Criminal condition **and** [[Civics/civic_criminal_heritage|Criminal Heritage]]) **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** not (Planet Class: Hive World **or** Planet Class: Machine World **or** Planet Class: Relic World))
-> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/farmer|Farmer]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2364`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/farmer|Farmer]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2364`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_tankbound|Tankbound]] → [[Jobs/farmer|Farmer]] · modifies the job** (`exact`) — modifier `job_farmer_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10550`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `district_giga_orbital_sanctuary` — `Gigastructural Engineering & More (4.6):common/districts/giga_orbital.txt:243`
+> >   - Interaction: Provided through **Organic Sanctuary District** (+1 jobs)
+> >   - Condition: (Uses District Set: Giga Orbital **and** [[Civics/civic_machine_servitor|Rogue Servitor]])
+> > - **[[Civics/civic_tankbound|Tankbound]] → [[Jobs/farmer|Farmer]] · modifies the job** (`exact`) — modifier `job_farmer_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10551`
 > >   - Interaction: Automated Workforce: +100%
-> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/farmer|Farmer]] · modifies the job** (`exact`) — modifier `job_farmer_automated_workforce_mult` — [`common/governments/civics/EaC_civics.txt:10629`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_tankbound_corporate|Corporate Thinktank]] → [[Jobs/farmer|Farmer]] · modifies the job** (`exact`) — modifier `job_farmer_automated_workforce_mult` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10630`
 > >   - Interaction: Automated Workforce: +100%
 
 <!-- END GENERATED: eac-wiki -->

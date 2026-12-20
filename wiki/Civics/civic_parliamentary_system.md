@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_parliamentary_system.png]]"
 cssclasses:
   - "eac-entry"
@@ -39,8 +39,8 @@ tags:
 
 - **Factions Production:** +20%
 - **Faction Demands Unmet:** +50%
-- **Cat Specialist Political Power:** +1.5
-- **Cat Worker Political Power:** +1
+- **Cat Specialist Political Power:** +150%
+- **Cat Worker Political Power:** +100%
 - **Election Cost:** +50%
 - **Attunement The Cradle Of Souls:** `@civic_attunement1`
 
@@ -67,12 +67,26 @@ _No job interaction was inferred._
     - [[Civics/civic_media_conglomerate|Media Conglomerate]]
 - **Origin:** not Hard Reset
 
+## Council position
+
+### Speaker of Parliament
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Council Agenda Progress Speed:** +3%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:927-939`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_parliamentary_system`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:1929-1994`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1929-1994`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -4,7 +4,7 @@ game_id: "duelist"
 name: "Duelist"
 aliases:
   - "Duelist"
-source_type: "vanilla-override"
+source_type: "vanilla-reference"
 category: "specialist"
 related_civic_count: 2
 variant_count: 0
@@ -27,7 +27,7 @@ tags:
 ![[Assets/Icons/Jobs/duelist.png|112]]
 
 > [!summary] Specialist job
-> Martial experts who display their martial art for the entertainment of the masses.
+> Martial experts who display their deadly art for the entertainment of the masses.
 >
 > ! Job requires Militarist or Pacifist
 
@@ -52,14 +52,14 @@ _No job swap variants._
 > [!info]- Technical details and source
 > **Game ID:** `duelist`
 >
-> **Classification:** Vanilla Override
+> **Classification:** Vanilla Reference
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:3544-3557`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `vanilla:common/pop_jobs/99_swap_jobs.txt:9-21`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/duelist|Duelist]] · mentions the job** (`textual`) — localization `civic_tooltip_eco_warfare_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4621`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/duelist|Duelist]] · mentions the job** (`textual`) — localization `civic_tooltip_eco_warfare_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4621`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_warrior_culture|Warrior Culture]] → [[Jobs/duelist|Duelist]] · mentions the job** (`textual`) — localization `civic_tooltip_warrior_culture_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3430`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_warrior_culture|Warrior Culture]] → [[Jobs/duelist|Duelist]] · mentions the job** (`textual`) — localization `civic_tooltip_warrior_culture_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3430`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

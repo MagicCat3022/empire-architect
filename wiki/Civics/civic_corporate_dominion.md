@@ -32,13 +32,6 @@ tags:
 
 ## Civic effects
 
-- Changes the [[Jobs/entrepreneur|Entrepreneurs]] job to also produce Trade from Jobs and increases the local production of Strategic Resources.
-- Starts with the Offworld Trade Companies technology already unlocked.
-- The Trading Hub has its Trade increased by +4.
-- The Commercial Megaplex provides additional [[Jobs/entrepreneur|Entrepreneurs]] Jobs.
-- The Entrepreneurs faction will provide additional approval for enacting the Trade League trade policy.
-- The Commercial Forum Corporate Building generates additional Trade and adds +200 Trader jobs to our Capital.
-
 ### Scripted modifiers
 
 - **Station Gatherers Production:** +5%
@@ -85,28 +78,30 @@ tags:
 
 The Offworld Trading Company produces +1 Trade and +1 Unity
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1481-1493`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1481-1493`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_corporate_dominion`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:1600-1697`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1600-1697`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — [`common/governments/civics/EaC_civics.txt:1671`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1671`
 > >   - Interaction: +1 [[Jobs/entrepreneur|Entrepreneur]] job per 25 Pops
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3175-3179`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3183-3187`
 > >   - Interaction: Multiplies Pop priority by 1.25 — when Brain Slug Host
 > >   - Condition: ([[Civics/civic_corporate_dominion|Peaceful Traders]] **and** Brain Slug Host)
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3180-3184`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3188-3192`
 > >   - Interaction: Multiplies Pop priority by 1.125 — when Natural Intellectuals
 > >   - Condition: ([[Civics/civic_corporate_dominion|Peaceful Traders]] **and** Natural Intellectuals)
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3185-3189`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3193-3197`
 > >   - Interaction: Multiplies Pop priority by 1.125 — when Robust
 > >   - Condition: ([[Civics/civic_corporate_dominion|Peaceful Traders]] **and** Robust)
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3085-3093`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3119-3130`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3093-3101`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3127-3138`
 > >   - Interaction: Costs 1 Consumer Goods; Planet effects — Trade Production: +5%; Rare Crystals Production: +4%; Volatile Motes Production: +4%; Exotic Gases Production: +4%
 > >   - Condition: [[Civics/civic_corporate_dominion|Peaceful Traders]]
 

@@ -55,16 +55,16 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:1087-1099`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1087-1099`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_citizen_service_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2449`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_citizen_service|Stratocratic Republic]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_citizen_service_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2449`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_military_dictatorship_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2458`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_military_dictatorship_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2458`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_military_junta_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2453`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_military_junta_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2453`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_stratocracy|Ordered Stratocracy]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_stratocracy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2445`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_stratocracy|Ordered Stratocracy]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_stratocracy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2445`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

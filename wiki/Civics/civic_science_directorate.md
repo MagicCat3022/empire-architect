@@ -37,7 +37,7 @@ tags:
 
 ### Scripted modifiers
 
-- **Scientist Exp Gain:** +0.6
+- **Scientist Exp Gain:** +60%
 - **Scientists Upkeep:** +25%
 
 ## Job interactions
@@ -110,44 +110,44 @@ tags:
 **Per Councilor level**
 
 - **Scientists Upkeep:** +10%
-- **All Technology Research Speed:** +0.02
+- **All Technology Research Speed:** +2%
 - **Researchers Upkeep:** +1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1323-1339`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1323-1339`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_science_directorate`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6540-6569`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6541-6570`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:441-448`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:441-448`
 > >   - Interaction: Produces +1 Unity — when Technocracy condition
 > >   - Condition: Technocracy condition
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:686-693`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:685-692`
 > >   - Interaction: Produces +1 Unity — when Technocracy condition
 > >   - Condition: Technocracy condition
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/head_researcher|Science Director]] · mentions the job** (`textual`) — localization `civic_tooltip_science_directorate_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2395`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/head_researcher|Science Director]] · mentions the job** (`textual`) — localization `civic_tooltip_science_directorate_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2395`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:109-116`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:109-116`
 > >   - Interaction: Produces +1 Unity — when Technocracy condition
 > >   - Condition: Technocracy condition
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:6565`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6566`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy`, `politician_is_science_director` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:337-347`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy`, `politician_is_science_director` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:337-347`
 > >   - Interaction: Produces -1 Unity; Produces +1 Physics Research; Produces +1 Society Research; Produces +1 Engineering Research — when Science Director condition
 > >   - Condition: Science Director condition
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_science_directorate_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2395`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_science_directorate_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2395`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/Variants/politician--head_researcher|Science Director]] · is part of the variant condition** (`exact`) — swap trigger via `is_technocracy`, `politician_is_science_director` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:22-30`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/Variants/politician--head_researcher|Science Director]] · is part of the variant condition** (`exact`) — swap trigger via `is_technocracy`, `politician_is_science_director` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:22-30`
 > >   - Interaction: Part of the activation condition: (Technocracy condition **or** Research Institute **or** Vultaum Reality Computer **or** Quantum Innovation Nexus **or** Transcendental Innovation Department)
 > >   - Condition: (Technocracy condition **or** Research Institute **or** Vultaum Reality Computer **or** Quantum Innovation Nexus **or** Transcendental Innovation Department)
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/Variants/politician--noble_researcher|Noble Scientist]] · is part of the variant condition** (`exact`) — swap trigger via `is_technocracy`, `politician_is_noble`, `politician_is_science_director` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:130-139`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/Variants/politician--noble_researcher|Noble Scientist]] · is part of the variant condition** (`exact`) — swap trigger via `is_technocracy`, `politician_is_noble`, `politician_is_science_director` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:130-139`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** Science Director condition)
 > >   - Condition: (Noble condition **and** Science Director condition)
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/Variants/politician--visionary|Tech Visionary]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `is_technocracy`, `politician_is_merchant`, `politician_is_science_director`, `politician_is_visionary` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:177-185`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/Variants/politician--visionary|Tech Visionary]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `is_technocracy`, `politician_is_merchant`, `politician_is_science_director`, `politician_is_visionary` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:177-185`
 > >   - Interaction: Part of the activation condition: (Merchant condition **and** Science Director condition)
 > >   - Condition: (Merchant condition **and** Science Director condition)
 

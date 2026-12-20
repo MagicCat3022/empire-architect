@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-reference"
 job_count: 3
 job_variant_count: 1
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_galactic_sovereign_megacorp.png]]"
 cssclasses:
   - "eac-entry"
@@ -63,6 +63,19 @@ tags:
 
 - **Civics:** [[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]]
 
+## Council position
+
+### Watcher of the Imperium
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Base Country Intel:** +2.5
+- **Spy Network Daily Value:** +2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1857-1870`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_galactic_sovereign_megacorp`
 >
@@ -71,19 +84,19 @@ tags:
 > **Effective source:** `vanilla:common/governments/civics/01_special_civics.txt:632-647`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_temple_of_prosperity` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:5542`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_temple_of_prosperity` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:5542`
 > >   - Interaction: Provided through **Temple of Prosperity** (+200 jobs)
 > >   - Condition: (Branch Office **and** ([[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] **and** Legit Or Legal Criminal condition))
-> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/gladiator|Gladiator]] · provides jobs through a structure** (`derived`) — structure availability in `building_colosseum_branch` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:3032`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/gladiator|Gladiator]] · provides jobs through a structure** (`derived`) — structure availability in `building_colosseum_branch` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:3032`
 > >   - Interaction: Provided through **Neo-Colosseum** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (Legit Or Legal Criminal condition **and** (Policy Flag: Allowed **and** Militarist condition))) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))) **and** (Megacorp condition **and** Policy Flag: Allowed **and** Militarist condition))
-> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/gladiator|Gladiator]] · provides jobs through a structure** (`derived`) — structure availability in `building_colosseum_branch` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:3018`](../../common/buildings/ethic_branch_office_buildings.txt)
+> >   - Condition: (Branch Office **and** (Legit Or Legal Criminal condition **and** (Policy Flag: Allowed **and** Militarist condition)) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))) **and** Megacorp condition **and** Policy Flag: Allowed **and** Militarist condition)
+> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/gladiator|Gladiator]] · provides jobs through a structure** (`derived`) — structure availability in `building_colosseum_branch` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:3018`
 > >   - Interaction: Provided through **Neo-Colosseum** (+200 jobs)
-> >   - Condition: ((Branch Office **and** (Legit Or Legal Criminal condition **and** (Policy Flag: Allowed **and** Militarist condition))) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))) **and** (Megacorp condition **and** Policy Flag: Allowed **and** Militarist condition))
-> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `has_corporate_government`, `is_megacorp`, `politician_is_executive` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:330-335`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> >   - Condition: (Branch Office **and** (Legit Or Legal Criminal condition **and** (Policy Flag: Allowed **and** Militarist condition)) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))) **and** Megacorp condition **and** Policy Flag: Allowed **and** Militarist condition)
+> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `has_corporate_government`, `is_megacorp`, `politician_is_executive` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:330-335`
 > >   - Interaction: Produces +4 Trade — when Executive condition
 > >   - Condition: Executive condition
-> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/Variants/politician--executive|Executive]] · is part of the variant condition** (`exact`) — swap trigger via `has_corporate_government`, `is_megacorp`, `politician_is_executive` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:13-21`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]] → [[Jobs/Variants/politician--executive|Executive]] · is part of the variant condition** (`exact`) — swap trigger via `has_corporate_government`, `is_megacorp`, `politician_is_executive` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:13-21`
 > >   - Interaction: Part of the activation condition: Has Corporate Government condition
 > >   - Condition: Has Corporate Government condition
 

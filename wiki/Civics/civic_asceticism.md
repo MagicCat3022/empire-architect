@@ -75,14 +75,14 @@ _No job interaction was inferred._
 - **Consumer Goods Upkeep:** -1%
 - **Amenities Usage:** -2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:433-450`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:433-450`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_asceticism`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4786-4815`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4787-4816`
 
 <!-- END GENERATED: eac-wiki -->
 

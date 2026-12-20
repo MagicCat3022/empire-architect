@@ -33,7 +33,7 @@ tags:
 ## Civic effects
 
 - Guaranteed Research Options: ['technology:tech_galactic_archivism', Galactic Archivism]
-- Initial ['concept_specimen', Specimens]: One Common of each Collection Category
+- Initial Specimens: One Common of each Collection Category
 - Gain Unity each time you find a Specimen or complete an Archaeological Site
 - Purchases from the Curator Enclave: $@galactic_curators_curator_enclave_purchase_cost|%0$
 - Enables the Decentralized Research Edict, increasing Research Station Output but decreasing Researcher Job Output
@@ -80,22 +80,24 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:954-980`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:954-980`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/entertainer|Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` via `entertainer_is_curator_trigger`, `is_curator_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1208-1214`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/entertainer|Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` via `entertainer_is_curator_trigger`, `is_curator_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1207-1213`
 > >   - Interaction: Costs 1 Consumer Goods — when Curator condition **and** not Entertainer Is Duelist
 > >   - Condition: (Curator condition **and** not Entertainer Is Duelist)
-> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/entertainer|Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` via `entertainer_is_curator_trigger`, `entertainer_is_duelist_trigger`, `is_curator_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1215-1221`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/entertainer|Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` via `entertainer_is_curator_trigger`, `entertainer_is_duelist_trigger`, `is_curator_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1214-1220`
 > >   - Interaction: Costs 0.5 Alloys — when Curator condition **and** Duelist condition
 > >   - Condition: (Curator condition **and** Duelist condition)
-> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/entertainer|Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `entertainer_is_curator_trigger`, `is_curator_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1202-1207`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/entertainer|Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `entertainer_is_curator_trigger`, `is_curator_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1201-1206`
 > >   - Interaction: Produces +0.5 Society Research — when Curator condition
 > >   - Condition: Curator condition
-> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/Variants/entertainer--curator|Museum Curator]] · is part of the variant condition** (`exact`) — swap trigger via `entertainer_is_curator_trigger`, `is_curator_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1128-1137`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/Variants/entertainer--curator|Museum Curator]] · is part of the variant condition** (`exact`) — swap trigger via `entertainer_is_curator_trigger`, `is_curator_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1127-1136`
 > >   - Interaction: Part of the activation condition: (Curator Empire condition **or** Holo-Museum of Geology **or** Holo-Museum of Wonders **or** Holo-Museum of History **or** Golden Museum)
 > >   - Condition: (Curator Empire condition **or** Holo-Museum of Geology **or** Holo-Museum of Wonders **or** Holo-Museum of History **or** Golden Museum)
-> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/Variants/entertainer--reenactor|Historic Reenactor]] · is part of the variant condition** (`exact`) — swap trigger via `entertainer_is_curator_trigger`, `entertainer_is_duelist_trigger`, `is_curator_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1152-1163`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_hive_galactic_curators|Caretaker Network]] → [[Jobs/Variants/entertainer--reenactor|Historic Reenactor]] · is part of the variant condition** (`exact`) — swap trigger via `entertainer_is_curator_trigger`, `entertainer_is_duelist_trigger`, `is_curator_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1151-1162`
 > >   - Interaction: Part of the activation condition: (Duelist condition **and** Curator condition)
 > >   - Condition: (Duelist condition **and** Curator condition)
 

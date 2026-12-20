@@ -68,9 +68,9 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/02_specialist_jobs.txt:3391-3457`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_permanent_employment|Permanent Employment]] → [[Jobs/reassigner|Reassigner]] · provides jobs through a structure** (`derived`) — structure availability in `building_posthumous_employment_center` (scripted triggers followed) — [`common/buildings/ethic_civic_buildings.txt:217`](../../common/buildings/ethic_civic_buildings.txt)
+> > - **[[Civics/civic_permanent_employment|Permanent Employment]] → [[Jobs/reassigner|Reassigner]] · provides jobs through a structure** (`derived`) — structure availability in `building_posthumous_employment_center` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_civic_buildings.txt:217`
 > >   - Interaction: Provided through **Posthumous Employment Center** (+100 jobs)
-> >   - Condition: ((not Ai **and** (Regular Empire condition **and** [[Civics/civic_permanent_employment|Permanent Employment]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
+> >   - Condition: (not Ai **and** (Regular Empire condition **and** [[Civics/civic_permanent_employment|Permanent Employment]]) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
 
 <!-- END GENERATED: eac-wiki -->
 

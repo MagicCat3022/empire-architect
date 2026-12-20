@@ -4,9 +4,9 @@ game_id: "storm_dancer"
 name: "Storm Dancer"
 aliases:
   - "Storm Dancer"
-source_type: "vanilla-override"
+source_type: "vanilla-reference"
 category: "specialist"
-related_civic_count: 3
+related_civic_count: 2
 variant_count: 0
 cover: "[[Assets/Icons/Jobs/storm_dancer.png]]"
 cssclasses:
@@ -35,27 +35,9 @@ Entertainers turn Consumer Goods into Unity, Amenities, Society Research and Eco
 
 ### Resources
 
-| | Resource | Amount |
-|---|---|---:|
-| Produces | Unity | +4 |
-| Produces | Society Research | +1 |
-
-> [!example]- Conditional production and upkeep (1)
-> - **Produces +1 Trade** — when [[Civics/civic_distributism|Distributism]]
-
-### Planet and empire effects
-
-- **Planet** — always
-  - **Amenities:** +800 _(scales with Job Amenities modifiers)_
-
-- **Planet** — when not Gestalt
-  - **Green Ethic Attraction:** +5%
+_No direct resource entries are defined here; this job works through indirect or scripted effects._
 
 ## Related civics
-
-### Conditional civic interactions
-
-- [[Civics/civic_distributism|Distributism]] — Produces +1 Trade
 
 > [!info]- Structure-mediated interactions (2)
 > - [[Civics/civic_storm_callers|Storm Callers]]
@@ -71,32 +53,21 @@ Entertainers turn Consumer Goods into Unity, Amenities, Society Research and Eco
 
 _No job swap variants._
 
-## Eligibility
-
-- Entertainer Job Check
-- **One of the following must be true:**
-  - Ecocentrist
-  - Individual Machine
-  - Gestalt
-
 > [!info]- Technical details and source
 > **Game ID:** `storm_dancer`
 >
-> **Classification:** Vanilla Override
+> **Classification:** Vanilla Reference
 >
-> **Effective source:** [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:5-96`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
+> **Effective source:** `vanilla:common/pop_jobs/99_swap_jobs.txt:37-50`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/storm_dancer|Storm Dancer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:40-45`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
-> >   - Interaction: Produces +1 Trade
-> >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_dancer|Storm Dancer]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_grand_theater` (scripted triggers followed) — [`common/buildings/ethic_19_cosmic_storm_buildings.txt:543`](../../common/buildings/ethic_19_cosmic_storm_buildings.txt)
+> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_dancer|Storm Dancer]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_grand_theater` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_19_cosmic_storm_buildings.txt:543`
 > >   - Interaction: Provided through **Grand Storm Complex** (+600 jobs)
-> >   - Condition: (not Can Build **and** Storm Callers Empire condition **and** (Has Major Upgraded Capital condition **and** Storm Callers Empire condition **and** not System Has Storm Repelling Tech))
-> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_dancer|Storm Dancer]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_holo_theater` (scripted triggers followed) — [`common/buildings/ethic_19_cosmic_storm_buildings.txt:416`](../../common/buildings/ethic_19_cosmic_storm_buildings.txt)
+> >   - Condition: (Storm Callers Empire condition **and** Has Major Upgraded Capital condition **and** not System Has Storm Repelling Tech)
+> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_dancer|Storm Dancer]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_holo_theater` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_19_cosmic_storm_buildings.txt:416`
 > >   - Interaction: Provided through **Storm Holo Hall** (+400 jobs)
-> >   - Condition: (not Can Build **and** Storm Callers Empire condition **and** (Has Upgraded Capital condition **and** Storm Callers Empire condition **and** not System Has Storm Repelling Tech))
-> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_dancer|Storm Dancer]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_summoning_theater` (scripted triggers followed) — [`common/buildings/ethic_19_cosmic_storm_buildings.txt:288`](../../common/buildings/ethic_19_cosmic_storm_buildings.txt)
+> >   - Condition: (Storm Callers Empire condition **and** Has Upgraded Capital condition **and** not System Has Storm Repelling Tech)
+> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_dancer|Storm Dancer]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_summoning_theater` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_19_cosmic_storm_buildings.txt:288`
 > >   - Interaction: Provided through **Storm Summoning Center** (+200 jobs)
 > >   - Condition: (Storm Callers Empire condition **and** not System Has Storm Repelling Tech)
 

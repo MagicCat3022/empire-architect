@@ -5,7 +5,7 @@ name: "Distributism"
 aliases:
   - "Distributism"
 source_type: "mod-new"
-job_count: 22
+job_count: 21
 job_variant_count: 0
 council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_distributism.png]]"
@@ -36,10 +36,10 @@ tags:
 
 ### Scripted modifiers
 
-- **Cat Specialist Happiness:** +0.1
-- **Cat Specialist Political Power:** +0.5
-- **Cat Worker Happiness:** +0.05
-- **Cat Ruler Political Power:** -0.5
+- **Cat Specialist Happiness:** +10%
+- **Cat Specialist Political Power:** +50%
+- **Cat Worker Happiness:** +5%
+- **Cat Ruler Political Power:** -50%
 
 ## Job interactions
 
@@ -96,10 +96,6 @@ tags:
 - Produces +1 Trade
 
 ### [[Jobs/storm_chanter|Storm Chanter]]
-
-- Produces +1 Trade
-
-### [[Jobs/storm_dancer|Storm Dancer]]
 
 - Produces +1 Trade
 
@@ -163,80 +159,77 @@ tags:
 - **Capitalism Ethic Attraction:** +10%
 - **Spiritualist Ethic Attraction:** +10%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:606-623`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:606-623`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_distributism`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5144-5175`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5145-5176`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/artisan|Artisan]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2601-2606`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/artisan|Artisan]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2600-2605`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:458-463`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:458-463`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3401-3406`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3409-3414`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/chemist|Chemist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1909-1914`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/chemist|Chemist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1908-1913`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/corporate_researcher|Corporate Researcher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:2913-2918`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/corporate_researcher|Corporate Researcher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2921-2926`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/deep_miner|Deep Core Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3532-3537`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/deep_miner|Deep Core Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3540-3545`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:702-707`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:701-706`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/entertainer|Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1257-1263`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/entertainer|Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1256-1262`
 > >   - Interaction: Produces +1 Trade; Produces +1.5 Unity
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3095-3100`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3103-3108`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/gas_refiner|Gas Refiner]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2099-2104`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/gas_refiner|Gas Refiner]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2098-2103`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/healthcare|Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2234-2239`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/healthcare|Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2233-2238`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3259-3264`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3267-3272`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:4045-4050`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4053-4058`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:118-123`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:118-123`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/storm_chanter|Storm Chanter]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:228-233`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/storm_chanter|Storm Chanter]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:228-233`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/storm_dancer|Storm Dancer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:40-45`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/storm_technician|Storm Technician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:134-139`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/storm_technician|Storm Technician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:134-139`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/trader|Trader]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2833-2838`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/trader|Trader]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2834-2839`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2000-2005`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/translucer|Translucer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2001-2006`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/uav_dispatcher|UAV Dispatcher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:665-670`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/uav_dispatcher|UAV Dispatcher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:657-662`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/urban_engineer|Urban Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2626-2631`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/urban_engineer|Urban Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:2618-2623`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
-> >   - Interaction: Produces +1 Trade
-> >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/wealth_preacher|Wealth Preacher]] · grants jobs** (`exact`) — modifier `job_wealth_preacher_per_pop` — [`common/governments/civics/EaC_civics.txt:5169`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/wealth_preacher|Wealth Preacher]] · grants jobs** (`exact`) — modifier `job_wealth_preacher_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5170`
 > >   - Interaction: +1 [[Jobs/wealth_preacher|Wealth Preacher]] job per 25 Pops
 
 <!-- END GENERATED: eac-wiki -->

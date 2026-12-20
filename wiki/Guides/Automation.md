@@ -11,16 +11,18 @@ tags:
 
 # Generation and maintenance
 
-Run from the mod repository root:
+Run from the repository root:
 
 ```powershell
 python tools/wiki_generator/generate.py
 python planner/generate.py
 ```
 
+Both commands read the game's active playset from `Documents/Paradox Interactive/Stellaris/dlc_load.json`. `--mod-path "<mod name or Workshop id>=<folder>"` loads one playset mod from another folder in its load-order place.
+
 Open `planner/index.html` in your browser to plan an empire. The planner reads the local game installation during generation and works offline. It needs Pillow to convert icons. Run both commands after a game or mod update. Your browser stores saved builds separately from the catalog.
 
-The generator reads ordered Clausewitz definitions without collapsing repeated keys, applies vanilla-before-mod load order, loads English localization with replacement files last, converts DDS icons to PNG, and emits reader-facing summaries with reciprocal wikilinks.
+The generator reads ordered Clausewitz definitions without collapsing repeated keys and layers vanilla and the playset mods with the game's override rules: a later mod's file replaces the file at the same path, and a key defined in two files keeps the definition from the file whose name sorts last. Localisation keeps a `replace` folder entry over any other. It converts DDS icons to PNG and emits reader-facing summaries with reciprocal wikilinks.
 
 ## Safe regeneration
 
@@ -37,7 +39,7 @@ Generated Markdown is bounded by `BEGIN GENERATED` and `END GENERATED` comments.
 
 ## Configuration
 
-Edit `tools/wiki_generator/config.json`, pass command-line overrides, or set `STELLARIS_GAME_ROOT`. Vanilla data is used to classify overrides, resolve scripted triggers and localization, generate lightweight reference pages, and supply fallback icons.
+Edit `tools/wiki_generator/config.json`, pass command-line overrides, or set `STELLARIS_GAME_ROOT`. Vanilla data classifies overrides, resolves scripted triggers and localization, generates lightweight reference pages, and supplies fallback icons.
 
 The generated `.base` catalogs use Obsidian's native Bases format and open with an icon gallery plus alternate table views. Open `wiki` as an Obsidian vault and begin at [[Home]].
 

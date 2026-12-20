@@ -36,7 +36,7 @@ tags:
 
 ### Scripted modifiers
 
-- **Commander Exp Gain:** +0.6
+- **Commander Exp Gain:** +60%
 - **Commanders Upkeep:** +25%
 
 ## Job interactions
@@ -45,7 +45,7 @@ tags:
 
 - +1 [[Jobs/politician|Politician]] job per 25 Pops
 - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
-- Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+- Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 
 **Job variants**
 
@@ -87,30 +87,30 @@ tags:
 - **Commander Cap:** +0.35
 - **Armies Upkeep:** -3%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1306-1321`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1306-1321`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_military_junta`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6506-6537`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6507-6538`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_military_junta_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2453`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_military_junta_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2453`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:6533`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6534`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`
 > >   - Interaction: Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
 > >   - Condition: (Commandante condition **or** Commandante Pirate condition)
-> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
-> >   - Interaction: Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`; conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`
+> >   - Interaction: Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > >   - Condition: Commandante condition
-> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/Variants/politician--commandante|Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:215-223`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/Variants/politician--commandante|Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:215-223`
 > >   - Interaction: Part of the activation condition: Stratocracy condition
 > >   - Condition: Stratocracy condition
-> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/Variants/politician--noble_commandante|Noble Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:252-261`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_junta|Military Council]] → [[Jobs/Variants/politician--noble_commandante|Noble Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:252-261`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** Commandante condition)
 > >   - Condition: (Noble condition **and** Commandante condition)
 

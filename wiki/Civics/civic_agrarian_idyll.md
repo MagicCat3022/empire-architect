@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 3
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_agrarian_idyll.png]]"
 cssclasses:
   - "eac-entry"
@@ -96,30 +96,44 @@ tags:
       - Megacity Industries
 - **Preferred Planet Class:** not Volcanic World
 
+## Council position
+
+### Elder Farmer
+
+**Eligible leaders:** Commander, Official
+
+**Per Councilor level**
+
+- **Farmers Production:** +5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:407-422`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_agrarian_idyll`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:1699-1814`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1699-1814`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/artisan|Artisan]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `artisan_is_pearl_diver_trigger`, `is_anglers_empire`, `is_wet` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2751-2763`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/artisan|Artisan]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `artisan_is_pearl_diver_trigger`, `giga_angler_jobs_trigger`, `is_anglers_empire`, `is_wet` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2750-2762`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers)
 > >   - Condition: (Pearl Diver condition **and** ([[Civics/civic_agrarian_idyll|Agrarian Idyll]] **and** not [[Civics/civic_dystopian_society|Oppressive Autocracy]]))
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/03_worker_jobs_EaC.txt:582-585`](../../common/pop_jobs/03_worker_jobs_EaC.txt); conditional job block `weight.modifier` — [`common/pop_jobs/03_worker_jobs_EaC.txt:614-617`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:582-585`; conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:614-617`
 > >   - Interaction: Multiplies Pop priority by 1.1; Pop priority scales with Job Amenities modifiers
 > >   - Condition: [[Civics/civic_agrarian_idyll|Agrarian Idyll]]
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/03_worker_jobs_EaC.txt:553-564`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:553-564`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when not [[Civics/civic_dystopian_society|Oppressive Autocracy]]
 > >   - Condition: ([[Civics/civic_agrarian_idyll|Agrarian Idyll]] **and** not [[Civics/civic_dystopian_society|Oppressive Autocracy]])
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/03_worker_jobs_EaC.txt:529-536`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:529-536`
 > >   - Interaction: Produces +1 Unity
 > >   - Condition: [[Civics/civic_agrarian_idyll|Agrarian Idyll]]
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `zone_agrarian_anglers` (scripted triggers followed) — [`common/zones/ethic_rebuild_zones.txt:2040`](../../common/zones/ethic_rebuild_zones.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/farmer|Farmer]] · provides jobs through a structure** (`derived`) — structure availability in `zone_agrarian_anglers` (scripted triggers followed) — `Ethics and Civics Classic:common/zones/ethic_rebuild_zones.txt:2040`
 > >   - Interaction: Provided through **Coastal Hamlets** (-25 jobs)
 > >   - Condition: (([[Civics/civic_agrarian_idyll|Agrarian Idyll]] **and** Anglers Empire condition) **and** Wet condition)
-> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/resort_worker|Resort Worker]] · provides jobs through a structure** (`derived`) — structure availability in `zone_agrarian_anglers` (scripted triggers followed) — [`common/zones/ethic_rebuild_zones.txt:2041`](../../common/zones/ethic_rebuild_zones.txt)
+> > - **[[Civics/civic_agrarian_idyll|Agrarian Idyll]] → [[Jobs/resort_worker|Resort Worker]] · provides jobs through a structure** (`derived`) — structure availability in `zone_agrarian_anglers` (scripted triggers followed) — `Ethics and Civics Classic:common/zones/ethic_rebuild_zones.txt:2041`
 > >   - Interaction: Provided through **Coastal Hamlets** (+25 jobs)
 > >   - Condition: (([[Civics/civic_agrarian_idyll|Agrarian Idyll]] **and** Anglers Empire condition) **and** Wet condition)
 

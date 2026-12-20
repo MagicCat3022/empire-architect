@@ -63,7 +63,9 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:3520-3575`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:3520-3575`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

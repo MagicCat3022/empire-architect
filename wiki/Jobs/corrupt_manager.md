@@ -74,16 +74,16 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/heritage_criminal_jobs.txt:498-551`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:498-551`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_corporate_crafters|Mastercraft Inc.]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] / [[Civics/civic_wasteful_consumerism_corporate|Wasteful Consumerism Corporate]] → [[Jobs/corrupt_manager|Corrupt Manager]] · provides jobs through a structure** (`derived`) — structure availability in `building_unregulated_factories` — [`common/buildings/expanded_branch_office_buildings.txt:331`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_corporate_crafters|Mastercraft Inc.]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] / [[Civics/civic_wasteful_consumerism_corporate|Wasteful Consumerism Corporate]] → [[Jobs/corrupt_manager|Corrupt Manager]] · provides jobs through a structure** (`derived`) — structure availability in `building_unregulated_factories` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:331`
 > >   - Interaction: Provided through **Unregulated Factories** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (([[Civics/civic_corporate_crafters|Mastercraft Inc.]] **or** [[Civics/civic_wasteful_consumerism_corporate|Wasteful Consumerism Corporate]]) **and** (Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
-> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_manager|Corrupt Manager]] · provides jobs through a structure** (`derived`) — structure availability in `building_wrecking_yards` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:3745`](../../common/buildings/ethic_branch_office_buildings.txt)
+> >   - Condition: (Branch Office **and** (([[Civics/civic_corporate_crafters|Mastercraft Inc.]] **or** [[Civics/civic_wasteful_consumerism_corporate|Wasteful Consumerism Corporate]]) **and** (Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
+> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_manager|Corrupt Manager]] · provides jobs through a structure** (`derived`) — structure availability in `building_wrecking_yards` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:3745`
 > >   - Interaction: Provided through **Wrecking Yards** (+100 jobs)
 > >   - Condition: (Branch Office **and** (not Ai **and** ((Illegal Criminal condition **and** [[Civics/civic_criminal_heritage|Criminal Heritage]]) **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])))
-> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_manager|Corrupt Manager]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:536-546`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_manager|Corrupt Manager]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:536-546`
 > >   - Interaction: Planet effects — Capitalism Ethic Attraction: +10% — when Branch Office
 > >   - Condition: (Branch Office **and** [[Civics/civic_ruthless_competition|Ruthless Competition]])
 

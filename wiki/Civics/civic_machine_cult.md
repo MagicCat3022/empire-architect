@@ -39,7 +39,7 @@ Starts with Robotic Workers technology, 400 Latent Psionic Robots, and Mecha-Mon
   - Colossal Robot Monument
 
 Can be combined with:
-- Theocracy or other ['concept_ethics_rebuild_theocracy',Spiritualist themed government civics].
+- Theocracy or other Spiritualist themed government civics.
 
 ### Scripted modifiers
 
@@ -125,7 +125,7 @@ Can be combined with:
 - **Industrial Ethic Attraction:** +5%
 - **Spiritualist Ethic Attraction:** +5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:991-1008`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:991-1008`_
 
 ## Alternate versions
 
@@ -136,22 +136,22 @@ _Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:991-10
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6030-6105`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6031-6106`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/bureaucrat|Bureaucrat]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1859-1865`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/bureaucrat|Bureaucrat]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1858-1864`
 > >   - Interaction: Sets Pop priority to zero — when Mechanical
 > >   - Condition: (Mechanical **and** [[Civics/civic_machine_cult|Machine Cult]])
-> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_mecha_monastery` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2941`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_mecha_monastery` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2941`
 > >   - Interaction: Provided through **Mecha-Monastery** (+200 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · provides jobs through a structure** (`derived`) — structure availability in `building_mecha_monastery` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2931`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · provides jobs through a structure** (`derived`) — structure availability in `building_mecha_monastery` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2931`
 > >   - Interaction: Provided through **Mecha-Monastery** (+200 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:690-703`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:690-703`
 > >   - Interaction: Planet effects — Engineering Research Production: +3%; Robotic Pop Cat Specialist Bonus Workforce: +2%; Robotic Pop Cat Worker Bonus Workforce: +2%; Robotic Pop Cat Civilian Bonus Workforce: +2% — when [[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]
 > >   - Condition: ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]])
-> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/Variants/politician--high_techno_priest|High Technopriest]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest`, `politician_is_high_techno_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:233-241`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_machine_cult|Machine Cult]] → [[Jobs/Variants/politician--high_techno_priest|High Technopriest]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest`, `politician_is_high_techno_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:233-241`
 > >   - Interaction: Part of the activation condition: (High Priest condition **and** ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]))
 > >   - Condition: (High Priest condition **and** ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]))
 

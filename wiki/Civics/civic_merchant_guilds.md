@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 1
 job_variant_count: 4
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_merchant_guilds.png]]"
 cssclasses:
   - "eac-entry"
@@ -48,9 +48,9 @@ Corporate Lobbying:
 
 ### Scripted modifiers
 
-- **Cat Ruler Political Power:** +1
-- **Cat Worker Political Power:** -0.25
-- **Cat Worker Happiness:** -0.05
+- **Cat Ruler Political Power:** +100%
+- **Cat Worker Political Power:** -25%
+- **Cat Worker Happiness:** -5%
 - **Attunement The Instrument Of Desire:** `@civic_attunement1`
 
 ## Job interactions
@@ -130,38 +130,52 @@ Corporate Lobbying:
     - Pre-Industrial Age
     - Industrial Age
 
+## Council position
+
+### Director of Trade
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Politicians Trade Production:** +3%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:869-881`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_merchant_guilds`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:2714-2808`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2715-2809`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:2772`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2773`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:503-516`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:713-726`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:503-516`; conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:713-726`
 > >   - Interaction: Planet effects — Amenities: +400 (scales with Job Amenities modifiers)
 > >   - Condition: (Fire Oracle condition **or** Blazewright condition **or** Blazing Harbinger condition **or** Radiant Priest condition **or** Pyrocrat condition **or** Ashbroker condition)
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_plutocracy`, `politician_is_ashbroker`, `politician_is_augmentation_merchant`, `politician_is_fire_oracle`, `politician_is_merchant` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:415-427`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_plutocracy`, `politician_is_ashbroker`, `politician_is_augmentation_merchant`, `politician_is_fire_oracle`, `politician_is_merchant` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:415-427`
 > >   - Interaction: Produces -1.5 Unity; Produces +6 Trade — when Merchant condition **or** Augmentation Merchant condition **or** Ashbroker condition
 > >   - Condition: (Merchant condition **or** Augmentation Merchant condition **or** Ashbroker condition)
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `politician_is_augmentation_merchant`, `politician_is_merchant` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:622-631`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `politician_is_augmentation_merchant`, `politician_is_merchant` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:622-631`
 > >   - Interaction: Planet effects — Amenities: +100 (scales with Job Amenities modifiers) — when Merchant condition **or** Augmentation Merchant condition
 > >   - Condition: (Merchant condition **or** Augmentation Merchant condition)
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:632-639`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:632-639`
 > >   - Interaction: Planet effects — Energy Production: +3.5%
 > >   - Condition: [[Civics/civic_merchant_guilds|Financial Elite]]
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/Variants/politician--ashbroker|Ashbroker]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `politician_is_ashbroker`, `politician_is_fire_oracle`, `politician_is_merchant` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:103-111`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/Variants/politician--ashbroker|Ashbroker]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `politician_is_ashbroker`, `politician_is_fire_oracle`, `politician_is_merchant` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:103-111`
 > >   - Interaction: Part of the activation condition: (Fire Oracle condition **and** Merchant condition)
 > >   - Condition: (Fire Oracle condition **and** Merchant condition)
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/Variants/politician--mogul|Mogul]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `politician_is_merchant` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:40-48`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/Variants/politician--mogul|Mogul]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `politician_is_merchant` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:40-48`
 > >   - Interaction: Part of the activation condition: (Plutocracy condition **or** Galactic Stock Exchange **or** Galactic Commerce Hub **or** Interstellar Commerce Nexus **or** (Branch Office **and** (Holding: Imperial Concession Port **and** Owner: Branch Office Owner)) **or** (Branch Office **and** (Holding: Corporate Embassy **and** Owner: Branch Office Owner)) **or** (Branch Office **and** (Holding: Disinformation Center **and** Owner: Branch Office Owner)))
 > >   - Condition: (Plutocracy condition **or** Galactic Stock Exchange **or** Galactic Commerce Hub **or** Interstellar Commerce Nexus **or** (Branch Office **and** (Holding: Imperial Concession Port **and** Owner: Branch Office Owner)) **or** (Branch Office **and** (Holding: Corporate Embassy **and** Owner: Branch Office Owner)) **or** (Branch Office **and** (Holding: Disinformation Center **and** Owner: Branch Office Owner)))
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/Variants/politician--noble_merchant|High Magnate]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `politician_is_merchant`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:186-195`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/Variants/politician--noble_merchant|High Magnate]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `politician_is_merchant`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:186-195`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** Merchant condition)
 > >   - Condition: (Noble condition **and** Merchant condition)
-> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/Variants/politician--visionary|Tech Visionary]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `is_technocracy`, `politician_is_merchant`, `politician_is_science_director`, `politician_is_visionary` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:177-185`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_merchant_guilds|Financial Elite]] → [[Jobs/Variants/politician--visionary|Tech Visionary]] · is part of the variant condition** (`exact`) — swap trigger via `is_plutocracy`, `is_technocracy`, `politician_is_merchant`, `politician_is_science_director`, `politician_is_visionary` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:177-185`
 > >   - Interaction: Part of the activation condition: (Merchant condition **and** Science Director condition)
 > >   - Condition: (Merchant condition **and** Science Director condition)
 

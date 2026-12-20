@@ -53,14 +53,14 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4585-4741`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4593-4749`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_hired_guns|Hired Guns]] → [[Jobs/mercenary|Mercenary]] · mentions the job** (`textual`) — localization `civic_hired_guns_effect_tooltip` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3541`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_hired_guns|Hired Guns]] → [[Jobs/mercenary|Mercenary]] · mentions the job** (`textual`) — localization `civic_hired_guns_effect_tooltip` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3541`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_private_militaries|Private Militaries]] → [[Jobs/mercenary|Mercenary]] · mentions the job** (`textual`) — localization `civic_tooltip_private_militaries_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3533`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_private_militaries|Private Militaries]] → [[Jobs/mercenary|Mercenary]] · mentions the job** (`textual`) — localization `civic_tooltip_private_militaries_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3533`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_private_military_companies|Private Military Companies]] → [[Jobs/mercenary|Mercenary]] · mentions the job** (`textual`) — localization `civic_tooltip_private_military_companies_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3537`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_private_military_companies|Private Military Companies]] → [[Jobs/mercenary|Mercenary]] · mentions the job** (`textual`) — localization `civic_tooltip_private_military_companies_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3537`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

@@ -92,13 +92,15 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:945-1095`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:945-1095`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/peasant_lithoid|Peasant]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_lithoid` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:964-974`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/peasant_lithoid|Peasant]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_lithoid` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:964-974`
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: ((not Hive Empire **and** (Primitive **or** Situation Type: Through the Ages **or** [[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]])) **and** Lithoid condition)
-> > - **[[Civics/civic_spiritual_seekers|Spiritual Seekers]] → [[Jobs/peasant_lithoid|Peasant]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_spiritual_seeker_empire` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:991-1001`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt); conditional job block `resources.upkeep` via `is_spiritual_seeker_empire` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:1002-1009`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt); conditional job block `triggered_planet_modifier` via `is_spiritual_seeker_empire` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:1064-1071`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt); conditional job block `triggered_country_modifier` via `is_spiritual_seeker_empire` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:1073-1080`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_spiritual_seekers|Spiritual Seekers]] → [[Jobs/peasant_lithoid|Peasant]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:991-1001`; conditional job block `resources.upkeep` via `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:1002-1009`; conditional job block `triggered_planet_modifier` via `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:1064-1071`; conditional job block `triggered_country_modifier` via `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:1073-1080`
 > >   - Interaction: Produces +0.3 Unity; Produces +0.1 Society Research; Produces +0.1 Physics Research; Produces +0.05 Engineering Research; Costs 0.5 Energy; Planet effects — Crime: -1; Empire effects — Edict Fund: +0.75 — when Spiritual Seeker Empire condition
 > >   - Condition: Spiritual Seeker Empire condition
 

@@ -61,7 +61,7 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:3752-3807`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:3752-3807`
 
 <!-- END GENERATED: eac-wiki -->
 

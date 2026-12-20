@@ -45,7 +45,7 @@ Priority weight: **15**
 >
 > **Base job:** `physicist`
 >
-> **Source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:44-51`](../../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:44-51`
 >
 > **Parsed swap block**
 >

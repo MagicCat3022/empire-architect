@@ -101,17 +101,17 @@ _No job interaction was inferred._
 
 **Per Councilor level**
 
-- **Government Ethic Attraction:** +0.05
+- **Government Ethic Attraction:** +5%
 - **Edicts Cost:** -1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:641-657`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:641-657`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_symbiotic_race`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5207-5301`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5208-5302`
 
 <!-- END GENERATED: eac-wiki -->
 

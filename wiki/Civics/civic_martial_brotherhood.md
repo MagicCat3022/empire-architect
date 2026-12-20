@@ -37,7 +37,7 @@ tags:
 
 ### Scripted modifiers
 
-- **Army Morale:** +0.25
+- **Army Morale:** +25%
 - **Armies Upkeep:** -15%
 - **Category Military Theory Research Speed:** +40%
 
@@ -84,28 +84,28 @@ tags:
 
 - **Category Military Theory Research Speed:** +10%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:625-639`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:625-639`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_martial_brotherhood`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5177-5204`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5178-5205`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/gladiator|Gladiator]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3700-3708`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/gladiator|Gladiator]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3708-3716`
 > >   - Interaction: Produces +0.25 Unity
 > >   - Condition: [[Civics/civic_martial_brotherhood|Martial Brotherhood]]
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/planetary_guard|Planetary Guard]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:774-781`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/planetary_guard|Planetary Guard]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:782-789`
 > >   - Interaction: Produces +1 Unity
 > >   - Condition: [[Civics/civic_martial_brotherhood|Martial Brotherhood]]
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2435-2442`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/primitive_warrior_2|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2435-2442`
 > >   - Interaction: Produces +2 Unity
 > >   - Condition: [[Civics/civic_martial_brotherhood|Martial Brotherhood]]
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — [`common/governments/civics/EaC_civics.txt:5199`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5200`
 > >   - Interaction: +1 [[Jobs/soldier|Soldier]] job per 25 Pops
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3151-3159`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3150-3158`
 > >   - Interaction: Produces +2 Unity
 > >   - Condition: [[Civics/civic_martial_brotherhood|Martial Brotherhood]]
 

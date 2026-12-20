@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_environmental_architects_megacorp.png]]"
 cssclasses:
   - "eac-entry"
@@ -100,6 +100,19 @@ _No job interaction was inferred._
     - Machine Age
     - Atomic Age
 
+## Council position
+
+### Chief Geoscaping Officer
+
+**Eligible leaders:** Scientist
+
+**Per Councilor level**
+
+- **Deposit Blockers Cost:** -2%
+- **Worker Production:** +1%
+
+_Source: `vanilla:common/governments/councilors/03_cosmic_storms_councilors.txt:76-89`_
+
 ## Alternate versions
 
 - [[Civics/civic_environmental_architects|Planetscapers]]
@@ -109,7 +122,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:10379-10479`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10380-10480`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

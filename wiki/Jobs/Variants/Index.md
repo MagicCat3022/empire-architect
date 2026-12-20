@@ -15,7 +15,7 @@ tags:
 
 # Job Variants
 
-176 generated job-swap variants. Activation expressions retain their compound **and/or** requirements.
+187 generated job-swap variants. Activation expressions retain their compound **and/or** requirements.
 
 ![[Catalogs/Job Variants.base]]
 

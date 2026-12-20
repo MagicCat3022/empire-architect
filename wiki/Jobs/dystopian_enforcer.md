@@ -61,13 +61,15 @@ _No direct resource entries are defined here; this job works through indirect or
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:761-950`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:761-950`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/dystopian_enforcer|Enforcer]] · provides jobs through a structure** (`derived`) — structure availability in `building_private_security` — [`common/buildings/ethic_branch_office_buildings.txt:2774`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/dystopian_enforcer|Enforcer]] · provides jobs through a structure** (`derived`) — structure availability in `building_private_security` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:2774`
 > >   - Interaction: Provided through **Private Security Company** (+100 jobs)
 > >   - Condition: (Branch Office **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
-> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/dystopian_enforcer|Enforcer]] · provides jobs through a structure** (`derived`) — structure availability in `building_private_security` — [`common/buildings/ethic_branch_office_buildings.txt:2748`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/dystopian_enforcer|Enforcer]] · provides jobs through a structure** (`derived`) — structure availability in `building_private_security` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:2748`
 > >   - Interaction: Provided through **Private Security Company** (+200 jobs)
 > >   - Condition: (Branch Office **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
 

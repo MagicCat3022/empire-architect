@@ -48,7 +48,7 @@ tags:
 ### [[Jobs/politician|Politician]]
 
 - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
-- Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+- Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 
 **Job variants**
 
@@ -95,28 +95,28 @@ tags:
 - **Army Collateral Damage:** +10%
 - **Army Damage:** +5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1068-1085`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1068-1085`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_military_dictatorship`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6263-6334`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6264-6335`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_military_dictatorship_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2458`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/commandante|Commander]] · mentions the job** (`textual`) — localization `civic_tooltip_military_dictatorship_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2458`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`
 > >   - Interaction: Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
 > >   - Condition: (Commandante condition **or** Commandante Pirate condition)
-> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
-> >   - Interaction: Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`; conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`
+> >   - Interaction: Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > >   - Condition: Commandante condition
-> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/Variants/politician--commandante|Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:215-223`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/Variants/politician--commandante|Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:215-223`
 > >   - Interaction: Part of the activation condition: Stratocracy condition
 > >   - Condition: Stratocracy condition
-> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/Variants/politician--noble_commandante|Noble Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:252-261`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship|War Lord]] → [[Jobs/Variants/politician--noble_commandante|Noble Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:252-261`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** Commandante condition)
 > >   - Condition: (Noble condition **and** Commandante condition)
 

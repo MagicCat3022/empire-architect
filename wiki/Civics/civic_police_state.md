@@ -5,7 +5,7 @@ name: "Police State"
 aliases:
   - "Police State"
 source_type: "vanilla-override"
-job_count: 1
+job_count: 2
 job_variant_count: 0
 council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_police_state.png]]"
@@ -47,6 +47,10 @@ tags:
 
 ## Job interactions
 
+### [[Jobs/maginot_military_police|Maginot Military Police]]
+
+- Produces +1 Unity
+
 > [!info]- Description-only job references (1)
 > - [[Jobs/enforcer|Enforcer]]
 
@@ -79,18 +83,23 @@ tags:
 - **Crime:** -1%
 - **Edicts Cost:** -1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:903-919`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:903-919`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_police_state`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:748-831`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:748-831`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_police_state|Police State]] → [[Jobs/enforcer|Enforcer]] · mentions the job** (`textual`) — localization `civic_tooltip_police_state_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3222`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_police_state|Police State]] → [[Jobs/enforcer|Enforcer]] · mentions the job** (`textual`) — localization `civic_tooltip_police_state_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3222`
 > >   - Interaction: Mentions the job
+> > - **[[Civics/civic_police_state|Police State]] → [[Jobs/maginot_military_police|Maginot Military Police]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_maginot_jobs.txt:682-688`
+> >   - Interaction: Produces +1 Unity
+> >   - Condition: [[Civics/civic_police_state|Police State]]
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -73,7 +73,7 @@ Can build special Crime-increasing Corporate Buildings
 ### [[Jobs/politician|Politician]]
 
 - Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
-- Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+- Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 
 **Job variants**
 
@@ -145,7 +145,7 @@ Can build special Crime-increasing Corporate Buildings
 - **Scavenge Debris:** +10%
 - **Armies Upkeep:** -1.5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1087-1103`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1087-1103`_
 
 ### Pirate Captain Envoy
 
@@ -155,46 +155,46 @@ _Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1087-1
 
 - **Commander Cap:** +0.35
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1105-1119`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1105-1119`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_military_dictatorship_corporate`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:8935-9100`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:8936-9101`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/commandante_pirate|Pirate Captain]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4106`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/commandante_pirate|Pirate Captain]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4106`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4106`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/executive|Executive]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4106`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/manager|Manager]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4106`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/manager|Manager]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4106`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/pirate_quartermaster|Quartermaster]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4106`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/pirate_quartermaster|Quartermaster]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4106`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_pirate_empire`, `is_stratocracy`, `politician_is_commandante`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:429-439`
 > >   - Interaction: Produces -1 Unity — when Commandante condition **or** Commandante Pirate condition
 > >   - Condition: (Commandante condition **or** Commandante Pirate condition)
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
-> >   - Interaction: Planet effects — Orbital Bombardment Damage: -0.075; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:582-587`; conditional job block `triggered_planet_modifier` via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:588-595`
+> >   - Interaction: Planet effects — Orbital Bombardment Damage: -7.5%; Stability: +1.5; Defense Armies: +1; Empire effects — Naval Cap: +1.5 — when Commandante condition
 > >   - Condition: Commandante condition
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/treasure_gatherer|Treasure Curator]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/14_grand_archive_jobs_EaC.txt:35-49`](../../common/pop_jobs/14_grand_archive_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/treasure_gatherer|Treasure Curator]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/14_grand_archive_jobs_EaC.txt:35-49`
 > >   - Interaction: Produces +10 Energy; Produces +4 Minerals; Produces +2 Unity; Produces +0.5 Society Research; Produces +3 Trade — when Treasure Hunters **or** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]]
 > >   - Condition: (Treasure Hunters **or** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]])
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/treasure_gatherer_gestalt|Treasure Drone]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/14_grand_archive_jobs_EaC.txt:105-118`](../../common/pop_jobs/14_grand_archive_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/treasure_gatherer_gestalt|Treasure Drone]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/14_grand_archive_jobs_EaC.txt:105-118`
 > >   - Interaction: Produces +10 Energy; Produces +4 Minerals; Produces +2 Unity; Produces +0.5 Society Research — when Treasure Hunters **or** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]]
 > >   - Condition: (Treasure Hunters **or** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]])
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/Variants/dystopian_enforcer--pirate_lord_enforcer|Pirate Lord's Enforcer]] · is part of the variant condition** (`exact`) — swap trigger — [`common/pop_jobs/01_ruler_jobs_EaC.txt:789-800`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/Variants/dystopian_enforcer--pirate_lord_enforcer|Pirate Lord's Enforcer]] · is part of the variant condition** (`exact`) — swap trigger — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:789-800`
 > >   - Interaction: Part of the activation condition: (not Enforcer Is Educator **and** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]])
 > >   - Condition: (not Enforcer Is Educator **and** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]])
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/Variants/enforcer--pirate_lord_enforcer|Pirate Lord's Enforcer]] · is part of the variant condition** (`exact`) — swap trigger — [`common/pop_jobs/02_specialist_jobs_EaC.txt:855-866`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/Variants/enforcer--pirate_lord_enforcer|Pirate Lord's Enforcer]] · is part of the variant condition** (`exact`) — swap trigger — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:854-865`
 > >   - Interaction: Part of the activation condition: (not Enforcer Is Educator **and** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]])
 > >   - Condition: (not Enforcer Is Educator **and** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]])
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/Variants/politician--commandante|Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:215-223`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/Variants/politician--commandante|Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:215-223`
 > >   - Interaction: Part of the activation condition: Stratocracy condition
 > >   - Condition: Stratocracy condition
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/Variants/politician--noble_commandante|Noble Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:252-261`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/Variants/politician--noble_commandante|Noble Commander]] · is part of the variant condition** (`exact`) — swap trigger via `is_stratocracy`, `politician_is_commandante`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:252-261`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** Commandante condition)
 > >   - Condition: (Noble condition **and** Commandante condition)
 

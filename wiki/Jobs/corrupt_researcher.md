@@ -70,13 +70,13 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/heritage_criminal_jobs.txt:395-444`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:395-444`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_augmentation_bazaars|Augmentation Bazaars]] / [[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_researcher|Corrupt Researcher]] · provides jobs through a structure** (`derived`) — structure availability in `building_unregulated_research_labs` — [`common/buildings/expanded_branch_office_buildings.txt:400`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_augmentation_bazaars|Augmentation Bazaars]] / [[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_researcher|Corrupt Researcher]] · provides jobs through a structure** (`derived`) — structure availability in `building_unregulated_research_labs` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:400`
 > >   - Interaction: Provided through **Unregulated Research Labs** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (([[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] **or** [[Civics/civic_augmentation_bazaars|Augmentation Bazaars]]) **and** (Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
-> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_researcher|Corrupt Researcher]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:430-440`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> >   - Condition: (Branch Office **and** (([[Civics/civic_twisted_experimenters_corporate|Judicial R&D]] **or** [[Civics/civic_augmentation_bazaars|Augmentation Bazaars]]) **and** (Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
+> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_researcher|Corrupt Researcher]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:430-440`
 > >   - Interaction: Planet effects — Capitalism Ethic Attraction: +5% — when Branch Office
 > >   - Condition: (Branch Office **and** [[Civics/civic_ruthless_competition|Ruthless Competition]])
 

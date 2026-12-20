@@ -58,12 +58,12 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:2535-2585`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2543-2593`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/overlord_naturalist|Overlord Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `holding_national_park` — [`common/buildings/ethic_15_overlord_holdings.txt:709`](../../common/buildings/ethic_15_overlord_holdings.txt)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/overlord_naturalist|Overlord Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `holding_national_park` — `Ethics and Civics Classic:common/buildings/ethic_15_overlord_holdings.txt:709`
 > >   - Interaction: Provided through **Overlord National Park** (+100 jobs)
-> >   - Condition: (((not [[Civics/civic_naturalism|Ecotopia]] **and** [[Civics/civic_naturalism|Ecotopia]]) **and** not (Planet Class: Hive World **or** Planet Class: Machine World **or** Modifier: Thrall-World) **and** not Artificial **and** not Urban Planet) **and** ((Fail Text: No Free District For National Park **and** Type: Any) **and** (Fail Text: No National Park Wilderness **and** not Wilderness Empire)))
+> >   - Condition: ((not [[Civics/civic_naturalism|Ecotopia]] **and** [[Civics/civic_naturalism|Ecotopia]]) **and** not (Planet Class: Hive World **or** Planet Class: Machine World **or** Modifier: Thrall-World) **and** not Artificial **and** not Urban Planet **and** (Fail Text: No Free District For National Park **and** Type: ) **and** (Fail Text: No National Park Wilderness **and** not Wilderness Empire))
 
 <!-- END GENERATED: eac-wiki -->
 

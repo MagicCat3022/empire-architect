@@ -111,23 +111,25 @@ Physicists turn Consumer Goods into Physics Research
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:4-333`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:4-333`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_star_seekers|Star Seekers]] / [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]] / [[Civics/civic_exploration|To Boldly Go]] → [[Jobs/physicist|Physicist]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2376`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_star_seekers|Star Seekers]] / [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]] / [[Civics/civic_exploration|To Boldly Go]] → [[Jobs/physicist|Physicist]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2376`
 > >   - Interaction: Provided through **Deep Space Scanner** (+50 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** Regular Empire condition **and** ([[Civics/civic_exploration|To Boldly Go]] **or** [[Civics/civic_star_seekers|Star Seekers]] **or** [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **4 civics → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:109-116`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:109-116`
 > >   - Civics: [[Civics/civic_cyber_demos_cratos|Cyber Democracy]], [[Civics/civic_cyber_dictatorship|Cyber Dictatorship]], [[Civics/civic_science_directorate|Science Directorate]], [[Civics/civic_technocracy|Technocracy]]
 > >   - Interaction: Produces +1 Unity — when Technocracy condition
 > >   - Condition: Technocracy condition
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:118-123`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:118-123`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_innovative_economy|Innovative Economy]] / [[Civics/civic_innovative_economy_corporate|Innovative Economy]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:214-225`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_innovative_economy|Innovative Economy]] / [[Civics/civic_innovative_economy_corporate|Innovative Economy]] → [[Jobs/physicist|Physicist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:214-225`
 > >   - Interaction: Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
 > >   - Condition: ([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]])
-> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/physicist|Physicist]] · grants jobs** (`exact`) — modifier `job_physicist_per_pop` — [`common/governments/civics/EaC_civics.txt:6595`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/physicist|Physicist]] · grants jobs** (`exact`) — modifier `job_physicist_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6596`
 > >   - Interaction: +1 [[Jobs/physicist|Physicist]] job per 20 Pops
 
 <!-- END GENERATED: eac-wiki -->

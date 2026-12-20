@@ -6,7 +6,7 @@ aliases:
   - "Driven Assimilator"
   - "Machine Assimilator"
 source_type: "vanilla-override"
-job_count: 0
+job_count: 1
 job_variant_count: 0
 council_position_count: 0
 cover: "[[Assets/Icons/Civics/civic_machine_assimilator.png]]"
@@ -46,7 +46,9 @@ tags:
 
 ## Job interactions
 
-_No job interaction was inferred._
+### [[Jobs/giga_supertensiles_extractor_drone|Supertensiles Extractor Drone]]
+
+- Multiplies Pop priority by 0.9 — when Cybernetic
 
 ## Requirements
 
@@ -74,7 +76,14 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:1316-1365`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:1316-1365`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
+>
+> > [!info]- Relationship evidence
+> > - **[[Civics/civic_machine_assimilator|Driven Assimilator]] → [[Jobs/giga_supertensiles_extractor_drone|Supertensiles Extractor Drone]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_amb_jobs.txt:519-525`
+> >   - Interaction: Multiplies Pop priority by 0.9 — when Cybernetic
+> >   - Condition: ([[Civics/civic_machine_assimilator|Driven Assimilator]] **and** Cybernetic)
 
 <!-- END GENERATED: eac-wiki -->
 

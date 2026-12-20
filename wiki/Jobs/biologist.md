@@ -60,8 +60,8 @@ Biologists turn Consumer Goods into Society Research
 >   - **Amenities:** +300 _(scales with Job Amenities modifiers)_
 > - **Planet** — when Biologist Is Zookeeper
 >   - **Amenities:** +100 _(scales with Zoo Keeper Amenity Output)_
-> - **Planet** — when (([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]) **and** not [[Civics/civic_dystopian_society|Oppressive Autocracy]])
->   - **Amenities:** +150 _(scales with Job Amenities modifiers)_
+> - **Planet** — when ([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]])
+>   - **Trade Production:** +3 _(scales with Trader Bonus Workforce modifiers)_
 > - **Planet** — when (Biologist Is Ranger **and** [[Civics/civic_eco_warfare|Defenders of Nature]])
 >   - **Crime:** -10
 >   - **Defense Armies:** +2
@@ -82,8 +82,8 @@ Biologists turn Consumer Goods into Society Research
 >   - Planet effects — Crime: -10; Defense Armies: +2; Empire effects — Naval Cap: +2 — when Ranger condition
 >   - Produces +0.5 Unity
 > - [[Civics/civic_distributism|Distributism]] — Produces +1 Trade
-> - [[Civics/civic_innovative_economy|Innovative Economy]] — Planet effects — Amenities: +150 (scales with Job Amenities modifiers)
-> - [[Civics/civic_innovative_economy_corporate|Innovative Economy]] — Planet effects — Amenities: +150 (scales with Job Amenities modifiers)
+> - [[Civics/civic_innovative_economy|Innovative Economy]] — Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
+> - [[Civics/civic_innovative_economy_corporate|Innovative Economy]] — Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
 > - [[Civics/civic_science_directorate|Science Directorate]] — Produces +1 Unity — when Technocracy condition
 > - [[Civics/civic_technocracy|Technocracy]] — Produces +1 Unity — when Technocracy condition
 
@@ -115,42 +115,44 @@ Biologists turn Consumer Goods into Society Research
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:335-598`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:335-597`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_star_seekers|Star Seekers]] / [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]] / [[Civics/civic_exploration|To Boldly Go]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2377`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_star_seekers|Star Seekers]] / [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]] / [[Civics/civic_exploration|To Boldly Go]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2377`
 > >   - Interaction: Provided through **Deep Space Scanner** (+20 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** Regular Empire condition **and** ([[Civics/civic_exploration|To Boldly Go]] **or** [[Civics/civic_star_seekers|Star Seekers]] **or** [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **4 civics → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:441-448`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:441-448`
 > >   - Civics: [[Civics/civic_cyber_demos_cratos|Cyber Democracy]], [[Civics/civic_cyber_dictatorship|Cyber Dictatorship]], [[Civics/civic_science_directorate|Science Directorate]], [[Civics/civic_technocracy|Technocracy]]
 > >   - Interaction: Produces +1 Unity — when Technocracy condition
 > >   - Condition: Technocracy condition
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:458-463`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:458-463`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `biologist_is_ranger_trigger`, `has_eco_blocker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:502-514`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `biologist_is_ranger_trigger`, `has_eco_blocker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:502-514`
 > >   - Interaction: Planet effects — Amenities: +300 (scales with Job Amenities modifiers)
 > >   - Condition: (Ranger condition **and** not ([[Civics/civic_dystopian_society|Oppressive Autocracy]] **or** [[Civics/civic_eco_warfare|Defenders of Nature]]))
-> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `biologist_is_ranger_trigger`, `has_eco_blocker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:551-558`](../../common/pop_jobs/02_specialist_jobs_EaC.txt); conditional job block `triggered_country_modifier` via `biologist_is_ranger_trigger`, `has_eco_blocker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:560-566`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `biologist_is_ranger_trigger`, `has_eco_blocker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:550-557`; conditional job block `triggered_country_modifier` via `biologist_is_ranger_trigger`, `has_eco_blocker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:559-565`
 > >   - Interaction: Planet effects — Crime: -10; Defense Armies: +2; Empire effects — Naval Cap: +2 — when Ranger condition
 > >   - Condition: (Ranger condition **and** [[Civics/civic_eco_warfare|Defenders of Nature]])
-> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:449-456`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:449-456`
 > >   - Interaction: Produces +0.5 Unity
 > >   - Condition: [[Civics/civic_eco_warfare|Defenders of Nature]]
-> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/biologist|Biologist]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2364`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/biologist|Biologist]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2364`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_innovative_economy|Innovative Economy]] / [[Civics/civic_innovative_economy_corporate|Innovative Economy]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:536-548`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
-> >   - Interaction: Planet effects — Amenities: +150 (scales with Job Amenities modifiers)
-> >   - Condition: (([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]) **and** not [[Civics/civic_dystopian_society|Oppressive Autocracy]])
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1790`](../../common/buildings/ethic_rebuild_buildings.txt); structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1798`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_innovative_economy|Innovative Economy]] / [[Civics/civic_innovative_economy_corporate|Innovative Economy]] → [[Jobs/biologist|Biologist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:536-547`
+> >   - Interaction: Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
+> >   - Condition: ([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]])
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1790`; structure availability in `building_nature_sanctuary_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1798`
 > >   - Interaction: Provided through **Garden Sanctuary** (+100 jobs)
-> >   - Condition: ((Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_keepers_harmony|Keepers of Harmony]] **and** (Regular Empire condition **and** Nomadic)) **and** not Ark Biosphere) **and** Type: Any)
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1240`](../../common/buildings/ethic_rebuild_buildings.txt); structure availability in `building_national_park_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1248`](../../common/buildings/ethic_rebuild_buildings.txt)
+> >   - Condition: (Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_keepers_harmony|Keepers of Harmony]] **and** (Regular Empire condition **and** Nomadic)) **and** not Ark Biosphere **and** Type: )
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1240`; structure availability in `building_national_park_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1248`
 > >   - Interaction: Provided through **Ark Biosphere** (+100 jobs)
-> >   - Condition: ((Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** Nomadic)) **and** not Garden Sanctuary) **and** Type: Any)
-> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/biologist|Biologist]] · grants jobs** (`exact`) — modifier `job_biologist_per_pop` — [`common/governments/civics/EaC_civics.txt:6596`](../../common/governments/civics/EaC_civics.txt)
+> >   - Condition: (Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** Nomadic)) **and** not Garden Sanctuary **and** Type: )
+> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/biologist|Biologist]] · grants jobs** (`exact`) — modifier `job_biologist_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6597`
 > >   - Interaction: +1 [[Jobs/biologist|Biologist]] job per 20 Pops
-> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/biologist|Biologist]] · mentions the job** (`textual`) — localization `civic_terraforming_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4715`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/biologist|Biologist]] · mentions the job** (`textual`) — localization `civic_terraforming_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4715`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

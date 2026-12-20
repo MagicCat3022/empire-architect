@@ -54,10 +54,12 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:291-420`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:291-420`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_astrometeorology|Astrometeorology]] / [[Civics/civic_astrometeorology_megacorp|Weather Exploitation]] → [[Jobs/astrometeorologist|Astrometeorologist]] · mentions the job** (`textual`) — localization `civic_astrometeorology_effect_tooltip` — [`localisation/english/replace/ethic_rebuild_l_english.yml:5295`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_astrometeorology|Astrometeorology]] / [[Civics/civic_astrometeorology_megacorp|Weather Exploitation]] → [[Jobs/astrometeorologist|Astrometeorologist]] · mentions the job** (`textual`) — localization `civic_astrometeorology_effect_tooltip` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:5295`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

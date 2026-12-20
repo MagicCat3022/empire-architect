@@ -67,16 +67,18 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:4207-4256`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:4207-4256`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **5 civics → [[Jobs/low_tech_miner|Prospector]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:4234-4242`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **5 civics → [[Jobs/low_tech_miner|Prospector]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_eager_explorer_empire`, `is_low_tech_start` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:4234-4242`
 > >   - Civics: [[Civics/civic_eager_explorers|Eager Explorers]], [[Civics/civic_machine_exploration_protocol|Exploration Protocols]], [[Civics/civic_lost_colony|Lost Colony]], [[Civics/civic_privatized_exploration|Privatized Exploration]], [[Civics/civic_hive_stargazers|Stargazers]]
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (Low Tech Start condition **or** [[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]])
-> > - **[[Civics/civic_lost_colony|Lost Colony]] → [[Jobs/low_tech_miner|Prospector]] · provides jobs through a structure** (`derived`) — structure availability in `building_low_tech_scrap_refinery` — [`common/buildings/PrimPlay_buildings.txt:971`](../../common/buildings/PrimPlay_buildings.txt); structure availability in `building_low_tech_scrap_refinery` — [`common/buildings/PrimPlay_buildings.txt:982`](../../common/buildings/PrimPlay_buildings.txt)
+> > - **[[Civics/civic_lost_colony|Lost Colony]] → [[Jobs/low_tech_miner|Prospector]] · provides jobs through a structure** (`derived`) — structure availability in `building_low_tech_scrap_refinery` — `Ethics and Civics Classic:common/buildings/PrimPlay_buildings.txt:971`; structure availability in `building_low_tech_scrap_refinery` — `Ethics and Civics Classic:common/buildings/PrimPlay_buildings.txt:982`
 > >   - Interaction: Provided through **Scrap Refinery** (+200 jobs)
-> >   - Condition: (Can Build **and** ((Broken Shackles **and** Deposit: Crashed Slaver Ship) **or** (([[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]]) **and** Deposit: Salvageable Ship Wreckage)))
+> >   - Condition: ((Broken Shackles **and** Deposit: Crashed Slaver Ship) **or** (([[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]]) **and** Deposit: Salvageable Ship Wreckage))
 
 <!-- END GENERATED: eac-wiki -->
 

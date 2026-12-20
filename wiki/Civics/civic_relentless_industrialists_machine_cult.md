@@ -82,14 +82,14 @@ _No job interaction was inferred._
 
 - **Miners Minerals Production:** +2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:77-92`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:77-92`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_relentless_industrialists_machine_cult`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3845-3923`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3846-3924`
 
 <!-- END GENERATED: eac-wiki -->
 

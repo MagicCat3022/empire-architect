@@ -67,14 +67,14 @@ _No job interaction was inferred._
 - **Ship Fire Rate:** +1%
 - **Ship Experience Gain:** +5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1032-1047`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1032-1047`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_naval_traditions`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6207-6228`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6208-6229`
 
 <!-- END GENERATED: eac-wiki -->
 

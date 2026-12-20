@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_flight_schools.png]]"
 cssclasses:
   - "eac-entry"
@@ -50,6 +50,19 @@ _No job interaction was inferred._
 - **Authority:** not Corporate
 - **Civics:** not Star Liner Academy
 
+## Council position
+
+### Hyperlane Controller
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Ship Windup:** -3%
+- **Strike Craft Regeneration:** +1%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1257-1270`_
+
 ## Alternate versions
 
 - `civic_corporate_flight_schools`
@@ -59,7 +72,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:10948-10983`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10949-10984`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_free_haven.png]]"
 cssclasses:
   - "eac-entry"
@@ -34,8 +34,8 @@ tags:
 ### Scripted modifiers
 
 - **Resettlement Unemployed Destination:** +25%
-- **Cat Worker Happiness:** +0.05
-- **Refugee Attraction:** +0.5
+- **Cat Worker Happiness:** +5%
+- **Refugee Attraction:** +50%
 - **Attunement The Cradle Of Souls:** `@civic_attunement1`
 
 ## Job interactions
@@ -64,12 +64,27 @@ _No job interaction was inferred._
     - [[Civics/civic_dystopian_society|Oppressive Autocracy]]
     - [[Civics/civic_anarchy_utopia|Anarchist Utopia]]
 
+## Council position
+
+### Integration Facilitator
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Empire Size Districts:** -3.5%
+- **Districts Upkeep:** -3%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:757-770`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_free_haven`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:1479-1553`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1479-1553`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

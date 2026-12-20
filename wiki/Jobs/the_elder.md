@@ -59,10 +59,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:984-1078`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:992-1086`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_in_perfect|Homogeneous Collectivism]] → [[Jobs/the_elder|Purity Judge]] · provides jobs through a structure** (`derived`) — structure availability in `building_tribal_council` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1426`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_in_perfect|Homogeneous Collectivism]] → [[Jobs/the_elder|Purity Judge]] · provides jobs through a structure** (`derived`) — structure availability in `building_tribal_council` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1426`
 > >   - Interaction: Provided through **Court of Purity** (+100 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** Regular Empire condition **and** [[Civics/civic_in_perfect|Homogeneous Collectivism]]) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
 

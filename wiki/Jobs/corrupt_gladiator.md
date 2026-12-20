@@ -75,14 +75,14 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/heritage_criminal_jobs.txt:679-750`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:679-750`
 >
 > > [!info]- Relationship evidence
-> > - **4 civics → [[Jobs/corrupt_gladiator|Corrupt Gladiator]] · provides jobs through a structure** (`derived`) — structure availability in `building_fighting_pit` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:5373`](../../common/buildings/ethic_branch_office_buildings.txt); structure availability in `building_fighting_pit` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:5388`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **4 civics → [[Jobs/corrupt_gladiator|Corrupt Gladiator]] · provides jobs through a structure** (`derived`) — structure availability in `building_fighting_pit` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:5373`; structure availability in `building_fighting_pit` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:5388`
 > >   - Civics: [[Civics/civic_barbaric_despoilers|Barbaric Despoilers]], [[Civics/civic_barbaric_despoilers_corporate|Barbaric Despoilers]], [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]], [[Civics/civic_barbaric_despoilers_khan|The Great Khan's Plan]]
 > >   - Interaction: Provided through **Fighting Pit** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (Illegal Criminal condition **and** ((Policy Flag: Allowed **and** Militarist condition) **or** Barbaric Despoiler condition))) **and** (Megacorp condition **and** Policy Flag: Allowed **and** Militarist condition))
-> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_gladiator|Corrupt Gladiator]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:717-727`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> >   - Condition: (Branch Office **and** (Illegal Criminal condition **and** ((Policy Flag: Allowed **and** Militarist condition) **or** Barbaric Despoiler condition)) **and** Megacorp condition **and** Policy Flag: Allowed **and** Militarist condition)
+> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_gladiator|Corrupt Gladiator]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:717-727`
 > >   - Interaction: Planet effects — Capitalism Ethic Attraction: +10% — when Branch Office
 > >   - Condition: (Branch Office **and** [[Civics/civic_ruthless_competition|Ruthless Competition]])
 

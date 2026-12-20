@@ -47,14 +47,14 @@ tags:
 
 - **Resettlement Unemployed:** +15%
 - **Resettlement Unemployed Destination:** +100%
-- **Citizen Happiness:** +0.1
-- **Refugee Attraction:** +0.1
+- **Citizen Happiness:** +10%
+- **Refugee Attraction:** +10%
 - **Empire Size:** -10%
 - **Egalitarian Ethic Attraction:** +35%
-- **Government Ethic Attraction:** -0.35
+- **Government Ethic Attraction:** -35%
 - **Base Influence Production:** -15%
 - **Claim Influence Cost:** +50%
-- **Cat Ruler Political Power:** -1
+- **Cat Ruler Political Power:** -100%
 - **Attunement The Cradle Of Souls:** `@civic_attunement1`
 
 ## Job interactions
@@ -146,9 +146,9 @@ tags:
 **Per Councilor level**
 
 - **Factions Production:** +4%
-- **Government Ethic Attraction:** -0.01
+- **Government Ethic Attraction:** -1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:144-157`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:144-157`_
 
 ### Integration Facilitator
 
@@ -159,7 +159,7 @@ _Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:144-15
 - **Empire Size Districts:** -3.5%
 - **Districts Upkeep:** -3%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:129-142`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:129-142`_
 
 ### Head of Education
 
@@ -169,7 +169,7 @@ _Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:129-14
 
 - **Upkeep:** -0.5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:159-172`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:159-172`_
 
 ## Alternate versions
 
@@ -180,31 +180,31 @@ _Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:159-17
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3927-3985`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3928-3986`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/bath_attendant|Spa Attendant]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_non_hierarchical`, `is_socialism` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2415-2426`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/bath_attendant|Spa Attendant]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_non_hierarchical`, `is_socialism` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2414-2425`
 > >   - Interaction: Planet effects — Bureaucrat Bonus Workforce: +2.5% — when Non Hierarchical condition **and** (not Forever Cruise **or** Country Flag: Forever Cruise Over)
 > >   - Condition: (Non Hierarchical condition **and** (not Forever Cruise **or** Country Flag: Forever Cruise Over))
-> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/bureaucrat--organizer|Community Organizer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_socialism` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1712-1723`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/bureaucrat--organizer|Community Organizer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_socialism` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1711-1722`
 > >   - Interaction: Part of the activation condition: (Anarchist Empire condition **and** not Bureaucrat Is Steward)
 > >   - Condition: (Anarchist Empire condition **and** not Bureaucrat Is Steward)
-> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/bureaucrat--steward_anarchy|Labor Organizer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `bureaucrat_is_steward`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_megacorp`, `is_socialism`, `is_worker_coop_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1725-1736`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/bureaucrat--steward_anarchy|Labor Organizer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `bureaucrat_is_steward`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_megacorp`, `is_socialism`, `is_worker_coop_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1724-1735`
 > >   - Interaction: Part of the activation condition: (Organizer condition **and** Steward condition)
 > >   - Condition: (Organizer condition **and** Steward condition)
-> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/bureaucrat--steward_pirate_anarchy|Syndicalist Officer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `bureaucrat_is_steward_pirate`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_pirate_empire`, `is_socialism`, `is_worker_coop_empire`, `politician_is_commandante_pirate` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1763-1777`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/bureaucrat--steward_pirate_anarchy|Syndicalist Officer]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_organizer`, `bureaucrat_is_steward_pirate`, `is_anarchist_empire`, `is_egalitarian`, `is_fanatic_egalitarian`, `is_fanatic_socialism`, `is_pirate_empire`, `is_socialism`, `is_worker_coop_empire`, `politician_is_commandante_pirate` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1762-1776`
 > >   - Interaction: Part of the activation condition: ((Steward Pirate condition **or** Commandante Pirate condition) **and** Organizer condition)
 > >   - Condition: ((Steward Pirate condition **or** Commandante Pirate condition) **and** Organizer condition)
-> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/dystopian_enforcer--educator|Educator]] · is part of the variant condition** (`exact`) — swap trigger via `enforcer_is_educator_trigger` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:769-779`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/dystopian_enforcer--educator|Educator]] · is part of the variant condition** (`exact`) — swap trigger via `enforcer_is_educator_trigger` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:769-779`
 > >   - Interaction: Part of the activation condition: ([[Civics/civic_civil_education|Civil Education]] **or** [[Civics/civic_anarchy_utopia|Anarchist Utopia]] **or** [[Civics/civic_anarchy_ideals|Anarchist Ideals]])
 > >   - Condition: ([[Civics/civic_civil_education|Civil Education]] **or** [[Civics/civic_anarchy_utopia|Anarchist Utopia]] **or** [[Civics/civic_anarchy_ideals|Anarchist Ideals]])
-> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/enforcer--educator|Educator]] · is part of the variant condition** (`exact`) — swap trigger via `enforcer_is_educator_trigger` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:824-834`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/enforcer--educator|Educator]] · is part of the variant condition** (`exact`) — swap trigger via `enforcer_is_educator_trigger` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:823-833`
 > >   - Interaction: Part of the activation condition: ([[Civics/civic_civil_education|Civil Education]] **or** [[Civics/civic_anarchy_utopia|Anarchist Utopia]] **or** [[Civics/civic_anarchy_ideals|Anarchist Ideals]])
 > >   - Condition: ([[Civics/civic_civil_education|Civil Education]] **or** [[Civics/civic_anarchy_utopia|Anarchist Utopia]] **or** [[Civics/civic_anarchy_ideals|Anarchist Ideals]])
-> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/enforcer--pirate_combat_instructor|Pirate Combat Instructor]] · is part of the variant condition** (`exact`) — swap trigger via `enforcer_is_pirate_combat_instructor`, `is_pirate_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:835-845`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/enforcer--pirate_combat_instructor|Pirate Combat Instructor]] · is part of the variant condition** (`exact`) — swap trigger via `enforcer_is_pirate_combat_instructor`, `is_pirate_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:834-844`
 > >   - Interaction: Part of the activation condition: (([[Civics/civic_anarchy_ideals|Anarchist Ideals]] **or** [[Civics/civic_anarchy_utopia|Anarchist Utopia]] **or** [[Civics/civic_civil_education|Civil Education]]) **and** Pirate Empire condition)
 > >   - Condition: (([[Civics/civic_anarchy_ideals|Anarchist Ideals]] **or** [[Civics/civic_anarchy_utopia|Anarchist Utopia]] **or** [[Civics/civic_civil_education|Civil Education]]) **and** Pirate Empire condition)
-> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/telepath--educator_telepath|Psionic Mentor]] · is part of the variant condition** (`exact`) — swap trigger via `enforcer_is_educator_trigger` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1043-1053`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_anarchy_utopia|Anarchist Utopia]] → [[Jobs/Variants/telepath--educator_telepath|Psionic Mentor]] · is part of the variant condition** (`exact`) — swap trigger via `enforcer_is_educator_trigger` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1042-1052`
 > >   - Interaction: Part of the activation condition: ([[Civics/civic_civil_education|Civil Education]] **or** [[Civics/civic_anarchy_utopia|Anarchist Utopia]] **or** [[Civics/civic_anarchy_ideals|Anarchist Ideals]])
 > >   - Condition: ([[Civics/civic_civil_education|Civil Education]] **or** [[Civics/civic_anarchy_utopia|Anarchist Utopia]] **or** [[Civics/civic_anarchy_ideals|Anarchist Ideals]])
 

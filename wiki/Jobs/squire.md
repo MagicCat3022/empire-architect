@@ -91,10 +91,12 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/03_worker_jobs_EaC.txt:628-779`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:628-779`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_spiritual_seekers|Spiritual Seekers]] → [[Jobs/squire|Squire]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/03_worker_jobs_EaC.txt:709-716`](../../common/pop_jobs/03_worker_jobs_EaC.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/03_worker_jobs_EaC.txt:722-730`](../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> > - **[[Civics/civic_spiritual_seekers|Spiritual Seekers]] → [[Jobs/squire|Squire]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:709-716`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:722-730`
 > >   - Interaction: Produces +0.5 Unity; Planet effects — Knight Bonus Workforce: +1.25%; Knight Commander Bonus Workforce: +1.25%
 > >   - Condition: [[Civics/civic_spiritual_seekers|Spiritual Seekers]]
 

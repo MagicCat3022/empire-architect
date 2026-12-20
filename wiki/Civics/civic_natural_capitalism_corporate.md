@@ -98,25 +98,25 @@ Developed Eco-Tourism:
 
 **Per Councilor level**
 
-- **Habitability Ceil:** +0.01
+- **Habitability Ceil:** +1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:357-373`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:357-373`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_natural_capitalism_corporate`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4573-4638`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4574-4639`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_natural_capitalism_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4000`](../../localisation/english/replace/ethic_rebuild_l_english.yml); localization `civic_tooltip_natural_capitalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3997`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_natural_capitalism_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4000`; localization `civic_tooltip_natural_capitalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3997`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/entrepreneur|Entrepreneur]] · mentions the job** (`textual`) — localization `civic_natural_capitalism_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4000`](../../localisation/english/replace/ethic_rebuild_l_english.yml); localization `civic_tooltip_natural_capitalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3997`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/entrepreneur|Entrepreneur]] · mentions the job** (`textual`) — localization `civic_natural_capitalism_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4000`; localization `civic_tooltip_natural_capitalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3997`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/trader|Trader]] · provides jobs through a structure** (`derived`) — structure availability in `building_ecotourism_center` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2274`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/trader|Trader]] · provides jobs through a structure** (`derived`) — structure availability in `building_ecotourism_center` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2274`
 > >   - Interaction: Provided through **Eco-Tourism Center** (+100 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** not Nomadic) **and** ([[Civics/civic_natural_capitalism|Natural Capitalism]] **or** [[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]])) **and** ((Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition))
+> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** not Nomadic) **and** ([[Civics/civic_natural_capitalism|Natural Capitalism]] **or** [[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition)
 
 <!-- END GENERATED: eac-wiki -->
 

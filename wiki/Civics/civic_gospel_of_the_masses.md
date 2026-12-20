@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 2
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_gospel_of_the_masses.png]]"
 cssclasses:
   - "eac-entry"
@@ -67,21 +67,33 @@ tags:
       - Fanatic Competitive
     - not Fanatic Libertarian
 
+## Council position
+
+### Executive High Priest
+
+**Eligible leaders:** Official
+
+- Ethics Shift Chance from Temple of Prosperity: +5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1548-1558`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_gospel_of_the_masses`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7277-7342`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7278-7343`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_temple_of_prosperity` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:5542`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] → [[Jobs/bureaucrat|Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_temple_of_prosperity` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:5542`
 > >   - Interaction: Provided through **Temple of Prosperity** (+200 jobs)
 > >   - Condition: (Branch Office **and** ([[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] **and** Legit Or Legal Criminal condition))
-> > - **[[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] → [[Jobs/corrupt_priest|Corrupt Priest]] · provides jobs through a structure** (`derived`) — structure availability in `building_infiltrated_church` — [`common/buildings/expanded_branch_office_buildings.txt:181`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] → [[Jobs/corrupt_priest|Corrupt Priest]] · provides jobs through a structure** (`derived`) — structure availability in `building_infiltrated_church` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:181`
 > >   - Interaction: Provided through **Infiltrated Church** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (([[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] **or** [[Civics/civic_corporate_superstitious_beliefs|Fortune Enterprise]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
-> > - **[[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] → [[Jobs/corrupt_priest|Corrupt Priest]] · provides jobs through a structure** (`derived`) — structure availability in `building_subversive_shrine` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:5266`](../../common/buildings/ethic_branch_office_buildings.txt)
+> >   - Condition: (Branch Office **and** (([[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] **or** [[Civics/civic_corporate_superstitious_beliefs|Fortune Enterprise]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
+> > - **[[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] → [[Jobs/corrupt_priest|Corrupt Priest]] · provides jobs through a structure** (`derived`) — structure availability in `building_subversive_shrine` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:5266`
 > >   - Interaction: Provided through **Subversive Shrine** (+200 jobs)
 > >   - Condition: (Branch Office **and** ([[Civics/civic_gospel_of_the_masses|Gospel of the Masses]] **and** (Illegal Criminal condition **or** [[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])))
 

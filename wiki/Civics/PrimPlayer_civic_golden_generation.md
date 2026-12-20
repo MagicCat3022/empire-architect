@@ -32,7 +32,7 @@ tags:
 
 ## Civic effects
 
-- Provides the Golden Generation Event Chain, with events and opportunities to mold a cadre of talented ['concept_leaders',leaders] for later recruitment
+- Provides the Golden Generation Event Chain, with events and opportunities to mold a cadre of talented leaders for later recruitment
 - Provides access to leaders with the Golden Generation trait
 - Homeworld: building:building_golden_academy
 
@@ -63,7 +63,7 @@ _No job interaction was inferred._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_PrimPlayer_civics.txt:1307-1338`](../../common/governments/civics/EaC_PrimPlayer_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_PrimPlayer_civics.txt:1307-1338`
 
 <!-- END GENERATED: eac-wiki -->
 

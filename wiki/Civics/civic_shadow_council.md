@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 2
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_shadow_council.png]]"
 cssclasses:
   - "eac-entry"
@@ -66,18 +66,32 @@ tags:
 - **Ethics:** not Fanatic Libertarian
 - **Civics:** not [[Civics/civic_parliamentary_system|Political Pluralism]]
 
+## Council position
+
+### Shadow Councilor
+
+**Eligible leaders:** Commander, Scientist, Official
+
+**Per Councilor level**
+
+- **Category Rulers Upkeep:** -4%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1058-1074`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_shadow_council`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:1817-1872`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1817-1872`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_shadow_council|Political Trickerism]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1540-1546`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_shadow_council|Political Trickerism]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1548-1554`
 > >   - Interaction: Planet effects — Stability: +2
 > >   - Condition: [[Civics/civic_shadow_council|Political Trickerism]]
-> > - **[[Civics/civic_shadow_council|Political Trickerism]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:650-655`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_shadow_council|Political Trickerism]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:650-655`
 > >   - Interaction: Planet effects — Stability: +0.5
 > >   - Condition: [[Civics/civic_shadow_council|Political Trickerism]]
 

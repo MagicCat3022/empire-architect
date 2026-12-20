@@ -70,9 +70,9 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/13_machine_age_jobs.txt:243-341`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_augmentation_bazaars|Augmentation Bazaars]] → [[Jobs/augmentor|Augmentor]] · provides jobs through a structure** (`derived`) — structure availability in `building_augmentation_bazaars_branch` — [`common/buildings/ethic_branch_office_buildings.txt:6632`](../../common/buildings/ethic_branch_office_buildings.txt); structure availability in `building_augmentation_bazaars_branch` — [`common/buildings/ethic_branch_office_buildings.txt:6647`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_augmentation_bazaars|Augmentation Bazaars]] → [[Jobs/augmentor|Augmentor]] · provides jobs through a structure** (`derived`) — structure availability in `building_augmentation_bazaars_branch` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:6632`; structure availability in `building_augmentation_bazaars_branch` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:6647`
 > >   - Interaction: Provided through **Offworld Implant Hub** (+100 jobs)
-> >   - Condition: ((Branch Office **and** [[Civics/civic_augmentation_bazaars|Augmentation Bazaars]]) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
+> >   - Condition: (Branch Office **and** [[Civics/civic_augmentation_bazaars|Augmentation Bazaars]] **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
 
 <!-- END GENERATED: eac-wiki -->
 

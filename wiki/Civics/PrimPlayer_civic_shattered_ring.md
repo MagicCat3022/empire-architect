@@ -84,10 +84,10 @@ Guarantees Research:
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_PrimPlayer_civics.txt:962-1024`](../../common/governments/civics/EaC_PrimPlayer_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_PrimPlayer_civics.txt:962-1024`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/PrimPlayer_civic_shattered_ring|Ancient Shattered Ring]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_shattered_ring_effects` — [`localisation/english/replace/primitive_players_l_english.yml:1081`](../../localisation/english/replace/primitive_players_l_english.yml)
+> > - **[[Civics/PrimPlayer_civic_shattered_ring|Ancient Shattered Ring]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_shattered_ring_effects` — `Ethics and Civics Classic:localisation/english/replace/primitive_players_l_english.yml:1081`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

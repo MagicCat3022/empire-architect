@@ -37,10 +37,10 @@ tags:
 ### Scripted modifiers
 
 - **Unity Production:** +20%
-- **Citizen Happiness:** +0.1
+- **Citizen Happiness:** +10%
 - **Ship Home Territory Fire Rate:** +15%
-- **Purge Speed:** +0.5
-- **Insult Efficiency:** +0.25
+- **Purge Speed:** +50%
+- **Insult Efficiency:** +25%
 - **Envoy Harm Relations:** +25%
 - **Envoys:** -1
 
@@ -76,14 +76,14 @@ _No job interaction was inferred._
 - **Xenophobe Ethic Attraction:** +5%
 - **Spiritualist Ethic Attraction:** +5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1049-1066`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1049-1066`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_chosen_people`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6230-6260`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6231-6261`
 
 <!-- END GENERATED: eac-wiki -->
 

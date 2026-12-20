@@ -104,13 +104,13 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/heritage_criminal_jobs.txt:227-393`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:227-393`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_bureaucrat|Corrupt Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_criminal_headquarters` — [`common/buildings/expanded_branch_office_buildings.txt:26`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_bureaucrat|Corrupt Bureaucrat]] · provides jobs through a structure** (`derived`) — structure availability in `building_criminal_headquarters` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:26`
 > >   - Interaction: Provided through **Operational Headquarters** (+100 jobs)
 > >   - Condition: (Branch Office **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))
-> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_bureaucrat|Corrupt Bureaucrat]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:267-277`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_bureaucrat|Corrupt Bureaucrat]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:267-277`
 > >   - Interaction: Planet effects — Capitalism Ethic Attraction: +10% — when Branch Office
 > >   - Condition: (Branch Office **and** [[Civics/civic_ruthless_competition|Ruthless Competition]])
 

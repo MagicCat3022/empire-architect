@@ -56,7 +56,7 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/08_overlord_jobs.txt:1817-1865`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_franchising|Franchising]] → [[Jobs/overlord_manager|Overlord Manager]] · provides jobs through a structure** (`derived`) — structure availability in `holding_franchise_headquarters` — [`common/buildings/ethic_15_overlord_holdings.txt:417`](../../common/buildings/ethic_15_overlord_holdings.txt)
+> > - **[[Civics/civic_franchising|Franchising]] → [[Jobs/overlord_manager|Overlord Manager]] · provides jobs through a structure** (`derived`) — structure availability in `holding_franchise_headquarters` — `Ethics and Civics Classic:common/buildings/ethic_15_overlord_holdings.txt:417`
 > >   - Interaction: Provided through **Franchise Headquarters** (+200 jobs)
 > >   - Condition: ((not Wilderness Empire **and** [[Civics/civic_franchising|Franchising]]) **and** (Fail Text: Requires a [owner.overlord.GetName] Branch Office. **and** Branch Office: Owner.overlord))
 

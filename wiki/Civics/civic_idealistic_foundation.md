@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_idealistic_foundation.png]]"
 cssclasses:
   - "eac-entry"
@@ -35,8 +35,8 @@ tags:
 
 ### Scripted modifiers
 
-- **Citizen Happiness:** +0.1
-- **Refugee Attraction:** +0.1
+- **Citizen Happiness:** +10%
+- **Refugee Attraction:** +10%
 - **Attunement The Cradle Of Souls:** `@civic_attunement1`
 
 ## Job interactions
@@ -61,12 +61,26 @@ _No job interaction was inferred._
     - [[Civics/civic_anarchy_utopia|Anarchist Utopia]]
     - [[Civics/civic_anarchy_ideals|Anarchist Ideals]]
 
+## Council position
+
+### Tribune of Rights
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Amenities Usage:** -1.5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:786-798`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_idealistic_foundation`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3623-3682`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3624-3683`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

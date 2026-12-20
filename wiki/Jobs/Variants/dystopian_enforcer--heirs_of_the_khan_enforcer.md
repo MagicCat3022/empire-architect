@@ -46,7 +46,7 @@ Priority weight: **25**
 >
 > **Base job:** `dystopian_enforcer`
 >
-> **Source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:832-849`](../../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:832-849`
 >
 > **Parsed swap block**
 >

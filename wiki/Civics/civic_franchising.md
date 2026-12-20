@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 1
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_franchising.png]]"
 cssclasses:
   - "eac-entry"
@@ -47,7 +47,7 @@ Ministry of Science
 
 - **Divided Patrongage Max Subjects:** +1
 - **Subject Integration Influence Cost:** -25%
-- **Subject Integration Speed:** +0.25
+- **Subject Integration Speed:** +25%
 - **Subject Tribute:** +25%
 - **Subject Technology Sharing:** +100%
 - **Attunement The Instrument Of Desire:** `@civic_attunement1`
@@ -81,15 +81,29 @@ Ministry of Science
     - [[Civics/civic_nationalistic_zeal|Imperialism]]
     - [[Civics/civic_feudal_realm|Feudal Society]]
 
+## Council position
+
+### Franchise Development Officer
+
+**Eligible leaders:** Commander, Official
+
+**Per Councilor level**
+
+- **Empire Size Branch Office:** -5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1505-1520`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_franchising`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6911-6992`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6912-6993`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_franchising|Franchising]] → [[Jobs/overlord_manager|Overlord Manager]] · provides jobs through a structure** (`derived`) — structure availability in `holding_franchise_headquarters` — [`common/buildings/ethic_15_overlord_holdings.txt:417`](../../common/buildings/ethic_15_overlord_holdings.txt)
+> > - **[[Civics/civic_franchising|Franchising]] → [[Jobs/overlord_manager|Overlord Manager]] · provides jobs through a structure** (`derived`) — structure availability in `holding_franchise_headquarters` — `Ethics and Civics Classic:common/buildings/ethic_15_overlord_holdings.txt:417`
 > >   - Interaction: Provided through **Franchise Headquarters** (+200 jobs)
 > >   - Condition: ((not Wilderness Empire **and** [[Civics/civic_franchising|Franchising]]) **and** (Fail Text: Requires a [owner.overlord.GetName] Branch Office. **and** Branch Office: Owner.overlord))
 

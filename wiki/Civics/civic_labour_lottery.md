@@ -40,7 +40,7 @@ Leaders can occupy any non-enclave Council Position, regardless of Leader Class
 - **Official Cap:** +1
 - **Commander Cap:** +1
 - **Scientist Cap:** +1
-- **Species Leader Exp Gain:** +0.1
+- **Species Leader Exp Gain:** +10%
 - **Leader Pool Size:** +2
 
 ## Job interactions
@@ -73,7 +73,7 @@ _No job interaction was inferred._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:11152-11188`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:11153-11189`
 
 <!-- END GENERATED: eac-wiki -->
 

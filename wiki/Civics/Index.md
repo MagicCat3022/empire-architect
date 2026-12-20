@@ -15,7 +15,7 @@ tags:
 
 # Civics
 
-295 generated civics pages. **107** mod new · **2** unresolved reference · **174** vanilla override · **12** vanilla reference.
+311 generated civics pages. **122** mod new · **1** unresolved reference · **174** vanilla override · **14** vanilla reference.
 
 Use the gallery for visual browsing or switch the embedded Base to its table views for filtering and comparison.
 

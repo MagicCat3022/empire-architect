@@ -102,42 +102,42 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:3027-3210`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3035-3218`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] / [[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3158-3166`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] / [[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3166-3174`
 > >   - Interaction: Pop priority scales with Job Amenities modifiers — when [[Civics/civic_consumerism|Wasteful Consumerism]] **or** [[Civics/civic_consumerism_corporate|Dark Pattern Marketing]]
 > >   - Condition: ([[Civics/civic_consumerism|Wasteful Consumerism]] **or** [[Civics/civic_consumerism_corporate|Dark Pattern Marketing]])
-> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] / [[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3103-3117`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] / [[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3111-3125`
 > >   - Interaction: Planet effects — Amenities: +2%; Consumer Goods Production: +2% — when [[Civics/civic_consumerism|Wasteful Consumerism]] **or** [[Civics/civic_consumerism_corporate|Dark Pattern Marketing]]
 > >   - Condition: ([[Civics/civic_consumerism|Wasteful Consumerism]] **or** [[Civics/civic_consumerism_corporate|Dark Pattern Marketing]])
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — [`common/governments/civics/EaC_civics.txt:1671`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1671`
 > >   - Interaction: +1 [[Jobs/entrepreneur|Entrepreneur]] job per 25 Pops
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3175-3179`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3183-3187`
 > >   - Interaction: Multiplies Pop priority by 1.25 — when Brain Slug Host
 > >   - Condition: ([[Civics/civic_corporate_dominion|Peaceful Traders]] **and** Brain Slug Host)
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3180-3184`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3188-3192`
 > >   - Interaction: Multiplies Pop priority by 1.125 — when Natural Intellectuals
 > >   - Condition: ([[Civics/civic_corporate_dominion|Peaceful Traders]] **and** Natural Intellectuals)
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3185-3189`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3193-3197`
 > >   - Interaction: Multiplies Pop priority by 1.125 — when Robust
 > >   - Condition: ([[Civics/civic_corporate_dominion|Peaceful Traders]] **and** Robust)
-> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3085-3093`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3119-3130`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_dominion|Peaceful Traders]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3093-3101`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3127-3138`
 > >   - Interaction: Costs 1 Consumer Goods; Planet effects — Trade Production: +5%; Rare Crystals Production: +4%; Volatile Motes Production: +4%; Exotic Gases Production: +4%
 > >   - Condition: [[Civics/civic_corporate_dominion|Peaceful Traders]]
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3095-3100`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3103-3108`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_meritocratic_capitalism|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — [`common/governments/civics/EaC_civics.txt:5787`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_meritocratic_capitalism|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5788`
 > >   - Interaction: +1 [[Jobs/entrepreneur|Entrepreneur]] job per 25 Pops
-> > - **[[Civics/civic_meritocratic_capitalism|Meritocratic Capitalism]] / [[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3067-3078`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_meritocratic_capitalism|Meritocratic Capitalism]] / [[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3075-3086`
 > >   - Interaction: Produces +3 Unity
 > >   - Condition: ([[Civics/civic_meritocratic_capitalism|Meritocratic Capitalism]] **or** [[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]])
-> > - **[[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — [`common/governments/civics/EaC_civics.txt:5831`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5832`
 > >   - Interaction: +1 [[Jobs/entrepreneur|Entrepreneur]] job per 25 Pops
-> > - **[[Civics/civic_natural_capitalism|Natural Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · mentions the job** (`textual`) — localization `civic_tooltip_natural_capitalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3997`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_natural_capitalism|Natural Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · mentions the job** (`textual`) — localization `civic_tooltip_natural_capitalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3997`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/entrepreneur|Entrepreneur]] · mentions the job** (`textual`) — localization `civic_natural_capitalism_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4000`](../../localisation/english/replace/ethic_rebuild_l_english.yml); localization `civic_tooltip_natural_capitalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3997`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/entrepreneur|Entrepreneur]] · mentions the job** (`textual`) — localization `civic_natural_capitalism_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4000`; localization `civic_tooltip_natural_capitalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3997`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

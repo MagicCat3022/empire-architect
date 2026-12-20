@@ -37,7 +37,7 @@ tags:
 
 ### Scripted modifiers
 
-- **Science Ship Survey Speed:** +0.15
+- **Science Ship Survey Speed:** +15%
 - **Ship Anomaly Generation Chance:** +15%
 - **Ship Anomaly Research Speed:** +20%
 - **Ship Archaeological Site Excavation Speed:** +25%
@@ -94,27 +94,27 @@ tags:
 **Per Councilor level**
 
 - **Category New Worlds Research Speed:** +3%
-- **Science Ship Survey Speed:** +0.05
+- **Science Ship Survey Speed:** +5%
 - **Ship Anomaly Generation Chance:** +5%
 - **Ship Archaeological Site Excavation Speed:** +3%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:676-694`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:676-694`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_exploration`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5397-5439`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5398-5440`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_exploration|To Boldly Go]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2377`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_exploration|To Boldly Go]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2377`
 > >   - Interaction: Provided through **Deep Space Scanner** (+20 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** Regular Empire condition **and** ([[Civics/civic_exploration|To Boldly Go]] **or** [[Civics/civic_star_seekers|Star Seekers]] **or** [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **[[Civics/civic_exploration|To Boldly Go]] → [[Jobs/engineer|Engineer]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2378`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_exploration|To Boldly Go]] → [[Jobs/engineer|Engineer]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2378`
 > >   - Interaction: Provided through **Deep Space Scanner** (+30 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** Regular Empire condition **and** ([[Civics/civic_exploration|To Boldly Go]] **or** [[Civics/civic_star_seekers|Star Seekers]] **or** [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **[[Civics/civic_exploration|To Boldly Go]] → [[Jobs/physicist|Physicist]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2376`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_exploration|To Boldly Go]] → [[Jobs/physicist|Physicist]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2376`
 > >   - Interaction: Provided through **Deep Space Scanner** (+50 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** Regular Empire condition **and** ([[Civics/civic_exploration|To Boldly Go]] **or** [[Civics/civic_star_seekers|Star Seekers]] **or** [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
 

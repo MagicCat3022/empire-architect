@@ -118,38 +118,40 @@ Soldiers increase Naval Capacity, Stability, and spawn Defense Armies
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:2965-3293`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2964-3292`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **4 civics → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_mercenary` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3167-3172`](../../common/pop_jobs/02_specialist_jobs_EaC.txt); conditional job block `resources.upkeep` via `soldier_is_mercenary` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3193-3198`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_mercenary` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3166-3171`; conditional job block `resources.upkeep` via `soldier_is_mercenary` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3192-3197`
 > >   - Civics: [[Civics/civic_corporate_hired_guns|Asset Protection Specialists]], [[Civics/civic_hired_guns|Hired Guns]], [[Civics/civic_private_militaries|Private Militaries]], [[Civics/civic_private_military_companies|Private Military Companies]]
 > >   - Interaction: Produces +2 Trade; Costs 0.25 Consumer Goods — when Mercenary condition
 > >   - Condition: Mercenary condition
-> > - **[[Civics/civic_crusader_spirit|Crusader Spirit]] / [[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_templar` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3179-3186`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_crusader_spirit|Crusader Spirit]] / [[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_templar` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3178-3185`
 > >   - Interaction: Produces +1 Unity — when Templar condition **and** Modifier: Witch Hunt
 > >   - Condition: (Templar condition **and** Modifier: Witch Hunt)
-> > - **[[Civics/civic_crusader_spirit|Crusader Spirit]] / [[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_templar` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3173-3178`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_crusader_spirit|Crusader Spirit]] / [[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_templar` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3172-3177`
 > >   - Interaction: Produces +0.5 Unity — when Templar condition
 > >   - Condition: Templar condition
-> > - **4 civics → [[Jobs/soldier|Soldier]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:4005`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **4 civics → [[Jobs/soldier|Soldier]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:4005`
 > >   - Civics: [[Civics/civic_crusader_spirit_corporate|Letters of Marque]], [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]], [[Civics/civic_ruthless_competition|Ruthless Competition]], [[Civics/civic_void_reavers|Void Reavers]]
 > >   - Interaction: Provided through **Pirate Haven** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (Pirate Empire condition **or** Illegal Criminal condition)) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
-> > - **[[Civics/civic_crusader_spirit_corporate|Letters of Marque]] / [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] / [[Civics/civic_void_reavers|Void Reavers]] → [[Jobs/soldier|Soldier]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven_2` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:922`](../../common/buildings/ethic_rebuild_buildings.txt)
+> >   - Condition: (Branch Office **and** (Pirate Empire condition **or** Illegal Criminal condition) **and** (Overlord: Prev.branch Office Owner **or** (Commercial Pact: Prev.owner **or** In Federation With: Prev.owner **or** Criminal Syndicate **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]) **or** (Fail Text: Trade Pact **and** (Observation Outpost **and** Modifier: Trade Pact))))
+> > - **[[Civics/civic_crusader_spirit_corporate|Letters of Marque]] / [[Civics/civic_pirate_mercenary_enclave|Pirate Enclave]] / [[Civics/civic_void_reavers|Void Reavers]] → [[Jobs/soldier|Soldier]] · provides jobs through a structure** (`derived`) — structure availability in `building_pirate_haven_2` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:922`
 > >   - Interaction: Provided through **Pirate Haven** (+0.03 jobs)
 > >   - Condition: Pirate Empire condition
-> > - **[[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — [`common/governments/civics/EaC_civics.txt:5581`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_defenders_faith|Militant Zealots]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5582`
 > >   - Interaction: +1 [[Jobs/soldier|Soldier]] job per 25 Pops
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — [`common/governments/civics/EaC_civics.txt:5199`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5200`
 > >   - Interaction: +1 [[Jobs/soldier|Soldier]] job per 25 Pops
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3151-3159`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3150-3158`
 > >   - Interaction: Produces +2 Unity
 > >   - Condition: [[Civics/civic_martial_brotherhood|Martial Brotherhood]]
-> > - **[[Civics/civic_private_militaries|Private Militaries]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — [`common/governments/civics/EaC_civics.txt:5532`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_private_militaries|Private Militaries]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5533`
 > >   - Interaction: +1 [[Jobs/soldier|Soldier]] job per 16.667 Pops
-> > - **[[Civics/civic_private_military_companies|Private Military Companies]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — [`common/governments/civics/EaC_civics.txt:7545`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_private_military_companies|Private Military Companies]] → [[Jobs/soldier|Soldier]] · grants jobs** (`exact`) — modifier `job_soldier_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7546`
 > >   - Interaction: +1 [[Jobs/soldier|Soldier]] job per 16.667 Pops
-> > - **[[Civics/civic_reanimated_armies|Reanimators]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_necromancer` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3160-3166`](../../common/pop_jobs/02_specialist_jobs_EaC.txt); conditional job block `resources.upkeep` via `soldier_is_necromancer` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:3187-3192`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_reanimated_armies|Reanimators]] → [[Jobs/soldier|Soldier]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `soldier_is_necromancer` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3159-3165`; conditional job block `resources.upkeep` via `soldier_is_necromancer` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3186-3191`
 > >   - Interaction: Produces +0.5 Society Research; Produces +0.5 Engineering Research; Costs 0.5 Consumer Goods — when Necromancer condition
 > >   - Condition: Necromancer condition
 

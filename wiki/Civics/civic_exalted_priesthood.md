@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 5
 job_variant_count: 4
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_exalted_priesthood.png]]"
 cssclasses:
   - "eac-entry"
@@ -115,53 +115,67 @@ Can be combined with:
       - [[Civics/civic_peaceful_republic|Utopian Democracy]]
     - not [[Civics/civic_anarchy_utopia|Anarchist Utopia]]
 
+## Council position
+
+### Archpriest
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Bureaucrats Upkeep:** -2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:712-724`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_exalted_priesthood`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:431-517`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:431-517`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/bureaucrat|Bureaucrat]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` via `is_theocracy` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1840-1845`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/bureaucrat|Bureaucrat]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` via `is_theocracy` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1839-1844`
 > >   - Interaction: Multiplies Pop priority by 2 — when Theocracy condition
 > >   - Condition: Theocracy condition
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_tooltip_exalted_priesthood_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2405`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_tooltip_exalted_priesthood_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2405`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy` — [`common/pop_jobs/ethic_rebuild_jobs.txt:4028-4037`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4036-4045`
 > >   - Interaction: Produces +0.5 Unity; Produces +0.5 Engineering Research — when Theocracy condition
 > >   - Condition: Theocracy condition
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_gestalt`, `is_individual_machine`, `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:307-317`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes eligibility** (`exact`) — conditional job block `possible` via `is_gestalt`, `is_individual_machine`, `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:307-317`
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (High Priest condition **and** (Spiritualist **or** Cybernetic Cult **or** Individual Machine condition **or** Gestalt condition))
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:572-579`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:572-579`
 > >   - Interaction: Planet effects — Spiritualist Ethic Attraction: +10% — when not Gestalt **and** High Priest condition
 > >   - Condition: (not Gestalt **and** High Priest condition)
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_blazewright`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:379-387`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_blazewright`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:379-387`
 > >   - Interaction: Produces +1.5 Unity — when Blazewright condition **and** Radiant Priest condition
 > >   - Condition: (Blazewright condition **and** Radiant Priest condition)
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:503-516`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:713-726`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:503-516`; conditional job block `triggered_planet_modifier` via `is_plutocracy`, `is_superstitious_beliefs_empire`, `is_theocracy`, `is_transcendent_authority`, `politician_is_ashbroker`, `politician_is_blazewright`, `politician_is_blazing_harbinger`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_merchant`, `politician_is_noble`, `politician_is_pyrocrat`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:713-726`
 > >   - Interaction: Planet effects — Amenities: +400 (scales with Job Amenities modifiers)
 > >   - Condition: (Fire Oracle condition **or** Blazewright condition **or** Blazing Harbinger condition **or** Radiant Priest condition **or** Pyrocrat condition **or** Ashbroker condition)
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy`, `is_transcendent_authority`, `politician_is_fire_oracle`, `politician_is_high_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:349-359`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy`, `is_transcendent_authority`, `politician_is_fire_oracle`, `politician_is_high_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:349-359`
 > >   - Interaction: Produces +1 Unity — when High Priest condition **or** Fire Oracle condition
 > >   - Condition: (High Priest condition **or** Fire Oracle condition)
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/wealth_preacher|Wealth Preacher]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` via `is_theocracy` — [`common/pop_jobs/ethic_rebuild_jobs.txt:2778-2782`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/wealth_preacher|Wealth Preacher]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` via `is_theocracy` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2786-2790`
 > >   - Interaction: Multiplies Pop priority by 2 — when Theocracy condition
 > >   - Condition: Theocracy condition
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/wealth_preacher|Wealth Preacher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy` — [`common/pop_jobs/ethic_rebuild_jobs.txt:2750-2758`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/wealth_preacher|Wealth Preacher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2758-2766`
 > >   - Interaction: Produces +1 Unity — when Theocracy condition
 > >   - Condition: Theocracy condition
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/Variants/politician--high_priest|High Priest]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:49-57`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/Variants/politician--high_priest|High Priest]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:49-57`
 > >   - Interaction: Part of the activation condition: ((Theocracy condition **or** (Dictatorial **and** Transcendent Authority condition)) **or** Citadel of Faith)
 > >   - Condition: ((Theocracy condition **or** (Dictatorial **and** Transcendent Authority condition)) **or** Citadel of Faith)
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/Variants/politician--high_techno_priest|High Technopriest]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest`, `politician_is_high_techno_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:233-241`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/Variants/politician--high_techno_priest|High Technopriest]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest`, `politician_is_high_techno_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:233-241`
 > >   - Interaction: Part of the activation condition: (High Priest condition **and** ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]))
 > >   - Condition: (High Priest condition **and** ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]))
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/Variants/politician--radiant_priest|Radiant Priest]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_radiant_priest` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:85-93`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/Variants/politician--radiant_priest|Radiant Priest]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_fire_oracle`, `politician_is_high_priest`, `politician_is_radiant_priest` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:85-93`
 > >   - Interaction: Part of the activation condition: (Fire Oracle condition **and** High Priest condition)
 > >   - Condition: (Fire Oracle condition **and** High Priest condition)
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/Variants/politician--sacred_noble|Sacred Noble]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest`, `politician_is_noble` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:140-149`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/Variants/politician--sacred_noble|Sacred Noble]] · is part of the variant condition** (`exact`) — swap trigger via `is_theocracy`, `is_transcendent_authority`, `politician_is_high_priest`, `politician_is_noble` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:140-149`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** High Priest condition)
 > >   - Condition: (Noble condition **and** High Priest condition)
 

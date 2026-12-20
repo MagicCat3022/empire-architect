@@ -45,7 +45,7 @@ Priority weight: **10**
 >
 > **Base job:** `farmer`
 >
-> **Source:** [`common/pop_jobs/03_worker_jobs_EaC.txt:406-414`](../../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:406-414`
 >
 > **Parsed swap block**
 >

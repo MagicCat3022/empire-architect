@@ -37,7 +37,7 @@ tags:
 
 ### Scripted modifiers
 
-- **Trust Growth:** +0.5
+- **Trust Growth:** +50%
 - **Trust Cap:** +50
 - **Diplo Weight Pops:** +15%
 - **Diplo Weight Delegate:** +15%
@@ -76,19 +76,19 @@ tags:
 **Per Councilor level**
 
 - **Spiritualist Ethic Attraction:** +10%
-- **Government Ethic Attraction:** +0.03
+- **Government Ethic Attraction:** +3%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:530-547`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:530-547`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_evangelism`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5022-5050`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5023-5051`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_evangelism|Evangelism]] → [[Jobs/head_preacher|High Preacher]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_temple` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2018`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_evangelism|Evangelism]] → [[Jobs/head_preacher|High Preacher]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_temple` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2018`
 > >   - Interaction: Provided through **Temple of Galactic Unity** (+100 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** not Temple of Galactic Unity **and** Regular Empire condition **and** [[Civics/civic_evangelism|Evangelism]]) **and** (Has Upgraded Capital condition **and** (Regular Empire condition **and** not Policy Flag: Closed **and** not (Temple of Galactic Unity **or** Pan-Galactic Forum **or** Interstellar Trade Center **or** Interstellar Military Coordination Center))))
 

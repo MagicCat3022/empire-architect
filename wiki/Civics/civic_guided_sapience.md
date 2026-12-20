@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_guided_sapience.png]]"
 cssclasses:
   - "eac-entry"
@@ -86,12 +86,26 @@ _No job interaction was inferred._
       - [[Civics/civic_scorched_earth|Scorched World Heralds]]
     - not [[Civics/civic_syncretic_evolution|Syncretic Evolution]]
 
+## Council position
+
+### Master of Guidance
+
+**Eligible leaders:** Scientist, Official
+
+**Per Councilor level**
+
+- **Category Biology Research Speed:** +5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1243-1255`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_guided_sapience`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3273-3340`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3274-3341`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

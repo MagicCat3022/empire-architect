@@ -42,9 +42,9 @@ tags:
 ### Planet and empire effects
 
 - **Planet** — always
-  - **Government Ethic Attraction:** +0.1
+  - **Government Ethic Attraction:** +10%
 - **Empire** — always
-  - **Species Leader Exp Gain:** +0.05
+  - **Species Leader Exp Gain:** +5%
 
 ## Related civics
 
@@ -69,12 +69,12 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/18_force_of_will_jobs.txt:1-57`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_golden_generation|Golden Generation]] → [[Jobs/professor|Professor]] · provides jobs through a structure** (`derived`) — structure availability in `building_elite_academy` — [`common/buildings/ethic_25_forceofwill_buildings.txt:94`](../../common/buildings/ethic_25_forceofwill_buildings.txt)
+> > - **[[Civics/civic_golden_generation|Golden Generation]] → [[Jobs/professor|Professor]] · provides jobs through a structure** (`derived`) — structure availability in `building_elite_academy` — `Ethics and Civics Classic:common/buildings/ethic_25_forceofwill_buildings.txt:94`
 > >   - Interaction: Provided through **Elite Academy** (`@building_static_jobs_low`)
 > >   - Condition: ((Golden Generation **or** Civic: [[Civics/PrimPlayer_civic_golden_generation|Golden Generation]] **or** [[Civics/civic_golden_generation|Golden Generation]]) **and** Country Flag: Golden Academy Reformed)
-> > - **[[Civics/civic_golden_generation|Golden Generation]] → [[Jobs/professor|Professor]] · provides jobs through a structure** (`derived`) — structure availability in `building_golden_academy` — [`common/buildings/ethic_25_forceofwill_buildings.txt:39`](../../common/buildings/ethic_25_forceofwill_buildings.txt)
+> > - **[[Civics/civic_golden_generation|Golden Generation]] → [[Jobs/professor|Professor]] · provides jobs through a structure** (`derived`) — structure availability in `building_golden_academy` — `Ethics and Civics Classic:common/buildings/ethic_25_forceofwill_buildings.txt:39`
 > >   - Interaction: Provided through **Golden Academy** (`@building_static_jobs`)
-> >   - Condition: (not Can Build **and** (Golden Generation **or** Civic: [[Civics/PrimPlayer_civic_golden_generation|Golden Generation]] **or** [[Civics/civic_golden_generation|Golden Generation]]))
+> >   - Condition: (Golden Generation **or** Civic: [[Civics/PrimPlayer_civic_golden_generation|Golden Generation]] **or** [[Civics/civic_golden_generation|Golden Generation]])
 
 <!-- END GENERATED: eac-wiki -->
 

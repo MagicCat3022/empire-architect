@@ -42,7 +42,7 @@ tags:
 - **Trade Production:** +10%
 - **Category Good Trading Research Speed:** +40%
 - **Specialist Production:** +5%
-- **Cat Specialist Political Power:** +1
+- **Cat Specialist Political Power:** +100%
 
 ## Job interactions
 
@@ -86,19 +86,19 @@ tags:
 - **Buildings Energy Upkeep:** -0.5%
 - **Upkeep Empire Size:** -2.5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:883-901`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:883-901`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_meritocratic_capitalism_corporate`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5796-5837`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5797-5838`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — [`common/governments/civics/EaC_civics.txt:5831`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · grants jobs** (`exact`) — modifier `job_entrepreneur_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5832`
 > >   - Interaction: +1 [[Jobs/entrepreneur|Entrepreneur]] job per 25 Pops
-> > - **[[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3067-3078`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]] → [[Jobs/entrepreneur|Entrepreneur]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3075-3086`
 > >   - Interaction: Produces +3 Unity
 > >   - Condition: ([[Civics/civic_meritocratic_capitalism|Meritocratic Capitalism]] **or** [[Civics/civic_meritocratic_capitalism_corporate|Meritocratic Capitalism]])
 

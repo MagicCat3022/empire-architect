@@ -54,7 +54,7 @@ tags:
   - **Trade Production:** +10
   - **Growth:** +5%
   - **Bonus Pop Growth:** +5%
-  - **Environment Tolerance:** +0.025
+  - **Environment Tolerance:** +2.5%
 
 > [!example]- Conditional planet and empire effects (14)
 > - **Planet** — when Branch Office
@@ -68,7 +68,7 @@ tags:
 > - **Planet** — when Modifier: Revolutionary Medi-Gel
 >   - **Growth:** +2.5%
 >   - **Bonus Pop Growth:** +2.5%
->   - **Environment Tolerance:** +0.013
+>   - **Environment Tolerance:** +1.25%
 > - **Planet** — when (Modifier: Revolutionary Medi-Gel **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])
 >   - **Amenities:** +100
 > - **Planet** — when (Modifier: Revolutionary Medi-Gel **and** [[Civics/civic_welfare_state|Social State]])
@@ -118,25 +118,25 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/heritage_criminal_jobs.txt:1-225`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:1-225`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]] / [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] / [[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_corporate_clinics` — [`common/buildings/ethic_branch_office_buildings.txt:6280`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]] / [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] / [[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_corporate_clinics` — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:6280`
 > >   - Interaction: Provided through **Corporate Clinic** (+100 jobs)
-> >   - Condition: ((Branch Office **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]])) **and** (Branch Office **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]))))
-> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_criminal_headquarters` — [`common/buildings/expanded_branch_office_buildings.txt:49`](../../common/buildings/expanded_branch_office_buildings.txt)
+> >   - Condition: (Branch Office **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]]) **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **and** ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_corporate_toxic_baths|Mutagenic Luxury]] **or** [[Civics/civic_corporate_toxic_baths_individual_machine|Luxury Lubrication Pools]])))
+> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] / [[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_criminal_headquarters` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:49`
 > >   - Interaction: Provided through **Operational Headquarters** (+1 jobs)
 > >   - Condition: (Branch Office **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))
-> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_chemists` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:3545`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_chemists` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:3545`
 > >   - Interaction: Provided through **Concealed Drug Labs** (+100 jobs)
 > >   - Condition: (Branch Office **and** (Illegal Criminal condition **or** [[Civics/civic_criminal_heritage|Criminal Heritage]]))
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] / [[Civics/civic_welfare_state|Social State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:140-152`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] / [[Civics/civic_welfare_state|Social State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:140-152`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]]
 > >   - Condition: ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]])
-> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/heritage_criminal_jobs.txt:78-87`](../../common/pop_jobs/heritage_criminal_jobs.txt); conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:170-180`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_private_healthcare_corporate|Pharma State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:78-87`; conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:170-180`
 > >   - Interaction: Produces +2 Trade; Planet effects — Amenities: +100 — when Modifier: Revolutionary Medi-Gel
 > >   - Condition: (Modifier: Revolutionary Medi-Gel **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:182-191`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:182-191`
 > >   - Interaction: Planet effects — Amenities: +100 — when Modifier: Revolutionary Medi-Gel
 > >   - Condition: (Modifier: Revolutionary Medi-Gel **and** [[Civics/civic_welfare_state|Social State]])
 

@@ -78,13 +78,13 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:756-888`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:764-896`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/planetary_guard|Planetary Guard]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:774-781`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_martial_brotherhood|Martial Brotherhood]] → [[Jobs/planetary_guard|Planetary Guard]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:782-789`
 > >   - Interaction: Produces +1 Unity
 > >   - Condition: [[Civics/civic_martial_brotherhood|Martial Brotherhood]]
-> > - **[[Civics/civic_stratocracy|Ordered Stratocracy]] → [[Jobs/planetary_guard|Planetary Guard]] · grants jobs** (`exact`) — modifier `job_planetary_guard_per_pop` — [`common/governments/civics/EaC_civics.txt:6798`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_stratocracy|Ordered Stratocracy]] → [[Jobs/planetary_guard|Planetary Guard]] · grants jobs** (`exact`) — modifier `job_planetary_guard_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6799`
 > >   - Interaction: +1 [[Jobs/planetary_guard|Planetary Guard]] job per 50 Pops
 
 <!-- END GENERATED: eac-wiki -->

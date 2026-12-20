@@ -48,7 +48,7 @@ Priority weight: **75**
 >
 > **Base job:** `primitive_warrior_2`
 >
-> **Source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:2269-2278`](../../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:2269-2278`
 >
 > **Parsed swap block**
 >

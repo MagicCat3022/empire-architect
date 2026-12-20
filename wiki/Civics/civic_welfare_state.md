@@ -41,7 +41,7 @@ tags:
 
 ### Scripted modifiers
 
-- **Society Tech Research Speed:** +0.05
+- **Society Tech Research Speed:** +5%
 - **Growth:** +15%
 - **Leaders Upkeep:** -20%
 - **Unemployed Consumer Goods Upkeep:** +1
@@ -104,7 +104,7 @@ tags:
 
 - **Growth:** +1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:974-989`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:974-989`_
 
 ## Alternate versions
 
@@ -115,31 +115,31 @@ _Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:974-98
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5981-6027`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5982-6028`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:140-152`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:140-152`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]]
 > >   - Condition: ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]])
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:182-191`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/corrupt_healthcare|Corrupt Medical Worker]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:182-191`
 > >   - Interaction: Planet effects — Amenities: +100 — when Modifier: Revolutionary Medi-Gel
 > >   - Condition: (Modifier: Revolutionary Medi-Gel **and** [[Civics/civic_welfare_state|Social State]])
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1556-1563`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1564-1571`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers)
 > >   - Condition: [[Civics/civic_welfare_state|Social State]]
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/healthcare|Medical Worker]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2307-2315`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/healthcare|Medical Worker]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2306-2314`
 > >   - Interaction: Multiplies Pop priority by 2 — when [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]]
 > >   - Condition: ([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]])
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_2` (scripted triggers followed) — [`common/buildings/ethic_07_amenity_buildings.txt:776`](../../common/buildings/ethic_07_amenity_buildings.txt)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_2` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_07_amenity_buildings.txt:776`
 > >   - Interaction: Provided through **Gene Clinics** (+200 jobs)
-> >   - Condition: (not Can Build **and** (not Individual Machine **and** (Regular Empire condition **or** (Fear of the Dark **and** Country Type: Primitive)) **and** (not Ai **or** [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer))))
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_3` (scripted triggers followed) — [`common/buildings/ethic_07_amenity_buildings.txt:1042`](../../common/buildings/ethic_07_amenity_buildings.txt)
+> >   - Condition: (not Individual Machine **and** (Regular Empire condition **or** (Fear of the Dark **and** Country Type: Primitive)) **and** (not Ai **or** [[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer)))
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_3` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_07_amenity_buildings.txt:1042`
 > >   - Interaction: Provided through **Cyto-Revitalization Centers** (+300 jobs)
-> >   - Condition: (not Can Build **and** (Has Upgraded Capital condition **and** (([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** not Ai) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer) **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]))) **and** Regular Empire condition)
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_3` (scripted triggers followed) — [`common/buildings/ethic_07_amenity_buildings.txt:980`](../../common/buildings/ethic_07_amenity_buildings.txt)
+> >   - Condition: (Has Upgraded Capital condition **and** (([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** not Ai) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer) **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])) **and** Regular Empire condition)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/healthcare|Medical Worker]] · provides jobs through a structure** (`derived`) — structure availability in `building_medical_3` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_07_amenity_buildings.txt:980`
 > >   - Interaction: Provided through **Cyto-Revitalization Centers** (`@building_medical_3_organics_upkeep`)
-> >   - Condition: (not Can Build **and** (Has Upgraded Capital condition **and** (([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** not Ai) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer) **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]]))) **and** Regular Empire condition)
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:657-663`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> >   - Condition: (Has Upgraded Capital condition **and** (([[Civics/civic_private_healthcare_corporate|Pharma State]] **or** [[Civics/civic_welfare_state|Social State]] **or** not Ai) **or** (not Available Jobs: Entertainer **and** not Forbidden Jobs: Entertainer) **or** (Branch Office **and** [[Civics/civic_private_healthcare_corporate|Pharma State]])) **and** Regular Empire condition)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:657-663`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers)
 > >   - Condition: [[Civics/civic_welfare_state|Social State]]
 

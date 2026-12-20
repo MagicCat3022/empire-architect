@@ -43,8 +43,8 @@ Gains Society Research from eating Xeno Pops
 - **Councilor Gestalt Legion Exp Gain:** `@gestalt_civic_node_xp_rate`
 - **Starbase Influence Cost:** -50%
 - **Ship Hull:** +25%
-- **Ship Hull Regen Perc:** +0.05
-- **Ship Armor Regen Perc:** +0.05
+- **Ship Hull Regen Perc:** +5%
+- **Ship Armor Regen Perc:** +5%
 - **Army Damage:** +40%
 - **Category Biology Research Speed:** +20%
 - **Starbase Shipyard Build Cost:** -25%
@@ -89,7 +89,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:250-327`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:250-327`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

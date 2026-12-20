@@ -64,10 +64,12 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:1097-1142`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:1097-1142`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/primitive_warrior|Warrior]] · changes eligibility** (`exact`) — conditional job block `possible` — [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:1117-1125`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/primitive_warrior|Warrior]] · changes eligibility** (`exact`) — conditional job block `possible` — `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:1117-1125`
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (Situation Type: Through the Ages **or** Primitive **or** [[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]])
 

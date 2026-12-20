@@ -124,7 +124,7 @@ Start with a 30 Relic World as your Homeworld:
 - **Army Starting Experience:** +25
 - **Armies Upkeep:** -1.5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1198-1212`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1198-1212`_
 
 ### Interpreter of the Great Khan's Plan
 
@@ -138,19 +138,19 @@ _Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1198-1
 - **Districts Unity Production:** +1%
 - **Buildings Unity Production:** +1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1151-1173`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1151-1173`_
 
 > [!info]- Technical details and source
 > **Game ID:** `PrimPlayer_civic_barbaric_despoilers_khan`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:9207-9345`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:9208-9346`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/PrimPlayer_civic_barbaric_despoilers_khan|The Great Khan's Plan]] → [[Jobs/gladiator|Gladiator]] · mentions the job** (`textual`) — localization `civic_tooltip_barbaric_despoilers_PrimPlayer_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4137`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/PrimPlayer_civic_barbaric_despoilers_khan|The Great Khan's Plan]] → [[Jobs/gladiator|Gladiator]] · mentions the job** (`textual`) — localization `civic_tooltip_barbaric_despoilers_PrimPlayer_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4137`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/PrimPlayer_civic_barbaric_despoilers_khan|The Great Khan's Plan]] → [[Jobs/historical_curator|Historical Curator]] · mentions the job** (`textual`) — localization `civic_tooltip_barbaric_despoilers_PrimPlayer_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4137`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/PrimPlayer_civic_barbaric_despoilers_khan|The Great Khan's Plan]] → [[Jobs/historical_curator|Historical Curator]] · mentions the job** (`textual`) — localization `civic_tooltip_barbaric_despoilers_PrimPlayer_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4137`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

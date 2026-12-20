@@ -75,20 +75,20 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:3212-3333`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3220-3341`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/hedonist|Hedonist]] · grants jobs** (`exact`) — modifier `job_hedonist_per_pop` — [`common/governments/civics/EaC_civics.txt:4672`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_consumerism|Wasteful Consumerism]] → [[Jobs/hedonist|Hedonist]] · grants jobs** (`exact`) — modifier `job_hedonist_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4673`
 > >   - Interaction: +1 [[Jobs/hedonist|Hedonist]] job per 33.333 Pops
-> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] → [[Jobs/hedonist|Hedonist]] · grants jobs** (`exact`) — modifier `job_hedonist_per_pop` — [`common/governments/civics/EaC_civics.txt:4720`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_consumerism_corporate|Dark Pattern Marketing]] → [[Jobs/hedonist|Hedonist]] · grants jobs** (`exact`) — modifier `job_hedonist_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4721`
 > >   - Interaction: +1 [[Jobs/hedonist|Hedonist]] job per 33.333 Pops
-> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] / [[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_pleasure_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3267-3278`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_corporate_hedonism|Corporate Hedonism]] / [[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_pleasure_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3275-3286`
 > >   - Interaction: Planet effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition **and** not Individual Machine
 > >   - Condition: (Pleasure Seeker Empire condition **and** not Individual Machine)
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3259-3264`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3267-3272`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_land_of_plenty|Land of Plenty]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3251-3257`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_land_of_plenty|Land of Plenty]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3259-3265`
 > >   - Interaction: Produces +2 Society Research
 > >   - Condition: [[Civics/civic_land_of_plenty|Land of Plenty]]
 

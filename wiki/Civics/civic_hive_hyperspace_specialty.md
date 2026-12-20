@@ -39,7 +39,7 @@ Has Low Intel on all systems within 3 Hyperlanes of your starting system.
 
 - **Sensor Range:** +2
 - **Ship Speed:** +10%
-- **Physics Tech Research Speed:** +0.15
+- **Physics Tech Research Speed:** +15%
 - **Councilor Gestalt Cognitive Exp Gain:** `@gestalt_civic_node_xp_rate`
 - **Attunement The Composer Of Strands:** `@civic_attunement1`
 
@@ -62,7 +62,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:634-651`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:634-651`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

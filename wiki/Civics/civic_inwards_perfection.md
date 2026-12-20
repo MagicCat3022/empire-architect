@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_inwards_perfection.png]]"
 cssclasses:
   - "eac-entry"
@@ -39,7 +39,7 @@ tags:
 ### Scripted modifiers
 
 - **Edict Fund:** +50
-- **Refugee Attraction:** -0.5
+- **Refugee Attraction:** -50%
 - **Intel Encryption:** +1
 - **Intel Decryption:** -1
 - **Production:** +5%
@@ -86,12 +86,27 @@ _No job interaction was inferred._
   - not Fear of the Dark
   - Primitive
 
+## Council position
+
+### Commander of the Watch
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Shipclass Military Station Damage:** +3%
+- **Shipclass Military Station Hull:** +3%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:826-839`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_inwards_perfection`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:1018-1146`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1018-1146`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

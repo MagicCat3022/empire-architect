@@ -45,7 +45,7 @@ Priority weight: **20**
 >
 > **Base job:** `enforcer`
 >
-> **Source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:879-897`](../../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:878-896`
 >
 > **Parsed swap block**
 >

@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_memory_vault_corporate.png]]"
 cssclasses:
   - "eac-entry"
@@ -44,7 +44,7 @@ Vaults of Knowledge produce Unity and Trade based on Destiny Traits acquired.
 - **Ship Starting Experience:** +200
 - **Army Starting Experience:** +200
 - **Cost Empire Size:** -20%
-- **Species Leader Exp Gain:** +0.2
+- **Species Leader Exp Gain:** +20%
 - **Negative Leader Traits Species:** -1
 
 ## Job interactions
@@ -64,12 +64,27 @@ _No job interaction was inferred._
 
 - **Civics:** not Vaults of Knowledge
 
+## Council position
+
+### Dealer of Knowledge
+
+**Eligible leaders:** Scientist
+
+**Per Councilor level**
+
+- **Leaders Upkeep:** -2%
+- **Leaders Cost:** -2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1276-1289`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_memory_vault_corporate`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:9675-9705`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:9676-9706`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_private_prospectors.png]]"
 cssclasses:
   - "eac-entry"
@@ -70,12 +70,27 @@ _No job interaction was inferred._
     - Machine Age
     - Atomic Age
 
+## Council position
+
+### Expansion Coordinator
+
+**Eligible leaders:** Commander, Official
+
+**Per Councilor level**
+
+- **Starbase Outpost Cost:** -2%
+- **Starbase Influence Cost:** -2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1627-1643`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_private_prospectors`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7203-7275`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7204-7276`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

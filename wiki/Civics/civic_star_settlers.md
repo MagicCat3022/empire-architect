@@ -37,7 +37,7 @@ tags:
 
 ### Scripted modifiers
 
-- **Environment Tolerance:** +0.05
+- **Environment Tolerance:** +5%
 - **Starbase Outpost Cost:** -15%
 - **Shipsize Colonizer Build Speed:** +33%
 - **Colony Development Speed:** +50%
@@ -84,17 +84,17 @@ tags:
 - **Resettlement Cost:** -5%
 - **Empire Size Colonies:** -2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:586-604`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:586-604`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_star_settlers`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5095-5141`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5096-5142`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_star_settlers|Star Settlers]] → [[Jobs/colonist|Colonist]] · mentions the job** (`textual`) — localization `civic_tooltip_star_settlers_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3880`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_star_settlers|Star Settlers]] → [[Jobs/colonist|Colonist]] · mentions the job** (`textual`) — localization `civic_tooltip_star_settlers_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3880`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

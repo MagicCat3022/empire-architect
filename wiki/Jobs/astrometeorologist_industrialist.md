@@ -44,7 +44,7 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:422-551`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:422-551`
 
 <!-- END GENERATED: eac-wiki -->
 

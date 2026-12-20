@@ -6,7 +6,7 @@ aliases:
   - "Machine Maintenance Protocols"
   - "Maintenance Protocols"
 source_type: "vanilla-override"
-job_count: 0
+job_count: 1
 job_variant_count: 0
 council_position_count: 0
 cover: "[[Assets/Icons/Civics/civic_machine_maintenance_protocols.png]]"
@@ -40,7 +40,9 @@ tags:
 
 ## Job interactions
 
-_No job interaction was inferred._
+### [[Jobs/frame_maintenance_overseer|Maintenance Overseer]]
+
+- Produces +3 Unity
 
 ## Requirements
 
@@ -53,7 +55,14 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:1650-1664`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:1650-1664`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
+>
+> > [!info]- Relationship evidence
+> > - **[[Civics/civic_machine_maintenance_protocols|Maintenance Protocols]] → [[Jobs/frame_maintenance_overseer|Maintenance Overseer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_frameworld_jobs.txt:26-34`
+> >   - Interaction: Produces +3 Unity
+> >   - Condition: [[Civics/civic_machine_maintenance_protocols|Maintenance Protocols]]
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_nationalistic_zeal.png]]"
 cssclasses:
   - "eac-entry"
@@ -41,7 +41,7 @@ tags:
 - **Claim Influence Cost:** -10%
 - **Occupation Armies:** +5
 - **Border Friction:** +33%
-- **Refugee Attraction:** -0.5
+- **Refugee Attraction:** -50%
 - **Attunement The Eater Of Worlds:** `@civic_attunement1`
 
 ## Job interactions
@@ -68,12 +68,26 @@ _No job interaction was inferred._
     - [[Civics/civic_feudal_realm|Feudal Society]]
     - [[Civics/civic_franchising|Franchising]]
 
+## Council position
+
+### Standard Bearer
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Naval Cap:** +1.5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:913-925`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_nationalistic_zeal`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:2045-2118`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2045-2118`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

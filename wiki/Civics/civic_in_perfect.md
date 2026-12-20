@@ -39,7 +39,7 @@ Tribal Council:
 ### Scripted modifiers
 
 - **Housing Usage:** -15%
-- **Government Ethic Attraction:** +0.2
+- **Government Ethic Attraction:** +20%
 - **Tradition Cost Empire Size:** -20%
 - **Rivalries Influence Production:** +25%
 - **Trust Cap:** -50
@@ -76,19 +76,19 @@ Tribal Council:
 **Per Councilor level**
 
 - **Unity Production:** +1%
-- **Government Ethic Attraction:** +0.02
+- **Government Ethic Attraction:** +2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1427-1444`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1427-1444`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_in_perfect`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6758-6785`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6759-6786`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_in_perfect|Homogeneous Collectivism]] → [[Jobs/the_elder|Purity Judge]] · provides jobs through a structure** (`derived`) — structure availability in `building_tribal_council` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1426`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_in_perfect|Homogeneous Collectivism]] → [[Jobs/the_elder|Purity Judge]] · provides jobs through a structure** (`derived`) — structure availability in `building_tribal_council` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1426`
 > >   - Interaction: Provided through **Court of Purity** (+100 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** Regular Empire condition **and** [[Civics/civic_in_perfect|Homogeneous Collectivism]]) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
 

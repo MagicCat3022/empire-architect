@@ -77,17 +77,17 @@ tags:
 - **Housing:** +2%
 - **District City Build Speed:** +10%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:247-263`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:247-263`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_peaceful_urbanism`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4247-4278`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4248-4279`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_peaceful_urbanism|Peaceful Urbanism]] → [[Jobs/urban_engineer|Urban Engineer]] · grants jobs** (`exact`) — modifier `job_urban_engineer_per_pop` — [`common/governments/civics/EaC_civics.txt:4270`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_peaceful_urbanism|Peaceful Urbanism]] → [[Jobs/urban_engineer|Urban Engineer]] · grants jobs** (`exact`) — modifier `job_urban_engineer_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4271`
 > >   - Interaction: +1 [[Jobs/urban_engineer|Urban Engineer]] job per 12.5 Pops
 
 <!-- END GENERATED: eac-wiki -->

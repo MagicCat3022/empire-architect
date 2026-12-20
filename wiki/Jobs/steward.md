@@ -54,7 +54,7 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/02_specialist_jobs.txt:2894-2908`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/steward|Steward]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:930`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/steward|Steward]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:930`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_naval_contractors.png]]"
 cssclasses:
   - "eac-entry"
@@ -62,12 +62,26 @@ _No job interaction was inferred._
     - Machine Age
     - Atomic Age
 
+## Council position
+
+### Naval Procurement Officer
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Starbase Shipyard Build Speed:** +1%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1587-1599`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_naval_contractors`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7085-7155`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7086-7156`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

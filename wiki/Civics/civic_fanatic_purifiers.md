@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_fanatic_purifiers.png]]"
 cssclasses:
   - "eac-entry"
@@ -101,12 +101,26 @@ _No job interaction was inferred._
     - Knights of the Toxic God
     - Broken Shackles
 
+## Council position
+
+### Minister of War Production
+
+**Eligible leaders:** Commander, Official
+
+**Per Councilor level**
+
+- **Alloys Production:** +2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:726-741`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_fanatic_purifiers`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:2468-2570`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2469-2571`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

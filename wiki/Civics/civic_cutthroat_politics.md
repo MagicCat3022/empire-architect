@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_cutthroat_politics.png]]"
 cssclasses:
   - "eac-entry"
@@ -49,12 +49,26 @@ _No job interaction was inferred._
 - **Ethics:** not Gestalt Consciousness
 - **Authority:** not Corporate
 
+## Council position
+
+### Prime Speaker
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Factions Production:** +3%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:613-625`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_cutthroat_politics`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:1556-1597`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1556-1597`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

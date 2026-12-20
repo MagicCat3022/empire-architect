@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 1
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_indentured_assets.png]]"
 cssclasses:
   - "eac-entry"
@@ -37,8 +37,8 @@ tags:
 ### Scripted modifiers
 
 - **Slave Bonus Workforce:** +10%
-- **Slave Happiness:** +0.1
-- **Refugee Attraction:** -0.25
+- **Slave Happiness:** +10%
+- **Refugee Attraction:** -25%
 - **Attunement The Instrument Of Desire:** `@civic_attunement1`
 
 ## Job interactions
@@ -81,17 +81,29 @@ tags:
     - [[Civics/civic_heirs_of_the_khan|Heirs of the Khan]]
 - **Origin:** not Heirs of the Khan
 
+## Council position
+
+### Assets Appropriation Officer
+
+**Eligible leaders:** Commander
+
+- Trade per 100 Slaves: +$@councilor_indentured_assets_trade_value$
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1560-1570`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_indentured_assets`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7564-7659`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7565-7660`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_indentured_assets|Indentured Assets]] → [[Jobs/corrupt_lawyer|Corrupt Lawyer]] · provides jobs through a structure** (`derived`) — structure availability in `building_union_busting_lawfirm` — [`common/buildings/expanded_branch_office_buildings.txt:262`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_indentured_assets|Indentured Assets]] → [[Jobs/corrupt_lawyer|Corrupt Lawyer]] · provides jobs through a structure** (`derived`) — structure availability in `building_union_busting_lawfirm` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:262`
 > >   - Interaction: Provided through **Union-Busting Lawfirm** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (([[Civics/civic_indentured_assets|Indentured Assets]] **or** [[Civics/civic_state_monopoly|Ruthless Capitalism]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
+> >   - Condition: (Branch Office **and** (([[Civics/civic_indentured_assets|Indentured Assets]] **or** [[Civics/civic_state_monopoly|Ruthless Capitalism]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
 
 <!-- END GENERATED: eac-wiki -->
 

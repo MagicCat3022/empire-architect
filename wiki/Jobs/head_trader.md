@@ -103,12 +103,12 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:1896-2165`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1904-2173`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_globalism|Globalism]] / [[Civics/civic_globalism_corporate|Globalism]] → [[Jobs/head_trader|Trade Coordinator]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_trade_center` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2112`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_globalism|Globalism]] / [[Civics/civic_globalism_corporate|Globalism]] → [[Jobs/head_trader|Trade Coordinator]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_trade_center` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2112`
 > >   - Interaction: Provided through **Interstellar Trade Center** (+100 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** not Interstellar Trade Center **and** Regular Empire condition **and** ([[Civics/civic_globalism|Globalism]] **or** [[Civics/civic_globalism_corporate|Globalism]])) **and** (Has Upgraded Capital condition **and** not (Interstellar Trade Center **or** Pan-Galactic Forum **or** Temple of Galactic Unity **or** Interstellar Military Coordination Center) **and** (Regular Empire condition **and** not Policy Flag: Closed)))
+> >   - Condition: ((not Modifier: Thrall-World **and** not Interstellar Trade Center **and** Regular Empire condition **and** ([[Civics/civic_globalism|Globalism]] **or** [[Civics/civic_globalism_corporate|Globalism]])) **and** Has Upgraded Capital condition **and** not (Interstellar Trade Center **or** Pan-Galactic Forum **or** Temple of Galactic Unity **or** Interstellar Military Coordination Center) **and** (Regular Empire condition **and** not Policy Flag: Closed))
 
 <!-- END GENERATED: eac-wiki -->
 

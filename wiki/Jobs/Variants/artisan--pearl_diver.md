@@ -34,7 +34,7 @@ tags:
 
 ## Activation condition
 
-- (Anglers Empire condition **and** Wet condition)
+- ((Anglers Empire condition **and** Wet condition) **or** Giga Angler Jobs condition)
 
 _Linked civics are parts of the complete expression above; an individual civic is not necessarily sufficient on its own._
 
@@ -47,7 +47,7 @@ Priority weight: **5**
 >
 > **Base job:** `artisan`
 >
-> **Source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:2554-2563`](../../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2553-2562`
 >
 > **Parsed swap block**
 >

@@ -85,7 +85,7 @@ Engineers turn Consumer Goods into Engineering Research
 - [[Jobs/Variants/engineer--geoengineer|Geo-Physicist]] — replaces Engineer when ([[Civics/civic_terraforming|Ecological Engineers]] **and** Has Geo Blocker condition)
 - [[Jobs/Variants/engineer--manufactorium_scraper|Dismantler]] — replaces Engineer when Deposit: Manufactorium Scrapyard
 - [[Jobs/Variants/engineer--munitions_decommissioner|Munitions Decommissioner]] — replaces Engineer when Deposit: Weapon Extraction Facility
-- [[Jobs/Variants/engineer--nanotech_researcher|Nanotech Researcher]] — replaces Engineer when (Nanite Research Facility **or** Nanite Research Complex)
+- [[Jobs/Variants/engineer--nanotech_researcher|Nanotech Researcher]] — replaces Engineer when (Frameworld Has Active Nanite Upgrade condition **or** Nanite Research Facility **or** Nanite Research Complex)
 
 ## Eligibility
 
@@ -96,25 +96,27 @@ Engineers turn Consumer Goods into Engineering Research
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:600-815`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:599-814`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_star_seekers|Star Seekers]] / [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]] / [[Civics/civic_exploration|To Boldly Go]] → [[Jobs/engineer|Engineer]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2378`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_star_seekers|Star Seekers]] / [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]] / [[Civics/civic_exploration|To Boldly Go]] → [[Jobs/engineer|Engineer]] · provides jobs through a structure** (`derived`) — structure availability in `building_deep_space_scanner` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2378`
 > >   - Interaction: Provided through **Deep Space Scanner** (+30 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** Regular Empire condition **and** ([[Civics/civic_exploration|To Boldly Go]] **or** [[Civics/civic_star_seekers|Star Seekers]] **or** [[Civics/civic_corporate_star_seekers|Stellar Encounters Ltd]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **4 civics → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:686-693`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **4 civics → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_technocracy` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:685-692`
 > >   - Civics: [[Civics/civic_cyber_demos_cratos|Cyber Democracy]], [[Civics/civic_cyber_dictatorship|Cyber Dictatorship]], [[Civics/civic_science_directorate|Science Directorate]], [[Civics/civic_technocracy|Technocracy]]
 > >   - Interaction: Produces +1 Unity — when Technocracy condition
 > >   - Condition: Technocracy condition
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:702-707`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:701-706`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_innovative_economy|Innovative Economy]] / [[Civics/civic_innovative_economy_corporate|Innovative Economy]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:772-783`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_innovative_economy|Innovative Economy]] / [[Civics/civic_innovative_economy_corporate|Innovative Economy]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:771-782`
 > >   - Interaction: Planet effects — Trade Production: +3 (scales with Trader Bonus Workforce modifiers) — when [[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]]
 > >   - Condition: ([[Civics/civic_innovative_economy|Innovative Economy]] **or** [[Civics/civic_innovative_economy_corporate|Innovative Economy]])
-> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/engineer|Engineer]] · grants jobs** (`exact`) — modifier `job_engineer_per_pop` — [`common/governments/civics/EaC_civics.txt:6597`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_research_cooperatives|Research Cooperatives]] → [[Jobs/engineer|Engineer]] · grants jobs** (`exact`) — modifier `job_engineer_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6598`
 > >   - Interaction: +1 [[Jobs/engineer|Engineer]] job per 20 Pops
-> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `engineer_is_geoengineer`, `has_geo_blocker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:709-715`](../../common/pop_jobs/02_specialist_jobs_EaC.txt); conditional job block `resources.upkeep` via `engineer_is_geoengineer`, `has_geo_blocker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:716-721`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `engineer_is_geoengineer`, `has_geo_blocker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:708-714`; conditional job block `resources.upkeep` via `engineer_is_geoengineer`, `has_geo_blocker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:715-720`
 > >   - Interaction: Produces +1 Physics Research; Produces -0.5 Engineering Research; Costs 0.5 Consumer Goods — when Geoengineer condition
 > >   - Condition: Geoengineer condition
 

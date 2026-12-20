@@ -103,25 +103,25 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:3983-4107`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3991-4115`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:4045-4050`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4053-4058`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **4 civics → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy` — [`common/pop_jobs/ethic_rebuild_jobs.txt:4028-4037`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **4 civics → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_theocracy` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4036-4045`
 > >   - Civics: [[Civics/civic_divine_council|Divine Council]], [[Civics/civic_imperial_cult|Imperial Cult]], [[Civics/civic_exalted_priesthood|Theocracy]], [[Civics/civic_spiritual_democracy|Theocratic Republic]]
 > >   - Interaction: Produces +0.5 Unity; Produces +0.5 Engineering Research — when Theocracy condition
 > >   - Condition: Theocracy condition
-> > - **[[Civics/civic_machine_cult|Machine Cult]] / [[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · provides jobs through a structure** (`derived`) — structure availability in `building_mecha_monastery` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2931`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_machine_cult|Machine Cult]] / [[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · provides jobs through a structure** (`derived`) — structure availability in `building_mecha_monastery` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2931`
 > >   - Interaction: Provided through **Mecha-Monastery** (+200 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** ([[Civics/civic_machine_cult|Machine Cult]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
-> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · grants jobs** (`exact`) — modifier `job_machine_spirit_techno_priest_per_pop` — [`common/governments/civics/EaC_civics.txt:6183`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · grants jobs** (`exact`) — modifier `job_machine_spirit_techno_priest_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6184`
 > >   - Interaction: +1 [[Jobs/machine_spirit_techno_priest|Techno Priest]] job per 33.333 Pops
-> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:4075-4080`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes Pop priority** (`exact`) — conditional job block `weight.modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4083-4088`
 > >   - Interaction: Multiplies Pop priority by 2
 > >   - Condition: [[Civics/civic_machine_cult_machine|Machine Spirit]]
-> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes eligibility** (`exact`) — conditional job block `possible` via `can_fill_specialist_job_trigger`, `can_think`, `complex_specialist_job_check_trigger`, `divinity_right_to_work_job_check_trigger_specialist`, `is_individual_machine` — [`common/pop_jobs/ethic_rebuild_jobs.txt:4000-4018`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] → [[Jobs/machine_spirit_techno_priest|Techno Priest]] · changes eligibility** (`exact`) — conditional job block `possible` via `can_fill_specialist_job_trigger`, `can_think`, `complex_specialist_job_check_trigger`, `divinity_right_to_work_job_check_trigger_specialist`, `is_individual_machine` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4008-4026`
 > >   - Interaction: Can make the job eligible when its other requirements are met
 > >   - Condition: (Can Fill Specialist Job condition **and** [[Civics/civic_machine_cult_machine|Machine Spirit]] **and** Cybernetic Cult **and** (Pop Category: [[Jobs/Variants/bio_trophy--bio_trophy|Bio-Trophy]] **or** Pop Category: [[Jobs/Variants/bio_trophy_unemployment--bio_trophy_unemployment|Neglected Bio-Trophy]]) **and** ((Type: Bio-Trophy **and** Country: Owner) **or** (Type: Bio-Civilian Autonomy **and** Country: Owner)) **and** not Planet Class: Synaptic Lathe **and** Complex Specialist Job Check condition **and** (not Robot Pop **or** Individual Machine condition))
 

@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_scorched_earth.png]]"
 cssclasses:
   - "eac-entry"
@@ -45,7 +45,7 @@ tags:
 - **Ship Armor:** +15%
 - **Starbase Shipyard Build Speed:** +15%
 - **Naval Cap:** +50%
-- **Army Health:** +0.4
+- **Army Health:** +40%
 - **Category Materials Research Speed:** +50%
 
 ## Job interactions
@@ -110,12 +110,26 @@ _No job interaction was inferred._
     - Fear of the Dark
     - Scion
 
+## Council position
+
+### Prime Scorcher
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **War Exhaustion:** -2%
+
+_Source: `vanilla:common/governments/councilors/06_infernals_councilors.txt:1-13`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_scorched_earth`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:10688-10796`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:10689-10797`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

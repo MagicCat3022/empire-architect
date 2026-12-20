@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_corporate_ascensionists.png]]"
 cssclasses:
   - "eac-entry"
@@ -61,12 +61,26 @@ _No job interaction was inferred._
     - Fanatic Spiritualist
 - **Civics:** not Ascensionists
 
+## Council position
+
+### Chief Ascension Officer
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Unity Production:** +2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1382-1394`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_corporate_ascensionists`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:8480-8532`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:8481-8533`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

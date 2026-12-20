@@ -47,9 +47,9 @@ Allows construction of the empire unique Pan-Galactic Forum, which provides an e
 - **Spy Network Daily Value:** +20%
 - **Envoys:** +3
 - **Envoy Improve Relations:** +25%
-- **Official Exp Gain:** +0.1
+- **Official Exp Gain:** +10%
 - **Border Friction:** -25%
-- **Ship Weapon Damage:** -0.15
+- **Ship Weapon Damage:** -15%
 
 ## Job interactions
 
@@ -86,24 +86,24 @@ Allows construction of the empire unique Pan-Galactic Forum, which provides an e
 
 **Per Councilor level**
 
-- **Army Morale:** +0.05
+- **Army Morale:** +5%
 - **Army Collateral Damage:** -5%
 - **Trust Cap:** +2
-- **Trust Growth:** +0.05
+- **Trust Growth:** +5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:549-566`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:549-566`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_peacekeepers`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5053-5092`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5054-5093`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_peacekeepers|Universalism]] → [[Jobs/head_ambassador|General Ambassador]] · provides jobs through a structure** (`derived`) — structure availability in `building_pan_galactic_forum` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2191`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_peacekeepers|Universalism]] → [[Jobs/head_ambassador|General Ambassador]] · provides jobs through a structure** (`derived`) — structure availability in `building_pan_galactic_forum` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2191`
 > >   - Interaction: Provided through **Pan-Galactic Forum** (+100 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** [[Civics/civic_peacekeepers|Universalism]])) **and** (Has Upgraded Capital condition **and** (Regular Empire condition **and** not Policy Flag: Closed **and** not (Pan-Galactic Forum **or** Interstellar Trade Center **or** Temple of Galactic Unity **or** Interstellar Military Coordination Center))))
+> >   - Condition: (not Modifier: Thrall-World **and** (Regular Empire condition **and** [[Civics/civic_peacekeepers|Universalism]]) **and** (Has Upgraded Capital condition **and** (Regular Empire condition **and** not Policy Flag: Closed **and** not (Pan-Galactic Forum **or** Interstellar Trade Center **or** Temple of Galactic Unity **or** Interstellar Military Coordination Center))))
 
 <!-- END GENERATED: eac-wiki -->
 

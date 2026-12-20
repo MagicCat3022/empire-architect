@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 4
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_environmentalist.png]]"
 cssclasses:
   - "eac-entry"
@@ -78,21 +78,35 @@ All Things in Balance:
     - not [[Civics/civic_void_dwellers|Ancient Void Dwellers]]
     - not [[Civics/civic_shattered_ring|Ancient Shattered Ring]]
 
+## Council position
+
+### First Warden
+
+**Eligible leaders:** Scientist
+
+**Per Councilor level**
+
+- **Amenities Usage:** -1.5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:698-710`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_environmentalist`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:834-926`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:834-926`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/biologist|Biologist]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2364`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/biologist|Biologist]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2364`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/farmer|Farmer]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2364`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/farmer|Farmer]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2364`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/miner|Miner]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2364`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/miner|Miner]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2364`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/technician|Technician]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2364`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_environmentalist|Natural Heritage]] → [[Jobs/technician|Technician]] · mentions the job** (`textual`) — localization `civic_tooltip_environmentalist_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2364`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

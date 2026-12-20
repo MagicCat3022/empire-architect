@@ -72,28 +72,28 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:3336-3453`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3344-3461`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_catalytic_processing|Catalytic Processing]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_catalytic_processing_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:5511`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_catalytic_processing|Catalytic Processing]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_catalytic_processing_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:5511`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_circular_economy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4764`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_circular_economy|Circular Economy]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_circular_economy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4764`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3401-3406`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3409-3414`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3372-3378`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `resources.upkeep` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3393-3399`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_eco_warfare|Defenders of Nature]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3380-3386`; conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3401-3407`
 > >   - Interaction: Produces +0.5 Alloys; Costs 1 Food
 > >   - Condition: [[Civics/civic_eco_warfare|Defenders of Nature]]
-> > - **[[Civics/civic_hive_catalytic_processing|Organic Reprocessing]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_hive_catalytic_processing_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:5521`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_hive_catalytic_processing|Organic Reprocessing]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_hive_catalytic_processing_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:5521`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_machine_catalytic_processing|Organic Retrofitting]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_machine_catalytic_processing_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:5527`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_machine_catalytic_processing|Organic Retrofitting]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_machine_catalytic_processing_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:5527`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_natural_capitalism|Natural Capitalism]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_natural_capitalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3997`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_natural_capitalism|Natural Capitalism]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_tooltip_natural_capitalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3997`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_natural_capitalism_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4000`](../../localisation/english/replace/ethic_rebuild_l_english.yml); localization `civic_tooltip_natural_capitalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3997`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_natural_capitalism_corporate|Eco-Conscious Market Model]] → [[Jobs/biotechnologist|Biotechnologist]] · mentions the job** (`textual`) — localization `civic_natural_capitalism_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4000`; localization `civic_tooltip_natural_capitalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3997`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3365-3371`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `resources.upkeep` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3386-3392`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3373-3379`; conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3394-3400`
 > >   - Interaction: Produces +0.5 Consumer Goods; Costs 1 Food
 > >   - Condition: [[Civics/civic_naturalism|Ecotopia]]
 

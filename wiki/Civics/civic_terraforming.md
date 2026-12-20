@@ -119,22 +119,22 @@ Advanced terraforming options:
 - **Deposit Blockers Cost:** -3%
 - **Terraform Speed:** +10%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:510-528`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:510-528`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_terraforming`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4952-5020`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4953-5021`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/biologist|Biologist]] · mentions the job** (`textual`) — localization `civic_terraforming_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4715`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/biologist|Biologist]] · mentions the job** (`textual`) — localization `civic_terraforming_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4715`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `engineer_is_geoengineer`, `has_geo_blocker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:709-715`](../../common/pop_jobs/02_specialist_jobs_EaC.txt); conditional job block `resources.upkeep` via `engineer_is_geoengineer`, `has_geo_blocker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:716-721`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/engineer|Engineer]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `engineer_is_geoengineer`, `has_geo_blocker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:708-714`; conditional job block `resources.upkeep` via `engineer_is_geoengineer`, `has_geo_blocker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:715-720`
 > >   - Interaction: Produces +1 Physics Research; Produces -0.5 Engineering Research; Costs 0.5 Consumer Goods — when Geoengineer condition
 > >   - Condition: Geoengineer condition
-> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/Variants/engineer--geoengineer|Geo-Physicist]] · is part of the variant condition** (`exact`) — swap trigger via `engineer_is_geoengineer`, `has_geo_blocker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:609-618`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_terraforming|Ecological Engineers]] → [[Jobs/Variants/engineer--geoengineer|Geo-Physicist]] · is part of the variant condition** (`exact`) — swap trigger via `engineer_is_geoengineer`, `has_geo_blocker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:608-617`
 > >   - Interaction: Part of the activation condition: ([[Civics/civic_terraforming|Ecological Engineers]] **and** Has Geo Blocker condition)
 > >   - Condition: ([[Civics/civic_terraforming|Ecological Engineers]] **and** Has Geo Blocker condition)
 

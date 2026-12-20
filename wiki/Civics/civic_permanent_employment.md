@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 1
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_permanent_employment.png]]"
 cssclasses:
   - "eac-entry"
@@ -74,17 +74,31 @@ The Fast Food Chain Corporate Building generates additional Trade and adds +200 
     - [[Civics/civic_symbiotic_race|Societal Symbionts]]
 - **Species Archetype:** not Machine
 
+## Council position
+
+### Workforce Assignment Manager
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Bonus Pop Growth:** +1%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1601-1613`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_permanent_employment`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:8170-8257`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:8171-8258`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_permanent_employment|Permanent Employment]] → [[Jobs/reassigner|Reassigner]] · provides jobs through a structure** (`derived`) — structure availability in `building_posthumous_employment_center` (scripted triggers followed) — [`common/buildings/ethic_civic_buildings.txt:217`](../../common/buildings/ethic_civic_buildings.txt)
+> > - **[[Civics/civic_permanent_employment|Permanent Employment]] → [[Jobs/reassigner|Reassigner]] · provides jobs through a structure** (`derived`) — structure availability in `building_posthumous_employment_center` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_civic_buildings.txt:217`
 > >   - Interaction: Provided through **Posthumous Employment Center** (+100 jobs)
-> >   - Condition: ((not Ai **and** (Regular Empire condition **and** [[Civics/civic_permanent_employment|Permanent Employment]])) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
+> >   - Condition: (not Ai **and** (Regular Empire condition **and** [[Civics/civic_permanent_employment|Permanent Employment]]) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)))
 
 <!-- END GENERATED: eac-wiki -->
 

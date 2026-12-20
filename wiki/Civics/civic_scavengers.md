@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_scavengers.png]]"
 cssclasses:
   - "eac-entry"
@@ -59,12 +59,26 @@ _No job interaction was inferred._
     - Fanatic Ecocentrist
 - **Civics:** not [[Civics/civic_corporate_scavengers|Refurbishment Division]]
 
+## Council position
+
+### Master Scrapper
+
+**Eligible leaders:** Commander, Scientist
+
+**Per Councilor level**
+
+- **Salvage Chance:** +1%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1041-1056`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_scavengers`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3493-3552`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3494-3553`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

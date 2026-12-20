@@ -65,10 +65,12 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/14_grand_archive_jobs_EaC.txt:1-68`](../../common/pop_jobs/14_grand_archive_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/14_grand_archive_jobs_EaC.txt:1-68`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/treasure_gatherer|Treasure Curator]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/14_grand_archive_jobs_EaC.txt:35-49`](../../common/pop_jobs/14_grand_archive_jobs_EaC.txt)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/treasure_gatherer|Treasure Curator]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/14_grand_archive_jobs_EaC.txt:35-49`
 > >   - Interaction: Produces +10 Energy; Produces +4 Minerals; Produces +2 Unity; Produces +0.5 Society Research; Produces +3 Trade — when Treasure Hunters **or** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]]
 > >   - Condition: (Treasure Hunters **or** [[Civics/civic_military_dictatorship_corporate|Pirate Lord]])
 

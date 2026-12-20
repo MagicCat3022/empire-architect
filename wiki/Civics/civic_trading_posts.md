@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_trading_posts.png]]"
 cssclasses:
   - "eac-entry"
@@ -53,12 +53,26 @@ _No job interaction was inferred._
 
 - **Origin:** not Hard Reset
 
+## Council position
+
+### Trade Logistics Coordinator
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Sm Trading Hubs Trade Production:** +0.5
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1690-1702`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_trading_posts`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6994-7030`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6995-7031`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

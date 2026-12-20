@@ -35,7 +35,7 @@ tags:
 - Additional Starting Technologies:
   - ['technology:tech_gravity_wells', Gravity Snares]
   - ['technology:tech_alien_cloning', Artificial Breeding]
-  - Available Starbase Buildings: ['concept_beastport', Beastports]
+  - Available Starbase Buildings: Beastports
   - Home System: Start with a Beastport
   - Starting Military Ships are replaced with Space Amoebas
   - Starting Genetic Material:
@@ -44,7 +44,7 @@ tags:
 ### Scripted modifiers
 
 - **Artificial Ship Naval Cap Usage:** +200%
-- **Councilor Gestalt Legion Exp Gain:** +0.25
+- **Councilor Gestalt Legion Exp Gain:** +25%
 - **Space Fauna Ship Cost:** -15%
 - **Space Fauna Ship Upkeep:** -10%
 - **Attunement The Composer Of Strands:** `@civic_attunement1`
@@ -71,7 +71,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:2136-2166`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:2136-2166`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

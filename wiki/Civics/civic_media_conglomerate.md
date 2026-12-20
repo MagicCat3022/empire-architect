@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_media_conglomerate.png]]"
 cssclasses:
   - "eac-entry"
@@ -36,8 +36,8 @@ tags:
 - **War Exhaustion:** -20%
 - **Faction Demands Met:** +25%
 - **Faction Demands Unmet:** +50%
-- **Refugee Attraction:** +0.1
-- **Government Ethic Attraction:** +0.1
+- **Refugee Attraction:** +10%
+- **Government Ethic Attraction:** +10%
 - **Attunement The Cradle Of Souls:** `@civic_attunement1`
 
 ## Job interactions
@@ -65,12 +65,27 @@ _No job interaction was inferred._
     - not [[Civics/civic_idealistic_foundation|Idealistic Foundation]]
 - **Origin:** not Hard Reset
 
+## Council position
+
+### Chief Marketing Officer
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Government Ethic Attraction:** +5%
+- **Ethics Shift Speed:** +5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1572-1585`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_media_conglomerate`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7032-7083`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7033-7084`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

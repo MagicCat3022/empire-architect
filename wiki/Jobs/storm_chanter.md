@@ -86,19 +86,19 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:192-284`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:192-284`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/storm_chanter|Storm Chanter]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:228-233`](../../common/pop_jobs/12_cosmic_storm_jobs_EaC.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/storm_chanter|Storm Chanter]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/12_cosmic_storm_jobs_EaC.txt:228-233`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_chanter|Storm Chanter]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_grand_theater` (scripted triggers followed) — [`common/buildings/ethic_19_cosmic_storm_buildings.txt:554`](../../common/buildings/ethic_19_cosmic_storm_buildings.txt)
+> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_chanter|Storm Chanter]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_grand_theater` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_19_cosmic_storm_buildings.txt:554`
 > >   - Interaction: Provided through **Grand Storm Complex** (+600 jobs)
-> >   - Condition: (not Can Build **and** Storm Callers Empire condition **and** (Has Major Upgraded Capital condition **and** Storm Callers Empire condition **and** not System Has Storm Repelling Tech))
-> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_chanter|Storm Chanter]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_holo_theater` (scripted triggers followed) — [`common/buildings/ethic_19_cosmic_storm_buildings.txt:427`](../../common/buildings/ethic_19_cosmic_storm_buildings.txt)
+> >   - Condition: (Storm Callers Empire condition **and** Has Major Upgraded Capital condition **and** not System Has Storm Repelling Tech)
+> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_chanter|Storm Chanter]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_holo_theater` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_19_cosmic_storm_buildings.txt:427`
 > >   - Interaction: Provided through **Storm Holo Hall** (+400 jobs)
-> >   - Condition: (not Can Build **and** Storm Callers Empire condition **and** (Has Upgraded Capital condition **and** Storm Callers Empire condition **and** not System Has Storm Repelling Tech))
-> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_chanter|Storm Chanter]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_summoning_theater` (scripted triggers followed) — [`common/buildings/ethic_19_cosmic_storm_buildings.txt:299`](../../common/buildings/ethic_19_cosmic_storm_buildings.txt)
+> >   - Condition: (Storm Callers Empire condition **and** Has Upgraded Capital condition **and** not System Has Storm Repelling Tech)
+> > - **[[Civics/civic_storm_callers|Storm Callers]] / [[Civics/civic_storm_callers_megacorp|Storm Influencers]] → [[Jobs/storm_chanter|Storm Chanter]] · provides jobs through a structure** (`derived`) — structure availability in `building_storm_summoning_theater` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_19_cosmic_storm_buildings.txt:299`
 > >   - Interaction: Provided through **Storm Summoning Center** (+200 jobs)
 > >   - Condition: (Storm Callers Empire condition **and** not System Has Storm Repelling Tech)
 

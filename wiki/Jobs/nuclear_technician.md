@@ -61,7 +61,7 @@ tags:
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:1764-1899`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:1764-1899`
 
 <!-- END GENERATED: eac-wiki -->
 

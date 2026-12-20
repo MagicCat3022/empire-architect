@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 1
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_mining_guilds.png]]"
 cssclasses:
   - "eac-entry"
@@ -68,15 +68,27 @@ tags:
     - [[Civics/civic_tankbound|Tankbound]]
     - [[Civics/civic_tankbound_corporate|Corporate Thinktank]]
 
+## Council position
+
+### Chairman of Mines
+
+**Eligible leaders:** Official
+
+- Stability per 100 Miners: +$@councilor_mining_guilds_miner_stability$
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:901-911`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_mining_guilds`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:1875-1927`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:1875-1927`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_mining_guilds|Mining League]] → [[Jobs/politician|Politician]] · mentions the job** (`textual`) — localization `civic_tooltip_mining_guilds_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4418`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_mining_guilds|Mining League]] → [[Jobs/politician|Politician]] · mentions the job** (`textual`) — localization `civic_tooltip_mining_guilds_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4418`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

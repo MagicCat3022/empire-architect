@@ -58,12 +58,12 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/02_specialist_jobs.txt:2879-2892`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/manager|Manager]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4106`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_military_dictatorship_corporate|Pirate Lord]] → [[Jobs/manager|Manager]] · mentions the job** (`textual`) — localization `civic_military_dictatorship_corporate_desc` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4106`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_public_relations_specialists|Public Relations Specialists]] → [[Jobs/manager|Manager]] · provides jobs through a structure** (`derived`) — structure availability in `building_pr_bureau` (scripted triggers followed) — [`common/buildings/expanded_branch_office_buildings.txt:477`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_public_relations_specialists|Public Relations Specialists]] → [[Jobs/manager|Manager]] · provides jobs through a structure** (`derived`) — structure availability in `building_pr_bureau` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:477`
 > >   - Interaction: Provided through **Public Relations Bureau** (+200 jobs)
-> >   - Condition: (((Regular Empire condition **and** [[Civics/civic_public_relations_specialists|Public Relations Specialists]]) **and** Capital **and** not Modifier: Resort World **and** not Modifier: Thrall-World) **and** Has Upgraded Capital condition **and** Regular Empire condition)
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/manager|Manager]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:930`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> >   - Condition: ((Regular Empire condition **and** [[Civics/civic_public_relations_specialists|Public Relations Specialists]]) **and** Capital **and** not Modifier: Resort World **and** not Modifier: Thrall-World **and** Has Upgraded Capital condition **and** Regular Empire condition)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/manager|Manager]] · mentions the job** (`textual`) — localization `civic_tooltip_worker_coop_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:930`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

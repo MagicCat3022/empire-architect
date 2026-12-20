@@ -55,7 +55,7 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/02_specialist_jobs.txt:3375-3385`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_corporate_crafters|Mastercraft Inc.]] / [[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/artificer|Artificer]] · mentions the job** (`textual`) — localization `civic_tooltip_crafters_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:5052`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_corporate_crafters|Mastercraft Inc.]] / [[Civics/civic_crafters|Masterful Crafters]] → [[Jobs/artificer|Artificer]] · mentions the job** (`textual`) — localization `civic_tooltip_crafters_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:5052`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

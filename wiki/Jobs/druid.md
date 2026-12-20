@@ -51,10 +51,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4840-4982`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4848-4990`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/druid|Druid]] · mentions the job** (`textual`) — localization `civic_tooltip_keepers_harmony_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4610`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_keepers_harmony|Keepers of Harmony]] → [[Jobs/druid|Druid]] · mentions the job** (`textual`) — localization `civic_tooltip_keepers_harmony_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4610`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

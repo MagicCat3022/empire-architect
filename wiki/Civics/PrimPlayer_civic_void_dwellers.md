@@ -96,10 +96,10 @@ Guarantees Research:
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_PrimPlayer_civics.txt:1062-1139`](../../common/governments/civics/EaC_PrimPlayer_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_PrimPlayer_civics.txt:1062-1139`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/PrimPlayer_civic_void_dwellers|Ancient Void Dwellers]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_void_dwellers_effects` — [`localisation/english/replace/primitive_players_l_english.yml:1092`](../../localisation/english/replace/primitive_players_l_english.yml)
+> > - **[[Civics/PrimPlayer_civic_void_dwellers|Ancient Void Dwellers]] → [[Jobs/archaeoengineers|Archaeo-Engineer]] · mentions the job** (`textual`) — localization `PrimPlayer_civic_tooltip_void_dwellers_effects` — `Ethics and Civics Classic:localisation/english/replace/primitive_players_l_english.yml:1092`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

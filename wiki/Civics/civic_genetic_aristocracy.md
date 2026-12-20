@@ -34,11 +34,11 @@ tags:
 
 ### Scripted modifiers
 
-- **Species Leader Exp Gain:** +0.6
+- **Species Leader Exp Gain:** +60%
 - **Lifespan:** +10
 - **Ruler Production:** +5%
-- **Cat Specialist Political Power:** -1.5
-- **Cat Specialist Happiness:** -0.05
+- **Cat Specialist Political Power:** -150%
+- **Cat Specialist Happiness:** -5%
 - **Leader Pool Size:** -1
 - **Leaders Upkeep:** +50%
 - **Skill Levels:** +1
@@ -81,14 +81,14 @@ _No job interaction was inferred._
 - **Leader Cap:** +1
 - **Leader Pool Size:** +0.25
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:845-861`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:845-861`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_genetic_aristocracy`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5705-5745`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5706-5746`
 
 <!-- END GENERATED: eac-wiki -->
 

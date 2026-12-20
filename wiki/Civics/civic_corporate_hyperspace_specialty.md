@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_corporate_hyperspace_specialty.png]]"
 cssclasses:
   - "eac-entry"
@@ -40,7 +40,7 @@ The Amusement Megaplex Corporate Building generates additional Trade and adds +2
 
 - **Sensor Range:** +2
 - **Ship Speed:** +10%
-- **Physics Tech Research Speed:** +0.15
+- **Physics Tech Research Speed:** +15%
 - **Attunement The Composer Of Strands:** `@civic_attunement1`
 
 ## Job interactions
@@ -66,12 +66,24 @@ _No job interaction was inferred._
     - [[Civics/civic_machine_exploration_protocol|Exploration Protocols]]
 - **Origin:** not Hard Reset
 
+## Council position
+
+### Hyperlane Supervisor
+
+**Eligible leaders:** Scientist, Commander
+
+Each Hyperlane Registrar starbase building also provides +$@councilor_hyperspace_specialty_warp_fluctuator_stability$ Stability
+
+_Source: `vanilla:common/governments/councilors/01_astral_planes_councilors.txt:73-86`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_corporate_hyperspace_specialty`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:8864-8897`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:8865-8898`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

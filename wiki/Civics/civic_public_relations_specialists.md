@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 1
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_public_relations_specialists.png]]"
 cssclasses:
   - "eac-entry"
@@ -63,17 +63,31 @@ tags:
     - Fanatic Xenophobe
 - **Civics:** not Diplomatic Corps
 
+## Council position
+
+### Exopublic Relations Officer
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Envoy Improve Relations:** +5%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1661-1673`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_public_relations_specialists`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7716-7770`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7717-7771`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_public_relations_specialists|Public Relations Specialists]] → [[Jobs/manager|Manager]] · provides jobs through a structure** (`derived`) — structure availability in `building_pr_bureau` (scripted triggers followed) — [`common/buildings/expanded_branch_office_buildings.txt:477`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_public_relations_specialists|Public Relations Specialists]] → [[Jobs/manager|Manager]] · provides jobs through a structure** (`derived`) — structure availability in `building_pr_bureau` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:477`
 > >   - Interaction: Provided through **Public Relations Bureau** (+200 jobs)
-> >   - Condition: (((Regular Empire condition **and** [[Civics/civic_public_relations_specialists|Public Relations Specialists]]) **and** Capital **and** not Modifier: Resort World **and** not Modifier: Thrall-World) **and** Has Upgraded Capital condition **and** Regular Empire condition)
+> >   - Condition: ((Regular Empire condition **and** [[Civics/civic_public_relations_specialists|Public Relations Specialists]]) **and** Capital **and** not Modifier: Resort World **and** not Modifier: Thrall-World **and** Has Upgraded Capital condition **and** Regular Empire condition)
 
 <!-- END GENERATED: eac-wiki -->
 

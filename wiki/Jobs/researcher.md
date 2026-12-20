@@ -57,13 +57,13 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/10_paragon_fake_jobs.txt:116-118`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_cyber_demos_cratos|Cyber Democracy]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_cyber_demos_cratos_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2391`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_cyber_demos_cratos|Cyber Democracy]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_cyber_demos_cratos_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2391`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_innovative_economy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4427`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_innovative_economy|Innovative Economy]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_innovative_economy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4427`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_science_directorate_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2395`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_science_directorate_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2395`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_technocracy|Technocracy]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_technocracy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2387`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_technocracy|Technocracy]] → [[Jobs/researcher|Researcher]] · mentions the job** (`textual`) — localization `civic_tooltip_technocracy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2387`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

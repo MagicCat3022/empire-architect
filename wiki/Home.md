@@ -17,9 +17,9 @@ tags:
 
 ## Browse
 
-- [[Civics/Index|Civics]] — **295** entries
-- [[Jobs/Index|Jobs]] — **171** entries
-- [[Jobs/Variants/Index|Job variants]] — **176** entries
+- [[Civics/Index|Civics]] — **311** entries
+- [[Jobs/Index|Jobs]] — **258** entries
+- [[Jobs/Variants/Index|Job variants]] — **187** entries
 
 ## Maintenance
 

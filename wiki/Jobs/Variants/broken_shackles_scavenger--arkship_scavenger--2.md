@@ -46,7 +46,7 @@ Priority weight: **5**
 >
 > **Base job:** `broken_shackles_scavenger`
 >
-> **Source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:582-589`](../../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:582-589`
 >
 > **Parsed swap block**
 >

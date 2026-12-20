@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-reference"
 job_count: 1
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_secret_societies_corporate.png]]"
 cssclasses:
   - "eac-entry"
@@ -78,6 +78,20 @@ The Corporate Embassy Corporate Building generates additional Trade and adds +20
     - Cybernetic Creed
     - Hard Reset
 
+## Council position
+
+### Manipulator Liaison
+
+**Eligible leaders:** Scientist, Official, Commander
+
+**Per Councilor level**
+
+- **Base Country Intel:** +1
+- **Diplo Weight:** +1%
+- **Espionage Operation Speed:** +2.5%
+
+_Source: `vanilla:common/governments/councilors/06_shroud_councilors.txt:173-191`_
+
 ## Alternate versions
 
 - `civic_secret_societies`
@@ -90,9 +104,9 @@ The Corporate Embassy Corporate Building generates additional Trade and adds +20
 > **Effective source:** `vanilla:common/governments/civics/03_corporate_civics.txt:2489-2547`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_secret_societies_corporate|Influential Cartel]] → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · provides jobs through a structure** (`derived`) — structure availability in `building_high_society_clubs` — [`common/buildings/expanded_branch_office_buildings.txt:111`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **[[Civics/civic_secret_societies_corporate|Influential Cartel]] → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · provides jobs through a structure** (`derived`) — structure availability in `building_high_society_clubs` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:111`
 > >   - Interaction: Provided through **High Society Clubs** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (([[Civics/civic_corporate_hedonism|Corporate Hedonism]] **or** [[Civics/civic_secret_societies_corporate|Influential Cartel]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))) **and** ((Fail Text: cannot form High Society Clubs! **and** not (Worker Coop Empire condition **and** Anarchist Empire condition **and** [[Civics/civic_shared_burden|Syndicalism]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace))))
+> >   - Condition: (Branch Office **and** (([[Civics/civic_corporate_hedonism|Corporate Hedonism]] **or** [[Civics/civic_secret_societies_corporate|Influential Cartel]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** (Fail Text: cannot form High Society Clubs! **and** not (Worker Coop Empire condition **and** Anarchist Empire condition **and** [[Civics/civic_shared_burden|Syndicalism]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
 
 <!-- END GENERATED: eac-wiki -->
 

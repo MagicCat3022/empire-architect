@@ -47,7 +47,7 @@ Priority weight: **100**
 >
 > **Base job:** `gladiator`
 >
-> **Source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:3664-3675`](../../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3672-3683`
 >
 > **Parsed swap block**
 >

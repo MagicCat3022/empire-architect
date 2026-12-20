@@ -46,7 +46,7 @@ Priority weight: **10**
 >
 > **Base job:** `criminal`
 >
-> **Source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4137-4146`](../../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4145-4154`
 >
 > **Parsed swap block**
 >

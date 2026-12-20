@@ -62,15 +62,15 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:2439-2533`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2447-2541`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/naturalist|Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1126`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/naturalist|Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1126`
 > >   - Interaction: Provided through **National Eco-Park** (+0.06 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** [[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** not Nomadic)) **and** ((Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition))
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/naturalist|Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1235`](../../common/buildings/ethic_rebuild_buildings.txt)
+> >   - Condition: ((not Modifier: Thrall-World **and** [[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** not Nomadic)) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/naturalist|Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1235`
 > >   - Interaction: Provided through **Ark Biosphere** (+0.06 jobs)
-> >   - Condition: ((Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** Nomadic)) **and** not Garden Sanctuary) **and** Type: Any)
+> >   - Condition: (Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** Nomadic)) **and** not Garden Sanctuary **and** Type: )
 
 <!-- END GENERATED: eac-wiki -->
 

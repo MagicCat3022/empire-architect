@@ -69,10 +69,12 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:678-728`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:678-728`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/hunter_gatherer|Hunter-Gatherer]] · mentions the job** (`textual`) — localization `civic_primitive_enthusiasts_effects` — [`localisation/english/EaC_l_english.yml:469`](../../localisation/english/EaC_l_english.yml)
+> > - **[[Civics/civic_primitive_enthusiasts|Primitive Enthusiasts]] → [[Jobs/hunter_gatherer|Hunter-Gatherer]] · mentions the job** (`textual`) — localization `civic_primitive_enthusiasts_effects` — `Ethics and Civics Classic:localisation/english/EaC_l_english.yml:469`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

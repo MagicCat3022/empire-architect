@@ -71,10 +71,12 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:1358-1466`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:1358-1466`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_shared_burden|Syndicalism]] → [[Jobs/primitive_laborer|Manufacturers]] · mentions the job** (`textual`) — localization `civic_tooltip_shared_burden_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2585`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_shared_burden|Syndicalism]] → [[Jobs/primitive_laborer|Manufacturers]] · mentions the job** (`textual`) — localization `civic_tooltip_shared_burden_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2585`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

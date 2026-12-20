@@ -37,9 +37,9 @@ Bonus Effects from being some degree of Authoritarian
 
 - **Unity Production:** +15%
 - **Edict Fund:** +25
-- **Government Ethic Attraction:** +0.25
+- **Government Ethic Attraction:** +25%
 - **Intel Encryption:** +2
-- **Trade Attractiveness:** +0.2
+- **Trade Attractiveness:** +20%
 - **Attunement The Cradle Of Souls:** `@civic_attunement1`
 
 ## Job interactions
@@ -76,20 +76,22 @@ Bonus Effects from being some degree of Authoritarian
 - **Branch Office Value:** +2%
 - **Unity Production:** +0.5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:30-43`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:30-43`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_brand_loyalty`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7661-7714`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7662-7715`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_brand_loyalty|Brand Loyalty]] → [[Jobs/Variants/dystopian_enforcer--loyalty_enforcer|Loyalty Enforcer]] · is part of the variant condition** (`exact`) — swap trigger via `is_authoritarian`, `is_fanatic_authoritarian` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:813-831`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_brand_loyalty|Brand Loyalty]] → [[Jobs/Variants/dystopian_enforcer--loyalty_enforcer|Loyalty Enforcer]] · is part of the variant condition** (`exact`) — swap trigger via `is_authoritarian`, `is_fanatic_authoritarian` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:813-831`
 > >   - Interaction: Part of the activation condition: (not Enforcer Is Educator **and** ([[Civics/civic_brand_loyalty|Brand Loyalty]] **and** (Authoritarian **or** Fanatic Authoritarian condition) **and** not ([[Civics/civic_military_dictatorship_corporate|Pirate Lord]] **or** [[Civics/civic_criminal_heritage|Criminal Heritage]])))
 > >   - Condition: (not Enforcer Is Educator **and** ([[Civics/civic_brand_loyalty|Brand Loyalty]] **and** (Authoritarian **or** Fanatic Authoritarian condition) **and** not ([[Civics/civic_military_dictatorship_corporate|Pirate Lord]] **or** [[Civics/civic_criminal_heritage|Criminal Heritage]])))
-> > - **[[Civics/civic_brand_loyalty|Brand Loyalty]] → [[Jobs/Variants/enforcer--loyalty_enforcer|Loyalty Enforcer]] · is part of the variant condition** (`exact`) — swap trigger via `is_authoritarian`, `is_fanatic_authoritarian` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:879-897`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_brand_loyalty|Brand Loyalty]] → [[Jobs/Variants/enforcer--loyalty_enforcer|Loyalty Enforcer]] · is part of the variant condition** (`exact`) — swap trigger via `is_authoritarian`, `is_fanatic_authoritarian` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:878-896`
 > >   - Interaction: Part of the activation condition: (not Enforcer Is Educator **and** ([[Civics/civic_brand_loyalty|Brand Loyalty]] **and** (Authoritarian **or** Fanatic Authoritarian condition) **and** not ([[Civics/civic_military_dictatorship_corporate|Pirate Lord]] **or** [[Civics/civic_criminal_heritage|Criminal Heritage]])))
 > >   - Condition: (not Enforcer Is Educator **and** ([[Civics/civic_brand_loyalty|Brand Loyalty]] **and** (Authoritarian **or** Fanatic Authoritarian condition) **and** not ([[Civics/civic_military_dictatorship_corporate|Pirate Lord]] **or** [[Civics/civic_criminal_heritage|Criminal Heritage]])))
 

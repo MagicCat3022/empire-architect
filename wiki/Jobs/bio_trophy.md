@@ -54,6 +54,10 @@ tags:
 > - [[Civics/civic_machine_servitor|Rogue Servitor]]
 >   - Provided through **Organic Paradise** (+3000 jobs)
 >   - Provided through **Organic Sanctuary** (+1500 jobs)
+>   - Provided through **Organic Sanctuary District** (+500 jobs)
+>   - Provided through **High-Density Organic Sanctuary District** (+2000 jobs)
+>   - Provided through **Organic Sanctuary District** (+10 jobs)
+>   - Provided through **Organic Sanctuary District** (+5 jobs)
 
 ## Job variants
 
@@ -83,15 +87,29 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:232-298`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:240-306`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] / [[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy|Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `building_organic_paradise` — [`common/buildings/ethic_08_unity_buildings.txt:672`](../../common/buildings/ethic_08_unity_buildings.txt)
+> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] / [[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy|Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `building_organic_paradise` — `Ethics and Civics Classic:common/buildings/ethic_08_unity_buildings.txt:672`
 > >   - Interaction: Provided through **Organic Paradise** (+3000 jobs)
-> >   - Condition: (not Can Build **and** (([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]) **and** not Hospitality Servitor Empire **and** not Hospitality Machine Cult Machine Empire) **and** ([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]))
-> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] / [[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy|Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `building_organic_sanctuary` — [`common/buildings/ethic_08_unity_buildings.txt:536`](../../common/buildings/ethic_08_unity_buildings.txt)
+> >   - Condition: ((([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]) **and** not Hospitality Servitor Empire **and** not Hospitality Machine Cult Machine Empire) **and** ([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]))
+> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] / [[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy|Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `building_organic_sanctuary` — `Ethics and Civics Classic:common/buildings/ethic_08_unity_buildings.txt:536`
 > >   - Interaction: Provided through **Organic Sanctuary** (+1500 jobs)
 > >   - Condition: (([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]) **and** not Hospitality Servitor Empire **and** not Hospitality Machine Cult Machine Empire)
+> > - **[[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy|Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `district_giga_frameworld_sanctuary` (scripted triggers followed) — `Gigastructural Engineering & More (4.6):common/districts/giga_frameworld_districts.txt:2099`
+> >   - Interaction: Provided through **Organic Sanctuary District** (+500 jobs)
+> >   - Condition: ((Machine Empire condition **and** [[Civics/civic_machine_servitor|Rogue Servitor]]) **and** Carrier Flag: Frameworld Advanced Sanctuary **and** Uses District Set: Giga Frameworld **and** not Ai)
+> > - **[[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy|Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `district_giga_frameworld_sanctuary_advanced` (scripted triggers followed) — `Gigastructural Engineering & More (4.6):common/districts/giga_frameworld_districts.txt:2169`
+> >   - Interaction: Provided through **High-Density Organic Sanctuary District** (+2000 jobs)
+> >   - Condition: ((Machine Empire condition **and** [[Civics/civic_machine_servitor|Rogue Servitor]] **and** Idyllic Architecture) **and** Carrier Flag: Frameworld Advanced Sanctuary **and** Uses District Set: Giga Frameworld **and** not Ai)
+> > - **[[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy|Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `district_giga_orbital_sanctuary` — `Gigastructural Engineering & More (4.6):common/districts/giga_orbital.txt:229`
+> >   - Interaction: Provided through **Organic Sanctuary District** (+10 jobs)
+> >   - Condition: (Uses District Set: Giga Orbital **and** [[Civics/civic_machine_servitor|Rogue Servitor]])
+> > - **[[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy|Bio-Trophy]] · provides jobs through a structure** (`derived`) — structure availability in `district_giga_planet_sanctuary` (scripted triggers followed) — `Gigastructural Engineering & More (4.6):common/districts/giga_planets.txt:234`
+> >   - Interaction: Provided through **Organic Sanctuary District** (+5 jobs)
+> >   - Condition: (Giga Uses Admin District condition **and** Uses District Set: Giga Orbital **and** [[Civics/civic_machine_servitor|Rogue Servitor]])
 
 <!-- END GENERATED: eac-wiki -->
 

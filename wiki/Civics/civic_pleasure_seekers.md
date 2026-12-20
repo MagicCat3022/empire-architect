@@ -5,9 +5,9 @@ name: "Pleasure Seekers"
 aliases:
   - "Pleasure Seekers"
 source_type: "vanilla-override"
-job_count: 1
+job_count: 2
 job_variant_count: 2
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_pleasure_seekers.png]]"
 cssclasses:
   - "eac-entry"
@@ -56,6 +56,10 @@ tags:
 
 - Planet effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition **and** not Individual Machine
 
+### [[Jobs/giga_media_coordinator|Media Mogul]]
+
+- Empire effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition
+
 ## Requirements
 
 ### Empire availability
@@ -78,21 +82,38 @@ tags:
     - Ecocentrist
     - Fanatic Ecocentrist
 
+## Council position
+
+### Minister of Extravagance
+
+**Eligible leaders:** Commander, Scientist, Official
+
+**Per Councilor level**
+
+- **Cat Ruler Happiness:** +4%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:959-975`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_pleasure_seekers`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:2906-2969`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:2907-2970`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_pleasure_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3267-3278`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/giga_media_coordinator|Media Mogul]] · changes output or upkeep** (`exact`) — conditional job block `triggered_country_modifier` via `is_pleasure_seeker_empire` — `Gigastructural Engineering & More (4.6):common/pop_jobs/giga_virtual_jobs.txt:84-92`
+> >   - Interaction: Empire effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition
+> >   - Condition: Pleasure Seeker Empire condition
+> > - **[[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/hedonist|Hedonist]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` via `is_pleasure_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3275-3286`
 > >   - Interaction: Planet effects — Logistic Growth: +1% — when Pleasure Seeker Empire condition **and** not Individual Machine
 > >   - Condition: (Pleasure Seeker Empire condition **and** not Individual Machine)
-> > - **[[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/Variants/civilian--fe_hedonist|Hedonist]] · is part of the variant condition** (`exact`) — swap trigger via `is_pleasure_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:440-449`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/Variants/civilian--fe_hedonist|Hedonist]] · is part of the variant condition** (`exact`) — swap trigger via `is_pleasure_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:448-457`
 > >   - Interaction: Part of the activation condition: ([[Civics/civic_pleasure_seekers|Pleasure Seekers]] **or** [[Civics/civic_corporate_hedonism|Corporate Hedonism]])
 > >   - Condition: ([[Civics/civic_pleasure_seekers|Pleasure Seekers]] **or** [[Civics/civic_corporate_hedonism|Corporate Hedonism]])
-> > - **[[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/Variants/civilian--transcend_hedonist|Transcendant Hedonist]] · is part of the variant condition** (`exact`) — swap trigger via `is_pleasure_seeker_empire`, `is_spiritual_seeker_empire` — [`common/pop_jobs/ethic_rebuild_jobs.txt:465-478`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_pleasure_seekers|Pleasure Seekers]] → [[Jobs/Variants/civilian--transcend_hedonist|Transcendant Hedonist]] · is part of the variant condition** (`exact`) — swap trigger via `is_pleasure_seeker_empire`, `is_spiritual_seeker_empire` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:473-486`
 > >   - Interaction: Part of the activation condition: (Spiritual Seeker Empire condition **and** Pleasure Seeker Empire condition)
 > >   - Condition: (Spiritual Seeker Empire condition **and** Pleasure Seeker Empire condition)
 

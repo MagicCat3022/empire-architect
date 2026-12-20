@@ -46,7 +46,7 @@ Priority weight: **35**
 >
 > **Base job:** `miner`
 >
-> **Source:** [`common/pop_jobs/03_worker_jobs_EaC.txt:47-55`](../../../common/pop_jobs/03_worker_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/03_worker_jobs_EaC.txt:47-55`
 >
 > **Parsed swap block**
 >

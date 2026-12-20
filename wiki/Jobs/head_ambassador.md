@@ -102,12 +102,12 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:2168-2437`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:2176-2445`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_peacekeepers|Universalism]] → [[Jobs/head_ambassador|General Ambassador]] · provides jobs through a structure** (`derived`) — structure availability in `building_pan_galactic_forum` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:2191`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_peacekeepers|Universalism]] → [[Jobs/head_ambassador|General Ambassador]] · provides jobs through a structure** (`derived`) — structure availability in `building_pan_galactic_forum` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:2191`
 > >   - Interaction: Provided through **Pan-Galactic Forum** (+100 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** (Regular Empire condition **and** [[Civics/civic_peacekeepers|Universalism]])) **and** (Has Upgraded Capital condition **and** (Regular Empire condition **and** not Policy Flag: Closed **and** not (Pan-Galactic Forum **or** Interstellar Trade Center **or** Temple of Galactic Unity **or** Interstellar Military Coordination Center))))
+> >   - Condition: (not Modifier: Thrall-World **and** (Regular Empire condition **and** [[Civics/civic_peacekeepers|Universalism]]) **and** (Has Upgraded Capital condition **and** (Regular Empire condition **and** not Policy Flag: Closed **and** not (Pan-Galactic Forum **or** Interstellar Trade Center **or** Temple of Galactic Unity **or** Interstellar Military Coordination Center))))
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -57,9 +57,6 @@ _No job swap variants._
       - [[Civics/civic_machine_cult_machine|Machine Spirit]]
     - Trait: Cybernetic Cult
     - not Pop Category: Specialist
-- **None of the following may be true:**
-  - Pop Category: [[Jobs/Variants/bio_trophy--bio_trophy|Bio-Trophy]]
-  - Pop Category: [[Jobs/Variants/bio_trophy_unemployment--bio_trophy_unemployment|Neglected Bio-Trophy]]
 - **One of the following must be true:**
   - **All of the following must be true:**
     - Type: Bio-Trophy
@@ -74,12 +71,12 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:158-230`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:158-238`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] / [[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy_processing|Prospective Bio-Trophy]] · changes eligibility** (`exact`) — conditional job block `possible` — [`common/pop_jobs/ethic_rebuild_jobs.txt:188-229`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_machine_cult_machine|Machine Spirit]] / [[Civics/civic_machine_servitor|Rogue Servitor]] → [[Jobs/bio_trophy_processing|Prospective Bio-Trophy]] · changes eligibility** (`exact`) — conditional job block `possible` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:200-237`
 > >   - Interaction: Can make the job eligible when its other requirements are met
-> >   - Condition: (not Robotic Species **and** ((([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]) **and** Cybernetic Cult) **and** not Pop Category: Specialist) **and** not (Pop Category: [[Jobs/Variants/bio_trophy--bio_trophy|Bio-Trophy]] **or** Pop Category: [[Jobs/Variants/bio_trophy_unemployment--bio_trophy_unemployment|Neglected Bio-Trophy]]) **and** ((Type: Bio-Trophy **and** Country: Owner) **or** (Type: Bio-Civilian Autonomy **and** Country: Owner)) **and** not Planet Class: Synaptic Lathe)
+> >   - Condition: (not Robotic Species **and** ((([[Civics/civic_machine_servitor|Rogue Servitor]] **or** [[Civics/civic_machine_cult_machine|Machine Spirit]]) **and** Cybernetic Cult) **and** not Pop Category: Specialist) **and** ((Type: Bio-Trophy **and** Country: Owner) **or** (Type: Bio-Civilian Autonomy **and** Country: Owner)) **and** not Planet Class: Synaptic Lathe)
 
 <!-- END GENERATED: eac-wiki -->
 

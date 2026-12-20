@@ -41,7 +41,7 @@ tags:
 ### Planet and empire effects
 
 - **Planet** — always
-  - **Cat Ruler Happiness:** +0.1
+  - **Cat Ruler Happiness:** +10%
   - **Ruler Production:** +5%
   - **Amenities:** +1250 _(scales with Job Amenities modifiers)_
 
@@ -78,17 +78,17 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/heritage_criminal_jobs.txt:605-677`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:605-677`
 >
 > > [!info]- Relationship evidence
-> > - **4 civics → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · provides jobs through a structure** (`derived`) — structure availability in `building_high_society_clubs` — [`common/buildings/expanded_branch_office_buildings.txt:111`](../../common/buildings/expanded_branch_office_buildings.txt)
+> > - **4 civics → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · provides jobs through a structure** (`derived`) — structure availability in `building_high_society_clubs` — `Ethics and Civics Classic:common/buildings/expanded_branch_office_buildings.txt:111`
 > >   - Civics: [[Civics/civic_corporate_hedonism|Corporate Hedonism]], [[Civics/civic_criminal_heritage|Criminal Heritage]], [[Civics/civic_secret_societies_corporate|Influential Cartel]], [[Civics/civic_ruthless_competition|Ruthless Competition]]
 > >   - Interaction: Provided through **High Society Clubs** (+100 jobs)
-> >   - Condition: ((Branch Office **and** (([[Civics/civic_corporate_hedonism|Corporate Hedonism]] **or** [[Civics/civic_secret_societies_corporate|Influential Cartel]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]]))) **and** ((Fail Text: cannot form High Society Clubs! **and** not (Worker Coop Empire condition **and** Anarchist Empire condition **and** [[Civics/civic_shared_burden|Syndicalism]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace))))
-> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_clubs` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:4232`](../../common/buildings/ethic_branch_office_buildings.txt)
+> >   - Condition: (Branch Office **and** (([[Civics/civic_corporate_hedonism|Corporate Hedonism]] **or** [[Civics/civic_secret_societies_corporate|Influential Cartel]]) **and** ([[Civics/civic_criminal_heritage|Criminal Heritage]] **or** [[Civics/civic_ruthless_competition|Ruthless Competition]])) **and** (Fail Text: cannot form High Society Clubs! **and** not (Worker Coop Empire condition **and** Anarchist Empire condition **and** [[Civics/civic_shared_burden|Syndicalism]])) **and** (Fail Text: Requires Planetary Capital on colony. **and** (Planetary Capital **or** System Capital-Complex **or** Imperial Palace)))
+> > - **[[Civics/civic_criminal_heritage|Criminal Heritage]] → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_clubs` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:4232`
 > >   - Interaction: Provided through **Underground Clubs** (+100 jobs)
 > >   - Condition: (Branch Office **and** ((Illegal Criminal condition **or** [[Civics/civic_criminal_heritage|Criminal Heritage]]) **and** (Policy Flag: Prohibited **and** not Militarist)))
-> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/heritage_criminal_jobs.txt:644-654`](../../common/pop_jobs/heritage_criminal_jobs.txt)
+> > - **[[Civics/civic_ruthless_competition|Ruthless Competition]] → [[Jobs/corrupt_entertainer|Corrupt Entertainer]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/heritage_criminal_jobs.txt:644-654`
 > >   - Interaction: Planet effects — Capitalism Ethic Attraction: +10% — when Branch Office
 > >   - Condition: (Branch Office **and** [[Civics/civic_ruthless_competition|Ruthless Competition]])
 

@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_selective_kinship.png]]"
 cssclasses:
   - "eac-entry"
@@ -35,8 +35,8 @@ Selective Kinship
 
 ### Scripted modifiers
 
-- **Citizen Pop Same Species Class Happiness:** +0.075
-- **Citizen Pop Different Species Class Happiness:** +0.025
+- **Citizen Pop Same Species Class Happiness:** +7.5%
+- **Citizen Pop Different Species Class Happiness:** +2.5%
 
 ## Job interactions
 
@@ -65,12 +65,26 @@ _No job interaction was inferred._
     - [[Civics/civic_scorched_earth|Scorched World Heralds]]
 - **Origin:** not Broken Shackles
 
+## Council position
+
+### Speaker for the Kin
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Citizen Pop Political Power:** +2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1229-1241`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_selective_kinship`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:44-85`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:44-85`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -54,14 +54,16 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:1118-1131`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1118-1131`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_cyber_demos_cratos|Cyber Democracy]] → [[Jobs/head_researcher|Science Director]] · mentions the job** (`textual`) — localization `civic_tooltip_cyber_demos_cratos_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2391`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_cyber_demos_cratos|Cyber Democracy]] → [[Jobs/head_researcher|Science Director]] · mentions the job** (`textual`) — localization `civic_tooltip_cyber_demos_cratos_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2391`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/head_researcher|Science Director]] · mentions the job** (`textual`) — localization `civic_tooltip_science_directorate_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2395`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_science_directorate|Science Directorate]] → [[Jobs/head_researcher|Science Director]] · mentions the job** (`textual`) — localization `civic_tooltip_science_directorate_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2395`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_technocracy|Technocracy]] → [[Jobs/head_researcher|Science Director]] · mentions the job** (`textual`) — localization `civic_tooltip_technocracy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2387`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_technocracy|Technocracy]] → [[Jobs/head_researcher|Science Director]] · mentions the job** (`textual`) — localization `civic_tooltip_technocracy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2387`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

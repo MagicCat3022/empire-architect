@@ -56,16 +56,18 @@ _No job swap variants._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/01_ruler_jobs_EaC.txt:1133-1146`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:1133-1146`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_divine_council|Divine Council]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_tooltip_divine_council_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2414`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_divine_council|Divine Council]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_tooltip_divine_council_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2414`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_tooltip_exalted_priesthood_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2405`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_exalted_priesthood|Theocracy]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_tooltip_exalted_priesthood_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2405`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_imperial_cult|Imperial Cult]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_imperial_cult_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2418`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_imperial_cult|Imperial Cult]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_imperial_cult_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2418`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_spiritual_democracy|Theocratic Republic]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_tooltip_spiritual_democracy_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:2409`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_spiritual_democracy|Theocratic Republic]] → [[Jobs/high_priest|High Priest]] · mentions the job** (`textual`) — localization `civic_tooltip_spiritual_democracy_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:2409`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

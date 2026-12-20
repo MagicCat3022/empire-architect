@@ -77,13 +77,13 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:614-754`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:622-762`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/uav_dispatcher|UAV Dispatcher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:657-662`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_distributism|Distributism]] → [[Jobs/uav_dispatcher|UAV Dispatcher]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:665-670`
 > >   - Interaction: Produces +1 Trade
 > >   - Condition: [[Civics/civic_distributism|Distributism]]
-> > - **[[Civics/civic_land_of_plenty|Land of Plenty]] → [[Jobs/uav_dispatcher|UAV Dispatcher]] · grants jobs** (`exact`) — modifier `job_uav_dispatcher_per_pop` — [`common/governments/civics/EaC_civics.txt:4776`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_land_of_plenty|Land of Plenty]] → [[Jobs/uav_dispatcher|UAV Dispatcher]] · grants jobs** (`exact`) — modifier `job_uav_dispatcher_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4777`
 > >   - Interaction: +1 [[Jobs/uav_dispatcher|UAV Dispatcher]] job per 20 Pops
 
 <!-- END GENERATED: eac-wiki -->

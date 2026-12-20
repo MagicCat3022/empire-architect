@@ -8,7 +8,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_corporate_sovereign_guardianship.png]]"
 cssclasses:
   - "eac-entry"
@@ -84,6 +84,23 @@ _No job interaction was inferred._
     - [[Civics/civic_hive_stargazers|Stargazers]]
     - [[Civics/civic_machine_exploration_protocol|Exploration Protocols]]
 
+## Council position
+
+### Secretary of Defense
+
+**Eligible leaders:** Commander
+
+**Per Councilor level**
+
+- **Army Defense Damage:** +10%
+- **Shipclass Starbase Hull:** +5%
+- **Shipclass Starbase Armor:** +5%
+- **Ship Friendly Territory Shield:** +5%
+- **Ship Friendly Territory Fire Rate:** +5%
+- **Ship Friendly Territory Accuracy:** +5%
+
+_Source: `vanilla:common/governments/councilors/01_astral_planes_councilors.txt:122-139`_
+
 ## Alternate versions
 
 - [[Civics/civic_sovereign_guardianship|Sovereign Guardianship]]
@@ -93,9 +110,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:9882-9953`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:9883-9954`
 >
-> **Definitions in this layer:** 2 (last wins)
+> **Definitions in the playset:** 3 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

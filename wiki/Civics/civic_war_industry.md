@@ -36,7 +36,7 @@ tags:
 ### Scripted modifiers
 
 - **Alloys Production:** +5%
-- **Ship Weapon Damage:** +0.05
+- **Ship Weapon Damage:** +5%
 - **Ship Armor:** +10%
 - **Ship Hull:** +15%
 - **Ship Orbit Upkeep:** -10%
@@ -84,14 +84,14 @@ _No job interaction was inferred._
 - **Army Defense Damage:** +2%
 - **Alloys Production:** +1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:207-226`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:207-226`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_war_industry`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4134-4182`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4135-4183`
 
 <!-- END GENERATED: eac-wiki -->
 

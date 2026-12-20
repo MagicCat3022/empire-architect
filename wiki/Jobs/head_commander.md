@@ -119,19 +119,19 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:1305-1622`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1313-1630`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1332-1337`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `resources.upkeep` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1338-1343`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `triggered_country_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1548-1554`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1340-1345`; conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1346-1351`; conditional job block `triggered_country_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1556-1562`
 > >   - Interaction: Produces +1 Unity; Costs -1 Consumer Goods; Empire effects — Empire Size Pops: -0.5%
 > >   - Condition: [[Civics/civic_byzantine_bureaucracy|Complex Bureaucracy]]
-> > - **[[Civics/civic_shadow_council|Political Trickerism]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1540-1546`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_shadow_council|Political Trickerism]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1548-1554`
 > >   - Interaction: Planet effects — Stability: +2
 > >   - Condition: [[Civics/civic_shadow_council|Political Trickerism]]
-> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — [`common/pop_jobs/ethic_rebuild_jobs.txt:1556-1563`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> > - **[[Civics/civic_welfare_state|Social State]] → [[Jobs/head_commander|High Commander]] · changes output or upkeep** (`exact`) — conditional job block `triggered_planet_modifier` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:1564-1571`
 > >   - Interaction: Planet effects — Amenities: +200 (scales with Job Amenities modifiers)
 > >   - Condition: [[Civics/civic_welfare_state|Social State]]
-> > - **[[Civics/civic_xeno_militarist|Interventionism]] → [[Jobs/head_commander|High Commander]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_navy_academy` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1935`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_xeno_militarist|Interventionism]] → [[Jobs/head_commander|High Commander]] · provides jobs through a structure** (`derived`) — structure availability in `building_galactic_navy_academy` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1935`
 > >   - Interaction: Provided through **Interstellar Military Coordination Center** (+100 jobs)
 > >   - Condition: ((not Modifier: Thrall-World **and** not Interstellar Military Coordination Center **and** Regular Empire condition **and** [[Civics/civic_xeno_militarist|Interventionism]]) **and** (Has Upgraded Capital condition **and** (Regular Empire condition **and** not Policy Flag: Closed **and** not (Interstellar Military Coordination Center **or** Pan-Galactic Forum **or** Interstellar Trade Center **or** Temple of Galactic Unity))))
 

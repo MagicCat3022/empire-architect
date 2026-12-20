@@ -47,7 +47,7 @@ Provides modified bonuses from civic:civic_aristocratic_elite
 
 - **Ship Windup:** -30%
 - **Ship Base Speed:** +30%
-- **Commander Exp Gain:** +0.8
+- **Commander Exp Gain:** +80%
 - **Commanders Cost:** +15%
 - **Commanders Upkeep:** +15%
 - **Attunement The Instrument Of Desire:** `@civic_attunement1`
@@ -96,7 +96,7 @@ _No job interaction was inferred._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_origins.txt:1034-1115`](../../common/governments/civics/EaC_origins.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_origins.txt:1034-1115`
 
 <!-- END GENERATED: eac-wiki -->
 

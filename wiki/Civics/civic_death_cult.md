@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-reference"
 job_count: 0
 job_variant_count: 5
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_death_cult.png]]"
 cssclasses:
   - "eac-entry"
@@ -89,6 +89,16 @@ tags:
     - Fanatic Spiritualist
     - Absolute Spiritualist
 
+## Council position
+
+### Apostle of Death
+
+**Eligible leaders:** Official
+
+- Sacrificial Edict Effect: +2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:627-637`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_death_cult`
 >
@@ -97,19 +107,19 @@ tags:
 > **Effective source:** `vanilla:common/governments/civics/00_civics.txt:2072-2140`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--corpse_broker|Corpse Broker]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_corpse_broker`, `is_death_cult_empire`, `is_megacorp`, `is_superstitious_beliefs_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1700-1710`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--corpse_broker|Corpse Broker]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_corpse_broker`, `is_death_cult_empire`, `is_megacorp`, `is_superstitious_beliefs_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1699-1709`
 > >   - Interaction: Part of the activation condition: (Superstitious Beliefs Empire condition **and** Death Cult Empire condition **and** Megacorp condition)
 > >   - Condition: (Superstitious Beliefs Empire condition **and** Death Cult Empire condition **and** Megacorp condition)
-> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--corpse_reader|Corpse Reader]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_corpse_reader`, `is_death_cult_empire`, `is_superstitious_beliefs_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1689-1699`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--corpse_reader|Corpse Reader]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_corpse_reader`, `is_death_cult_empire`, `is_superstitious_beliefs_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1688-1698`
 > >   - Interaction: Part of the activation condition: (Superstitious Beliefs Empire condition **and** Death Cult Empire condition **and** not Megacorp)
 > >   - Condition: (Superstitious Beliefs Empire condition **and** Death Cult Empire condition **and** not Megacorp)
-> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--cremator|Cremator]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_cremator`, `bureaucrat_is_fire_dancer`, `is_death_cult_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1578-1588`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--cremator|Cremator]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_cremator`, `bureaucrat_is_fire_dancer`, `is_death_cult_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1577-1587`
 > >   - Interaction: Part of the activation condition: (Fire Dancer condition **and** Death Cult Empire condition)
 > >   - Condition: (Fire Dancer condition **and** Death Cult Empire condition)
-> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--death_manager|Extinction Manager]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_death_priest`, `bureaucrat_is_manager`, `is_death_cult_empire`, `is_megacorp` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1633-1644`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--death_manager|Extinction Manager]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_death_priest`, `bureaucrat_is_manager`, `is_death_cult_empire`, `is_megacorp` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1632-1643`
 > >   - Interaction: Part of the activation condition: (Death Priest condition **and** Manager condition)
 > >   - Condition: (Death Priest condition **and** Manager condition)
-> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--death_priest|Death Priest]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_death_priest`, `is_death_cult_empire` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1510-1520`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_death_cult|Death Cult]] → [[Jobs/Variants/bureaucrat--death_priest|Death Priest]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_death_priest`, `is_death_cult_empire` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1509-1519`
 > >   - Interaction: Part of the activation condition: (Death Cult Empire condition **and** not Superstitious Beliefs Empire)
 > >   - Condition: (Death Cult Empire condition **and** not Superstitious Beliefs Empire)
 

@@ -46,7 +46,7 @@ tags:
 - **Ship Armor:** +15%
 - **Starbase Shipyard Build Speed:** +15%
 - **Naval Cap:** +50%
-- **Army Health:** +0.4
+- **Army Health:** +40%
 - **Category Materials Research Speed:** +50%
 
 ## Job interactions
@@ -99,7 +99,9 @@ _No job interaction was inferred._
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_gestalt_civics.txt:2325-2401`](../../common/governments/civics/EaC_gestalt_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_gestalt_civics.txt:2325-2401`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

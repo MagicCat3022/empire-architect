@@ -60,10 +60,10 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:890-981`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:898-989`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_divine_order|Caste System]] → [[Jobs/slave_master|Slave Master]] · grants jobs** (`exact`) — modifier `job_slave_master_per_pop` — [`common/governments/civics/EaC_civics.txt:5921`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_divine_order|Caste System]] → [[Jobs/slave_master|Slave Master]] · grants jobs** (`exact`) — modifier `job_slave_master_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5922`
 > >   - Interaction: +1 [[Jobs/slave_master|Slave Master]] job per 25 Pops
 
 <!-- END GENERATED: eac-wiki -->

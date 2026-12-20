@@ -43,8 +43,8 @@ tags:
 - **Starbase Shipyard Build Speed:** +10%
 - **Starbase Building Build Speed:** +10%
 - **Colony Development Speed:** +10%
-- **Engineering Tech Research Speed:** +0.05
-- **Society Tech Research Speed:** -0.1
+- **Engineering Tech Research Speed:** +5%
+- **Society Tech Research Speed:** -10%
 - **Machine Species Trait Picks:** +1
 - **Robotics Upkeep:** -10%
 
@@ -82,17 +82,17 @@ _No job interaction was inferred._
 
 **Per Councilor level**
 
-- **Engineering Tech Research Speed:** +0.05
+- **Engineering Tech Research Speed:** +5%
 - **Pop Assembly:** +2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:321-337`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:321-337`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_industrial_automation`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4462-4504`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4463-4505`
 
 <!-- END GENERATED: eac-wiki -->
 

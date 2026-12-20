@@ -46,7 +46,7 @@ Priority weight: **5**
 >
 > **Base job:** `bath_attendant`
 >
-> **Source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:2364-2372`](../../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2363-2371`
 >
 > **Parsed swap block**
 >

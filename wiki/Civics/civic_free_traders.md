@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_free_traders.png]]"
 cssclasses:
   - "eac-entry"
@@ -49,12 +49,26 @@ _No job interaction was inferred._
   - Corporate
   - [[Civics/civic_galactic_sovereign_megacorp|Corporate Sovereign]]
 
+## Council position
+
+### Chief Trade Officer
+
+**Eligible leaders:** Official
+
+**Per Councilor level**
+
+- **Commercial Pact:** +2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1534-1546`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_free_traders`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:7157-7201`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:7158-7202`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -45,7 +45,7 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/02_specialist_jobs_EaC.txt:3498-3511`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:3497-3510`
 
 <!-- END GENERATED: eac-wiki -->
 

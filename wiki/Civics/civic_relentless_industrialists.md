@@ -7,7 +7,7 @@ aliases:
 source_type: "vanilla-override"
 job_count: 0
 job_variant_count: 0
-council_position_count: 0
+council_position_count: 1
 cover: "[[Assets/Icons/Civics/civic_relentless_industrialists.png]]"
 cssclasses:
   - "eac-entry"
@@ -68,12 +68,26 @@ _No job interaction was inferred._
       - [[Civics/civic_environmental_architects_megacorp|Geo-Engineering Inc.]]
       - [[Civics/civic_memorialist|Memorialists]]
 
+## Council position
+
+### Chief Extraction Officer
+
+**Eligible leaders:** Commander, Official
+
+**Per Councilor level**
+
+- **Miners Minerals Production:** +2%
+
+_Source: `vanilla:common/governments/councilors/00_councilors.txt:1024-1039`_
+
 > [!info]- Technical details and source
 > **Game ID:** `civic_relentless_industrialists`
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:3404-3491`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3405-3492`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 
 <!-- END GENERATED: eac-wiki -->
 

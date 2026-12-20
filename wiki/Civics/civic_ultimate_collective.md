@@ -35,10 +35,10 @@ tags:
 ### Scripted modifiers
 
 - **Base Influence Production:** +10%
-- **Government Ethic Attraction:** +0.5
+- **Government Ethic Attraction:** +50%
 - **Stability:** +15
 - **Resettlement Cost:** -50%
-- **Trade Fee:** +0.1
+- **Trade Fee:** +10%
 
 ## Job interactions
 
@@ -73,16 +73,16 @@ _No job interaction was inferred._
 **Per Councilor level**
 
 - **Unity Production:** +1%
-- **Government Ethic Attraction:** +0.05
+- **Government Ethic Attraction:** +5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:921-936`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:921-936`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_ultimate_collective`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:5840-5875`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:5841-5876`
 
 <!-- END GENERATED: eac-wiki -->
 

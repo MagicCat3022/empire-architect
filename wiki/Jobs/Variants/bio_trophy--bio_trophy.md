@@ -46,7 +46,7 @@ Priority weight: **10**
 >
 > **Base job:** `bio_trophy`
 >
-> **Source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:240-248`](../../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:248-256`
 >
 > **Parsed swap block**
 >

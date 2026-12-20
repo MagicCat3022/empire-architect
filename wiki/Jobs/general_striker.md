@@ -44,7 +44,7 @@ tags:
 - **Planet** — always
   - **Branch Office Criminal Syndicate Value:** +3
   - **Stability:** -5
-  - **Political Power:** +0.25
+  - **Political Power:** +25%
 
 - **Planet** — when not Gestalt
   - **Socialism Ethic Attraction:** +2.5%
@@ -79,13 +79,13 @@ _No job swap variants._
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/pop_jobs/ethic_rebuild_jobs.txt:4239-4316`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:4247-4324`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/general_striker|General Strike]] · provides jobs through a structure** (`derived`) — structure availability in `building_local_union_headquaters` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:52`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/general_striker|General Strike]] · provides jobs through a structure** (`derived`) — structure availability in `building_local_union_headquaters` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:52`
 > >   - Interaction: Provided through **Local Union Office** (+100 jobs)
 > >   - Condition: (Branch Office **and** (((Country Type: Primplayer Ethic Fanatic Nation **or** Country Type: Primplayer Ethic Fanatic Nation Nomadic) **and** [[Civics/civic_worker_coop|Worker Cooperative]]) **and** Worker Coop Empire condition))
-> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/general_striker|General Strike]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — [`common/buildings/ethic_branch_office_buildings.txt:200`](../../common/buildings/ethic_branch_office_buildings.txt)
+> > - **[[Civics/civic_worker_coop|Worker Cooperative]] → [[Jobs/general_striker|General Strike]] · provides jobs through a structure** (`derived`) — structure availability in `building_underground_railroad_office` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_branch_office_buildings.txt:200`
 > >   - Interaction: Provided through **Underground Railroad** (+100 jobs)
 > >   - Condition: (Branch Office **and** Worker Coop Empire condition **and** (Policy Flag: Allowed **or** Type: Stratified Economy))
 

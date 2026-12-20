@@ -58,7 +58,7 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/04_gestalt_jobs.txt:1460-1554`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_machine_catalytic_processing|Organic Retrofitting]] → [[Jobs/fabricator|Fabricator]] · mentions the job** (`textual`) — localization `civic_tooltip_machine_catalytic_processing_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:5527`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_machine_catalytic_processing|Organic Retrofitting]] → [[Jobs/fabricator|Fabricator]] · mentions the job** (`textual`) — localization `civic_tooltip_machine_catalytic_processing_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:5527`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->

@@ -79,14 +79,14 @@ _No job interaction was inferred._
 - **Category Particles Research Speed:** +5%
 - **Category Military Theory Research Speed:** +5%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:265-282`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:265-282`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_military_industry`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4281-4312`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4282-4313`
 
 <!-- END GENERATED: eac-wiki -->
 

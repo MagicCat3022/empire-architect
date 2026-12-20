@@ -138,41 +138,41 @@ National Eco-Park: allows construction of a planetary unique building, the Natio
 - **Districts Cities Upkeep:** -2%
 - **Housing Usage:** -2%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:228-245`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:228-245`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_naturalism`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:4185-4244`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:4186-4245`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/artisan|Artisan]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:2717-2723`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/artisan|Artisan]] · changes output or upkeep** (`exact`) — conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:2716-2722`
 > >   - Interaction: Costs -1 Minerals; Costs 1 Food
 > >   - Condition: [[Civics/civic_naturalism|Ecotopia]]
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1240`](../../common/buildings/ethic_rebuild_buildings.txt); structure availability in `building_national_park_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1248`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/biologist|Biologist]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1240`; structure availability in `building_national_park_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1248`
 > >   - Interaction: Provided through **Ark Biosphere** (+100 jobs)
-> >   - Condition: ((Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** Nomadic)) **and** not Garden Sanctuary) **and** Type: Any)
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3365-3371`](../../common/pop_jobs/ethic_rebuild_jobs.txt); conditional job block `resources.upkeep` — [`common/pop_jobs/ethic_rebuild_jobs.txt:3386-3392`](../../common/pop_jobs/ethic_rebuild_jobs.txt)
+> >   - Condition: (Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** Nomadic)) **and** not Garden Sanctuary **and** Type: )
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/biotechnologist|Biotechnologist]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3373-3379`; conditional job block `resources.upkeep` — `Ethics and Civics Classic:common/pop_jobs/ethic_rebuild_jobs.txt:3394-3400`
 > >   - Interaction: Produces +0.5 Consumer Goods; Costs 1 Food
 > >   - Condition: [[Civics/civic_naturalism|Ecotopia]]
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_tooltip_naturalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4480`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/bureaucrat|Bureaucrat]] · mentions the job** (`textual`) — localization `civic_tooltip_naturalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4480`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/culture_worker|Culture Worker]] · mentions the job** (`textual`) — localization `civic_tooltip_naturalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4480`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/culture_worker|Culture Worker]] · mentions the job** (`textual`) — localization `civic_tooltip_naturalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4480`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/entertainer|Entertainer]] · mentions the job** (`textual`) — localization `civic_tooltip_naturalism_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:4480`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/entertainer|Entertainer]] · mentions the job** (`textual`) — localization `civic_tooltip_naturalism_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:4480`
 > >   - Interaction: Mentions the job
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/naturalist|Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1126`](../../common/buildings/ethic_rebuild_buildings.txt)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/naturalist|Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1126`
 > >   - Interaction: Provided through **National Eco-Park** (+0.06 jobs)
-> >   - Condition: ((not Modifier: Thrall-World **and** [[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** not Nomadic)) **and** ((Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition))
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/naturalist|Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park_nomad` (scripted triggers followed) — [`common/buildings/ethic_rebuild_buildings.txt:1235`](../../common/buildings/ethic_rebuild_buildings.txt)
+> >   - Condition: ((not Modifier: Thrall-World **and** [[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** not Nomadic)) **and** (Has Upgraded Capital condition **or** (Regional Capitals **or** Continental Array **or** Continental Nexus)) **and** Has Eco Blocker condition)
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/naturalist|Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `building_national_park_nomad` (scripted triggers followed) — `Ethics and Civics Classic:common/buildings/ethic_rebuild_buildings.txt:1235`
 > >   - Interaction: Provided through **Ark Biosphere** (+0.06 jobs)
-> >   - Condition: ((Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** Nomadic)) **and** not Garden Sanctuary) **and** Type: Any)
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/overlord_naturalist|Overlord Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `holding_national_park` — [`common/buildings/ethic_15_overlord_holdings.txt:709`](../../common/buildings/ethic_15_overlord_holdings.txt)
+> >   - Condition: (Planet Class: Arkship **and** not Modifier: Thrall-World **and** ([[Civics/civic_naturalism|Ecotopia]] **and** (Regular Empire condition **and** Nomadic)) **and** not Garden Sanctuary **and** Type: )
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/overlord_naturalist|Overlord Nature Guide]] · provides jobs through a structure** (`derived`) — structure availability in `holding_national_park` — `Ethics and Civics Classic:common/buildings/ethic_15_overlord_holdings.txt:709`
 > >   - Interaction: Provided through **Overlord National Park** (+100 jobs)
-> >   - Condition: (((not [[Civics/civic_naturalism|Ecotopia]] **and** [[Civics/civic_naturalism|Ecotopia]]) **and** not (Planet Class: Hive World **or** Planet Class: Machine World **or** Modifier: Thrall-World) **and** not Artificial **and** not Urban Planet) **and** ((Fail Text: No Free District For National Park **and** Type: Any) **and** (Fail Text: No National Park Wilderness **and** not Wilderness Empire)))
-> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/Variants/bureaucrat--culture_worker|Culture Worker]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_culture_worker` — [`common/pop_jobs/02_specialist_jobs_EaC.txt:1499-1509`](../../common/pop_jobs/02_specialist_jobs_EaC.txt)
+> >   - Condition: ((not [[Civics/civic_naturalism|Ecotopia]] **and** [[Civics/civic_naturalism|Ecotopia]]) **and** not (Planet Class: Hive World **or** Planet Class: Machine World **or** Modifier: Thrall-World) **and** not Artificial **and** not Urban Planet **and** (Fail Text: No Free District For National Park **and** Type: ) **and** (Fail Text: No National Park Wilderness **and** not Wilderness Empire))
+> > - **[[Civics/civic_naturalism|Ecotopia]] → [[Jobs/Variants/bureaucrat--culture_worker|Culture Worker]] · is part of the variant condition** (`exact`) — swap trigger via `bureaucrat_is_culture_worker` — `Ethics and Civics Classic:common/pop_jobs/02_specialist_jobs_EaC.txt:1498-1508`
 > >   - Interaction: Part of the activation condition: (Ministry of Culture **or** [[Civics/civic_naturalism|Ecotopia]] **or** Type: Unshackled Memorial **or** Zone: Memory Hall)
 > >   - Condition: (Ministry of Culture **or** [[Civics/civic_naturalism|Ecotopia]] **or** Type: Unshackled Memorial **or** Zone: Memory Hall)
 

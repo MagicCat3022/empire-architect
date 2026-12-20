@@ -36,9 +36,9 @@ tags:
 
 ### Scripted modifiers
 
-- **Species Leader Exp Gain:** +0.2
+- **Species Leader Exp Gain:** +20%
 - **Unity Production:** +10%
-- **Society Tech Research Speed:** +0.1
+- **Society Tech Research Speed:** +10%
 - **Claim Influence Cost:** +50%
 
 ## Job interactions
@@ -88,25 +88,25 @@ tags:
 - **Tradition Cost Empire Size:** -1%
 - **Upkeep Empire Size:** +1%
 
-_Source: [`common/governments/councilors/00_ethics_rebuild_councilors.txt:1358-1375`](../../common/governments/councilors/00_ethics_rebuild_councilors.txt)_
+_Source: `Ethics and Civics Classic:common/governments/councilors/00_ethics_rebuild_councilors.txt:1358-1375`_
 
 > [!info]- Technical details and source
 > **Game ID:** `civic_executive_committee`
 >
 > **Classification:** Mod New
 >
-> **Effective source:** [`common/governments/civics/EaC_civics.txt:6605-6635`](../../common/governments/civics/EaC_civics.txt)
+> **Effective source:** `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6606-6636`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — [`common/governments/civics/EaC_civics.txt:6629`](../../common/governments/civics/EaC_civics.txt)
+> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/politician|Politician]] · grants jobs** (`exact`) — modifier `job_politician_per_pop` — `Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:6630`
 > >   - Interaction: +1 [[Jobs/politician|Politician]] job per 25 Pops
-> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_utopic_gov`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:452-460`](../../common/pop_jobs/01_ruler_jobs_EaC.txt); conditional job block `triggered_planet_modifier` via `is_utopic_gov`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:614-620`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/politician|Politician]] · changes output or upkeep** (`exact`) — conditional job block `resources.produces` via `is_utopic_gov`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:452-460`; conditional job block `triggered_planet_modifier` via `is_utopic_gov`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:614-620`
 > >   - Interaction: Produces +0.5 Unity; Produces +1.5 Society Research; Planet effects — Amenities: +200 (scales with Job Amenities modifiers) — when Supervisor condition
 > >   - Condition: Supervisor condition
-> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/Variants/politician--noble_supervisor|Sage Aristocrat]] · is part of the variant condition** (`exact`) — swap trigger via `is_utopic_gov`, `politician_is_noble`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:242-251`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/Variants/politician--noble_supervisor|Sage Aristocrat]] · is part of the variant condition** (`exact`) — swap trigger via `is_utopic_gov`, `politician_is_noble`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:242-251`
 > >   - Interaction: Part of the activation condition: (Noble condition **and** Supervisor condition)
 > >   - Condition: (Noble condition **and** Supervisor condition)
-> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/Variants/politician--supervisor|Thinker]] · is part of the variant condition** (`exact`) — swap trigger via `is_utopic_gov`, `politician_is_supervisor` — [`common/pop_jobs/01_ruler_jobs_EaC.txt:206-214`](../../common/pop_jobs/01_ruler_jobs_EaC.txt)
+> > - **[[Civics/civic_executive_committee|Philosophers Assembly]] → [[Jobs/Variants/politician--supervisor|Thinker]] · is part of the variant condition** (`exact`) — swap trigger via `is_utopic_gov`, `politician_is_supervisor` — `Ethics and Civics Classic:common/pop_jobs/01_ruler_jobs_EaC.txt:206-214`
 > >   - Interaction: Part of the activation condition: Utopic Gov condition
 > >   - Condition: Utopic Gov condition
 

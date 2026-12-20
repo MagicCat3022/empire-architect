@@ -53,12 +53,14 @@ tags:
 >
 > **Classification:** Vanilla Override
 >
-> **Effective source:** [`common/pop_jobs/PrimPlayer_primitive_jobs.txt:4159-4205`](../../common/pop_jobs/PrimPlayer_primitive_jobs.txt)
+> **Effective source:** `Ethics and Civics Classic:common/pop_jobs/PrimPlayer_primitive_jobs.txt:4159-4205`
+>
+> **Definitions in the playset:** 2 (the file that loads last wins)
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_lost_colony|Lost Colony]] → [[Jobs/low_tech_laborer|Laborer]] · provides jobs through a structure** (`derived`) — structure availability in `building_low_tech_scrap_refinery` — [`common/buildings/PrimPlay_buildings.txt:981`](../../common/buildings/PrimPlay_buildings.txt)
+> > - **[[Civics/civic_lost_colony|Lost Colony]] → [[Jobs/low_tech_laborer|Laborer]] · provides jobs through a structure** (`derived`) — structure availability in `building_low_tech_scrap_refinery` — `Ethics and Civics Classic:common/buildings/PrimPlay_buildings.txt:981`
 > >   - Interaction: Provided through **Scrap Refinery** (+200 jobs)
-> >   - Condition: (Can Build **and** ((Broken Shackles **and** Deposit: Crashed Slaver Ship) **or** (([[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]]) **and** Deposit: Salvageable Ship Wreckage)))
+> >   - Condition: ((Broken Shackles **and** Deposit: Crashed Slaver Ship) **or** (([[Civics/civic_lost_colony|Lost Colony]] **or** Civic: [[Civics/PrimPlayer_civic_lost_colony|Lost Colony]]) **and** Deposit: Salvageable Ship Wreckage))
 
 <!-- END GENERATED: eac-wiki -->
 

@@ -58,7 +58,7 @@ _No job swap variants._
 > **Effective source:** `vanilla:common/pop_jobs/03_worker_jobs.txt:5-21`
 >
 > > [!info]- Relationship evidence
-> > - **[[Civics/civic_star_settlers|Star Settlers]] → [[Jobs/colonist|Colonist]] · mentions the job** (`textual`) — localization `civic_tooltip_star_settlers_effects` — [`localisation/english/replace/ethic_rebuild_l_english.yml:3880`](../../localisation/english/replace/ethic_rebuild_l_english.yml)
+> > - **[[Civics/civic_star_settlers|Star Settlers]] → [[Jobs/colonist|Colonist]] · mentions the job** (`textual`) — localization `civic_tooltip_star_settlers_effects` — `Ethics and Civics Classic:localisation/english/replace/ethic_rebuild_l_english.yml:3880`
 > >   - Interaction: Mentions the job
 
 <!-- END GENERATED: eac-wiki -->
