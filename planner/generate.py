@@ -42,6 +42,18 @@ SCRIPT_ONLY_KEYS = frozenset({
     "owned_planets_only", "condition_string", "picture",
 })
 
+def split_scripts(entries: dict) -> dict:
+    """Trims each entry's script in place and returns every full script by entry id."""
+    scripts = {}
+    for id, entry in entries.items():
+        scripts[id] = entry["script"]
+        entry["script"] = [
+            kept for row in entry["script"]
+            for kept in ([row] if row[0] not in SCRIPT_ONLY_KEYS else entry_references([row], entries))
+        ]
+    return scripts
+
+
 def entry_references(block: list, ids) -> list:
     rows = []
     for key, op, value in block:
@@ -2026,13 +2038,7 @@ def main():
     if not wiki.game_root or not (wiki.game_root / "common/pop_jobs").is_dir():
         parser.error("Set STELLARIS_GAME_ROOT or pass --game-root with your Stellaris installation directory.")
     data, glossary = generate(wiki)
-    scripts = {}
-    for id, entry in data["entries"].items():
-        scripts[id] = entry["script"]
-        entry["script"] = [
-            kept for row in entry["script"]
-            for kept in ([row] if row[0] not in SCRIPT_ONLY_KEYS else entry_references([row], data["entries"]))
-        ]
+    scripts = split_scripts(data["entries"])
     for variable, payload in (("GLOSSARY", glossary), ("DATA", data), ("SCRIPTS", scripts)):
         destination = PLANNER / f"{variable.lower()}.js"
         temporary = destination.with_suffix(".js.tmp")

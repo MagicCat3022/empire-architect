@@ -32,6 +32,24 @@ def negated(condition: list) -> list:
     return ["NOT", "=", [["AND", "=", [condition]]]]
 
 
+class ScriptSplitTests(unittest.TestCase):
+    def test_a_drawer_only_row_keeps_only_its_entry_links(self) -> None:
+        full = [
+            ["cost", "=", "2"],
+            ["ai_weight", "=", [["base", "=", "5"], ["modifier", "=", [["factor", "=", "2"], ["has_civic", "=", "civic_b"]]]]],
+            ["upgrades", "=", [["building", "=", "building_b"]]],
+            ["random_weight", "=", [["base", "=", "1"]]],
+        ]
+        entries = {"civic_a": {"script": full}, "civic_b": {"script": []}, "building_b": {"script": []}}
+        scripts = generate.split_scripts(entries)
+        self.assertEqual(scripts["civic_a"], full)
+        self.assertEqual(entries["civic_a"]["script"], [
+            ["cost", "=", "2"],
+            ["ai_weight", "=", [["modifier", "=", [["has_civic", "=", "civic_b"]]]]],
+            ["upgrades", "=", [["building", "=", "building_b"]]],
+        ])
+
+
 class StartBuildingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
