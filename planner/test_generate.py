@@ -5,6 +5,9 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
+
+from PIL import Image
 
 import generate
 from eac_wiki.playset import Mod
@@ -2300,6 +2303,60 @@ class LoadOrderTests(unittest.TestCase):
         catalog.add_game_files(scripts.files, "english")
 
         self.assertEqual(catalog.resolve_plain("rank_tooltip"), "First")
+
+
+class OriginPictureTests(unittest.TestCase):
+    def test_an_origin_exports_the_picture_its_sprite_names_and_a_pictureless_one_gets_the_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            game, planner = Path(temp) / "game", Path(temp) / "planner"
+            textures = {"gfx/event_pictures/new_babylon.dds": (60, 20),
+                        "gfx/event_pictures/origins/origin_x.dds": (220, 115),
+                        "gfx/event_pictures/origins/origin_default.dds": (218, 114)}
+            for relative, size in textures.items():
+                path = game / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGBA", size, (200, 40, 40, 255)).save(path, format="PNG")
+            sprites = game / "interface/origins.gfx"
+            sprites.parent.mkdir(parents=True)
+            sprites.write_text('spriteTypes = {\n'
+                               ' spriteType = { name = "GFX_origin_x" texturefile = "gfx/event_pictures/origins/origin_x.dds" }\n'
+                               ' spriteType = { name = "GFX_origin_fallback" texturefile = "gfx/event_pictures/origins/origin_default.dds" }\n'
+                               '}\n', encoding="utf-8")
+            planner.mkdir()
+            scripts = generate.Scripts(game)
+            with mock.patch.object(generate, "PLANNER", planner):
+                icons = generate.Icons(scripts.files, [])
+                shown = icons.picture("origin_x", generate.parse_text("picture = GFX_origin_x"))
+                missing = icons.picture("origin_none", generate.parse_text("is_origin = yes"))
+                unknown = icons.picture("origin_typo", generate.parse_text("picture = GFX_origin_typo"))
+                icons.finish()
+            self.assertEqual(shown, {"picture": "icons/origin_pictures/origin_x.webp"})
+            self.assertEqual(missing, {"picture": "icons/origin_pictures/origin_default.webp", "pictureFallback": True})
+            self.assertEqual(unknown, missing)
+            self.assertEqual(icons.unresolved_pictures, ["origin_none", "origin_typo"])
+            with Image.open(planner / "icons/origin_pictures/origin_x.webp") as image:
+                self.assertEqual(image.size, (220, 115))
+
+
+class OriginOrderTests(unittest.TestCase):
+    def test_origins_are_numbered_in_definition_order_and_a_redefinition_keeps_its_place(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            game, mod = Path(temp) / "game", Path(temp) / "mod"
+            folder = "common/governments/civics"
+            for root, name, text in (
+                (game, "00_origins.txt", "origin_first = { is_origin = yes }\ncivic_between = { }\n"
+                                         "origin_second = { is_origin = yes }\norigin_third = { is_origin = yes }\n"),
+                (mod, "99_mod_origins.txt", "origin_second = { is_origin = yes }\norigin_added = { is_origin = yes }\n"),
+            ):
+                (root / folder).mkdir(parents=True)
+                (root / folder / name).write_text(text, encoding="utf-8")
+            scripts = generate.Scripts(game, [Mod("Test Mod", "", mod / "test.mod", mod)])
+            icons = SimpleNamespace(get=lambda *args, **kwargs: "", picture=lambda *args: {}, missing=[])
+            entries = generate.Entries(generate.PlannerCatalog(scripts), icons, scripts, {})
+            for item in scripts.definitions(folder.removeprefix("common/"), "civic").values():
+                entries.add(item)
+            order = {id: e["order"] for id, e in entries.entries.items() if e["kind"] == "origin"}
+            self.assertEqual(order, {"origin_first": 0, "origin_second": 1, "origin_third": 2, "origin_added": 3})
 
 
 if __name__ == "__main__":

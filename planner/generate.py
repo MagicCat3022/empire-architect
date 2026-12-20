@@ -493,6 +493,20 @@ def variants(jobs: dict[str, Definition]):
                 yield JobVariant(key, job.id, name, swap.value, source(swap), counts[key])
 
 
+ORIGIN_FALLBACK_SPRITE = "GFX_origin_fallback"
+
+
+def origin_texture(block: Block, sprites: dict[str, str]) -> tuple[str, bool]:
+    """The texture of an origin's `picture` sprite, and whether the origin's own sprite resolved.
+
+    The designer draws the game's fallback sprite for an origin with no picture.
+    """
+    texture = sprites.get(block.first_scalar("picture") or "")
+    if texture:
+        return texture, True
+    return sprites.get(ORIGIN_FALLBACK_SPRITE, ""), False
+
+
 ICON_FOLDERS = {
     "civic": "governments/civics", "authority": "governments/authorities",
     "origin": "origins", "ethic": "ethics", "job": "jobs", "variant": "jobs",
@@ -510,6 +524,7 @@ class Icons:
         # Pillow's encoders release the GIL, so icon files encode on every core while the generator reads on.
         self.pool = ThreadPoolExecutor()
         self.saves: dict[Path, tuple[str, Future]] = {}
+        self.unresolved_pictures: list[str] = []
         for file in files.files("interface", "*.gfx", recursive=True):
             text = file.path.read_text(encoding="utf-8-sig", errors="replace")
             self.sprites.update(re.findall(
@@ -564,6 +579,36 @@ class Icons:
         except (OSError, ValueError, NotImplementedError) as exc:
             self.warnings.append(f"Cannot convert {relative}: {exc}")
             return ""
+        return output.as_posix()
+
+    def picture(self, key: str, block: Block) -> dict:
+        """Exports an origin's designer picture and returns the entry fields that name it.
+
+        A picture is a 220x115 event picture in most cases. Origins sharing a texture share the file.
+        """
+        texture, resolved = origin_texture(block, self.sprites)
+        path = self.picture_file(texture)
+        if not resolved:
+            self.unresolved_pictures.append(key)
+        return {"picture": path, **({} if resolved else {"pictureFallback": True})} if path else {}
+
+    @cache
+    def picture_file(self, relative: str) -> str:
+        file = self.files.find(relative)
+        if not file:
+            return ""
+        output = Path("icons/origin_pictures") / f"{Path(relative).stem}.webp"
+        (PLANNER / output).parent.mkdir(parents=True, exist_ok=True)
+        try:
+            try:
+                image = Image.open(file.path)
+            except NotImplementedError:
+                image = WikiGenerator._decode_uncompressed_dx10_dds(file.path, Image)
+            image.load()
+        except (OSError, ValueError, NotImplementedError) as exc:
+            self.warnings.append(f"Cannot convert {relative}: {exc}")
+            return ""
+        self.save(relative, image.convert("RGB"), PLANNER / output, {"quality": 90, "method": 4})
         return output.as_posix()
 
     def save(self, relative: str, image: Image.Image, destination: Path, options: dict) -> None:
@@ -1237,6 +1282,7 @@ class Entries:
         self.icons = icons
         self.scripts = scripts
         self.triggers = triggers
+        self.origin_count = 0
         self.missing = []
         self.entries = {}
         self.loc_ids = {}
@@ -2167,6 +2213,11 @@ class Entries:
                     title = self.text(option_key) or humanize_identifier(option_key)
                     effects.append(": ".join(filter(None, [title, self.linked(f"{option_key}_desc")])))
         icon = "" if kind == "government" else self.icons.get(kind, key, display, inherited)
+        if kind == "origin":
+            # The designer lists origins in definition order, game files first, then each mod in load order.
+            extra["order"] = self.origin_count
+            self.origin_count += 1
+            extra.update(self.icons.picture(key, block))
         if kind == "job" and not icon:
             # Some specializations share the base job's art or name it in their tooltip.
             if match := re.match(r"£job_(\w+)£", self.catalog.get(f"{loc}_effect_desc", "")):
@@ -3278,6 +3329,9 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         warnings.append(f"{len(scripts.missing_hooks)} optional compatibility scripts under inline_scripts/overwrites are absent.")
     if icons.missing:
         warnings.append("Missing icons: " + ", ".join(sorted(set(icons.missing))))
+    if icons.unresolved_pictures:
+        warnings.append("Origins with no picture sprite, shown with the fallback picture: "
+                        + ", ".join(sorted(icons.unresolved_pictures)))
     if entries.missing:
         warnings.append("Missing names: " + ", ".join(sorted(entries.missing)))
     planner_names = planner_name_maps(entries, trigger_rows, groups["policy"], modifier_names, catalog)
