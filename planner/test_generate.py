@@ -929,10 +929,47 @@ decision_conditional = {
     }
 }
 decision_hidden = {
-    effect = { hidden_effect = { add_modifier = { modifier = planet_food_boost } } }
+    effect = {
+        hidden_effect = {
+            add_modifier = { modifier = planet_food_boost }
+            destroy_colony = yes
+            change_pc = pc_gaia
+            change_planet_size = 1
+        }
+    }
 }
 decision_regulation = {
     effect = { add_default_planet_regulation_modifier = yes }
+}
+decision_destroy_colony = {
+    effect = { destroy_colony = yes }
+}
+decision_change_class = {
+    effect = { change_pc = pc_gaia }
+}
+decision_change_size = {
+    effect = { change_planet_size = 1 }
+}
+decision_scripted = {
+    effect = { clear_planet_meditation_decision = yes }
+}
+decision_random_situation = {
+    effect = {
+        random_situation = {
+            limit = { current_situation_approach = approach_reorganize }
+            change_situation_target = root
+            set_situation_locked = no
+            set_situation_approach = approach_encourage
+        }
+    }
+}
+decision_random_progress = {
+    effect = {
+        random_situation = {
+            limit = { is_situation_type = paragon_origin_reformists_struggle }
+            add_situation_progress = -8
+        }
+    }
 }
 """
 
@@ -984,6 +1021,37 @@ d_project_cornucopia = {
 }
 """
 
+EFFECT_SCRIPTED_EFFECTS = """
+clear_planet_meditation_decision = {
+    remove_carrier_flag = decision_meditation_active
+    if = {
+        limit = { has_modifier = planet_meditation }
+        remove_modifier = planet_meditation
+    }
+    if = {
+        limit = { has_modifier = planet_meditation_mind }
+        remove_modifier = planet_meditation_mind
+    }
+    if = {
+        limit = { has_modifier = planet_meditation_body }
+        remove_modifier = planet_meditation_body
+    }
+}
+"""
+
+EFFECT_SITUATIONS = """
+leviathan_celebration_opportunity = {
+    approach = {
+        name = approach_reorganize
+    }
+    approach = {
+        name = approach_encourage
+        on_select = { custom_tooltip = test_approach_effect }
+    }
+}
+paragon_origin_reformists_struggle = {}
+"""
+
 EFFECT_LOCALISATION = """l_english:
  ADD_MODIFIER:0 "$MODNAME|Y$ modifier added:\\n$EFFECT$\\n"
  ADD_MODIFIER_DAYS:2 "$MODNAME|Y$ modifier added for $TIME|Y$ $PERIOD$:\\n$EFFECT$\\n"
@@ -1008,6 +1076,22 @@ EFFECT_LOCALISATION = """l_english:
  test_modifier_tip:0 "Test modifier tip"
  MOD_LOGISTIC_GROWTH_MULT:0 "Pop Growth Speed"
  council_agenda_agenda_conquer_nature_name:0 "Conquer Nature"
+ DESTROY_COLONY_EFFECT:1 "§RColony is destroyed§!\\n"
+ CHANGE_PC_EFFECT:0 "Change planet class to $CLASS|Y$\\n"
+ CHANGE_PLANET_SIZE:1 "Planet Size of $PLANET|Y$: $VALUE|Y$"
+ CHANGE_SITUATION_TARGET_EFFECT: "Changes the target of $NAME|Y$ to $TARGET_NAME|Y$."
+ SET_SITUATION_APPROACH_EFFECT:1 "Situation Approach is set to '$APPROACH|Y$'.\\nThis will have the following effects:\\n$EFFECTS$"
+ effect_random_situation:0 "Random Active Situation"
+ ADD_SITUATION_PROGRESS:0 "The $SITUATION|Y$ Situation advances by $AMOUNT|Y$"
+ ADD_SITUATION_PROGRESS_NEGATIVE:0 "The $SITUATION|Y$ Situation recedes by $AMOUNT|Y$"
+ pc_gaia:0 "Gaia World"
+ planet_meditation:0 "Meditation"
+ planet_meditation_mind:0 "$planet_meditation$"
+ planet_meditation_body:0 "$planet_meditation$"
+ approach_encourage:1 "Encourage it"
+ leviathan_celebration_opportunity_type:0 "Leviathan Parade Opportunity"
+ paragon_origin_reformists_struggle_type:0 "Reformists Demands"
+ test_approach_effect:0 "Encourages the celebration."
 """
 
 
@@ -1022,6 +1106,8 @@ class EffectBlockTests(unittest.TestCase):
             "common/traditions/00_test_traditions.txt": EFFECT_TRADITIONS,
             "common/static_modifiers/00_test_static_modifiers.txt": EFFECT_STATIC_MODIFIERS,
             "common/deposits/00_test_deposits.txt": EFFECT_DEPOSITS,
+            "common/scripted_effects/00_test_effects.txt": EFFECT_SCRIPTED_EFFECTS,
+            "common/situations/00_test_situations.txt": EFFECT_SITUATIONS,
         }
         for relative, text in files.items():
             path = game / relative
@@ -1096,6 +1182,48 @@ class EffectBlockTests(unittest.TestCase):
 
     def test_a_hidden_effect_is_not_a_decision_effect(self) -> None:
         self.assertNotIn("effectOps", self.entries.entries["decision_hidden"])
+
+    def test_destroy_colony_exports_the_game_effect_text(self) -> None:
+        self.assertEqual(self.ops("decision_destroy_colony"), [
+            {"kind": "tooltip", "text": "Colony is destroyed"},
+        ])
+
+    def test_change_pc_names_the_new_planet_class(self) -> None:
+        self.assertEqual(self.ops("decision_change_class"), [
+            {"kind": "tooltip", "text": "Change planet class to Gaia World"},
+        ])
+
+    def test_change_planet_size_uses_the_game_effect_text(self) -> None:
+        self.assertEqual(self.ops("decision_change_size"), [
+            {"kind": "tooltip", "text": "Planet Size of this planet: 1"},
+        ])
+
+    def test_a_scripted_effect_exports_its_visible_modifier_removals(self) -> None:
+        self.assertEqual(self.ops("decision_scripted"), [
+            {"kind": "modifier", "action": "remove", "id": "planet_meditation",
+             "name": "Meditation", "heading": "Meditation modifier removed",
+             "when": [("has_modifier", "=", "planet_meditation")]},
+            {"kind": "modifier", "action": "remove", "id": "planet_meditation_mind",
+             "name": "Meditation", "heading": "Meditation modifier removed",
+             "when": [("has_modifier", "=", "planet_meditation_mind")]},
+            {"kind": "modifier", "action": "remove", "id": "planet_meditation_body",
+             "name": "Meditation", "heading": "Meditation modifier removed",
+             "when": [("has_modifier", "=", "planet_meditation_body")]},
+        ])
+
+    def test_random_situation_exports_its_target_and_approach_lines(self) -> None:
+        self.assertEqual(self.ops("decision_random_situation"), [
+            {"kind": "tooltip", "text": "Random Active Situation"},
+            {"kind": "tooltip", "text": "Changes the target of Leviathan Parade Opportunity to this planet."},
+            {"kind": "tooltip", "text": "Situation Approach is set to 'Encourage it'.\n"
+                                        "This will have the following effects:\nEncourages the celebration."},
+        ])
+
+    def test_random_situation_progress_names_the_situation(self) -> None:
+        self.assertEqual(self.ops("decision_random_progress"), [
+            {"kind": "tooltip", "text": "Random Active Situation"},
+            {"kind": "tooltip", "text": "The Reformists Demands Situation recedes by 8"},
+        ])
 
     def test_an_edict_effect_tooltip_is_exported(self) -> None:
         self.assertEqual(self.ops("edict_hunker"), [

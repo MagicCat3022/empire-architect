@@ -1289,6 +1289,96 @@ class Entries:
         raw = re.sub(r"§.", "", raw)
         return re.sub(r"\s+", " ", raw).strip()
 
+    def _effect_text(self, key: str, fallback: str, values: dict[str, str] | None = None) -> str:
+        raw = self.catalog.get(key) or fallback
+        for name, value in (values or {}).items():
+            raw = re.sub(r"\$" + re.escape(name) + r"(?:\|[^$]*)?\$", lambda _match, text=value: text, raw)
+        raw = (raw.replace("\\n", "\n").replace("$TABBED_NEW_LINE$", "\n")
+               .replace("$NEW_LINE$", "\n").replace("$t$", ""))
+        raw = re.sub(r"§.", "", raw)
+        return "\n".join(" ".join(line.split()) for line in raw.splitlines() if line.strip())
+
+    def _scripted_effects(self) -> dict[str, Block]:
+        effects = getattr(self, "_scripted_effect_blocks", None)
+        if effects is None:
+            effects = {}
+            for doc in self.scripts.documents("scripted_effects"):
+                for entry in doc.assignments():
+                    if entry.key and isinstance(entry.value, Block):
+                        effects[entry.key] = entry.value
+            self._scripted_effect_blocks = effects
+        return effects
+
+    @staticmethod
+    def _script_has_parameters(block: Block) -> bool:
+        for entry in block.entries:
+            value = entry.value
+            if isinstance(value, Scalar):
+                if "$" in value.value:
+                    return True
+            elif isinstance(value, Block) and Entries._script_has_parameters(value):
+                return True
+        return False
+
+    def _situations(self) -> dict[str, Block]:
+        situations = getattr(self, "_situation_blocks", None)
+        if situations is None:
+            situations = {}
+            for doc in self.scripts.documents("situations"):
+                for entry in doc.assignments():
+                    if entry.key and isinstance(entry.value, Block):
+                        situations[entry.key] = entry.value
+            self._situation_blocks = situations
+        return situations
+
+    def _situation_for_block(self, block: Block) -> str | None:
+        limit = block.first_block("limit")
+        if not limit:
+            return None
+        situations = self._situations()
+        for entry in limit.assignments():
+            if not isinstance(entry.value, Scalar):
+                continue
+            if entry.key == "current_situation_approach":
+                for situation_id, situation in situations.items():
+                    for approach in situation.all("approach"):
+                        if isinstance(approach.value, Block) and approach.value.first_scalar("name") == entry.value.value:
+                            return situation_id
+            elif entry.key == "is_situation_type":
+                for candidate in (entry.value.value, f"situation_{entry.value.value}",
+                                  entry.value.value.removeprefix("situation_")):
+                    if candidate in situations:
+                        return candidate
+        return None
+
+    def _situation_name(self, situation: str | None) -> str:
+        if not situation:
+            return "Active Situation"
+        name = self.text(f"{situation}_type") or self.text(situation)
+        if not name or "[" in name:
+            return humanize_identifier(situation)
+        return name
+
+    def _approach_block(self, approach_id: str, situation: str | None = None) -> Block | None:
+        situations = self._situations()
+        order = [situation] if situation in situations else []
+        order += [key for key in situations if key not in order]
+        for situation_id in order:
+            for approach in situations[situation_id].all("approach"):
+                if isinstance(approach.value, Block) and approach.value.first_scalar("name") == approach_id:
+                    return approach.value
+        return None
+
+    def _approach_effect_text(self, approach: Block | None, situation: str | None) -> str:
+        if approach is None:
+            return ""
+        on_select = approach.first_block("on_select")
+        if on_select is None:
+            return ""
+        texts = [op["text"] for op in self._effect_ops(on_select, situation=situation)
+                 if op.get("kind") == "tooltip" and op.get("text")]
+        return "\n".join(texts)
+
     def _stat_triples(self, block: Block, metadata: frozenset[str]) -> list[list[str]]:
         stats = []
         for entry in block.entries:
@@ -1376,7 +1466,7 @@ class Entries:
     def _effect_block(entries: list[Entry]) -> Block:
         return Block([entry for entry in entries if (entry.key or "").lower() != "limit"])
 
-    def _random_effect(self, block: Block, when=None) -> dict | None:
+    def _random_effect(self, block: Block, when=None, situation=None) -> dict | None:
         branches = []
         for entry in block.entries:
             if not entry.key or not isinstance(entry.value, Block):
@@ -1384,7 +1474,7 @@ class Entries:
             weight = as_number(entry.key)
             if weight is None:
                 continue
-            branches.append((weight, self._effect_ops(entry.value, None)))
+            branches.append((weight, self._effect_ops(entry.value, None, (), situation)))
         if not branches:
             return None
         total = sum(weight for weight, _ in branches) or 1
@@ -1404,7 +1494,7 @@ class Entries:
             op["when"] = when
         return op
 
-    def _switch_effects(self, block: Block, when=None) -> list[dict]:
+    def _switch_effects(self, block: Block, when=None, situation=None) -> list[dict]:
         trigger = block.first_scalar("trigger", "")
         if not trigger:
             return []
@@ -1412,10 +1502,11 @@ class Entries:
         for entry in block.entries:
             if entry.key in (None, "trigger") or not isinstance(entry.value, Block):
                 continue
-            ops.extend(self._effect_ops(entry.value, [*(when or []), [trigger, "=", entry.key]]))
+            ops.extend(self._effect_ops(entry.value, [*(when or []), [trigger, "=", entry.key]], (), situation))
         return ops
 
-    def _effect_ops(self, block: Block, when: list | None = None) -> list[dict]:
+    def _effect_ops(self, block: Block, when: list | None = None, stack: tuple[str, ...] = (),
+                    situation: str | None = None) -> list[dict]:
         ops = []
         entries = block.entries
         i = 0
@@ -1455,12 +1546,109 @@ class Entries:
                 action, modifier_id = self.REGULATION_MODIFIERS[key]
                 ops.append(self._modifier_parts(action, modifier_id, {}, when))
                 continue
+            if key == "change_pc":
+                class_id = (entry.value.first_scalar("class", "") if isinstance(entry.value, Block)
+                            else entry.value.value if isinstance(entry.value, Scalar) else "")
+                if class_id:
+                    class_name = (self.text(class_id, f"pc_{class_id}")
+                                  or humanize_identifier(class_id.removeprefix("pc_")))
+                    op = {"kind": "tooltip", "text": self._effect_text(
+                        "CHANGE_PC_EFFECT", "Change planet class to $CLASS$", {"CLASS": class_name})}
+                    if when:
+                        op["when"] = when
+                    ops.append(op)
+                continue
+            if key == "change_planet_size" and isinstance(entry.value, Scalar):
+                size = entry.value.value
+                if as_number(size) is not None:
+                    op = {"kind": "tooltip", "text": self._effect_text(
+                        "CHANGE_PLANET_SIZE", "Planet Size of $PLANET$: $VALUE$",
+                        {"PLANET": "this planet", "VALUE": size})}
+                    if when:
+                        op["when"] = when
+                    ops.append(op)
+                continue
+            if key == "destroy_colony" and isinstance(entry.value, Scalar) and entry.value.value != "no":
+                op = {"kind": "tooltip", "text": self._effect_text(
+                    "DESTROY_COLONY_EFFECT", "Colony is destroyed")}
+                if when:
+                    op["when"] = when
+                ops.append(op)
+                continue
+            if key == "random_situation" and isinstance(entry.value, Block):
+                owner_situation = self._situation_for_block(entry.value)
+                inner = self._effect_ops(entry.value, when, stack, owner_situation)
+                if inner:
+                    header = {"kind": "tooltip", "text": self._effect_text(
+                        "effect_random_situation", "Random Active Situation")}
+                    if when:
+                        header["when"] = when
+                    ops.append(header)
+                    ops.extend(inner)
+                continue
+            if key == "change_situation_target" and isinstance(entry.value, Scalar):
+                name = self._situation_name(situation)
+                target = entry.value.value
+                if target == "none":
+                    text = self._effect_text(
+                        "CHANGE_SITUATION_TARGET_EFFECT_NONE", "Clears the target of $NAME$.",
+                        {"NAME": name})
+                else:
+                    target_name = "this planet" if target in ("root", "this") else humanize_identifier(target)
+                    text = self._effect_text(
+                        "CHANGE_SITUATION_TARGET_EFFECT",
+                        "Changes the target of $NAME$ to $TARGET_NAME$.",
+                        {"NAME": name, "TARGET_NAME": target_name})
+                op = {"kind": "tooltip", "text": text}
+                if when:
+                    op["when"] = when
+                ops.append(op)
+                continue
+            if key == "set_situation_approach" and isinstance(entry.value, Scalar):
+                approach_id = entry.value.value
+                approach_name = self.text(approach_id) or humanize_identifier(approach_id)
+                approach = self._approach_block(approach_id, situation)
+                effects = self._approach_effect_text(approach, situation)
+                if effects:
+                    text = self._effect_text(
+                        "SET_SITUATION_APPROACH_EFFECT",
+                        "Situation Approach is set to '$APPROACH$'.\n"
+                        "This will have the following effects:\n$EFFECTS$",
+                        {"APPROACH": approach_name, "EFFECTS": effects})
+                else:
+                    text = f"Situation Approach is set to '{approach_name}'."
+                op = {"kind": "tooltip", "text": text}
+                if when:
+                    op["when"] = when
+                ops.append(op)
+                continue
+            if key == "add_situation_progress" and isinstance(entry.value, Scalar):
+                amount = entry.value.value
+                number = as_number(amount)
+                if number is not None:
+                    name = self._situation_name(situation)
+                    magnitude = amount.lstrip("+-")
+                    if number < 0:
+                        text = self._effect_text(
+                            "ADD_SITUATION_PROGRESS_NEGATIVE",
+                            "The $SITUATION$ Situation recedes by $AMOUNT$",
+                            {"SITUATION": name, "AMOUNT": magnitude})
+                    else:
+                        text = self._effect_text(
+                            "ADD_SITUATION_PROGRESS",
+                            "The $SITUATION$ Situation advances by $AMOUNT$",
+                            {"SITUATION": name, "AMOUNT": magnitude})
+                    op = {"kind": "tooltip", "text": text}
+                    if when:
+                        op["when"] = when
+                    ops.append(op)
+                continue
             if key == "random_list" and isinstance(entry.value, Block):
-                if op := self._random_effect(entry.value, when):
+                if op := self._random_effect(entry.value, when, situation):
                     ops.append(op)
                 continue
             if key == "switch" and isinstance(entry.value, Block):
-                ops.extend(self._switch_effects(entry.value, when))
+                ops.extend(self._switch_effects(entry.value, when, situation))
                 continue
             if key in ("if", "else_if"):
                 chain = []
@@ -1486,16 +1674,21 @@ class Entries:
                 negations = []
                 for rows, body in chain:
                     effective = [*(when or []), *negations, *rows]
-                    ops.extend(self._effect_ops(body, effective or None))
+                    ops.extend(self._effect_ops(body, effective or None, stack, situation))
                     if rows:
                         negations.append(["NOT", "=", rows])
                 if else_body is not None:
                     effective = [*(when or []), *negations]
-                    ops.extend(self._effect_ops(else_body, effective or None))
+                    ops.extend(self._effect_ops(else_body, effective or None, stack, situation))
                 continue
             if key in self.SCOPE_WRAPPERS and isinstance(entry.value, Block):
-                ops.extend(self._effect_ops(entry.value, when))
+                ops.extend(self._effect_ops(entry.value, when, stack, situation))
                 continue
+            name = entry.key or ""
+            scripted = self._scripted_effects()
+            body = scripted.get(name) or scripted.get(key)
+            if body is not None and name not in stack and not self._script_has_parameters(body):
+                ops.extend(self._effect_ops(body, when, (*stack, name), situation))
         return ops
 
     def effect_ops(self, block: Block) -> list[dict]:
