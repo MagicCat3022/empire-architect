@@ -18,10 +18,11 @@ from PIL import Image, ImageOps
 PLANNER = Path(__file__).resolve().parent
 sys.path.insert(0, str(PLANNER.parent / "tools/wiki_generator"))
 
-from eac_wiki.clausewitz import Block, Entry, Scalar, as_number, parse_text
+from eac_wiki.clausewitz import Block, Entry, Scalar, as_number, format_block, parse_text
 from eac_wiki.gamefiles import FIRST_IN_ONLY_SERVED, GameFiles
 from eac_wiki.generator import WikiGenerator, _game_version
 from eac_wiki.localization import _CONCEPT_RE, _CONCEPT_WITH_LABEL_RE, _REFERENCE_RE, LocalizationCatalog, humanize_identifier
+from eac_wiki.metascript import evaluate_expression, format_number, protect_expressions, resolve_template, token_text
 from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
 from eac_wiki.playset import Mod, PlaysetError, add_playset_arguments, playset_from_args
 from eac_wiki.relationships import infer_relationships
@@ -86,8 +87,6 @@ DEFINES = {
     "POP_BULK_UNIT_SIZE": "popUnit",
     "MIN_ECONOMIC_MODIFIER_MULT": "minEconomicMult",
 }
-PARAMETER = re.compile(r"\$(\w+)(?:\|([^$]*))?\$")
-EXPRESSION = re.compile(r"@\\?\[[^\]\n]*\]")
 LOC_PREFIX = {"job": "job_", "variant": "job_", "policy": "policy_", "edict": "edict_",
               "starbase_building": "sm_", "starbase_module": "sm_"}
 OBJECT = re.compile(
@@ -343,16 +342,17 @@ class Scripts:
         decimals = next((c for c in spec if c.isdigit()), "0")
         return format(value, ("+" if "=" in spec else "") + "." + decimals + ("%" if "%" in spec else "f"))
 
-    def documents(self, folder: str):
+    def documents(self, folder: str, *, template: bool = False):
         for file in self.files.files(f"common/{folder}"):
             display = file.display
             try:
                 text = file.path.read_text(encoding="utf-8-sig", errors="replace")
                 if "\ufffd" in text:
                     self.warnings.append(f"{display}: Some characters are not valid UTF-8.")
-                # Keep runtime arithmetic as one value, including whitespace.
+                if template:
+                    text = resolve_template(text)
                 if "@[" in text or "@\\[" in text:
-                    text = EXPRESSION.sub(r'"\g<0>"', text)
+                    text = protect_expressions(text)
                 yield parse_text(text, display)
             except (OSError, ValueError) as exc:
                 self.warnings.append(f"Could not read {display}: {exc}")
@@ -364,13 +364,53 @@ class Scripts:
         file = self.files.find(f"common/inline_scripts/{name}.txt")
         return (file.path.read_text(encoding="utf-8-sig"), file.display) if file else None
 
+    def variable_text(self, key: str, local: dict[str, str], seen: tuple[str, ...] = ()) -> str | None:
+        if key in seen:
+            return None
+        raw = local[key] if key in local else self.globals.get(key)
+        if raw is None:
+            return None
+        if raw.startswith(("@[", "@\\[")):
+            value = evaluate_expression(raw, lambda name: self.variable_text("@" + name, local, (*seen, key)))
+            return format_number(value) if value is not None else None
+        if raw.startswith(("@", "-@")):
+            return self.resolve_scalar(raw, local, (*seen, key))
+        return token_text(raw)
+
+    def resolve_scalar(self, raw: str, local: dict[str, str], seen: tuple[str, ...] = ()) -> str | None:
+        if raw.startswith(("@[", "@\\[")):
+            value = evaluate_expression(raw, lambda name: self.variable_text("@" + name, local, seen))
+            return format_number(value) if value is not None else None
+        if raw.startswith("-@"):
+            value = self.variable_text(raw[1:], local, seen)
+            number = as_number(value)
+            return str(-number) if number is not None else None
+        if raw.startswith("@"):
+            return self.variable_text(raw, local, seen)
+        return raw
+
+    def param_text(self, value: Scalar | Block, local: dict[str, str]) -> str:
+        if isinstance(value, Block):
+            return format_block(value)
+        raw = value.value
+        if raw.startswith(("@[", "@\\[")) or (not value.quoted and raw.startswith(("@", "-@"))):
+            resolved = self.resolve_scalar(raw, local)
+            if resolved is not None:
+                return resolved
+        return token_text(raw) if value.quoted else raw
+
     def inline(self, call: Entry, local: dict, stack: tuple) -> Block | None:
         if isinstance(call.value, Block):
-            name = call.value.first_scalar("script", "")
-            params = {e.key: e.value.value for e in call.value.assignments() if isinstance(e.value, Scalar)}
+            name = ""
+            params: list[tuple[str, str]] = []
+            for entry in call.value.assignments():
+                if entry.key.lower() == "script":
+                    name = self.param_text(entry.value, local)
+                else:
+                    params.append((entry.key, self.param_text(entry.value, local)))
         else:
-            name = call.value.value
-            params = {}
+            name = self.param_text(call.value, local)
+            params = []
         if name in stack:
             raise ValueError(f"Circular inline script: {name}")
         template = self.template(name)
@@ -380,15 +420,9 @@ class Scripts:
                 return None
             raise ValueError(f"Missing inline script: {name}")
         text, path = template
-
-        def substitute(match):
-            key, default = match.groups()
-            value = params.get(key, default)
-            if value is None:
-                raise ValueError(f"Missing {key} in inline script {name}")
-            return value
-
-        doc = parse_text(PARAMETER.sub(substitute, text), path)
+        for key, value in params:
+            text = text.replace(f"${key}$", value)
+        doc = parse_text(protect_expressions(text), path)
         self.expand(doc, local, (*stack, name))
         return doc
 
@@ -407,19 +441,18 @@ class Scripts:
                 self.expand(e.value, local, stack)
             elif e.value.value.startswith(("@", "-@")):
                 raw = e.value.value
-                key = raw.removeprefix("-")
-                value = local.get(key, self.globals.get(key))
-                if as_number(value) is None:
+                resolved = self.resolve_scalar(raw, local)
+                if resolved is None:
                     self.warnings.append(f"{block.source}:{e.line}: Cannot resolve {raw}")
                 else:
-                    e.value.value = str(-float(value)) if raw.startswith("-") else value
+                    e.value.value = resolved
             elif e.value.value.startswith("[["):
                 self.warnings.append(f"{block.source}:{e.line}: Conditional script parameters require game state.")
 
     def definitions(self, folder: str, kind: str) -> dict[str, Definition]:
         first_wins = folder in FIRST_IN_ONLY_SERVED
         result = {}
-        for doc in self.documents(folder):
+        for doc in self.documents(folder, template=folder == "scripted_triggers"):
             self.expand(doc, variables(doc))
             for e in doc.assignments():
                 if not isinstance(e.value, Block) or e.key == "inline_script" or (first_wins and e.key in result):

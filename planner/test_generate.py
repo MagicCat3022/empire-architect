@@ -2125,6 +2125,171 @@ class LoadOrderTests(unittest.TestCase):
 
         self.assertEqual(civics["civic_a"].block.first_scalar("rank"), "1")
 
+    def test_inline_script_missing_parameters_keep_literal_tokens(self) -> None:
+        self.write(self.mod, "common/inline_scripts/test_missing.txt",
+                   "present = $given$\nmissing = $absent$\n")
+        self.write(self.mod, "common/buildings/00_test.txt",
+                   "building_missing = {\n"
+                   "    inline_script = { script = test_missing given = ok }\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        building = scripts.definitions("buildings", "building")["building_missing"]
+
+        self.assertEqual(generate.triples(building.block),
+                         [("present", "=", "ok"), ("missing", "=", "$absent$")])
+        self.assertEqual(scripts.warnings, [])
+
+    def test_inline_script_duplicate_parameters_replace_in_call_order(self) -> None:
+        self.write(self.mod, "common/inline_scripts/test_wrapper.txt",
+                   "inline_script = {\n"
+                   "    script = test_parts\n"
+                   "    add = \"$mode$\"\n"
+                   "    mode = example_mode\n"
+                   "    condition = \"$condition$\"\n"
+                   "    condition = \"\"\n"
+                   "}\n")
+        self.write(self.mod, "common/inline_scripts/test_parts.txt",
+                   "add = $add$\n"
+                   "condition = \"before $condition$ after\"\n")
+        self.write(self.mod, "common/buildings/00_test.txt",
+                   "building_order = {\n"
+                   "    inline_script = { script = test_wrapper condition = \"actual = yes\" }\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        building = scripts.definitions("buildings", "building")["building_order"]
+
+        self.assertEqual(generate.triples(building.block), [
+            ("add", "=", "example_mode"),
+            ("condition", "=", "before actual = yes after"),
+        ])
+        self.assertEqual(scripts.warnings, [])
+
+    def test_inline_script_parameters_resolve_before_nested_script_names(self) -> None:
+        self.write(self.mod, "common/scripted_variables/00_variables.txt", "@hook_version = 1\n")
+        self.write(self.mod, "common/inline_scripts/test_outer.txt",
+                   "inline_script = { script = test_inner_$version$ }\n")
+        self.write(self.mod, "common/inline_scripts/test_inner_1.txt", "selected = yes\n")
+        self.write(self.mod, "common/buildings/00_test.txt",
+                   "building_named = {\n"
+                   "    inline_script = { script = test_outer version = @hook_version }\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        building = scripts.definitions("buildings", "building")["building_named"]
+
+        self.assertEqual(building.block.first_scalar("selected"), "yes")
+        self.assertEqual(scripts.warnings, [])
+
+    def test_scripted_trigger_optional_blocks_drop_without_call_parameters(self) -> None:
+        self.write(self.mod, "common/scripted_triggers/00_test.txt",
+                   "trigger_optional = {\n"
+                   "    [[OPTIONAL]\n"
+                   "        optional_check = yes\n"
+                   "    ]\n"
+                   "    [[!FALLBACK]\n"
+                   "        fallback_check = yes\n"
+                   "    ]\n"
+                   "    always = yes\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        trigger = scripts.definitions("scripted_triggers", "trigger")["trigger_optional"]
+
+        self.assertEqual(generate.triples(trigger.block),
+                         [("fallback_check", "=", "yes"), ("always", "=", "yes")])
+        self.assertEqual(scripts.warnings, [])
+
+    def test_scripted_trigger_parameter_defaults_apply_without_call_parameters(self) -> None:
+        self.write(self.mod, "common/scripted_triggers/00_test.txt",
+                   "trigger_default = { has_global_flag = crisis_stage_$STAGE|1$ }\n")
+        scripts = self.scripts()
+
+        trigger = scripts.definitions("scripted_triggers", "trigger")["trigger_default"]
+
+        self.assertEqual(trigger.block.first_scalar("has_global_flag"), "crisis_stage_1")
+
+    def test_inline_math_resolves_scripted_variables_first_in_wins_and_file_local(self) -> None:
+        self.write(self.game, "common/scripted_variables/00_variables.txt", "@base = 100\n")
+        self.write(self.mod, "common/scripted_variables/01_variables.txt",
+                   "@base = 200\n@ratio = 0.5\n")
+        self.write(self.mod, "common/buildings/00_math.txt",
+                   "@local = 4\n"
+                   "building_math = {\n"
+                   "    scaled = @[ base * ratio + local ]\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        building = scripts.definitions("buildings", "building")["building_math"]
+
+        self.assertEqual(building.block.first_scalar("scaled"), "54")
+        self.assertEqual(scripts.warnings, [])
+
+    def test_inline_script_math_evaluates_after_parameter_substitution(self) -> None:
+        self.write(self.game, "common/scripted_variables/00_variables.txt", "@factor = 2\n")
+        self.write(self.mod, "common/inline_scripts/test_scaled.txt",
+                   "scaled = @[ $amount$ * factor ]\n")
+        self.write(self.mod, "common/buildings/00_test.txt",
+                   "building_scaled = {\n"
+                   "    inline_script = { script = test_scaled amount = 3 }\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        building = scripts.definitions("buildings", "building")["building_scaled"]
+
+        self.assertEqual(building.block.first_scalar("scaled"), "6")
+        self.assertEqual(scripts.warnings, [])
+
+    def test_string_scripted_variables_resolve_across_playset_layers(self) -> None:
+        self.write(self.game, "common/scripted_variables/00_variables.txt", "@flag = game_flag\n")
+        self.write(self.mod, "common/scripted_variables/01_variables.txt",
+                   "@flag = mod_flag\n@mod_only = mod_value\n")
+        self.write(self.mod, "common/buildings/00_text.txt",
+                   "building_text = {\n"
+                   "    flag = @flag\n"
+                   "    other = @mod_only\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        building = scripts.definitions("buildings", "building")["building_text"]
+
+        self.assertEqual(generate.triples(building.block),
+                         [("flag", "=", "game_flag"), ("other", "=", "mod_value")])
+        self.assertEqual(scripts.warnings, [])
+
+    def test_local_string_scripted_variable_resolves_in_its_file(self) -> None:
+        self.write(self.mod, "common/buildings/00_local.txt",
+                   "@flag = local_flag\n"
+                   "building_local = {\n"
+                   "    flag = @flag\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        building = scripts.definitions("buildings", "building")["building_local"]
+
+        self.assertEqual(building.block.first_scalar("flag"), "local_flag")
+        self.assertEqual(scripts.warnings, [])
+
+    def test_unknown_variables_and_expressions_stay_warnings(self) -> None:
+        self.write(self.mod, "common/buildings/00_unknown.txt",
+                   "building_unknown = {\n"
+                   "    flag = @unknown_flag\n"
+                   "    scaled = @[ unknown_number + 1 ]\n"
+                   "}\n")
+        scripts = self.scripts()
+
+        building = scripts.definitions("buildings", "building")["building_unknown"]
+
+        self.assertEqual(generate.triples(building.block), [
+            ("flag", "=", "@unknown_flag"),
+            ("scaled", "=", "@[ unknown_number + 1 ]"),
+        ])
+        self.assertEqual(scripts.warnings, [
+            f"{building.source.path}:3: Cannot resolve @[ unknown_number + 1 ]",
+            f"{building.source.path}:2: Cannot resolve @unknown_flag",
+        ])
+
     def test_a_scripted_loc_keeps_its_first_definition(self) -> None:
         self.write(self.game, "common/scripted_loc/00_loc.txt", "defined_text = { name = GetRank default = rank_first }\n")
         self.write(self.mod, "common/scripted_loc/01_loc.txt", "defined_text = { name = GetRank default = rank_second }\n")
