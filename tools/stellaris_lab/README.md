@@ -100,6 +100,12 @@ the sandbox's `System32` before starting the game: `msvcp140*.dll` and `vcruntim
 (release variants only), `concrt140.dll`, `d3dx9_43.dll`, `d3dcompiler_43.dll`,
 `xinput1_3.dll`. The copy takes a fraction of a second.
 
+Pitfall: the guest image of 2026-12-20 has Smart App Control on (state 1), which stops the game
+before its window opens with a "stellaris.exe - Bad Image" dialog (0xc0e90002, unsigned
+`PDXSDK.dll`); `boot.ps1` sets `VerifiedAndReputablePolicyState` to 0 and runs
+`CiTool --refresh` before it starts the game, and `boot_status.json` records the old state as
+`guest.smart_app_control_before`.
+
 The guest has 4 GB of memory and 16 logical processors by default. `--memory-mb N` writes
 `<MemoryInMB>` into the `.wsb`. A 16 GB guest started the engine no faster (221 s against
 218 s), and host available memory fell to 87 MB during a two-game check with 16 GB, so the
@@ -438,9 +444,6 @@ flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock python -X utf8 tools/st
 - The loop ends on `quit` or after `--capture-idle-seconds` (default 900) without a new batch,
   and the sandbox shuts down. `run_info.json` gets a `capture` block (status, batches,
   commands, errors), and `out/capture_plan.json` lists the mods and their `modListHash`.
-- The guest turns Smart App Control off (`VerifiedAndReputablePolicyState=0`, then
-  `CiTool --refresh`). With it on, the game stalled before its window opened, and the guest
-  logged "Bad Image" 0xc0e90002 for its unsigned DLLs (`PDXSDK.dll` among them).
 - The guest mutes its default audio endpoint, since guest sound reaches the host speakers.
 - The host stops the sandbox after `--timeout` seconds (default 660), so a capture session
   needs a larger value, and the shell job that runs it needs no deadline of its own.

@@ -399,21 +399,19 @@ try {
   } catch { "gamebar disable failed: $($_.Exception.Message)" }
 
   # Smart App Control in the guest blocks the game's unsigned DLLs (PDXSDK.dll, nakama-sdk.dll,
-  # steam_api64.dll) with "Bad Image" 0xc0e90002 (guest image of 2026-12-20, state 1). Capture
-  # mode switches it off in this disposable guest.
-  if ($Capture) {
-    try {
-      $ciKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
-      $sacBefore = (Get-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
-      $sacRefresh = ''
-      if ($sacBefore -ne 0) {
-        Set-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -Value 0 -Type DWord
-        $sacRefresh = (& CiTool.exe --refresh 2>&1 | Out-String).Trim() -replace '\s+', ' '
-      }
-      $guestInfo.smart_app_control_before = $sacBefore
-      "smart app control: state before=$sacBefore; CiTool refresh: $sacRefresh"
-    } catch { "smart app control off failed: $($_.Exception.Message)" }
-  }
+  # steam_api64.dll) with "Bad Image" 0xc0e90002 (guest image of 2026-12-20, state 1). Switch it
+  # off in this disposable guest.
+  try {
+    $ciKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+    $sacBefore = (Get-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState
+    $sacRefresh = ''
+    if ($sacBefore -ne 0) {
+      Set-ItemProperty -Path $ciKey -Name VerifiedAndReputablePolicyState -Value 0 -Type DWord
+      $sacRefresh = (& CiTool.exe --refresh 2>&1 | Out-String).Trim() -replace '\s+', ' '
+    }
+    $guestInfo.smart_app_control_before = $sacBefore
+    "smart app control: state before=$sacBefore; CiTool refresh: $sacRefresh"
+  } catch { "smart app control off failed: $($_.Exception.Message)" }
 
   # The guest's sound reaches the host speakers; capture mode mutes the default render endpoint
   # so a system sound in the guest cannot play on the host.
