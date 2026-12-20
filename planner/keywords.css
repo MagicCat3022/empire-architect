@@ -21,6 +21,7 @@ button.term {
   text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent);
   text-underline-offset: .2em;
 }
+.term-highlight { color: var(--gold-bright); }
 button.term-job, button.term-variant { color: var(--gold-bright); }
 button.term-resource { color: var(--teal); }
 button.term:is(:hover, :focus-visible, [aria-describedby]) {

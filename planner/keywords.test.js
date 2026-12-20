@@ -170,6 +170,58 @@ test('a heading or lowercase prose emphasis inside a highlighted span stays plai
   assert.equal(guide.highlight('Unlocks Policies', 'x', '', ''), 'Unlocks Policies');
 });
 
+test('a highlighted name with no target keeps the game highlight style',()=>{
+  const guide = KeywordGuide.index({}, {}, new Map(), s=>s);
+  assert.equal(guide.highlight('Branch Office Value', 'civic_test', '', ''),
+    '<span class="term-highlight">Branch Office Value</span>');
+});
+
+test('a highlighted name under another wording links to its entry',()=>{
+  const cases = [
+    ['Alloy', 'resource:alloys'],
+    ['Hive-Mind', 'auth_hive_mind'],
+    ['Innovation and Progress', 'concept:trade_innovation'],
+    ['Innovation & Progress', 'concept:trade_innovation'],
+    ["'Assimilation'", 'concept:pop_cat_assimilation'],
+    ["'Consume World'", 'decision_lithoid_swarm_consume_world'],
+    ['Orbital Ring', 'tech_orbital_ring_tier_1'],
+    ['Passenger', 'concept:pop_cat_cruise_passenger_display'],
+    ['Terraform', 'concept:terraforming'],
+    ['Gestalts', 'ethic_gestalt_consciousness'],
+    ['Pop Growth', 'concept:founder_species_growth_mult'],
+    ['Pop Growth Penalty', 'concept:founder_species_growth_mult'],
+    ['Pop Assembly Penalty', 'concept:pop_assembly'],
+    ['Pop Housing Usage', 'concept:housing'],
+    ['Naval Cap', 'concept:naval_capacity'],
+    ['Strategic Resource', 'concept:strategic_resources'],
+    ['Progressives', 'concept:faction_progressive'],
+    ['Progressive', 'concept:faction_progressive'],
+    ['Labourites', 'concept:faction_socialists'],
+    ['Divine Crusade', 'div_crusade'],
+    ['Scientific Revolution', 'scientific_revolution'],
+    ['Ocean Paradises', 'concept:ocean_paradise'],
+    ['Commercial Megaplexes', 'building_commercial_megaplex'],
+    ['Commercial Megaplex', 'building_commercial_megaplex'],
+    ['Ascension Tier', 'concept:planetary_ascension'],
+    ['Planetary Ascension', 'concept:planetary_ascension'],
+    ['Market Nomination', 'decision_market_nomination'],
+    ['Starbase Cap', 'concept:starbase_capacity'],
+    ['Starbase Capacity', 'concept:starbase_capacity'],
+    ['Rivalries', 'concept:rival'],
+    ['Diplomatic Weight from Economy', 'concept:diplomatic_weight'],
+    ['Cyborg', 'concept:cybernetic_traits'],
+    ['Military Transportation', 'policy_transportation_logistics'],
+    ['Council Position', 'concept:council'],
+    ['Councilors', 'concept:council'],
+  ];
+  const entries = Object.fromEntries([...new Set(cases.map(([,id])=>id))].map(id=>[id,{id, name:id, kind:'concept'}]));
+  const guide = KeywordGuide.index(entries, {}, new Map(), s=>s);
+  for (const [label,id] of cases) {
+    assert.match(guide.highlight(label, 'civic_test', '', ''),
+      new RegExp(`data-value="${id}"`), label);
+  }
+});
+
 test('a highlighted list whose last name carries the shared noun links earlier items',()=>{
   const guide = KeywordGuide.index({
     decision_arcology_project: {id:'decision_arcology_project', name:'Arcology Project', kind:'decision'},

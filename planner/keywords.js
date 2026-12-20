@@ -10,6 +10,44 @@
     // Mod text mixes British and American spellings of one name, such as Labour Hero and Labor Hero.
     const normalize = s => s.toLowerCase().replaceAll('’', "'").replaceAll('‑', '-')
       .replace(/\b(lab|col|hon|fav|arm|harb|neighb|behavi|flav|val|vig|rig|endeav|hum|rum)our/g, '$1or');
+    // Game highlights that name an entry under a wording other than its name or aliases.
+    const synonyms = {
+      'Alloy': 'resource:alloys',
+      'Hive-Mind': 'auth_hive_mind',
+      'Innovation and Progress': 'concept:trade_innovation',
+      'Innovation & Progress': 'concept:trade_innovation',
+      "'Assimilation'": 'concept:pop_cat_assimilation',
+      "'Consume World'": 'decision_lithoid_swarm_consume_world',
+      'Orbital Ring': 'tech_orbital_ring_tier_1',
+      'Passenger': 'concept:pop_cat_cruise_passenger_display',
+      'Terraform': 'concept:terraforming',
+      'Gestalts': 'ethic_gestalt_consciousness',
+      'Pop Growth': 'concept:founder_species_growth_mult',
+      'Pop Growth Penalty': 'concept:founder_species_growth_mult',
+      'Pop Assembly Penalty': 'concept:pop_assembly',
+      'Pop Housing Usage': 'concept:housing',
+      'Naval Cap': 'concept:naval_capacity',
+      'Strategic Resource': 'concept:strategic_resources',
+      'Progressives': 'concept:faction_progressive',
+      'Progressive': 'concept:faction_progressive',
+      'Labourites': 'concept:faction_socialists',
+      'Divine Crusade': 'div_crusade',
+      'Scientific Revolution': 'scientific_revolution',
+      'Ocean Paradises': 'concept:ocean_paradise',
+      'Commercial Megaplexes': 'building_commercial_megaplex',
+      'Commercial Megaplex': 'building_commercial_megaplex',
+      'Ascension Tier': 'concept:planetary_ascension',
+      'Planetary Ascension': 'concept:planetary_ascension',
+      'Market Nomination': 'decision_market_nomination',
+      'Starbase Cap': 'concept:starbase_capacity',
+      'Starbase Capacity': 'concept:starbase_capacity',
+      'Rivalries': 'concept:rival',
+      'Diplomatic Weight from Economy': 'concept:diplomatic_weight',
+      'Cyborg': 'concept:cybernetic_traits',
+      'Military Transportation': 'policy_transportation_logistics',
+      'Council Position': 'concept:council',
+      'Councilors': 'concept:council',
+    };
     for (const e of Object.values(entries)) {
       const labels = [e.name, ...(aliases[e.id] || [])];
       if (e.kind==='building') {
@@ -141,6 +179,8 @@
     // A highlighted span links to its entry, a shared noun after it, or the longest
     // name inside it. The surrounding text stays plain.
     function highlight(label, context, before, after) {
+      if (!label || /:$/.test(label) || /^Unlocks\b/.test(label)
+          || (/^\p{Ll}/u.test(label) && /\s/.test(label))) return escape(label);
       const rest = String(after ?? '');
       const list = /^(?:(?:,\s*|\s+(?:and|or)\s+)⟦\?([^|⟦⟧]*)(?:\|[^⟦⟧]*)?⟧)*\s+(\p{L}+)/u.exec(rest);
       const noun = list?.[2];
@@ -148,13 +188,15 @@
       const kind = {policy:'policy', policies:'policy'}[noun?.toLowerCase()];
       const own = kind && [...(links.get(context) || [])].filter(id => entries[id]?.kind === kind
         && JSON.stringify(entries[id].script).includes(`"${context}"`));
-      let id = exact(label, context)
+      const mapped = synonyms[label];
+      let id = (mapped && mapped !== context && entries[mapped] ? mapped : undefined)
+        || exact(label, context)
         || (noun && exact(`${label} ${noun}`, context))
         || (shared && shared.toLowerCase() !== noun?.toLowerCase() && exact(`${label} ${shared}`, context))
         || (own?.length === 1 ? own[0] : undefined)
         || inside(label, context);
       id = pathWord(label, context, before, rest, id);
-      return id ? link(id, label) : escape(label);
+      return id ? link(id, label) : `<span class="term-highlight">${escape(label)}</span>`;
     }
     // A run of capitalised words links when the whole run names one entry: "+200 Trader jobs".
     // The first word of a sentence may stand outside the name ("Replaces Science Directors").
