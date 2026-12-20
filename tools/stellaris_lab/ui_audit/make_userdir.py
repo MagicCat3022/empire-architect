@@ -126,9 +126,13 @@ def overlay_civics(folder, roots, entries, plan):
     by_file = {}
     for key, item in plan.items():
         if item and entries[key]["kind"] == "civic":
-            source = entries[key]["source"].removeprefix("vanilla:")
-            rel, _, line = source.rpartition(":")
-            by_file.setdefault(rel if line.isdigit() else source, []).append((key, int(line) if line.isdigit() else None))
+            rel, _, line = entries[key]["source"].rpartition(":")
+            if not line.isdigit():
+                rel, line = entries[key]["source"], ""
+            prefix, _, rest = rel.partition(":")
+            if rest and "/" not in prefix and "\\" not in prefix:
+                rel = rest
+            by_file.setdefault(rel, []).append((key, int(line) if line.isdigit() else None))
     written = {}
     for rel, civics in sorted(by_file.items()):
         text, bom = read_script(effective_file(roots, rel))

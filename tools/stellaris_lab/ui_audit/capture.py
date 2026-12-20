@@ -216,7 +216,8 @@ def overlay_potential(entry_id, entry):
     kept = []
     for key, op, value in (item for block in _get(entry.get("script") or [], "potential") for item in block):
         required = _required(value) if isinstance(value, list) else []
-        if (key == "country_type" and "default" not in required
+        if (key == "always" and value == "no"
+                or key == "country_type" and "default" not in required
                 or key == "civics" and entry_id in required
                 or key == "origin" and not set(required) & set(ORIGIN_IDS.values())):
             continue
@@ -263,6 +264,8 @@ def not_listed_reason(entry_id, entry, origins):
     if _never_playable(script):
         return "playable = no: the empire designer does not offer it"
     potential = [item for item in script if item[0] == "potential"]
+    if any(k == "always" and v == "no" for block in _get(script, "potential") for k, _, v in block):
+        return "potential = always no: only a script grants it"
     types = sorted({v for block in _find(potential, "country_type") for v in _required(block)} - {"default"})
     if types:
         return "potential needs country type " + ", ".join(types) + ": only AI or special countries have it"
@@ -486,12 +489,28 @@ class Capture:
         text = self.read(image, NAV_TEXT).lower()
         return "portrait" in text or "ethics" in text
 
+    def dismiss_welcome(self, image):
+        """Close the patch-notes dialog that a fresh guest user folder shows over the main menu."""
+        result = self.ocr.recognize(image, scale=1)
+        words = [word for line in result["lines"] for word in line["words"]]
+        close = next((word for word in words if normalise(word["text"]) == "close"), None)
+        if close is None:
+            return False
+        again = next((word for word in words if normalise(word["text"]) in ("don", "dont")), None)
+        if again is not None:
+            self.g.run([f"click {round(again['x'] - 48 * GUI_SCALE)} {round(again['y'] + again['h'] / 2)}", "sleep 400"])
+        self.click((round(close["x"] + close["w"] / 2), round(close["y"] + close["h"] / 2)), 1500)
+        return True
+
     def enter_designer(self):
         """From the main menu to the empire designer; no-op inside the designer."""
         image = self.neutral()
         if self.in_designer(image):
             return
         menu = self.read(image, MENU_TEXT).lower()
+        if "new game" not in menu and self.dismiss_welcome(image):
+            image = self.neutral()
+            menu = self.read(image, MENU_TEXT).lower()
         if "new game" not in menu:
             raise RuntimeError(f"neither the main menu nor the designer is on screen: {menu!r}")
         self.log("opening the empire designer")
@@ -517,6 +536,9 @@ class Capture:
             return
         caption = ORIGIN_NAMES[origin]
         self.click(NAV["origin"], 1500)
+        if caption.lower() in self.read(self.neutral(), ORIGIN_SELECTED).lower():
+            self.state["origin"] = origin
+            return
         for _ in range(3):
             self.g.run([f"wheel {ORIGIN_WHEEL[0]} {ORIGIN_WHEEL[1]} 12000", "sleep 1500"])
             for _ in range(30):
@@ -595,10 +617,12 @@ class Capture:
             x, y = pos[0] + 2 * attempt, pos[1] + attempt
             self.g.run([f"move {NEUTRAL[0]} {NEUTRAL[1]}", "sleep 200", f"move {x} {y}", f"sleep {HOVER_MS}"])
             image = self.shot("t")
-            box = vision.find_frame(image, reference, anchor=(x, y), max_distance=80)
+            min_width = max(120, round(220 * GUI_SCALE))
+            box = vision.find_frame(image, reference, anchor=(x, y), max_distance=80, min_width=min_width)
             if box is None:
                 # A tooltip with a title and one line has side lines shorter than 60 pixels.
-                box = vision.find_frame(image, reference, anchor=(x, y), max_distance=80, min_length=40, min_width=120)
+                box = vision.find_frame(image, reference, anchor=(x, y), max_distance=80, min_length=40,
+                                        min_width=min_width)
             if box is not None:
                 return image, box
         return image, None
@@ -653,6 +677,8 @@ class Capture:
             old.unlink()
         image, box = self.hover(pos, reference)
         record = {"name": name, "surface": SURFACE, "build": build, "hover": list(pos)}
+        if self.entries[entry_id].get("gameName") == "":
+            record["gameName"] = ""
         if entry_id in self.overlay:
             record["captureMode"] = "overlay"
         if GUI_SCALE != 1:
@@ -661,7 +687,8 @@ class Capture:
             record["status"] = "failed: no tooltip appeared"
             return record
         title = self.read(image, (box[0] + 4, box[1] + 4, box[2] - 8, 36)).split("\n")[0]
-        if difflib.SequenceMatcher(None, normalise(title), normalise(name)).ratio() < 0.8:
+        if (self.entries[entry_id].get("gameName") != ""
+                and difflib.SequenceMatcher(None, normalise(title), normalise(name)).ratio() < 0.8):
             reference = self.neutral()
             image, box = self.hover(pos, reference)
             if box is None:
@@ -802,14 +829,34 @@ class Capture:
         started = time.monotonic()
         self.g.run([f"wheel {CIVIC_WHEEL[0]} {CIVIC_WHEEL[1]} 12000", "sleep 500"])
         previous = None
+        top = True
         while True:
             reference = self.neutral()
+            if top:
+                # A civic whose game localisation is empty sorts first and has no OCR row.
+                for entry_id, entry in self.entries.items():
+                    if (entry["kind"] == "civic" and entry.get("gameName") == ""
+                            and self.assigned(entry_id, config) and self.wanted(entry_id)):
+                        self.log(f"{config['name']}: {entry_id}")
+                        record = self.capture(entry_id, (CIVIC_ROW_X, CIVIC_ROW_Y[0]), reference, build)
+                        record["listName"] = ""
+                        self.game[entry_id] = record
+                        self.captured_now.add(entry_id)
+                        stats["captured"] += 1
+                        self.save()
+                        reference = self.neutral()
+                top = False
             rows = self.list_rows(reference)
             names = [text for _, text in rows]
             if names == previous:
                 break
             for y, text in rows:
                 civic = self.match_civic(text, config)
+                if civic is None:
+                    title = self.hover_title((CIVIC_ROW_X, y))
+                    self.g.run([f"move {NEUTRAL[0]} {NEUTRAL[1]}", "sleep 150"])
+                    if title:
+                        civic = self.match_civic(text, config, title=title)
                 stats["rows"].append([text, civic])
                 if civic is None:
                     if text not in stats["unmatched"]:
@@ -966,6 +1013,12 @@ def main():
     if args.gui_scale != 1:
         scale_layout(args.gui_scale)
     entries, origins = load_entries(args.repo)
+    checklist_path = args.out / "checklist.json"
+    if checklist_path.exists():
+        checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+        for entry_id, entry in entries.items():
+            if entry_id in checklist and checklist[entry_id].get("name") == "":
+                entry["gameName"] = ""
     args.out.mkdir(parents=True, exist_ok=True)
     only = set(args.only.split(",")) if args.only else None
     ocr = Ocr()
