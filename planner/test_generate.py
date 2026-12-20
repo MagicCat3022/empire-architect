@@ -762,6 +762,23 @@ UNLOCK_LOCALISATION = """l_english:
  feature_unlock_test_feature:0 "Test Feature"
  test_corvette:0 "Test Corvette"
  test_megastructure:0 "Test Megastructure"
+ hidden_corvette:0 "Hidden Corvette"
+ TEST_EXTRA_THRUSTERS:0 "Test Extra Thrusters"
+ TEST_HIDDEN_THRUSTERS:0 "Test Hidden Thrusters"
+ building_test_prereqfor:0 "Prereq Building"
+ building_test_hidden:0 "Hidden Building"
+ tech_test_prereqfor:0 "Test PrereqFor Tech"
+ tech_test_hidden:0 "Test Hidden Tech"
+ TECH_UNLOCK_COMPONENT_LINE:0 "§HUnlocks Component:§!"
+ TEST_PREREQ_TITLE:0 "$TECH_UNLOCK_COMPONENT_LINE$ Extra Component"
+ TEST_PREREQ_DESC:0 "§HExtra Component§!\\nComponent description."
+ TEST_CUSTOM_TITLE:0 "Unlocks Custom Thing"
+ TEST_CUSTOM_DESC:0 "Custom description."
+ TEST_SECOND_TITLE:0 "Unlocks Second Thing"
+ TEST_HIDDEN_SHIP_TITLE:0 "Unlocks Hidden Ship"
+ TEST_HIDDEN_SHIP_DESC:0 "Hidden ship description."
+ TEST_HIDDEN_CUSTOM_TITLE:0 "Unlocks Hidden Custom"
+ TEST_HIDDEN_CUSTOM_DESC:0 "Hidden custom description."
  test_army:0 "Test Army"
  edict_test_edict:0 "Test Edict"
  edict_test_covered_edict:0 "Test Edict"
@@ -818,6 +835,14 @@ utility_component_template = {
     key = "TEST_SHIELD"
     prerequisites = { "tech_test_order" }
 }
+utility_component_template = {
+    key = "TEST_EXTRA_THRUSTERS"
+    prerequisites = { "tech_test_prereqfor" }
+}
+utility_component_template = {
+    key = "TEST_HIDDEN_THRUSTERS"
+    prerequisites = { "tech_test_hidden" }
+}
 """,
      "starbase_buildings/zz_test_starbase_buildings.txt": """
  test_starbase_building = {
@@ -855,6 +880,12 @@ building_test_faculty = {
  building_test_shown = {
      show_in_tech = tech_test_multi
  }
+ building_test_prereqfor = {
+     prerequisites = { "tech_test_prereqfor" }
+ }
+ building_test_hidden = {
+     prerequisites = { "tech_test_hidden" }
+ }
  building_test_override = {
      prerequisites = { "tech_test_override" }
      show_tech_unlock_if = { always = no }
@@ -872,6 +903,9 @@ building_test_faculty = {
  }
  order_corvette = {
      prerequisites = { "tech_test_order" }
+ }
+ hidden_corvette = {
+     prerequisites = { "tech_test_hidden" }
  }
  """,
      "megastructures/zz_test_megastructures.txt": """
@@ -937,8 +971,43 @@ building_test_faculty = {
  tech_test_edict = { }
  tech_test_edict_covered = { }
  tech_test_decision = { }
- tech_test_override = { }
- tech_test_policy = { }
+  tech_test_override = { }
+  tech_test_policy = { }
+  tech_test_prereqfor = {
+      prereqfor_desc = {
+          component = {
+              title = "TEST_PREREQ_TITLE"
+              desc = "TEST_PREREQ_DESC"
+          }
+          custom = {
+              title = "TEST_CUSTOM_TITLE"
+              desc = "TEST_CUSTOM_DESC"
+          }
+      }
+      prereqfor_desc = {
+          custom = {
+              title = "TEST_SECOND_TITLE"
+          }
+      }
+  }
+  tech_test_hidden = {
+      prereqfor_desc = {
+          hide_prereq_for_desc = component
+          hide_prereq_for_desc = ship
+          component = {
+              title = "TEST_HIDDEN_COMPONENT_TITLE"
+              desc = "TEST_HIDDEN_COMPONENT_DESC"
+          }
+          ship = {
+              title = "TEST_HIDDEN_SHIP_TITLE"
+              desc = "TEST_HIDDEN_SHIP_DESC"
+          }
+          custom = {
+              title = "TEST_HIDDEN_CUSTOM_TITLE"
+              desc = "TEST_HIDDEN_CUSTOM_DESC"
+          }
+      }
+  }
  """,
 }
 
@@ -1041,6 +1110,23 @@ class TechnologyUnlockTests(unittest.TestCase):
             "id": "building_test_override",
             "trigger": [("always", "=", "yes")],
         }])
+
+    def test_a_prereqfor_desc_block_renders_its_title_description_and_order(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_prereqfor"]["unlocks"], [
+            {"heading": "Unlocks Component: Extra Component",
+             "desc": "Extra Component\nComponent description."},
+            {"heading": "Unlocks Custom Thing", "desc": "Custom description."},
+            {"heading": "Unlocks Second Thing"},
+            {"heading": "Unlocks Building:", "name": "Prereq Building",
+             "id": "building_test_prereqfor"},
+        ])
+
+    def test_hide_prereq_for_desc_hides_default_and_typed_rows_but_keeps_custom(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_hidden"]["unlocks"], [
+            {"heading": "Unlocks Hidden Custom", "desc": "Hidden custom description."},
+            {"heading": "Unlocks Building:", "name": "Hidden Building",
+             "id": "building_test_hidden"},
+        ])
 
     def test_a_decision_prerequisite_lists_the_decision(self) -> None:
         self.assertEqual(self.entries.entries["tech_test_decision"]["unlocks"], [{

@@ -2538,9 +2538,13 @@
   // Unlocks the game's technology tooltip lists, in its order and wording.
   function technologyUnlocks(e, b) {
     if (e.kind !== 'technology' || !e.unlocks?.length) return '';
-    return e.unlocks.filter(row => !(row.trigger && b && Rules.test(row.trigger, b) === false)).map(row =>
-      `<p class="unlock-line">${escape(row.heading)} ${row.id && entries[row.id] ? ref(row.id) : escape(row.name)}</p>`
-    ).join('');
+    return e.unlocks.filter(row => !(row.trigger && b && Rules.test(row.trigger, b) === false)).map(row => {
+      const line = row.name !== undefined
+        ? `${escape(row.heading)} ${row.id && entries[row.id] ? ref(row.id) : escape(row.name)}`
+        : escape(row.heading);
+      const desc = row.desc ? `<p class="unlock-desc">${escape(row.desc).replaceAll('\n', '<br>')}</p>` : '';
+      return `<p class="unlock-line">${line}</p>${desc}`;
+    }).join('');
   }
 
   // Flavor text and the given extra sections sit in one closed reveal under the effects.

@@ -2174,11 +2174,13 @@ def _unlock_heading(catalog: LocalizationCatalog, key: str, fallback: str) -> st
 
 
 def technology_unlocks(scripts: Scripts, entries: Entries, technologies: dict[str, Definition]) -> None:
-    """Attach the game's reverse unlock rows to each technology."""
+    """Attach the game's unlock rows to each technology."""
     headings = {kind: _unlock_heading(entries.catalog, key, fallback)
                 for kind, key, fallback in UNLOCK_HEADINGS}
     order = [kind for kind, _, _ in UNLOCK_HEADINGS]
     found = {kind: {} for kind in order}
+    prereq_rows: dict[str, list[dict]] = {}
+    overridden: dict[str, set[str]] = {}
 
     def add(kind: str, tech: str, name: str, target: str = "", trigger: list | None = None) -> None:
         entry = entries.entries.get(tech)
@@ -2316,16 +2318,52 @@ def technology_unlocks(scripts: Scripts, entries: Entries, technologies: dict[st
 
     for definition in technologies.values():
         flags = definition.block.first_block("feature_flags")
-        if not flags:
-            continue
-        for item in flags.entries:
-            if isinstance(item.value, Scalar) and not item.key:
-                flag = item.value.value
-                add("feature", definition.id,
-                    entries.text(f"feature_{flag}") or humanize_identifier(flag))
+        if flags:
+            for item in flags.entries:
+                if isinstance(item.value, Scalar) and not item.key:
+                    flag = item.value.value
+                    add("feature", definition.id,
+                        entries.text(f"feature_{flag}") or humanize_identifier(flag))
 
-    for tech in dict.fromkeys(tech for kind in order for tech in found[kind]):
-        rows = [row for kind in order for row in found[kind].get(tech, [])]
+    for definition in technologies.values():
+        blocks = [entry.value for entry in definition.block.all("prereqfor_desc")
+                  if isinstance(entry.value, Block)]
+        if not blocks:
+            continue
+        hidden = {item.value.value.lower() for block in blocks for item in block.entries
+                  if item.key == "hide_prereq_for_desc" and isinstance(item.value, Scalar)}
+        rows = []
+        replaced = set()
+        for block in blocks:
+            for item in block.entries:
+                if not item.key or item.key == "hide_prereq_for_desc":
+                    continue
+                if not isinstance(item.value, Block):
+                    continue
+                kind = item.key.lower()
+                if kind in hidden:
+                    continue
+                title_key = item.value.first_scalar("title", "")
+                if not title_key:
+                    continue
+                row = {"heading": entries.text(title_key) or humanize_identifier(title_key)}
+                desc_key = item.value.first_scalar("desc", "")
+                if desc := (entries.text(desc_key) if desc_key else ""):
+                    row["desc"] = desc
+                rows.append(row)
+                if kind != "custom":
+                    replaced.add(kind)
+        if rows:
+            prereq_rows[definition.id] = rows
+        overridden[definition.id] = hidden | replaced
+
+    for tech in dict.fromkeys([*prereq_rows, *(tech for kind in order for tech in found[kind])]):
+        if tech not in entries.entries:
+            continue
+        skipped = overridden.get(tech, set())
+        rows = prereq_rows.get(tech, []) + [
+            row for kind in order if kind not in skipped for row in found[kind].get(tech, [])
+        ]
         if rows:
             entries.entries[tech]["unlocks"] = rows
 
