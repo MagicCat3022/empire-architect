@@ -78,9 +78,15 @@ trait_ruler_fortifier = { leader_class = { official } }
     "common/ship_sizes/00_sizes.txt": "civilian_arkship_tier_1 = { }",
     "common/solar_system_initializers/00_initializers.txt": "ring_start = { }",
     "sound/advisor_voice_types/00_voices.txt": "l_authoritarian = { }",
+    "gfx/portraits/portraits/00_portraits.txt": """
+portrait_groups = {
+	human_alt = { default = human_alt_male game_setup = { add = { trigger = { ruler = { gender = female } } portraits = { human_alt_female } } } }
+}
+""",
     "gfx/portraits/asset_selectors/room_textures.txt": 'room_selector = { default = "default_room" game_setup = { "default_room" = { always = yes } } }',
     "flags/colors.txt": "colors = { red = { } black = { } }",
     "flags/pointy/flag_pointy_2.dds": "",
+    "flags/ideologies/ethic_green/plantoid_08.dds": "",
     "flags/backgrounds/v.dds": "",
     "prescripted_countries/default.txt": """
 default = {
@@ -308,6 +314,23 @@ class DesignTests(FixturePlayset):
         self.assertEqual(len(notes), 5)
         for lost in ("lost_portrait", "trait_lost", "lost_flag.dds", "trait_lost_ruler", "l_lost"):
             self.assertTrue(any(lost in note for note in notes), lost)
+
+    def test_the_ruler_keeps_a_portrait_of_the_species_portrait_group(self) -> None:
+        self.assertIn('\t\tportrait="human_alt"\n\t\ttexture=0', DESIGN)
+        kept = DESIGN.replace('\t\tportrait="human_alt"\n\t\ttexture=0', '\t\tportrait="human_alt_female"\n\t\ttexture=0')
+        design, notes = self.export(design=kept)
+        self.assertEqual(design.block.first_block("ruler").first_scalar("portrait"), "human_alt_female")
+        self.assertEqual(notes, [])
+        other = DESIGN.replace('\t\tportrait="human_alt"\n\t\ttexture=0', '\t\tportrait="human"\n\t\ttexture=0')
+        design, _ = self.export(design=other)
+        self.assertEqual(design.block.first_block("ruler").first_scalar("portrait"), "human_alt")
+
+    def test_a_flag_image_in_a_nested_folder_is_kept(self) -> None:
+        text = DESIGN.replace('category="pointy"\n\t\t\tfile="flag_pointy_2.dds"', 'category="ideologies"\n\t\t\tfile="ethic_green/plantoid_08.dds"')
+        self.assertNotEqual(text, DESIGN)
+        design, notes = self.export(design=text)
+        self.assertEqual(design.block.first_block("empire_flag").first_block("icon").first_scalar("file"), "ethic_green/plantoid_08.dds")
+        self.assertEqual(notes, [])
 
     def test_forced_traits_follow_the_civics(self) -> None:
         dropped, _ = self.export(civics=["civic_meritocracy"])

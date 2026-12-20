@@ -378,6 +378,34 @@ class Playset:
     def portraits(self, species_class: str) -> frozenset[str]:
         return frozenset(p for cls, plain, conditional in self.portrait_sets if cls == species_class for p in plain + conditional)
 
+    @cached_property
+    def portrait_group_members(self) -> dict[str, frozenset[str]]:
+        """Each portrait group of gfx/portraits/portraits with the portraits its default and portraits lists name."""
+        def collect(block: Block, into: set[str]) -> None:
+            for entry in block.entries:
+                if entry.key == "default" and isinstance(entry.value, Scalar):
+                    into.add(entry.value.value)
+                elif entry.key == "portraits" and isinstance(entry.value, Block):
+                    into.update(entry.value.bare_values())
+                elif isinstance(entry.value, Block):
+                    collect(entry.value, into)
+
+        groups: dict[str, frozenset[str]] = {}
+        for file in self.files.files("gfx/portraits/portraits"):
+            try:
+                root = parse_text(_read(file.path), file.display)
+            except ClausewitzSyntaxError:
+                continue
+            for section in root.entries:
+                if section.key != "portrait_groups" or not isinstance(section.value, Block):
+                    continue
+                for group in section.value.entries:
+                    if group.key and isinstance(group.value, Block):
+                        members: set[str] = set()
+                        collect(group.value, members)
+                        groups[group.key] = frozenset(members)
+        return groups
+
     def default_portrait(self, species_class: str) -> str:
         """The first unconditional portrait of the class, else its first DLC portrait."""
         sets = [(plain, conditional) for cls, plain, conditional in self.portrait_sets if cls == species_class]
@@ -437,15 +465,12 @@ class Playset:
 
     @cached_property
     def flags(self) -> set[str]:
-        """Each flag image as "category/file", lower case."""
+        """Each flag image as its path below flags/, such as "ideologies/ethic_green/plantoid_08.dds", lower case."""
         found = set()
         for layer in self.files.layers:
             base = layer.root / "flags"
-            if not base.is_dir():
-                continue
-            for category in base.iterdir():
-                if category.is_dir():
-                    found.update(f"{category.name}/{path.name}".casefold() for path in category.iterdir() if path.is_file())
+            if base.is_dir():
+                found.update(path.relative_to(base).as_posix().casefold() for path in base.rglob("*") if path.is_file())
         return found
 
     @cached_property
@@ -1089,8 +1114,9 @@ class _Export:
             for field in ("texture", "evolution_mask", "attachment", "clothes"):
                 _put(ruler, field, _word("0"), RULER_ORDER)
             _put(design, "ruler", ruler, DESIGN_ORDER)
-        # The ruler belongs to the founder species and shows its portrait.
-        _put(ruler, "portrait", portrait, RULER_ORDER)
+        # The ruler belongs to the founder species: it shows the species portrait or one of that group's portraits.
+        if ruler.first_scalar("portrait", "") not in playset.portrait_group_members.get(portrait, ()):
+            _put(ruler, "portrait", portrait, RULER_ORDER)
         traits = []
         for trait in _items(ruler, "trait"):
             if trait in playset.traits:
