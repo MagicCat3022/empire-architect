@@ -2462,13 +2462,14 @@
       const {stats} = effects({id: e.id, kind: 'councilor', script: c.script || []}, b);
       const body = c.customTooltip ? effectLines(c.customTooltip, e.id) : stats;
       return `<div class="councilor">
+        <p class="effect-heading">Council Position:</p>
         <p class="councilor-name"><b>${escape(c.name)}</b></p>
         ${c.classes?.length ? `<p>Available for: ${escape(c.classes.join(', '))}</p>` : ''}
         ${c.conditionalTooltip ? `<p class="effect-heading">Requirements:</p>${effectLines(c.conditionalTooltip, e.id)}` : ''}
         ${body ? `<p class="effect-heading">Empire Effects per Skill Level:</p>${body}` : ''}
       </div>`;
     }).join('');
-    return `<div class="councilors"><p class="effect-heading">Council Position from Civic ${name(e.id)}</p>${rows}</div>`;
+    return `<div class="councilors">${rows}</div>`;
   }
 
   // Flavor text and the given extra sections sit in one closed reveal under the effects.
