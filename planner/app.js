@@ -570,15 +570,16 @@
   const PLANET_TABS = [['job','Jobs'], ['building','Buildings'], ['technology','Technologies'], ['tradition','Traditions'], ['effects','Job effects']];
   const stepOf = {origin:'origin', ethic:'ethics', authority:'ethics', civic:'civics'};
   const uiKey = 'eac.planner.ui';
-  let view = 'species', tab = 'job', wikiKind = '';
+  let view = 'species', tab = 'job', wikiKind = '', originSort = 'game';
   try {
     const ui = JSON.parse(localStorage.getItem(uiKey));
     if (VIEWS.includes(ui?.view)) view = ui.view;
+    if (ui?.originSort === 'name') originSort = 'name';
     if (PLANET_TABS.some(([id]) => id === ui?.tab)) tab = ui.tab;
     if (ui?.wikiKind === '' || labels[ui?.wikiKind]) wikiKind = ui.wikiKind;
   } catch { /* A missing or unreadable record starts on Species. */ }
   function saveUi() {
-    try { localStorage.setItem(uiKey, JSON.stringify({view, tab, wikiKind})); }
+    try { localStorage.setItem(uiKey, JSON.stringify({view, tab, wikiKind, originSort})); }
     catch { /* The build's own save reports storage problems. */ }
   }
 
@@ -961,6 +962,7 @@
         ['all', 'All', `Every ${view === 'civics' ? 'civic' : 'origin'}, including ones your picks rule out.`],
       ];
       if (view === 'civics' && build.civics.length) options.push(['shared', 'Overlap', 'Civics that affect a job or resource your civics affect.']);
+      if (view === 'origin') fieldsHtml.push(selectField('origin-sort', 'Order', [['game', 'Game order'], ['name', 'Name']], originSort));
       fieldsHtml.push(pills('show', 'Show', options, shows[view]));
     } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
       fieldsHtml.push(pills('show', 'Show', [['fit', 'Allowed', `${labels[kind]} this empire can use.`], ['all', 'All', `Every ${kind}.`]], shows.planet));
@@ -1806,6 +1808,7 @@
     // Authority variants list under Authorities, beside the authority each one replaces.
     const ofKind = e => !kind || e.kind === kind || (kind === 'authority' && e.kind === 'authority_variant');
     let rows = options.filter(e => ofKind(e) && (!q || searchable(e).includes(q)));
+    if (view === 'origin' && originSort === 'game') rows.sort((a, b) => a.order - b.order);
     // A planet job shows the name of the variant the build works, so the list sorts by that name.
     if (view === 'planet' && kind === 'job') {
       const shown = new Map(rows.map(e => [e.id, entries[swapOf(e) || e.id].name]));
@@ -1885,6 +1888,27 @@
     };
     if (view === 'wiki' && kind === 'authority') {
       $('stage-body').innerHTML = authorityGroups(rows, entryRow, q) || '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
+      return;
+    }
+    if (view === 'origin') {
+      const tile = e => {
+        const chosen = active.has(e.id);
+        const result = chosen ? null : candidate(e.id);
+        const reason = result && blockers(result).length ? blockReason(e, result) || 'Your picks rule this origin out' : '';
+        const note = duplicateNotes.get(e.id);
+        const label = `${e.name}${note ? `, ${note}` : ''}${chosen ? ', picked' : ''}${reason ? `. ${reason}` : ''}`;
+        return `<div class="origin-tile ${e.id === inspected ? 'current' : ''} ${chosen ? 'is-chosen' : ''} ${reason ? 'is-conflict' : ''}">
+          <button class="origin-face" data-action="focus" data-value="${escape(e.id)}" title="${escape(reason)}" aria-label="${escape(label)}" ${e.id === inspected ? 'aria-current="true"' : ''}>
+            <img class="origin-picture" src="${escape(e.picture)}" alt="" width="220" height="115" loading="lazy">
+            <span class="origin-name">${name(e.id)}${note ? `<small>${effectText(note, e.id, escape)}</small>` : ''}${offTag(build, e.id)}</span>
+          </button>
+          ${iconButton('toggle', chosen ? '−' : '+', e.id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${e.name}`)}
+        </div>`;
+      };
+      $('stage-body').innerHTML = rows.length ? `<div class="origin-grid">${rows.map(tile).join('')}</div>`
+        : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
+      pageRows = null;
+      rowObserver?.disconnect();
       return;
     }
     $('stage-body').innerHTML = rows.slice(0, limit).map(e => entryRow(e)).join('') + (rows.length > limit ? '<div class="more-rows" aria-hidden="true"></div>'
@@ -3117,7 +3141,8 @@
     const replacements = e.variants?.length ? e.variants : entries[stub]?.variants || [];
     const b = contextBuild([...inspectTrail.filter(x => entries[x]), id]);
     if (e.kind === 'government') return governmentDossier(e, b);
-    const title = `<div class="dossier-header">${e.icon ? socket(id,'is-hero',true) : ''}<h2>${displayName(id)}</h2></div>`;
+    const picture = e.kind === 'origin' ? `<img class="origin-hero" src="${escape(e.picture)}" alt="" width="220" height="115">` : '';
+    const title = `${picture}<div class="dossier-header">${e.icon ? socket(id,'is-hero',true) : ''}<h2>${displayName(id)}</h2></div>`;
     if (terms[id]) {
       const net = e.kind==='resource' ? (view==='planet' || view==='compare' ? economy : Economy.calculate(valid)).net[id.slice('resource:'.length)] : undefined;
       return title + description(e, b) + (net===undefined ? '' : `<div class="stat-row">Your planet per month ${amount(net)}</div>`);
@@ -3805,6 +3830,14 @@
       return;
     }
     if (t.id === 'against') { compareIndex = +t.value; return renderStage(); }
+    if (t.id === 'origin-sort') {
+      originSort = t.value === 'name' ? 'name' : 'game';
+      saveUi();
+      renderStage();
+      $('stage-body').scrollTop = 0;
+      $('origin-sort').focus();
+      return;
+    }
     if (t.id === 'wiki-kind') {
       wikiKind = t.value;
       inspected = '';
