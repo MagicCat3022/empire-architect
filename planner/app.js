@@ -2472,6 +2472,14 @@
     return `<div class="councilors">${rows}</div>`;
   }
 
+  // Unlocks the game's technology tooltip lists, in its order and wording.
+  function technologyUnlocks(e) {
+    if (e.kind !== 'technology' || !e.unlocks?.length) return '';
+    return e.unlocks.map(row =>
+      `<p class="unlock-line">${escape(row.heading)} ${row.id && entries[row.id] ? ref(row.id) : escape(row.name)}</p>`
+    ).join('');
+  }
+
   // Flavor text and the given extra sections sit in one closed reveal under the effects.
   // A glossary term has no effect text, so its description is the main text.
   function description(e, b, extra = '') {
@@ -2480,7 +2488,7 @@
     const {stats, attunement, replaces} = effects(e, b);
     const more = flavor + extra;
     return entryResources(e, b) + stats + startBuildings(e, b)
-      + (term ? paragraphs(e.desc,e.id) : replaces ? '' : effectLines(e.effects,e.id)) + attunement
+      + (term ? paragraphs(e.desc,e.id) : replaces ? '' : effectLines(e.effects,e.id)) + technologyUnlocks(e) + attunement
       + councilorPositions(e, b)
       + (e.lock ? `<p class="bad">${escape(e.lock)}</p>` : '')
       + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');

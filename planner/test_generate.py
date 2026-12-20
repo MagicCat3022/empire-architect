@@ -743,5 +743,156 @@ class CouncilorTests(unittest.TestCase):
                           for c in entry.get("councilors", [])])
 
 
+UNLOCK_LOCALISATION = """l_english:
+ TEST_THRUSTERS:0 "Test Thrusters"
+ TEST_SHIELD:0 "Test Shield"
+ sm_test_starbase_building:0 "Test Starbase Building"
+ sm_test_starbase_module:0 "Test Starbase Module"
+ sm_order_starbase_building:0 "Order Building"
+ sm_order_starbase_module:0 "Order Module"
+ building_test_faculty:0 "Test Faculty"
+ building_test_plain:0 "Test Plain Building"
+ building_test_order:0 "Order Faculty"
+ building_test_shown:0 "Test Shown Building"
+ feature_unlock_test_feature:0 "Test Feature"
+ tech_test_component:0 "Test Component"
+ tech_test_starbase:0 "Test Starbase"
+ tech_test_multi:0 "Test Multi"
+ tech_test_building:0 "Test Building"
+ tech_test_feature:0 "Test Feature Tech"
+ tech_test_order:0 "Test Order"
+ tech_test_plain:0 "Test Plain"
+ TECH_UNLOCK_COMPONENT:0 "§HUnlocks Component:§! $NAME$"
+ TECH_UNLOCK_STARBASE_BUILDING:0 "§HUnlocks Starbase Building:§! $NAME$"
+ TECH_UNLOCK_STARBASE_MODULE:0 "§HUnlocks Starbase Module:§! $NAME$"
+ TECH_UNLOCK_BUILDING:0 "§HUnlocks Building:§! $NAME$"
+ TECH_UNLOCK_FEATURE:0 "§HUnlocks Feature:§! $NAME$"
+"""
+
+UNLOCK_FILES = {
+    "component_templates/zz_test_components.txt": """
+utility_component_template = {
+    key = "TEST_THRUSTERS"
+    prerequisites = { "tech_test_component" }
+}
+utility_component_template = {
+    key = "TEST_SHIELD"
+    prerequisites = { "tech_test_order" }
+}
+""",
+    "starbase_buildings/zz_test_starbase_buildings.txt": """
+ test_starbase_building = {
+     show_in_tech = "tech_test_starbase"
+     show_in_tech = "tech_test_multi"
+ }
+order_starbase_building = {
+    show_in_tech = "tech_test_order"
+}
+""",
+    "starbase_modules/zz_test_starbase_modules.txt": """
+test_starbase_module = {
+    show_in_tech = "tech_test_starbase"
+}
+order_starbase_module = {
+    show_in_tech = "tech_test_order"
+}
+""",
+    "buildings/zz_test_buildings.txt": """
+building_test_faculty = {
+    prerequisites = { "tech_test_building" }
+    show_tech_unlock_if = { always = yes }
+}
+ building_test_plain = {
+     prerequisites = { "tech_test_building" }
+ }
+ building_test_order = {
+     prerequisites = { "tech_test_order" }
+     show_tech_unlock_if = { always = yes }
+ }
+building_test_shown = {
+    show_in_tech = tech_test_multi
+}
+""",
+    "technology/zz_test_tech.txt": """
+ tech_test_component = { }
+ tech_test_starbase = { }
+ tech_test_multi = { }
+ tech_test_building = { }
+tech_test_feature = { feature_flags = { unlock_test_feature } }
+tech_test_order = { feature_flags = { unlock_test_feature } }
+tech_test_plain = { }
+""",
+}
+
+
+class TechnologyUnlockTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        for relative, text in UNLOCK_FILES.items():
+            path = game / "common" / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        path = game / "test_l_english.yml"
+        path.write_text(UNLOCK_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(path, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        technologies = scripts.definitions("technology", "technology")
+        for item in technologies.values():
+            entries.add(item)
+        for item in scripts.definitions("buildings", "building").values():
+            entries.add(item)
+        generate.technology_unlocks(scripts, entries, technologies)
+        cls.entries = entries
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_a_component_prerequisite_lists_the_component_under_its_technology(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_component"]["unlocks"], [{
+            "heading": "Unlocks Component:",
+            "name": "Test Thrusters",
+        }])
+
+    def test_a_starbase_show_in_tech_lists_its_building_then_its_module(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_starbase"]["unlocks"], [
+            {"heading": "Unlocks Starbase Building:", "name": "Test Starbase Building"},
+            {"heading": "Unlocks Starbase Module:", "name": "Test Starbase Module"},
+        ])
+
+    def test_every_show_in_tech_line_lists_its_technology(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_multi"]["unlocks"], [
+            {"heading": "Unlocks Starbase Building:", "name": "Test Starbase Building"},
+            {"heading": "Unlocks Building:", "name": "Test Shown Building", "id": "building_test_shown"},
+        ])
+
+    def test_a_building_prerequisite_links_the_building_with_or_without_show_tech_unlock_if(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_building"]["unlocks"], [
+            {"heading": "Unlocks Building:", "name": "Test Faculty", "id": "building_test_faculty"},
+            {"heading": "Unlocks Building:", "name": "Test Plain Building", "id": "building_test_plain"},
+        ])
+
+    def test_a_feature_flag_lists_its_feature_name(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_feature"]["unlocks"], [{
+            "heading": "Unlocks Feature:",
+            "name": "Test Feature",
+        }])
+
+    def test_unlock_sources_render_in_the_game_order(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_order"]["unlocks"], [
+            {"heading": "Unlocks Component:", "name": "Test Shield"},
+            {"heading": "Unlocks Starbase Building:", "name": "Order Building"},
+            {"heading": "Unlocks Starbase Module:", "name": "Order Module"},
+            {"heading": "Unlocks Building:", "name": "Order Faculty", "id": "building_test_order"},
+            {"heading": "Unlocks Feature:", "name": "Test Feature"},
+        ])
+        self.assertNotIn("unlocks", self.entries.entries["tech_test_plain"])
+
+
 if __name__ == "__main__":
     unittest.main()

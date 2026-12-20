@@ -1683,6 +1683,117 @@ def species_classes(scripts: Scripts, entries: Entries) -> list[dict]:
     return sorted(result, key=lambda c: c["archetype"] == "MACHINE")
 
 
+UNLOCK_HEADINGS = (
+    ("component", "TECH_UNLOCK_COMPONENT", "Unlocks Component:"),
+    ("starbase_building", "TECH_UNLOCK_STARBASE_BUILDING", "Unlocks Starbase Building:"),
+    ("starbase_module", "TECH_UNLOCK_STARBASE_MODULE", "Unlocks Starbase Module:"),
+    ("building", "TECH_UNLOCK_BUILDING", "Unlocks Building:"),
+    ("feature", "TECH_UNLOCK_FEATURE", "Unlocks Feature:"),
+)
+
+
+def _unlock_heading(catalog: LocalizationCatalog, key: str, fallback: str) -> str:
+    raw = catalog.get(key) or fallback
+    return re.sub(r"\s+", " ", re.sub(r"\$\w+\$", "", re.sub(r"§.", "", raw))).strip()
+
+
+def technology_unlocks(scripts: Scripts, entries: Entries, technologies: dict[str, Definition]) -> None:
+    """Attach the components, starbase pieces, buildings and features each technology unlocks."""
+    headings = {kind: _unlock_heading(entries.catalog, key, fallback)
+                for kind, key, fallback in UNLOCK_HEADINGS}
+    order = [kind for kind, _, _ in UNLOCK_HEADINGS]
+    found = {kind: {} for kind in order}
+
+    def add(kind: str, tech: str, name: str, target: str = "") -> None:
+        entry = entries.entries.get(tech)
+        if not name or not entry or entry.get("kind") != "technology":
+            return
+        row = {"heading": headings[kind], "name": name}
+        if target and target in entries.entries:
+            row["id"] = target
+        rows = found[kind].setdefault(tech, [])
+        if row not in rows:
+            rows.append(row)
+
+    def expanded(folder: str):
+        # These files are read only for unlocks; their variable noise is not a generation warning.
+        warnings = scripts.warnings
+        scripts.warnings = []
+        try:
+            for doc in scripts.documents(folder):
+                scripts.expand(doc, variables(doc))
+                yield doc
+        finally:
+            scripts.warnings = warnings
+
+    for doc in expanded("component_templates"):
+        for e in doc.assignments():
+            if not isinstance(e.value, Block):
+                continue
+            prerequisites = e.value.first_block("prerequisites")
+            if not prerequisites:
+                continue
+            key = e.value.first_scalar("key", "")
+            name = entries.text(key) or humanize_identifier(key)
+            for item in prerequisites.entries:
+                if isinstance(item.value, Scalar):
+                    add("component", item.value.value, name)
+
+    for folder, kind in (("starbase_buildings", "starbase_building"), ("starbase_modules", "starbase_module")):
+        for doc in expanded(folder):
+            for e in doc.assignments():
+                if not isinstance(e.value, Block):
+                    continue
+                techs = [item.value.value for item in e.value.all("show_in_tech")
+                         if isinstance(item.value, Scalar)]
+                if not techs:
+                    continue
+                name = entries.text(f"sm_{e.key}", e.key) or humanize_identifier(e.key)
+                for tech in techs:
+                    add(kind, tech, name)
+
+    for doc in expanded("buildings"):
+        for e in doc.assignments():
+            if not isinstance(e.value, Block):
+                continue
+            shown = [item.value.value for item in e.value.all("show_in_tech")
+                     if isinstance(item.value, Scalar)]
+            prerequisites = e.value.first_block("prerequisites")
+            if not shown and not prerequisites:
+                continue
+            techs = []
+
+            def collect(block: Block) -> None:
+                for item in block.entries:
+                    if isinstance(item.value, Scalar):
+                        if item.value.value.startswith("tech_"):
+                            techs.append(item.value.value)
+                    elif isinstance(item.value, Block):
+                        collect(item.value)
+
+            if prerequisites:
+                collect(prerequisites)
+            name = (entries.entries[e.key]["name"] if e.key in entries.entries
+                    else entries.text(e.key) or humanize_identifier(e.key.removeprefix("building_")))
+            for tech in shown + techs:
+                add("building", tech, name, e.key)
+
+    for definition in technologies.values():
+        flags = definition.block.first_block("feature_flags")
+        if not flags:
+            continue
+        for item in flags.entries:
+            if isinstance(item.value, Scalar) and not item.key:
+                flag = item.value.value
+                add("feature", definition.id,
+                    entries.text(f"feature_{flag}") or humanize_identifier(flag))
+
+    for tech in dict.fromkeys(tech for kind in order for tech in found[kind]):
+        rows = [row for kind in order for row in found[kind].get(tech, [])]
+        if rows:
+            entries.entries[tech]["unlocks"] = rows
+
+
 COUNTRY_TYPE_NAMES = {
     "default": "a regular empire",
     "fallen_empire": "a Fallen Empire",
@@ -2047,6 +2158,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
                 variant["name"] += f" ({humanize_identifier(variant['id'].rsplit('_', 1)[1])})"
 
     entries.add_councilors(scripts.definitions("governments/councilors", "councilor"))
+    technology_unlocks(scripts, entries, groups["technology"])
 
     support = (branch for kind in ("building", "technology", "tradition", "policy", "decision", "edict")
                for item in groups[kind].values() for branch in support_branches(item))
