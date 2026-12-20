@@ -1143,7 +1143,11 @@ def modifier_percentages(scripts: Scripts, catalog: LocalizationCatalog, stat_ke
 
 def link_token(key: str, label: str) -> str | None:
     """A token for a game link whose label is a short name."""
-    if not label or len(label) > 60 or "\n" in label or "⟦" in label or "\x0e" in label:
+    if not label or "\n" in label or "⟦" in label:
+        return None
+    # A coloured span inside the link label is body styling, not part of its text.
+    label = label.replace("\x0e", "").replace("\x0f", "")
+    if not label.strip() or len(label) > 60:
         return None
     space = " " if label[0] == " " else ""
     return f"{space}⟦{key}|{label.strip()}⟧"
@@ -1458,12 +1462,54 @@ class Entries:
             stats.append([entry.key, entry.value.value])
         return stats
 
-    def _static_modifier(self, modifier_id: str) -> dict:
+    def _stat_lines(self, stats: list[list[str]]) -> list[str]:
+        names = modifier_names(self.catalog, {key for key, _ in stats})
+        lines = []
+        for key, raw in stats:
+            number = as_number(raw)
+            if number is None:
+                continue
+            percentage = is_percentage(key)
+            value = round(float(number) * 100 if percentage else float(number), 3)
+            digits = str(int(value)) if value.is_integer() else f"{value:.3f}".rstrip("0").rstrip(".")
+            sign = "+" if value > 0 else ""
+            lines.append(f"{names.get(key) or humanize_identifier(key)}: {sign}{digits}{'%' if percentage else ''}")
+        return lines
+
+    def _traits(self) -> dict[str, Definition]:
+        definitions = getattr(self, "_trait_definitions", None)
+        if definitions is None:
+            # Trait icon inline scripts reference parameters the game tolerates without expanding.
+            definitions = {}
+            for doc in self.scripts.documents("traits"):
+                for e in doc.assignments():
+                    if isinstance(e.value, Block) and e.key != "inline_script":
+                        definitions[e.key] = Definition(e.key, "trait", e.value, source(e))
+            self._trait_definitions = definitions
+        return definitions
+
+    def _trait_modifier_lines(self, trait_id: str) -> list[str]:
+        definition = self._traits().get(trait_id)
+        if not definition:
+            return []
+        lines: list[str] = []
+        for modifier in definition.block.all("modifier"):
+            if isinstance(modifier.value, Block):
+                lines.extend(self._stat_lines(self._stat_triples(modifier.value, self.MODIFIER_METADATA)))
+        for entry in definition.block.all("custom_tooltip_with_modifiers"):
+            if isinstance(entry.value, Scalar) and (text := self.linked(entry.value.value)):
+                lines.append(text)
+        return lines
+
+    def _static_modifiers(self) -> dict[str, Definition]:
         definitions = getattr(self, "_static_modifier_definitions", None)
         if definitions is None:
             definitions = self.scripts.definitions("static_modifiers", "modifier")
             self._static_modifier_definitions = definitions
-        definition = definitions.get(modifier_id)
+        return definitions
+
+    def _static_modifier(self, modifier_id: str) -> dict:
+        definition = self._static_modifiers().get(modifier_id)
         if not definition:
             return {}
         block = definition.block
@@ -1472,6 +1518,17 @@ class Entries:
             "tooltip": self.linked(block.first_scalar("custom_tooltip", "") or ""),
             "showOnly": block.first_scalar("show_only_custom_tooltip") == "yes",
         }
+
+    def _static_modifier_lines(self, modifier_id: str) -> list[str]:
+        details = self._static_modifier(modifier_id)
+        if not details:
+            return []
+        lines = []
+        if not (details.get("showOnly") and details.get("tooltip")):
+            lines.extend(self._stat_lines(details.get("stats", [])))
+        if details.get("tooltip"):
+            lines.append(details["tooltip"])
+        return lines
 
     def _modifier_parts(self, action: str, modifier_id: str, values: dict[str, str], when=None) -> dict:
         name = (self.text(modifier_id) or self.text(f"mod_{modifier_id}")
@@ -2186,6 +2243,29 @@ class Entries:
             if identifier not in self.entries and identifier not in terms:
                 term(identifier, name, desc or name, self.icons.concept(key), glossary_only=True)
             self.link_targets[key] = identifier
+        # Trait and static modifier links open the game's trait or modifier tooltip, whose effect
+        # lines come from the script block and its custom tooltip rather than the description key.
+        traits = self._traits()
+        modifiers = self._static_modifiers()
+        for identifier, detail in terms.items():
+            if not identifier.startswith("concept:"):
+                continue
+            database = identifier.removeprefix("concept:")
+            if database in traits:
+                lines = self._trait_modifier_lines(database)
+            elif database in modifiers:
+                lines = self._static_modifier_lines(database)
+            else:
+                continue
+            bullets = []
+            for line in lines:
+                for part in line.splitlines():
+                    part = part.strip().removeprefix("- ").strip()
+                    if part:
+                        bullets.append(f"- {part}")
+            if bullets:
+                effects = "\n".join(bullets)
+                detail["desc"] = effects + (f"\n\n{detail['desc']}" if detail.get("desc") else "")
         return {"terms": terms, "aliases": aliases}
 
 
@@ -2925,10 +3005,12 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     static_modifiers = scripts.definitions("static_modifiers", "modifier")
     modifiers = {k: triples(d.block, entries.stat_keys) for k, d in static_modifiers.items()
                  if k.endswith(("_add", "_mult"))}
-    modifier_names = entries.modifier_names()
     render.percentage_flags.update(modifier_percentages(
         scripts, catalog, entries.stat_keys, static_modifiers, scripted_modifiers))
+    modifier_names = entries.modifier_names()
     glossary = entries.glossary()
+    render.percentage_flags.update(modifier_percentages(
+        scripts, catalog, entries.stat_keys, static_modifiers, scripted_modifiers))
     entries.resolve_links(glossary["terms"])
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)

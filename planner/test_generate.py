@@ -24,6 +24,7 @@ LOCALISATION = """l_english:
  mining_tooltip:0 "Produces $r_minerals$"
  style_tooltip:0 "§YUnlocks Edict:§! §Ya later date§! §YUnlocks Policy§! §YUnlocks Feature:§!"
  unquoted_link_tooltip:0 "Does NOT have a ['concept_leaders',leaders] Civic"
+ colored_link_label_tooltip:0 "Combines with ['concept_ethics_rebuild_theocracy',§YSpiritualist§! themed government civics]."
 """
 
 A = ["has_civic", "=", "civic_a"]
@@ -100,6 +101,10 @@ class NestedTooltipTests(unittest.TestCase):
     def test_a_concept_link_with_an_unquoted_label_keeps_its_link(self) -> None:
         self.assertEqual(self.linked("unquoted_link_tooltip"),
                          "Does NOT have a ⟦concept_leaders|leaders⟧ Civic")
+
+    def test_a_concept_link_with_a_coloured_label_keeps_its_plain_text(self) -> None:
+        self.assertEqual(self.linked("colored_link_label_tooltip"),
+                         "Combines with ⟦concept_ethics_rebuild_theocracy|Spiritualist themed government civics⟧.")
 
 
 MODIFIER_LOCALISATION = """l_english:
@@ -352,6 +357,85 @@ class ModifierDescriptionTests(unittest.TestCase):
 
     def test_a_description_only_modifier_block_becomes_effect_text(self) -> None:
         self.assertEqual(self.entries.entries["tech_housing_1"]["effects"], "Urban District Housing: +100")
+
+
+CONCEPT_EFFECT_LOCALISATION = """l_english:
+ test_ocean:0 "Ocean Paradise"
+ test_ocean_desc:0 "Few worlds boast conditions so fortunate."
+ trait_test_tank:0 "Tankbound"
+ trait_test_tank_desc:0 "Lives in a vat."
+ test_tank_effects:0 "Pop Food (or equivalent) Upkeep: §G-50%§! $TABBED_NEW_LINE$- §RCannot occupy Worker Jobs§!$TABBED_NEW_LINE$- §RCannot be recruited in Armies§!"
+ test_tooltip:0 "Homeworld is an ['modifier:test_ocean'].\\nTrait is ['trait:trait_test_tank']."
+ MOD_POP_HAPPINESS:0 "Happiness"
+ MOD_LOGISTIC_GROWTH_MULT:0 "Pop Growth Speed"
+ MOD_PLANET_JOBS_PRODUCES_MULT:0 "Resources from Jobs"
+ MOD_PLANET_RESETTLEMENT_UNEMPLOYED_DESTINATION_MULT:0 "Automatic Resettlement Destination Chance"
+ MOD_POP_AMENITIES_USAGE_MULT:0 "Pop Amenities Usage"
+"""
+
+
+class ConceptEffectLineTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        modifiers = game / "common/static_modifiers/zz_planner_test_modifiers.txt"
+        modifiers.parent.mkdir(parents=True)
+        modifiers.write_text(
+            "test_ocean = {\n"
+            "    icon = \"gfx/interface/icons/planet_modifiers/pm_planet.dds\"\n"
+            "    pop_happiness = 0.15\n"
+            "    logistic_growth_mult = 0.1\n"
+            "    planet_jobs_produces_mult = 0.05\n"
+            "    planet_resettlement_unemployed_destination_mult = 0.25\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        traits = game / "common/traits/zz_planner_test_traits.txt"
+        traits.parent.mkdir(parents=True)
+        traits.write_text(
+            "trait_test_tank = {\n"
+            "    modifier = {\n"
+            "        pop_amenities_usage_mult = 0.5\n"
+            "        logistic_growth_mult = -0.25\n"
+            "    }\n"
+            "    custom_tooltip_with_modifiers = test_tank_effects\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        path = game / "test_l_english.yml"
+        path.write_text(CONCEPT_EFFECT_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(path, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", concept=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        entries.entries["civic_test"] = {
+            "id": "civic_test", "kind": "civic", "name": "Test",
+            "desc": entries.linked("test_tooltip"), "effects": "",
+        }
+        cls.terms = entries.glossary()["terms"]
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def test_a_static_modifier_concept_lists_its_modifier_stats(self) -> None:
+        self.assertEqual(self.terms["concept:test_ocean"]["desc"],
+                         "- Happiness: +15%\n"
+                         "- Pop Growth Speed: +10%\n"
+                         "- Resources from Jobs: +5%\n"
+                         "- Automatic Resettlement Destination Chance: +25%\n\n"
+                         "Few worlds boast conditions so fortunate.")
+
+    def test_a_trait_concept_lists_its_modifiers_and_custom_tooltip(self) -> None:
+        self.assertEqual(self.terms["concept:trait_test_tank"]["desc"],
+                         "- Pop Amenities Usage: +50%\n"
+                         "- Pop Growth Speed: -25%\n"
+                         "- Pop Food (or equivalent) Upkeep: -50%\n"
+                         "- Cannot occupy Worker Jobs\n"
+                         "- Cannot be recruited in Armies\n\n"
+                         "Lives in a vat.")
 
 
 RESOURCE_ICON_LOCALISATION = """l_english:
