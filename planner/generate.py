@@ -2090,6 +2090,12 @@ class Entries:
                        for e in block.all("triggered_desc") if isinstance(e.value, Block)
                        and (trigger := e.value.first_block("trigger"))
                        and (text := self.linked(e.value.first_scalar("text", "")))]
+        # Buildings and other entries can replace their localization description with a
+        # conditional desc block.
+        conditional += [{"text": text, "trigger": triples(trigger)}
+                        for e in block.all("desc") if isinstance(e.value, Block)
+                        and (trigger := e.value.first_block("trigger"))
+                        and (text := self.linked(e.value.first_scalar("text", "")))]
         # A civic or origin swap with its own description shows that text when its trigger holds.
         if kind in ("civic", "origin"):
             for e in block.all("swap_type"):

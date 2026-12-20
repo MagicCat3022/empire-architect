@@ -1894,7 +1894,8 @@
       if (Array.isArray(value) || !Number.isFinite(+value)) return [];
       const [, job, perPop] = stat.match(/^job_(\w+?)_(?:add|(per_pop))$/) || [];
       if (job && entries[job]?.kind === 'job') {
-        return [`<div class="stat-row"><span>${ref(Economy.activeVariant(entries[job], b) || job)} jobs${perPop ? ' per pop' : ''}</span>${amount(+value)}</div>`];
+        const shown = e.kind === 'building' ? job : (Economy.activeVariant(entries[job], b) || job);
+        return [`<div class="stat-row"><span>${ref(shown)} jobs${perPop ? ' per pop' : ''}</span>${amount(+value)}</div>`];
       }
       const label = modifierHTML(stat, e.id);
       return [`<div class="stat-row"><span>${label}</span>${statAmount(stat, +value, undefined, modifierLabel(stat))}</div>`];
@@ -1902,6 +1903,8 @@
   }
 
   const twoDecimals = n => (Math.abs(+n) < 0.005 ? 0 : +n).toFixed(2);
+  const jobNumber = new Intl.NumberFormat('en', {maximumFractionDigits:2, signDisplay:'exceptZero', useGrouping:false}).format;
+  const jobDecimal = new Intl.NumberFormat('en', {minimumFractionDigits:2, maximumFractionDigits:2, signDisplay:'exceptZero', useGrouping:false}).format;
   const contentOnly = new Set(['has_force_of_will_dlc', 'ideologies_enabled']);
   function contentOnlyTrigger(trigger) {
     return Array.isArray(trigger) && trigger.length > 0 && trigger.every(([key,,value]) => {
@@ -1923,7 +1926,10 @@
       for (const [field,,amounts] of block) {
         if (field !== side || !Array.isArray(amounts)) continue;
         const trigger = resourceScope(amounts.find(([k]) => k === 'trigger')?.[2]);
-        blocks.push({amounts, trigger, ok: trigger ? Rules.test(trigger, b) : true});
+        let ok = trigger ? Rules.test(trigger, b) : true;
+        // Event flags are absent unless the build carries them.
+        if (ok === null && trigger && /has_country_flag/.test(JSON.stringify(trigger))) ok = false;
+        blocks.push({amounts, trigger, ok});
       }
     }
     return blocks;
@@ -1931,14 +1937,14 @@
   function pickResourceBlock(entry, side, b) {
     const blocks = resourceBlocks(entry, side, b);
     const possible = blocks.filter(block => block.ok !== false);
-    return possible.find(block => block.ok === true) || possible[0] || blocks[0];
+    return possible.find(block => block.ok === true) || possible[0];
   }
   function resourceKeys(entry, side, b) {
     const blocks = resourceBlocks(entry, side, b);
     const sure = blocks.filter(block => block.ok === true);
     const possible = sure.length ? sure : blocks.filter(block => block.ok !== false);
     const keys = [];
-    for (const {amounts} of possible.length ? possible : blocks) {
+    for (const {amounts} of possible) {
       for (const [key,,value] of amounts) {
         if (['trigger','potential','mult','multiplier'].includes(key) || Array.isArray(value) || !Number.isFinite(+value)) continue;
         if (!keys.includes(key)) keys.push(key);
@@ -1947,59 +1953,105 @@
     return keys;
   }
   function jobModifiers(entry, b) {
-    const stats = [], seen = new Set();
+    const stats = new Map();
     const add = block => {
       if (!Array.isArray(block)) return;
       for (const [stat,,value] of block) {
         if (stat === 'modifier' && Array.isArray(value)) { add(value); continue; }
         if (['potential','trigger','custom_tooltip','show_only_custom_tooltip','mult','multiplier'].includes(stat)) continue;
-        if (Array.isArray(value) || !Number.isFinite(+value) || seen.has(stat)) continue;
-        seen.add(stat);
-        stats.push([stat, +value]);
+        if (Array.isArray(value) || !Number.isFinite(+value)) continue;
+        stats.set(stat, (stats.get(stat) || 0) + +value);
       }
     };
     for (const [key,,block] of entry.script || []) {
       if (!Array.isArray(block)) continue;
       if (['modifier','planet_modifier','country_modifier'].includes(key)) add(block);
-      else if (/^triggered_(?:planet_|country_)?modifier$/.test(key) && modifierBlockActive(block, b))
+      else if (/^triggered_(?:planet_|country_)?modifier$/.test(key) && modifierBlockActive(block, b)) {
+        const mult = block.find(([k]) => k === 'mult' || k === 'multiplier')?.[2];
+        // A scoped modifier scale such as colony.modifier:x reads zero unless the modifier exists.
+        if (typeof mult === 'string' && /(?:^|\.)modifier:/.test(mult)) continue;
         add(block.find(([k]) => k === 'modifier')?.[2] || block);
+      }
     }
-    return stats;
+    return [...stats];
   }
   function grantedJobs(entry, b) {
-    const counts = new Map();
-    const add = block => {
+    const counts = new Map(), possible = new Map();
+    const add = (target, block, max = false) => {
       if (!Array.isArray(block)) return;
       for (const [key,,value] of block) {
-        if (key === 'modifier' && Array.isArray(value)) { add(value); continue; }
+        if (key === 'modifier' && Array.isArray(value)) { add(target, value, max); continue; }
         const job = key.match(/^job_(\w+?)_add$/)?.[1];
         if (!job || entries[job]?.kind !== 'job' || Array.isArray(value) || !Number.isFinite(+value)) continue;
-        counts.set(job, (counts.get(job) || 0) + (+value));
+        const amount = +value;
+        target.set(job, max ? Math.max(target.get(job) || 0, amount) : (target.get(job) || 0) + amount);
       }
     };
     for (const [key,,block] of entry.script || []) {
       if (!Array.isArray(block)) continue;
-      if (['modifier','planet_modifier','country_modifier'].includes(key)) add(block);
+      if (['modifier','planet_modifier','country_modifier'].includes(key)) add(counts, block);
       else if (/^triggered_(?:planet_|country_)?modifier$/.test(key)) {
         const get = name => block.find(([k]) => k === name)?.[2];
         const trigger = get('potential') ?? get('trigger');
-        if (trigger && Rules.test(trigger, b) === false) continue;
-        add(get('modifier') || block);
+        const ok = trigger ? Rules.test(trigger, b) : true;
+        if (ok === true) add(counts, get('modifier') || block);
+        else if (ok === null) add(possible, get('modifier') || block, true);
       }
     }
-    return counts;
+    return counts.size ? counts : possible;
   }
-  function jobConversionLine(job, b) {
+  function jobConversionLine(job, plural, b) {
     const inputs = resourceKeys(job, 'upkeep', b).map(resource);
-    const outputs = resourceKeys(job, 'produces', b).map(resource)
-      .concat(jobModifiers(job, b).map(([stat]) => escape(modifierLabel(stat))));
-    if (!inputs.length || !outputs.length) return '';
-    return `<p class="job-conversion">${escape(job.plural || job.name)} turn ${inputs.join(' or ')} into ${outputs.join(', ')}</p>`;
+    const outputs = [], negative = [];
+    const seen = new Set();
+    const addOutput = (html, label, neg = false) => {
+      const key = label.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      (neg ? negative : outputs).push({html, label});
+    };
+    for (const key of resourceKeys(job, 'produces', b))
+      addOutput(resource(key), visibleRow(resource(key)));
+    for (const [stat, value] of jobModifiers(job, b)) {
+      const label = modifierLabel(stat);
+      if (value < 0) addOutput(escape(label), label, true);
+      else addOutput(escape(label), label);
+    }
+    if (!inputs.length && !outputs.length && !negative.length) return '';
+    const positives = outputs.map(item => item.html);
+    const negs = negative.map(item => item.html);
+    let text = positives.join(', ');
+    if (negs.length) {
+      const reduced = negs.map(item => `reduce ${item}`).join(', ');
+      text = text ? `${text} and ${reduced}` : reduced;
+    }
+    if (!text) return '';
+    const head = escape(plural || job.plural || job.name);
+    return inputs.length
+      ? `<p class="job-conversion">${head} turn ${inputs.join(' or ')} into ${text}</p>`
+      : `<p class="job-conversion">${head} produce ${text}</p>`;
   }
   function buildingJobEffects(e, b) {
     if (e.kind !== 'building') return '';
+    const keepCivics = new Set(valid?.civics || []);
+    const keepEthics = new Set(valid?.ethics || []);
+    const structuralAuthorities = new Set(['auth_hive_mind', 'auth_machine_intelligence', 'auth_corporate']);
+    const keepAuthority = valid?.authority || structuralAuthorities.has(b.authority);
+    const droppedCivics = (b.civics || []).filter(id => !keepCivics.has(id));
+    const machineSpecies = droppedCivics.some(id => {
+      const potential = entries[id]?.script?.find(([key]) => key === 'potential')?.[2];
+      return JSON.stringify(potential || '').includes('"species_archetype"') &&
+        JSON.stringify(potential || '').includes('"MACHINE"');
+    });
+    const jobBuild = {
+      ...b,
+      species: machineSpecies ? 'MACHINE' : b.species,
+      civics: (b.civics || []).filter(id => keepCivics.has(id)),
+      ethics: (b.ethics || []).filter(id => keepEthics.has(id) || id === 'ethic_gestalt_consciousness'),
+      authority: keepAuthority ? b.authority : '',
+    };
     const labels = DATA.labels || {};
-    const counts = grantedJobs(e, b);
+    const counts = grantedJobs(e, jobBuild);
     if (!counts.size) return '';
     const production = new Map(), upkeep = new Map(), modifiers = new Map();
     const conversion = [];
@@ -2015,21 +2067,33 @@
     };
     for (const [jobId, count] of counts) {
       if (!count) continue;
-      const activeId = Economy.activeVariant(entries[jobId], b) || jobId;
-      const job = entries[activeId] || entries[jobId];
-      if (!job) continue;
-      const line = jobConversionLine(job, b);
+      const base = entries[jobId];
+      if (!base) continue;
+      const activeId = Economy.activeVariant(base, jobBuild) || jobId;
+      const variant = entries[activeId] || base;
+      const line = jobConversionLine(base, variant.plural || variant.name || base.plural || base.name, jobBuild);
       if (line && !conversion.includes(line)) conversion.push(line);
-      const produced = pickResourceBlock(job, 'produces', b);
-      const kept = pickResourceBlock(job, 'upkeep', b);
+      const produced = pickResourceBlock(base, 'produces', jobBuild);
+      const kept = pickResourceBlock(base, 'upkeep', jobBuild);
       addResources(production, produced, count / 200);
       addResources(upkeep, kept, count / 100);
-      for (const [stat, value] of jobModifiers(job, b))
+      for (const [stat, value] of jobModifiers(base, jobBuild))
         modifiers.set(stat, (modifiers.get(stat) || 0) + value * count / 100);
     }
     const parts = [];
     for (const [key, value] of production) parts.push(`<span>${resource(key)} ${twoDecimals(value)}</span>`);
-    for (const [stat, value] of modifiers) parts.push(`<span>${escape(modifierLabel(stat))} ${statAmount(stat, value)}</span>`);
+    for (const [stat, value] of modifiers) {
+      const label = modifierLabel(stat);
+      let shown;
+      if (percentStat(stat)) shown = statAmount(stat, value);
+      else {
+        const inverse = !/_(?:workforce|produces)_(?:add|mult)$/.test(stat) &&
+          (lowerIsBetter.test(stat.replaceAll('_',' ')) || lowerIsBetter.test(visibleRow(label)));
+        const text = Number.isInteger(value) ? jobNumber(value) : jobDecimal(value);
+        shown = colored(text, inverse ? -value : value);
+      }
+      parts.push(`<span>${escape(label)} ${shown}</span>`);
+    }
     const prodLine = parts.length
       ? `<p class="approx-jobs"><b>${escape(labels.approxJobsProduction || 'Approx. Jobs Production')}:</b> ${parts.join(', ')}</p>` : '';
     const upkeepParts = [...upkeep].map(([key, value]) => `<span>${resource(key)} ${twoDecimals(value)}</span>`);
@@ -2296,7 +2360,10 @@
     }
     // A job with only unsettled blocks shows its largest single block, so a new empire still
     // sees that the building adds jobs.
-    const row = (job, label, value) => `<div class="stat-row"><span>${label}${ref(Economy.activeVariant(entries[job], b) || job)} jobs</span>${value}</div>`;
+    const row = (job, label, value) => {
+      const shown = e.kind === 'building' ? job : (Economy.activeVariant(entries[job], b) || job);
+      return `<div class="stat-row"><span>${label}${ref(shown)} jobs</span>${value}</div>`;
+    };
     const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
     for (const [job, most] of possible) if (!jobs.has(job) && most > 0 && eligible(job, b)) rows.push(row(job, 'Up to ', amount(most)));
     const jobRows = uniqueRows(rows);

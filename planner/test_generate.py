@@ -1810,6 +1810,7 @@ class GlossaryLinkTests(unittest.TestCase):
 BUILDING_POPUP_LOCALISATION = """l_english:
  building_zz_lab:0 "Test Lab"
  building_zz_lab_desc:0 "A test lab."
+ building_zz_lab_desc_alt:0 "Alternate lab."
  job_zz_physicist:0 "Test Physicist"
  job_zz_physicist_plural:0 "Test Physicists"
 """
@@ -1826,6 +1827,10 @@ building_zz_lab = {
     base_buildtime = 360
     resources = {
         cost = { minerals = 400 }
+    }
+    desc = {
+        trigger = { owner = { has_ethic = ethic_industrial } }
+        text = building_zz_lab_desc_alt
     }
 }
 """,
@@ -1864,6 +1869,12 @@ zz_physicist = {
 
     def test_a_job_exports_its_plural_name(self) -> None:
         self.assertEqual(self.entries.entries["zz_physicist"]["plural"], "Test Physicists")
+
+    def test_a_building_desc_block_exports_a_conditional_description(self) -> None:
+        self.assertEqual(self.entries.entries["building_zz_lab"]["triggeredDescs"], [{
+            "text": "Alternate lab.",
+            "trigger": [("owner", "=", [("has_ethic", "=", "ethic_industrial")])],
+        }])
 
 
 OBJECT_POPUP_LOCALISATION = """l_english:
