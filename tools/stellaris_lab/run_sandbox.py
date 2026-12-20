@@ -1576,6 +1576,11 @@ def prepare_lab(args, save_info, plan, previous_out):
     }
     (lab / "dlc_load.json").write_text(json.dumps(dlc_out, indent=2), encoding="utf-8")
     (lab / "settings.txt").write_text(plan["settings_text"], encoding="utf-8")
+    designs = args.user_dir / "user_empire_designs_v3.4.txt"
+    if designs.is_file():
+        shutil.copy2(designs, lab / "user_empire_designs_v3.4.txt")
+    else:
+        (lab / "user_empire_designs_v3.4.txt").unlink(missing_ok=True)
     if capture:
         (lab / "continue_game.json").unlink(missing_ok=True)
         capture_plan = {"modListHash": mod_list_hash(plan), "enabled_mods": enabled, "mods": [

@@ -802,6 +802,7 @@ public static class SandboxUi {
   Copy-Item 'C:\lab\settings.txt' (Join-Path $udd 'settings.txt') -Force
   Copy-Item 'C:\lab\dlc_load.json' (Join-Path $udd 'dlc_load.json') -Force
   if (Test-Path 'C:\lab\continue_game.json') { Copy-Item 'C:\lab\continue_game.json' (Join-Path $udd 'continue_game.json') -Force }
+  if (Test-Path 'C:\lab\user_empire_designs_v3.4.txt') { Copy-Item 'C:\lab\user_empire_designs_v3.4.txt' (Join-Path $udd 'user_empire_designs_v3.4.txt') -Force }
   if (Test-Path 'C:\lab\mod') {
     # Copies the descriptors and the mod folders they place in this user folder (the lab mod).
     # Local and user mods have C:/lab/mod paths and are copied to C:\mods below.
