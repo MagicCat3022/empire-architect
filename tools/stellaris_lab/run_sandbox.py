@@ -123,6 +123,7 @@ def parse_args():
     ap.add_argument("--extra-mod", action="append", type=Path, default=[], metavar="PATH", help="local mod folder or .mod descriptor copied into the lab mod list; repeatable")
     ap.add_argument("--capture", action="store_true", help="boot to the main menu with no save and no lab mod, then run the guest command loop that ui_audit/guest.py drives through <lab-root>/ctl")
     ap.add_argument("--capture-idle-seconds", type=int, default=900, help="seconds the --capture command loop waits for a new command before it shuts the sandbox down (default 900)")
+    ap.add_argument("--gui-scale", type=float, help="game UI scale for --capture (the game's gui_scale setting; default: the user folder's)")
     ap.add_argument("--capture-size", default="1920x1059", help="guest screen size for --capture as WxH; the game runs borderless at this size (default 1920x1059, the tallest guest a 1080-row host screen allows)")
     ap.add_argument("--steam", action="store_true", help="opt-in Steam mode: mount C:\\steamlab and start the lab Steam client instead of the default guest DLC setup")
     ap.add_argument("--setup-steam", action="store_true", help="one-time visible sandbox run to install Steam and log in once; waits for Remember me and sets offline mode")
@@ -988,7 +989,7 @@ SANDBOX_WIDTH = 1280
 SANDBOX_HEIGHT = 720
 
 
-def make_sandbox_settings(user_dir, width=SANDBOX_WIDTH, height=SANDBOX_HEIGHT, borderless=False):
+def make_sandbox_settings(user_dir, width=SANDBOX_WIDTH, height=SANDBOX_HEIGHT, borderless=False, gui_scale=None):
     settings_src = user_dir / "settings.txt"
     if settings_src.is_file():
         text = run_lab.make_settings(
@@ -1005,6 +1006,10 @@ def make_sandbox_settings(user_dir, width=SANDBOX_WIDTH, height=SANDBOX_HEIGHT, 
         )
     if borderless:
         text = re.sub(r"(?m)^(\s*borderless=)no", r"\g<1>yes", text, count=1)
+    if gui_scale is not None:
+        text, scaled = re.subn(r"(?m)^(\s*gui_scale=)[-0-9.]+", rf"\g<1>{gui_scale:.6f}", text, count=1)
+        if not scaled:
+            text = re.sub(r"(?m)^(\s*borderless=\w+)", rf"\g<1>\n\tgui_scale={gui_scale:.6f}", text, count=1)
     text, muted = re.subn(
         r"(?m)^([ \t]*[A-Za-z0-9_]*volume[ \t]*=[ \t]*)[-0-9.]+([ \t]*)$",
         lambda m: f"{m.group(1)}0.000000{m.group(2)}",
@@ -1018,7 +1023,10 @@ def make_sandbox_settings(user_dir, width=SANDBOX_WIDTH, height=SANDBOX_HEIGHT, 
         text += "\ndisplay_index=0\n"
     if not text.endswith("\n"):
         text += "\n"
-    return text, {"volumes_zeroed": muted, "volume_keys": VOLUME_KEYS, "display_index": 0, "size": [width, height], "borderless": borderless}
+    info = {"volumes_zeroed": muted, "volume_keys": VOLUME_KEYS, "display_index": 0, "size": [width, height], "borderless": borderless}
+    if gui_scale is not None:
+        info["gui_scale"] = gui_scale
+    return text, info
 
 
 def make_wsb(args, lab, game_timeout=None, setup_timeout=None, session=None):
@@ -1374,7 +1382,8 @@ def collect_plan(args, save_info, save_source, session=None):
     else:
         script, counts = run_lab.generated_script(planner_data, args.game_dir, mod_roots, script_docs)
     if capture:
-        settings_text, settings_info = make_sandbox_settings(args.user_dir, *args.capture_size, borderless=True)
+        settings_text, settings_info = make_sandbox_settings(args.user_dir, *args.capture_size, borderless=True,
+                                                             gui_scale=args.gui_scale)
     else:
         settings_text, settings_info = make_sandbox_settings(args.user_dir)
     runtime_sources = select_runtime_dlls(SYSTEM32)

@@ -125,6 +125,12 @@ the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
   tooltip that opened below the cursor and got cut is hovered again; a civic row then moves one
   wheel notch so that its tooltip opens above it, and an ethic icon is hovered 12 pixels lower.
   A tooltip taller than the screen stays cut at UI scale 1.
+- `--gui-scale S` moves every screen position for a session started with
+  `run_sandbox.py --gui-scale S`: the designer's left column and the empire list scale from
+  the top left corner, the designer's content from the screen centre, and the main menu from
+  the left edge and the centre row. Records get `guiScale`. At 0.8 the seven civic tooltips
+  taller than the screen fit (2026-12-20), but three got a frame that starts inside the tooltip
+  and OCR garbled most link texts, so `game.json` keeps their scale 1 captures.
 - `game.json` is written after every entry, and a rerun skips captured ids. `--only` limits
   the run to some ids, `--configs` to some designer states, `--recapture` captures captured
   ids again, `--skip-ethics` skips the wheel and `--ocr-only` redoes the OCR of the saved

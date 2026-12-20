@@ -33,6 +33,7 @@ LAB_BASE = Path(r"C:\Users\Magic\AppData\Local\eac-stellaris-lab")
 DATA_ROOT = LAB_BASE / "ui-audit"
 
 SCREEN_HEIGHT = 1059
+GUI_SCALE = 1.0
 NEUTRAL = (1000, 1040)
 MENU_NEW_GAME = (140, 303)
 MENU_CREATE_NEW = (146, 180)
@@ -565,6 +566,8 @@ class Capture:
             old.unlink()
         image, box = self.hover(pos, reference)
         record = {"name": name, "surface": SURFACE, "build": build, "hover": list(pos)}
+        if GUI_SCALE != 1:
+            record["guiScale"] = GUI_SCALE
         if box is None:
             record["status"] = "failed: no tooltip appeared"
             return record
@@ -808,11 +811,49 @@ def parse_args():
     ap.add_argument("--skip-ethics", action="store_true")
     ap.add_argument("--ocr-only", action="store_true", help="redo the OCR of every captured entry and exit")
     ap.add_argument("--finalize", action="store_true", help="after capturing, mark every other id not_listed or failed")
+    ap.add_argument("--gui-scale", type=float, default=1.0,
+                    help="game UI scale of the session (run_sandbox.py --gui-scale); moves every screen position")
     return ap.parse_args()
+
+
+def scale_layout(scale):
+    """Move the screen positions to a game UI scale other than 1. The empire designer's left
+    column and the empire list scale from the top left corner, the designer's content from the
+    screen centre, and the main menu from the left edge and the centre row (measured at 0.8)."""
+    global GUI_SCALE, NAV, NAV_TEXT, MENU_CREATE_NEW, MENU_NEW_GAME, MENU_TEXT, MENU_SELECT, NEUTRAL
+    global FIRST_PORTRAIT, ORIGIN_WHEEL, NOMADIC_ICON, CIVIC_WHEEL, ORIGIN_CAPTIONS, ORIGIN_SELECTED
+    global AUTHORITY_TEXT, CIVIC_LIST, SPECIES_CLASS, AUTHORITY, ETHIC_ICONS, CIVIC_ROW_X, CIVIC_ROW_Y
+    cx, cy = 960, SCREEN_HEIGHT / 2
+    corner = lambda x, y: (scale * x, scale * y)
+    centre = lambda x, y: (cx + scale * (x - cx), cy + scale * (y - cy))
+    menu = lambda x, y: (scale * x, cy + scale * (y - cy))
+    point = lambda move, p: tuple(round(v) for v in move(*p))
+
+    def box(move, b):
+        x0, y0 = move(b[0], b[1])
+        x1, y1 = move(b[0] + b[2], b[1] + b[3])
+        return (round(x0), round(y0), round(x1 - x0), round(y1 - y0))
+
+    GUI_SCALE = scale
+    NAV = {key: point(corner, p) for key, p in NAV.items()}
+    NAV_TEXT = box(corner, NAV_TEXT)
+    MENU_CREATE_NEW = point(corner, MENU_CREATE_NEW)
+    MENU_NEW_GAME, MENU_TEXT = point(menu, MENU_NEW_GAME), box(menu, MENU_TEXT)
+    MENU_SELECT, NEUTRAL, FIRST_PORTRAIT = point(centre, MENU_SELECT), point(centre, NEUTRAL), point(centre, FIRST_PORTRAIT)
+    ORIGIN_WHEEL, NOMADIC_ICON, CIVIC_WHEEL = point(centre, ORIGIN_WHEEL), point(centre, NOMADIC_ICON), point(centre, CIVIC_WHEEL)
+    ORIGIN_CAPTIONS, ORIGIN_SELECTED = box(centre, ORIGIN_CAPTIONS), box(centre, ORIGIN_SELECTED)
+    AUTHORITY_TEXT, CIVIC_LIST = box(centre, AUTHORITY_TEXT), box(centre, CIVIC_LIST)
+    SPECIES_CLASS = {key: point(centre, p) for key, p in SPECIES_CLASS.items()}
+    AUTHORITY = {key: point(centre, p) for key, p in AUTHORITY.items()}
+    ETHIC_ICONS = {key: point(centre, p) for key, p in ETHIC_ICONS.items()}
+    CIVIC_ROW_X = round(centre(CIVIC_ROW_X, cy)[0])
+    CIVIC_ROW_Y = tuple(round(centre(cx, y)[1]) for y in CIVIC_ROW_Y)
 
 
 def main():
     args = parse_args()
+    if args.gui_scale != 1:
+        scale_layout(args.gui_scale)
     entries, origins = load_entries(args.repo)
     args.out.mkdir(parents=True, exist_ok=True)
     only = set(args.only.split(",")) if args.only else None

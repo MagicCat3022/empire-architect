@@ -430,6 +430,8 @@ flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock python -X utf8 tools/st
   the client area of the sandbox window, so the runner sizes that window on the hidden desktop.
   The window adds 16 x 41 pixels of frame and title bar, and Windows clamps its height to the
   host screen height plus 20, so 1059 rows is the tallest guest a 1080-row host screen allows.
+- `--gui-scale S` sets the game's `gui_scale` in the guest settings (the game accepts 0.5 and
+  up). At 0.8 a tooltip taller than 1059 rows at scale 1 fits on screen.
 - Once the game idles at the main menu, `boot.ps1` writes `ctl/res.txt` as `seq 0`,
   `ready client=WxH`, `end`. The host rewrites `ctl/cmd.txt` as `seq N`, command lines, `end`;
   the guest runs each new seq once, in order, and writes `res.txt` as `seq N`, one result line
