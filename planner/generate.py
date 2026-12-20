@@ -2142,35 +2142,79 @@ def species_classes(scripts: Scripts, entries: Entries) -> list[dict]:
 
 UNLOCK_HEADINGS = (
     ("component", "TECH_UNLOCK_COMPONENT", "Unlocks Component:"),
+    ("ship", "TECH_UNLOCK_SHIP", "Unlocks Ship Type:"),
     ("starbase_building", "TECH_UNLOCK_STARBASE_BUILDING", "Unlocks Starbase Building:"),
     ("starbase_module", "TECH_UNLOCK_STARBASE_MODULE", "Unlocks Starbase Module:"),
+    ("army", "TECH_UNLOCK_ARMY", "Unlocks Army:"),
     ("building", "TECH_UNLOCK_BUILDING", "Unlocks Building:"),
     ("feature", "TECH_UNLOCK_FEATURE", "Unlocks Feature:"),
+    ("edict", "TECH_UNLOCK_EDICT", "Unlocks Edict:"),
+    ("decision", "TECH_UNLOCK_DECISION", "Unlocks Decision:"),
+    ("policy_option", "TECH_UNLOCK_POLICY_OPTION", "Unlocks Policy:"),
+    ("policy_group", "TECH_UNLOCK_POLICY_GROUP", "Unlocks Policy:"),
+    ("megastructure", "TECH_UNLOCK_MEGASTRUCTURE", "Unlocks Megastructure:"),
 )
 
 
 def _unlock_heading(catalog: LocalizationCatalog, key: str, fallback: str) -> str:
     raw = catalog.get(key) or fallback
-    return re.sub(r"\s+", " ", re.sub(r"\$\w+\$", "", re.sub(r"§.", "", raw))).strip()
+
+    def expand(text: str, depth: int = 0) -> str:
+        def replace(match: re.Match[str]) -> str:
+            token = match.group(1)
+            if token in ("NAME", "LIST", "POLICY"):
+                return ""
+            value = catalog.get(token)
+            return expand(value, depth + 1) if value and depth < 4 else ""
+
+        return re.sub(r"\$(\w+)\$", replace, text)
+
+    raw = re.sub(r"§.", "", expand(raw))
+    return re.sub(r"[\s\-–—]+$", "", re.sub(r"\s+", " ", raw).strip())
 
 
 def technology_unlocks(scripts: Scripts, entries: Entries, technologies: dict[str, Definition]) -> None:
-    """Attach the components, starbase pieces, buildings and features each technology unlocks."""
+    """Attach the game's reverse unlock rows to each technology."""
     headings = {kind: _unlock_heading(entries.catalog, key, fallback)
                 for kind, key, fallback in UNLOCK_HEADINGS}
     order = [kind for kind, _, _ in UNLOCK_HEADINGS]
     found = {kind: {} for kind in order}
 
-    def add(kind: str, tech: str, name: str, target: str = "") -> None:
+    def add(kind: str, tech: str, name: str, target: str = "", trigger: list | None = None) -> None:
         entry = entries.entries.get(tech)
         if not name or not entry or entry.get("kind") != "technology":
             return
+        effects = entry.get("effects") or ""
+        if effects:
+            plain = re.sub(r"⟦[^|⟧]*\|([^⟧]*)⟧", r"\1", effects)
+            if f"{headings[kind]} {name}" in plain:
+                return
         row = {"heading": headings[kind], "name": name}
         if target and target in entries.entries:
             row["id"] = target
+        if trigger:
+            row["trigger"] = trigger
         rows = found[kind].setdefault(tech, [])
         if row not in rows:
             rows.append(row)
+
+    def techs_in(block: Block) -> list[str]:
+        techs = []
+
+        def collect(current: Block) -> None:
+            for item in current.entries:
+                if isinstance(item.value, Scalar):
+                    if item.value.value.startswith("tech_"):
+                        techs.append(item.value.value)
+                elif isinstance(item.value, Block):
+                    collect(item.value)
+
+        collect(block)
+        return techs
+
+    def unlock_trigger(block: Block) -> list | None:
+        trigger = block.first_block("show_tech_unlock_if")
+        return triples(trigger) if trigger else None
 
     def expanded(folder: str):
         # These files are read only for unlocks; their variable noise is not a generation warning.
@@ -2183,6 +2227,14 @@ def technology_unlocks(scripts: Scripts, entries: Entries, technologies: dict[st
         finally:
             scripts.warnings = warnings
 
+    def latest(folder: str) -> dict[str, Block]:
+        blocks = {}
+        for doc in expanded(folder):
+            for e in doc.assignments():
+                if e.key and isinstance(e.value, Block):
+                    blocks[e.key] = e.value
+        return blocks
+
     for doc in expanded("component_templates"):
         for e in doc.assignments():
             if not isinstance(e.value, Block):
@@ -2192,48 +2244,75 @@ def technology_unlocks(scripts: Scripts, entries: Entries, technologies: dict[st
                 continue
             key = e.value.first_scalar("key", "")
             name = entries.text(key) or humanize_identifier(key)
+            trigger = unlock_trigger(e.value)
             for item in prerequisites.entries:
                 if isinstance(item.value, Scalar):
-                    add("component", item.value.value, name)
+                    add("component", item.value.value, name, trigger=trigger)
 
     for folder, kind in (("starbase_buildings", "starbase_building"), ("starbase_modules", "starbase_module")):
-        for doc in expanded(folder):
-            for e in doc.assignments():
-                if not isinstance(e.value, Block):
-                    continue
-                techs = [item.value.value for item in e.value.all("show_in_tech")
-                         if isinstance(item.value, Scalar)]
-                if not techs:
-                    continue
-                name = entries.text(f"sm_{e.key}", e.key) or humanize_identifier(e.key)
-                for tech in techs:
-                    add(kind, tech, name)
-
-    for doc in expanded("buildings"):
-        for e in doc.assignments():
-            if not isinstance(e.value, Block):
-                continue
-            shown = [item.value.value for item in e.value.all("show_in_tech")
+        for key, block in latest(folder).items():
+            techs = [item.value.value for item in block.all("show_in_tech")
                      if isinstance(item.value, Scalar)]
-            prerequisites = e.value.first_block("prerequisites")
-            if not shown and not prerequisites:
+            if not techs:
                 continue
-            techs = []
+            name = entries.text(f"sm_{key}", key) or humanize_identifier(key)
+            trigger = unlock_trigger(block)
+            for tech in techs:
+                add(kind, tech, name, trigger=trigger)
 
-            def collect(block: Block) -> None:
-                for item in block.entries:
-                    if isinstance(item.value, Scalar):
-                        if item.value.value.startswith("tech_"):
-                            techs.append(item.value.value)
-                    elif isinstance(item.value, Block):
-                        collect(item.value)
+    for key, block in latest("buildings").items():
+        shown = [item.value.value for item in block.all("show_in_tech")
+                 if isinstance(item.value, Scalar)]
+        prerequisites = block.first_block("prerequisites")
+        if not shown and not prerequisites:
+            continue
+        techs = techs_in(prerequisites) if prerequisites else []
+        name = (entries.entries[key]["name"] if key in entries.entries
+                else entries.text(key) or humanize_identifier(key.removeprefix("building_")))
+        trigger = unlock_trigger(block)
+        for tech in shown + techs:
+            add("building", tech, name, key, trigger=trigger)
 
-            if prerequisites:
-                collect(prerequisites)
-            name = (entries.entries[e.key]["name"] if e.key in entries.entries
-                    else entries.text(e.key) or humanize_identifier(e.key.removeprefix("building_")))
-            for tech in shown + techs:
-                add("building", tech, name, e.key)
+    for folder, kind in (("ship_sizes", "ship"), ("megastructures", "megastructure"),
+                         ("armies", "army"), ("edicts", "edict"), ("decisions", "decision")):
+        for key, block in latest(folder).items():
+            prerequisites = block.first_block("prerequisites")
+            if not prerequisites:
+                continue
+            techs = techs_in(prerequisites)
+            if not techs:
+                continue
+            entry = entries.entries.get(key) if kind in ("edict", "decision") else None
+            if entry:
+                name = entry["name"]
+            elif kind == "edict":
+                name = entries.text(f"edict_{key}", key) or humanize_identifier(key)
+            else:
+                name = entries.text(key) or humanize_identifier(key)
+            trigger = unlock_trigger(block)
+            for tech in techs:
+                add(kind, tech, name, key, trigger=trigger)
+
+    for key, block in latest("policies").items():
+        policy_id = f"policy_{key}"
+        policy_name = (entries.entries[policy_id]["name"] if policy_id in entries.entries
+                       else entries.text(policy_id, key) or humanize_identifier(key))
+        prerequisites = block.first_block("prerequisites")
+        if prerequisites:
+            for tech in techs_in(prerequisites):
+                add("policy_group", tech, policy_name, policy_id)
+        for option in block.all("option"):
+            if not isinstance(option.value, Block):
+                continue
+            prerequisites = option.value.first_block("prerequisites")
+            if not prerequisites:
+                continue
+            option_key = option.value.first_scalar("name", "")
+            if not option_key:
+                continue
+            option_name = entries.text(option_key) or humanize_identifier(option_key)
+            for tech in techs_in(prerequisites):
+                add("policy_option", tech, f"{policy_name} - {option_name}")
 
     for definition in technologies.values():
         flags = definition.block.first_block("feature_flags")

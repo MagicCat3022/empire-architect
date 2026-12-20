@@ -760,6 +760,27 @@ UNLOCK_LOCALISATION = """l_english:
  building_test_order:0 "Order Faculty"
  building_test_shown:0 "Test Shown Building"
  feature_unlock_test_feature:0 "Test Feature"
+ test_corvette:0 "Test Corvette"
+ test_megastructure:0 "Test Megastructure"
+ test_army:0 "Test Army"
+ edict_test_edict:0 "Test Edict"
+ edict_test_covered_edict:0 "Test Edict"
+ tech_test_edict_covered:0 "Test Covered Edict Tech"
+ tech_test_edict_covered_effect:0 "§HUnlocks Edict:§! Test Edict"
+ building_test_override:0 "Test Override Building"
+ tech_test_override:0 "Test Override"
+ test_decision:0 "Test Decision"
+ policy_test_policy:0 "Test Policy"
+ test_option:0 "Test Option"
+ order_corvette:0 "Order Corvette"
+ order_megastructure:0 "Order Megastructure"
+ order_army:0 "Order Army"
+ edict_order_edict:0 "Order Edict"
+ order_decision:0 "Order Decision"
+ policy_order_policy:0 "Order Policy"
+ order_option:0 "Order Option"
+ UNLOCKS_SHIP_TYPE:0 "Unlocks Ship Type"
+ UNLOCKS_MEGASTRUCTURE:0 "Unlocks Megastructure"
  tech_test_component:0 "Test Component"
  tech_test_starbase:0 "Test Starbase"
  tech_test_multi:0 "Test Multi"
@@ -767,11 +788,24 @@ UNLOCK_LOCALISATION = """l_english:
  tech_test_feature:0 "Test Feature Tech"
  tech_test_order:0 "Test Order"
  tech_test_plain:0 "Test Plain"
+ tech_test_ship:0 "Test Ship"
+ tech_test_megastructure:0 "Test Megastructure Tech"
+ tech_test_army:0 "Test Army Tech"
+ tech_test_edict:0 "Test Edict Tech"
+ tech_test_decision:0 "Test Decision Tech"
+ tech_test_policy:0 "Test Policy Tech"
  TECH_UNLOCK_COMPONENT:0 "§HUnlocks Component:§! $NAME$"
+ TECH_UNLOCK_SHIP:0 "§H$UNLOCKS_SHIP_TYPE$:§! $LIST$"
  TECH_UNLOCK_STARBASE_BUILDING:0 "§HUnlocks Starbase Building:§! $NAME$"
  TECH_UNLOCK_STARBASE_MODULE:0 "§HUnlocks Starbase Module:§! $NAME$"
+ TECH_UNLOCK_ARMY:0 "§HUnlocks Army:§! $NAME$"
  TECH_UNLOCK_BUILDING:0 "§HUnlocks Building:§! $NAME$"
  TECH_UNLOCK_FEATURE:0 "§HUnlocks Feature:§! $NAME$"
+ TECH_UNLOCK_EDICT:0 "§HUnlocks Edict:§! $NAME$"
+ TECH_UNLOCK_DECISION:0 "§HUnlocks Decision:§! $NAME$"
+ TECH_UNLOCK_POLICY_OPTION:1 "§HUnlocks Policy:§! $POLICY$ - $NAME$"
+ TECH_UNLOCK_POLICY_GROUP:0 "§HUnlocks Policy:§! $NAME$"
+ TECH_UNLOCK_MEGASTRUCTURE:1 "§H$UNLOCKS_MEGASTRUCTURE$:§! $NAME$"
 """
 
 UNLOCK_FILES = {
@@ -785,10 +819,11 @@ utility_component_template = {
     prerequisites = { "tech_test_order" }
 }
 """,
-    "starbase_buildings/zz_test_starbase_buildings.txt": """
+     "starbase_buildings/zz_test_starbase_buildings.txt": """
  test_starbase_building = {
      show_in_tech = "tech_test_starbase"
      show_in_tech = "tech_test_multi"
+     show_tech_unlock_if = { is_gestalt = yes }
  }
 order_starbase_building = {
     show_in_tech = "tech_test_order"
@@ -805,7 +840,10 @@ order_starbase_module = {
     "buildings/zz_test_buildings.txt": """
 building_test_faculty = {
     prerequisites = { "tech_test_building" }
-    show_tech_unlock_if = { always = yes }
+    show_tech_unlock_if = {
+        is_regular_empire = yes
+        NOT = { has_valid_civic = civic_civil_education }
+    }
 }
  building_test_plain = {
      prerequisites = { "tech_test_building" }
@@ -814,19 +852,94 @@ building_test_faculty = {
      prerequisites = { "tech_test_order" }
      show_tech_unlock_if = { always = yes }
  }
-building_test_shown = {
-    show_in_tech = tech_test_multi
-}
-""",
-    "technology/zz_test_tech.txt": """
- tech_test_component = { }
- tech_test_starbase = { }
- tech_test_multi = { }
- tech_test_building = { }
-tech_test_feature = { feature_flags = { unlock_test_feature } }
-tech_test_order = { feature_flags = { unlock_test_feature } }
-tech_test_plain = { }
-""",
+ building_test_shown = {
+     show_in_tech = tech_test_multi
+ }
+ building_test_override = {
+     prerequisites = { "tech_test_override" }
+     show_tech_unlock_if = { always = no }
+ }
+ """,
+     "buildings/zzz_test_building_override.txt": """
+ building_test_override = {
+     prerequisites = { "tech_test_override" }
+     show_tech_unlock_if = { always = yes }
+ }
+ """,
+     "ship_sizes/zz_test_ship_sizes.txt": """
+ test_corvette = {
+     prerequisites = { "tech_test_ship" }
+ }
+ order_corvette = {
+     prerequisites = { "tech_test_order" }
+ }
+ """,
+     "megastructures/zz_test_megastructures.txt": """
+ test_megastructure = {
+     prerequisites = { "tech_test_megastructure" }
+ }
+ order_megastructure = {
+     prerequisites = { "tech_test_order" }
+ }
+ """,
+     "armies/zz_test_armies.txt": """
+ test_army = {
+     prerequisites = { "tech_test_army" }
+ }
+ order_army = {
+     prerequisites = { "tech_test_order" }
+ }
+ """,
+     "edicts/zz_test_edicts.txt": """
+ test_edict = {
+     prerequisites = { "tech_test_edict" }
+ }
+ test_covered_edict = {
+     prerequisites = { "tech_test_edict_covered" }
+ }
+ order_edict = {
+     prerequisites = { "tech_test_order" }
+ }
+ """,
+     "decisions/zz_test_decisions.txt": """
+ test_decision = {
+     prerequisites = { "tech_test_decision" }
+ }
+ order_decision = {
+     prerequisites = { "tech_test_order" }
+ }
+ """,
+     "policies/zz_test_policies.txt": """
+ test_policy = {
+     option = {
+         name = "test_option"
+         prerequisites = { tech_test_policy }
+     }
+ }
+ order_policy = {
+     option = {
+         name = "order_option"
+         prerequisites = { tech_test_order }
+     }
+ }
+ """,
+     "technology/zz_test_tech.txt": """
+  tech_test_component = { }
+  tech_test_starbase = { }
+  tech_test_multi = { }
+  tech_test_building = { }
+ tech_test_feature = { feature_flags = { unlock_test_feature } }
+ tech_test_order = { feature_flags = { unlock_test_feature } }
+ tech_test_plain = { }
+ tech_test_ship = { }
+ tech_test_megastructure = { }
+ tech_test_army = { }
+ tech_test_edict = { }
+ tech_test_edict_covered = { }
+ tech_test_decision = { }
+ tech_test_override = { }
+ tech_test_policy = { }
+ """,
 }
 
 
@@ -866,19 +979,23 @@ class TechnologyUnlockTests(unittest.TestCase):
 
     def test_a_starbase_show_in_tech_lists_its_building_then_its_module(self) -> None:
         self.assertEqual(self.entries.entries["tech_test_starbase"]["unlocks"], [
-            {"heading": "Unlocks Starbase Building:", "name": "Test Starbase Building"},
+            {"heading": "Unlocks Starbase Building:", "name": "Test Starbase Building",
+             "trigger": [("is_gestalt", "=", "yes")]},
             {"heading": "Unlocks Starbase Module:", "name": "Test Starbase Module"},
         ])
 
     def test_every_show_in_tech_line_lists_its_technology(self) -> None:
         self.assertEqual(self.entries.entries["tech_test_multi"]["unlocks"], [
-            {"heading": "Unlocks Starbase Building:", "name": "Test Starbase Building"},
+            {"heading": "Unlocks Starbase Building:", "name": "Test Starbase Building",
+             "trigger": [("is_gestalt", "=", "yes")]},
             {"heading": "Unlocks Building:", "name": "Test Shown Building", "id": "building_test_shown"},
         ])
 
     def test_a_building_prerequisite_links_the_building_with_or_without_show_tech_unlock_if(self) -> None:
         self.assertEqual(self.entries.entries["tech_test_building"]["unlocks"], [
-            {"heading": "Unlocks Building:", "name": "Test Faculty", "id": "building_test_faculty"},
+            {"heading": "Unlocks Building:", "name": "Test Faculty", "id": "building_test_faculty",
+             "trigger": [("is_regular_empire", "=", "yes"),
+                         ("NOT", "=", [("has_valid_civic", "=", "civic_civil_education")])]},
             {"heading": "Unlocks Building:", "name": "Test Plain Building", "id": "building_test_plain"},
         ])
 
@@ -888,13 +1005,69 @@ class TechnologyUnlockTests(unittest.TestCase):
             "name": "Test Feature",
         }])
 
+    def test_a_ship_size_prerequisite_lists_the_ship_type(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_ship"]["unlocks"], [{
+            "heading": "Unlocks Ship Type:",
+            "name": "Test Corvette",
+        }])
+
+    def test_a_megastructure_prerequisite_lists_the_megastructure(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_megastructure"]["unlocks"], [{
+            "heading": "Unlocks Megastructure:",
+            "name": "Test Megastructure",
+        }])
+
+    def test_an_army_prerequisite_lists_the_army(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_army"]["unlocks"], [{
+            "heading": "Unlocks Army:",
+            "name": "Test Army",
+        }])
+
+    def test_an_edict_prerequisite_lists_the_edict(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_edict"]["unlocks"], [{
+            "heading": "Unlocks Edict:",
+            "name": "Test Edict",
+        }])
+
+    def test_an_unlock_named_in_effect_text_is_not_listed_twice(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_edict_covered"]["effects"],
+                         "Unlocks Edict: Test Edict")
+        self.assertNotIn("unlocks", self.entries.entries["tech_test_edict_covered"])
+
+    def test_a_later_building_definition_replaces_the_earlier_unlock_row(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_override"]["unlocks"], [{
+            "heading": "Unlocks Building:",
+            "name": "Test Override Building",
+            "id": "building_test_override",
+            "trigger": [("always", "=", "yes")],
+        }])
+
+    def test_a_decision_prerequisite_lists_the_decision(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_decision"]["unlocks"], [{
+            "heading": "Unlocks Decision:",
+            "name": "Test Decision",
+        }])
+
+    def test_a_policy_option_prerequisite_lists_the_policy_and_option(self) -> None:
+        self.assertEqual(self.entries.entries["tech_test_policy"]["unlocks"], [{
+            "heading": "Unlocks Policy:",
+            "name": "Test Policy - Test Option",
+        }])
+
     def test_unlock_sources_render_in_the_game_order(self) -> None:
         self.assertEqual(self.entries.entries["tech_test_order"]["unlocks"], [
             {"heading": "Unlocks Component:", "name": "Test Shield"},
+            {"heading": "Unlocks Ship Type:", "name": "Order Corvette"},
             {"heading": "Unlocks Starbase Building:", "name": "Order Building"},
             {"heading": "Unlocks Starbase Module:", "name": "Order Module"},
-            {"heading": "Unlocks Building:", "name": "Order Faculty", "id": "building_test_order"},
+            {"heading": "Unlocks Army:", "name": "Order Army"},
+            {"heading": "Unlocks Building:", "name": "Order Faculty", "id": "building_test_order",
+             "trigger": [("always", "=", "yes")]},
             {"heading": "Unlocks Feature:", "name": "Test Feature"},
+            {"heading": "Unlocks Edict:", "name": "Order Edict"},
+            {"heading": "Unlocks Decision:", "name": "Order Decision"},
+            {"heading": "Unlocks Policy:", "name": "Order Policy - Order Option"},
+            {"heading": "Unlocks Megastructure:", "name": "Order Megastructure"},
         ])
         self.assertNotIn("unlocks", self.entries.entries["tech_test_plain"])
 
