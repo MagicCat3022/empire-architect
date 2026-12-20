@@ -2464,6 +2464,7 @@
     const more = flavor + extra;
     return entryResources(e, b) + stats + startBuildings(e, b)
       + (term ? paragraphs(e.desc,e.id) : replaces ? '' : effectLines(e.effects,e.id)) + attunement
+      + (e.lock ? `<p class="bad">${escape(e.lock)}</p>` : '')
       + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');
   }
 

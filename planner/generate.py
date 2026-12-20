@@ -270,6 +270,26 @@ def triples(block: Block, stat_keys: set[str] | None = None) -> list:
     return result
 
 
+def civic_lock_key(block: Block) -> str | None:
+    """The game's localisation key that states a civic cannot be added or removed after game start."""
+    if block.first_scalar("modification") == "no":
+        return "CIVIC_NOT_MODDABLE"
+    modification = block.first_block("modification")
+    if not modification:
+        return None
+    if tooltip := modification.first_scalar("moddable_conditions_custom_tooltip"):
+        return tooltip
+    remove = modification.first_block("remove")
+    if not remove:
+        return None
+    if [(e.key, e.value.value) for e in remove.entries if isinstance(e.value, Scalar)] == [("always", "no")]:
+        return "CIVIC_NOT_MODDABLE_ONLY_REMOVE"
+    # CIVIC_NOT_MODDABLE_UNTIL_INACTIVE states a standing rule; other fail texts describe a passing state.
+    return next((e.value.value for _, e in remove.walk()
+                 if e.key == "fail_text" and isinstance(e.value, Scalar)
+                 and e.value.value.startswith("CIVIC_NOT_MODDABLE")), None)
+
+
 def source(entry: Entry) -> SourceRef:
     path = entry.value.source
     return SourceRef(path, entry.line, entry.end_line, "vanilla" if path.startswith("vanilla:") else "mod")
@@ -1243,6 +1263,8 @@ class Entries:
             # Jobs and policies share keys such as healthcare and purge.
             identifier = f"policy_{key}"
             extra["key"] = key
+        elif kind == "civic" and (lock := civic_lock_key(block)):
+            extra["lock"] = self.text(lock)
         if identifier in self.entries:
             raise ValueError(f"Two kinds use the planner ID {identifier}")
 

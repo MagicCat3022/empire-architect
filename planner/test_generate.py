@@ -633,5 +633,27 @@ class AscensionGateTests(unittest.TestCase):
         )
 
 
+class CivicLockTests(unittest.TestCase):
+    def test_a_civic_names_the_game_text_for_its_add_and_remove_rule(self) -> None:
+        cases = {
+            "modification = no": "CIVIC_NOT_MODDABLE",
+            "modification = { remove = { always = no } }": "CIVIC_NOT_MODDABLE_ONLY_REMOVE",
+            "modification = { moddable_conditions_custom_tooltip = CIVIC_NOT_MODDABLE_ONLY_REMOVE"
+            " add = { has_technology = tech_x } remove = { custom_tooltip = { fail_text = CIVIC_LOCKED"
+            " NOT = { has_country_flag = f } } } }": "CIVIC_NOT_MODDABLE_ONLY_REMOVE",
+            "modification = { add = { hidden_trigger = { has_civic = civic_b } } remove = { custom_tooltip = {"
+            " fail_text = CIVIC_NOT_MODDABLE_UNTIL_INACTIVE NOT = { has_country_flag = f } } } }":
+                "CIVIC_NOT_MODDABLE_UNTIL_INACTIVE",
+            "modification = yes": None,
+            "modification = { add = { has_technology = tech_x } remove = { has_technology = tech_y } }": None,
+            "modification = { remove = { custom_tooltip = { fail_text = civic_deep_sleep_not_moddable"
+            " NOT = { has_country_flag = f } } } }": None,
+            "potential = { always = yes }": None,
+        }
+        for script, expected in cases.items():
+            with self.subTest(script=script):
+                self.assertEqual(generate.civic_lock_key(generate.parse_text(script)), expected)
+
+
 if __name__ == "__main__":
     unittest.main()
