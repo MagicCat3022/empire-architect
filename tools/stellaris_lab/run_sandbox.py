@@ -26,6 +26,7 @@ import zipfile
 import xml.sax.saxutils
 
 import run_lab
+from eac_wiki.playset import PlaysetError, read_playset
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -99,6 +100,8 @@ def parse_args():
     ap.add_argument("--dry-run", action="store_true", help="print every step and command line; write nothing and launch nothing")
     ap.add_argument("--save", type=Path, default=None, help="save to copy (default: newest single-player MACHINE save, then newest MACHINE save including mp* folders)")
     ap.add_argument("--user-dir", type=Path, default=DEFAULT_USER_DIR, help="the real Stellaris user folder (read only)")
+    ap.add_argument("--dlc-load", type=Path, default=None, help="playset file to read instead of <user-dir>/dlc_load.json")
+    ap.add_argument("--mod-path", action="append", default=[], metavar="MOD=FOLDER", help="load the playset mod with this name or Workshop id from FOLDER, in its load-order place; repeatable")
     ap.add_argument("--game-dir", type=Path, default=DEFAULT_GAME_DIR, help="Stellaris install folder (mounted read-only)")
     ap.add_argument("--workshop-dir", type=Path, default=DEFAULT_WORKSHOP_DIR, help="Steam workshop content/281990 folder (mounted read-only)")
     ap.add_argument("--lab-root", type=Path, default=DEFAULT_LAB_ROOT, help="host folder mapped to C:\\lab and kept between runs")
@@ -952,11 +955,18 @@ def resolve_extra_mods(paths, lab_root):
     return entries
 
 
-def collect_user_mods(user_dir, workshop_dir):
-    dlc_path = user_dir / "dlc_load.json"
+def collect_user_mods(user_dir, workshop_dir, dlc_load=None, mod_paths=()):
+    dlc_path = dlc_load or user_dir / "dlc_load.json"
     if not dlc_path.is_file():
         raise SystemExit(f"user dlc_load.json not found: {dlc_path}")
     user_dlc = json.loads(dlc_path.read_text(encoding="utf-8"))
+    overrides = {}
+    if mod_paths:
+        try:
+            mods = read_playset(user_dir, dlc_path, mod_paths)
+        except PlaysetError as exc:
+            raise SystemExit(str(exc)) from exc
+        overrides = {mod.descriptor.resolve(): mod.path for mod in mods}
     enabled = list(user_dlc.get("enabled_mods") or [])
     descriptors = []
     for mod_ref in enabled:
@@ -970,6 +980,12 @@ def collect_user_mods(user_dir, workshop_dir):
         if not src.is_file():
             raise SystemExit(f"enabled mod descriptor not found: {src}")
         text = src.read_text(encoding="utf-8-sig")
+        override = overrides.get(src.resolve())
+        if override is not None:
+            match = re.search(r'(?m)^(\s*path\s*=\s*")([^"]*)(")', text)
+            if not match:
+                raise SystemExit(f"mod descriptor has no path= entry: {src}")
+            text = text[:match.start(2)] + override.as_posix() + text[match.end(2):]
         install = "user_" + (re.sub(r"[^A-Za-z0-9_]+", "_", Path(name).stem).strip("_") or "mod")
         rewritten, old_path, new_path, content = rewrite_mod_descriptor(text, workshop_dir, install)
         descriptors.append({
@@ -1365,7 +1381,10 @@ def collect_plan(args, save_info, save_source, session=None):
     else:
         steam = {"enabled": False, "host_dir": str(args.lab_root / "steam"), "sandbox_dir": STEAM_SANDBOX_ROOT, "installed": (args.lab_root / "steam" / "steam.exe").is_file(), "remembered_accounts": 0, "offline_configured": False}
 
-    user_dlc, user_mods = collect_user_mods(args.user_dir, args.workshop_dir)
+    user_dlc, user_mods = collect_user_mods(
+        args.user_dir, args.workshop_dir,
+        getattr(args, "dlc_load", None), getattr(args, "mod_path", ()),
+    )
     extra_mods = resolve_extra_mods(getattr(args, "extra_mod", []) or [], args.lab_root)
     planner_data = run_lab.load_planner_data(REPO / "planner" / "data.js")
     mod_roots = [Path(mod["old_path"]) for mod in user_mods]

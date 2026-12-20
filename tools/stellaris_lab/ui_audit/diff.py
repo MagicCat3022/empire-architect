@@ -9,12 +9,17 @@ import argparse
 import difflib
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
+sys.path.insert(0, str(REPO / "tools" / "wiki_generator"))
+
+from eac_wiki.playset import PlaysetError, add_playset_arguments, playset_from_args  # noqa: E402
+
 DATA_ROOT = Path("C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit")
 GAME_ROOT = Path("C:/Program Files (x86)/Steam/steamapps/common/Stellaris")
 
@@ -840,11 +845,18 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=None, help="output path prefix (writes .md and .json)")
     parser.add_argument("--threshold", type=float, default=0.9)
     parser.add_argument(
-        "--localisation", type=Path, nargs="*",
-        default=[path for path in (GAME_ROOT / "localisation" / "english", REPO / "localisation" / "english") if path.exists()],
-        help="localisation folders whose words count as game text (default: the game's and the mod's English folders)",
+        "--localisation", type=Path, nargs="*", default=None,
+        help="localisation folders whose words count as game text (default: the game's and the playset mods' English folders)",
     )
+    add_playset_arguments(parser)
     args = parser.parse_args()
+    if args.localisation is None:
+        try:
+            mod_roots = [mod.path for mod in playset_from_args(args)]
+        except PlaysetError as exc:
+            parser.error(str(exc))
+        candidates = [GAME_ROOT / "localisation" / "english", *(root / "localisation" / "english" for root in mod_roots)]
+        args.localisation = [path for path in candidates if path.exists()]
 
     data = {
         "checklist": load_data("checklist", args.dir),

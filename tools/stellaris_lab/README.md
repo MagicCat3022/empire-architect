@@ -23,6 +23,11 @@ The lab mod applies the reference build on a save load, logs build facts from th
 compares them with the real planner code (`Views.unlocks`, `Governments`, `Economy.calculate`).
 Planner code is not modified.
 
+This repo holds the planner and these tools, not mod content. Mod files come from the active
+playset: the `dlc_load.json` enabled mods in load order, from their descriptors' `path=`.
+`--mod-path MOD=FOLDER` (repeatable) points one playset mod at another folder in its
+load-order place.
+
 ## Using the lab safely from another session
 
 Wrap every sandbox run in `flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock ...` so two
@@ -419,8 +424,10 @@ Use it with session or scenario runs when a local mod must be in the mod list.
 
 `--capture` boots to the Stellaris main menu with no save and no lab mod and then runs a
 command loop that the host drives through `<lab-root>/ctl`. The UI audit uses it with a
-`--user-dir` snapshot from `ui_audit/make_userdir.py`, which runs this repo's mod content with
-the user's other enabled mods:
+`--user-dir` snapshot from `ui_audit/make_userdir.py`, which copies the active playset
+(`dlc_load.json` enabled mods in load order, from their descriptors' `path=`) and adds the
+capture overlay mod when asked. `--mod-path MOD=FOLDER` points one playset mod at another
+folder, such as a checkout at HEAD, in its load-order place:
 
 ```
 flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock python -X utf8 tools/stellaris_lab/run_sandbox.py --capture --user-dir C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit-userdir --lab-root C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit-lab --capture-idle-seconds 1800 --timeout 14400
@@ -547,7 +554,7 @@ and job counts, then logs `LAB_BUILT`. The monthly event logs country resources 
 
 Ascension availability probes use each path's entry perks from `DATA.ascensionGates`. The
 generator extracts each perk's `potential` and `possible` blocks verbatim, in load order, from
-`common/ascension_perks` in the game folder, the EaC mod, and every enabled workshop mod
+`common/ascension_perks` in the game folder and every enabled mod of the playset
 (`dlc_load.json` order, last definition wins). Each block is emitted with a positive and a
 `NOT = { AND = { ... } }` negative form (`LAB_ASCENSION_POTENTIAL` and
 `LAB_ASCENSION_POSSIBLE`). Before writing the script, every trigger key in the extracted blocks

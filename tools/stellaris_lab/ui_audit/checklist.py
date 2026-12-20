@@ -19,7 +19,8 @@ DATA_ROOT = Path("C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit")
 
 sys.path.insert(0, str(REPO / "tools" / "wiki_generator"))
 
-from eac_wiki.clausewitz import Block, parse_file  # noqa: E402
+from eac_wiki.clausewitz import Block, Scalar, parse_file  # noqa: E402
+from eac_wiki.playset import PlaysetError, add_playset_arguments, playset_from_args  # noqa: E402
 from eac_wiki.localization import (  # noqa: E402
     LocalizationCatalog,
     _COLOR_RE,
@@ -33,7 +34,6 @@ from eac_wiki.localization import (  # noqa: E402
     _MISSING_OPEN_REFERENCE_RE,
     _REFERENCE_RE,
     humanize_identifier,
-    load_catalog,
 )
 
 # §H$key$§! is the game's no-icon concept link form (common/game_concepts/99_README).
@@ -59,6 +59,60 @@ def load_json_assignment(path: Path, prefix: str) -> dict:
     if not text.startswith(prefix):
         raise SystemExit(f"{path} does not start with {prefix!r}")
     return json.loads(text[len(prefix):].rstrip().rstrip(";"))
+
+
+def script_rows_from_block(block: Block) -> list:
+    """The planner data script row form: [key, operator, value], bare values as ['', '', value]."""
+    rows = []
+    for entry in block.entries:
+        if entry.key is None:
+            rows.append(["", "", entry.value.value if isinstance(entry.value, Scalar) else None])
+        elif isinstance(entry.value, Block):
+            rows.append([entry.key, entry.operator, script_rows_from_block(entry.value)])
+        else:
+            rows.append([entry.key, entry.operator, entry.value.value])
+    return rows
+
+
+def _is_origin(identifier: str, block: Block) -> bool:
+    return identifier.startswith("origin_") or block.first_scalar("is_origin") == "yes"
+
+
+def _looks_like_civic(identifier: str, block: Block) -> bool:
+    if identifier.startswith(("civic_", "corporate_", "PrimPlayer_civic_")):
+        return True
+    return any(block.first(key) is not None for key in ("playable", "potential", "possible", "alternate_civic_version"))
+
+
+def load_playset_entries(game_root: Path, mod_roots) -> dict[str, dict]:
+    """Every effective civic and ethic in the game and the playset mods, in load order."""
+    entries: dict[str, dict] = {}
+    for root in _load_roots(game_root, mod_roots):
+        for folder, kind in (("common/governments/civics", "civic"), ("common/ethics", "ethic")):
+            directory = root / folder
+            if not directory.is_dir():
+                continue
+            for path in sorted(directory.rglob("*.txt")):
+                try:
+                    block = parse_file(path)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"warning: cannot parse {path}: {exc}", file=sys.stderr)
+                    continue
+                for item in block.entries:
+                    if not item.key or not isinstance(item.value, Block):
+                        continue
+                    if kind == "civic":
+                        if _is_origin(item.key, item.value) or not _looks_like_civic(item.key, item.value):
+                            continue
+                    elif not item.key.startswith("ethic_"):
+                        continue
+                    entries[item.key] = {
+                        "id": item.key,
+                        "kind": kind,
+                        "name": humanize_identifier(item.key),
+                        "script": script_rows_from_block(item.value),
+                    }
+    return entries
 
 
 def script_rows(block) -> list:
@@ -137,9 +191,14 @@ def script_keys_for(entry: dict, full_script: list, out_warnings: list[str]) -> 
     return [key for key in dict.fromkeys(keys) if key]
 
 
-def load_scripted_variables(game_root: Path, mod_root: Path) -> dict[str, str]:
+def _load_roots(game_root: Path, mod_roots) -> list[Path]:
+    roots = [mod_roots] if isinstance(mod_roots, (str, Path)) else list(mod_roots)
+    return [game_root, *roots]
+
+
+def load_scripted_variables(game_root: Path, mod_roots) -> dict[str, str]:
     variables: dict[str, str] = {}
-    for root in (game_root, mod_root):
+    for root in _load_roots(game_root, mod_roots):
         folder = root / "common" / "scripted_variables"
         if not folder.exists():
             continue
@@ -180,9 +239,9 @@ def format_script_var(variables: dict[str, str], name: str, fmt: str | None) -> 
     return number + suffix
 
 
-def load_scripted_loc_defaults(game_root: Path, mod_root: Path) -> dict[str, str]:
+def load_scripted_loc_defaults(game_root: Path, mod_roots) -> dict[str, str]:
     defaults: dict[str, str] = {}
-    for root in (game_root, mod_root):
+    for root in _load_roots(game_root, mod_roots):
         folder = root / "common" / "scripted_loc"
         if not folder.exists():
             continue
@@ -202,9 +261,9 @@ def load_scripted_loc_defaults(game_root: Path, mod_root: Path) -> dict[str, str
     return defaults
 
 
-def load_concepts(game_root: Path, mod_root: Path) -> tuple[dict[str, dict], dict[str, str]]:
+def load_concepts(game_root: Path, mod_roots) -> tuple[dict[str, dict], dict[str, str]]:
     concepts: dict[str, dict] = {}
-    for root in (game_root, mod_root):
+    for root in _load_roots(game_root, mod_roots):
         folder = root / "common" / "game_concepts"
         if not folder.exists():
             continue
@@ -560,24 +619,28 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DATA_ROOT / "checklist.json")
     parser.add_argument("--game-root", type=Path, default=GAME_ROOT)
-    parser.add_argument("--repo", type=Path, default=REPO)
+    add_playset_arguments(parser)
     args = parser.parse_args()
+    try:
+        mod_roots = [mod.path for mod in playset_from_args(args)]
+    except PlaysetError as exc:
+        parser.error(str(exc))
 
-    data = load_json_assignment(args.repo / "planner" / "data.js", "globalThis.DATA=")
-    scripts = load_json_assignment(args.repo / "planner" / "scripts.js", "globalThis.SCRIPTS=")
-    catalog = load_catalog(args.repo, args.game_root, "english")
-    concepts, aliases = load_concepts(args.game_root, args.repo)
-    script_vars = load_scripted_variables(args.game_root, args.repo)
-    scripted_loc = load_scripted_loc_defaults(args.game_root, args.repo)
+    data_entries = load_playset_entries(args.game_root, mod_roots)
+    catalog = LocalizationCatalog()
+    catalog.add_tree(args.game_root, "english", "vanilla", "vanilla")
+    for root in mod_roots:
+        catalog.add_mod_tree(root, "english")
+    concepts, aliases = load_concepts(args.game_root, mod_roots)
+    script_vars = load_scripted_variables(args.game_root, mod_roots)
+    scripted_loc = load_scripted_loc_defaults(args.game_root, mod_roots)
     predictor = Predictor(catalog, concepts, aliases, script_vars, scripted_loc)
 
     warnings: list[str] = []
     entries: dict[str, dict] = {}
-    for entry in sorted(data["entries"].values(), key=lambda e: e["id"]):
-        if entry["kind"] not in ("civic", "ethic"):
-            continue
+    for entry in sorted(data_entries.values(), key=lambda e: e["id"]):
         ident = entry["id"]
-        keys = script_keys_for(entry, scripts.get(ident, []), warnings)
+        keys = script_keys_for(entry, entry["script"], warnings)
         parts: list[str] = []
         underlines: list[dict] = []
         seen_underlines: set[tuple[str, str]] = set()

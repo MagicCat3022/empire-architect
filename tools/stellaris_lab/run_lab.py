@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the EaC Stellaris log lab in an isolated user folder.
+"""Run the Stellaris log lab in an isolated user folder.
 
 The lab never writes to the user's Stellaris folder or the game folder.
 It refuses to start when any stellaris.exe process is already running.
@@ -20,6 +20,10 @@ import zipfile
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(REPO / "tools" / "wiki_generator"))
+
+from eac_wiki.playset import PlaysetError, read_playset  # noqa: E402
+
 DEFAULT_USER_DIR = Path(r"C:\Users\Magic\Documents\Paradox Interactive\Stellaris")
 DEFAULT_GAME_DIR = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Stellaris")
 DEFAULT_LAB_USERDIR = Path(r"C:\Users\Magic\AppData\Local\eac-stellaris-lab\userdir")
@@ -361,26 +365,11 @@ def collect_ascension_probes(data, sources):
 
 
 def enabled_mod_roots(user_dir):
-    """Return enabled mod roots in dlc_load.json order, read from the host descriptors."""
-    user_dir = Path(user_dir)
-    dlc_path = user_dir / "dlc_load.json"
-    data = json.loads(dlc_path.read_text(encoding="utf-8-sig"))
-    roots = []
-    for mod_ref in data.get("enabled_mods") or []:
-        rel = str(mod_ref).replace("\\", "/")
-        if not rel.startswith("mod/"):
-            raise SystemExit(f"unexpected enabled mod path in dlc_load.json: {mod_ref}")
-        src = user_dir / rel
-        if not src.is_file():
-            src = user_dir / "mod" / Path(rel).name
-        if not src.is_file():
-            raise SystemExit(f"enabled mod descriptor not found: {src}")
-        text = src.read_text(encoding="utf-8-sig")
-        match = re.search(r'(?m)^\s*path\s*=\s*"([^"]+)"', text)
-        if not match:
-            raise SystemExit(f"enabled mod descriptor has no path= entry: {src}")
-        roots.append(Path(match.group(1)))
-    return roots
+    """Return enabled mod roots in dlc_load.json order."""
+    try:
+        return [mod.path for mod in read_playset(Path(user_dir))]
+    except PlaysetError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 def find_script_docs(*candidates):
@@ -532,7 +521,7 @@ def generated_script(data, game_dir, mod_roots=(), script_docs=None):
     entries = data.get("entries") or {}
     job_ids = planner_job_ids(data)
     gates = data.get("ascensionGates") or {}
-    sources = [Path(game_dir), REPO] + [Path(root) for root in mod_roots]
+    sources = [Path(game_dir)] + [Path(root) for root in mod_roots]
     ascension_pairs, probes = collect_ascension_probes(data, sources)
     if script_docs is None:
         validation = {"checked": False, "reason": "script_documentation not found"}

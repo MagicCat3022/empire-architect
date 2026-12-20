@@ -4,7 +4,10 @@
 //   const stats = await run(browser, { out: 'C:/.../ui-audit/app.json' });
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 export function collectIds(repo) {
   const text = readFileSync(join(repo, 'planner', 'data.js'), 'utf8');
@@ -142,7 +145,7 @@ function extractInPage(ids) {
 }
 
 export async function run(browser, options = {}) {
-  const repo = options.repo || 'C:/Users/Magic/Documents/Github/Ethics_and_Civics_Classic';
+  const repo = options.repo || REPO;
   const url = options.url || 'http://localhost:8765/';
   const out = options.out || 'C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit/app.json';
   const tabCount = options.tabs || 6;

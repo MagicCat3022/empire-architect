@@ -1,9 +1,14 @@
 # UI audit tools
 
-Tools in `tools/stellaris_lab/ui_audit/` compare the civic and ethic tooltips in the
-Ethics and Civics Classic mod and the Empire Planner app. Data and images live outside the
-repo in `C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit/`. The shared entry set is
-every `civic` and `ethic` in `planner/data.js` (436 entries).
+Tools in `tools/stellaris_lab/ui_audit/` compare the civic and ethic tooltips the active mod
+playset shows in the game and the Empire Planner app. Data and images live outside the repo in
+`C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit/`. The shared entry set is every
+effective civic and ethic of the playset. `checklist.py` reads them from the playset's
+`common/governments/civics` and `common/ethics` in load order; `capture.py` and
+`make_userdir.py` read `planner/data.js` in the planner repo, which `planner/generate.py`
+builds from the same playset. The entry count changes with the playset (451 on 2026-12-20:
+414 civics and 37 ethics). The playset comes from `dlc_load.json` in the Stellaris user folder:
+the enabled mods in load order, from their descriptors' `path=`.
 
 ## checklist.py
 
@@ -11,13 +16,15 @@ every `civic` and `ethic` in `planner/data.js` (436 entries).
 python tools/stellaris_lab/ui_audit/checklist.py
 ```
 
-Predicts each game tooltip from game and mod English localisation and writes `checklist.json`.
-It reads `planner/data.js` and `planner/scripts.js` for the localisation keys, the mod
-`common/game_concepts` files for concept popup text, and `common/scripted_variables` for
-`$@variable|format$` references. Each underline is a `['concept']` or `['concept', label]`
-reference, or a `§H$entity$§!` concept reference; plain coloured highlights and `$entity$`
-references are not underlines. `--out`, `--game-root` and `--repo` override the default paths.
-The summary prints entry, underline and warning counts.
+Predicts each game tooltip from game and playset English localisation and writes
+`checklist.json`. It reads the playset's `common/governments/civics` and `common/ethics` for
+the entries and localisation keys, its `common/game_concepts` files for concept popup text, and
+its `common/scripted_variables` for `$@variable|format$` references. Each underline is a
+`['concept']` or `['concept', label]` reference, or a `§H$entity$§!` concept reference; plain
+coloured highlights and `$entity$` references are not underlines. `--out` and `--game-root`
+override the default paths. `--user-dir`, `--dlc-load` and repeatable `--mod-path MOD=FOLDER`
+select the playset; the entry count changes with it. The summary prints entry, underline and
+warning counts.
 
 ## extract_app.js
 
@@ -28,11 +35,12 @@ const { run } = await import('./tools/stellaris_lab/ui_audit/extract_app.js');
 const stats = await run(browser, { out: 'C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit/app.json' });
 ```
 
-It opens headless tabs, iterates every civic and ethic, and writes `app.json`. For each entry
-it reads the list hover tooltip and the `#inspector` dossier, opens all details, and records
-the text, keyword links (`.term`, with their popup text) and styled highlights
-(`.term-highlight`). Options: `url`, `out`, `tabs` (default 6), `chunkSize` (default 5),
-`ids` (entry subset) and `progress` (`false` turns off progress lines). The returned stats
+It opens headless tabs, iterates every civic and ethic in `planner/data.js` of the planner repo
+(the default `repo` is the repo root derived from the script location), and writes `app.json`.
+For each entry it reads the list hover tooltip and the `#inspector` dossier, opens all details,
+and records the text, keyword links (`.term`, with their popup text) and styled highlights
+(`.term-highlight`). Options: `repo`, `url`, `out`, `tabs` (default 6), `chunkSize` (default
+5), `ids` (entry subset) and `progress` (`false` turns off progress lines). The returned stats
 list missing surfaces, missing popups and errored entries.
 
 ## diff.py
@@ -51,8 +59,10 @@ underlines (no app link label matches or concept target slug matches), popup sho
 app popup covers less than `--threshold`, default 0.9, of expected popup words), derivation
 misses (game underline not predicted by checklist) and top patterns. App links matched by
 target with a different label are listed under label variants. `--dir` selects the data
-folder and `--out` the report path prefix. A `game vs app` run requires captured game
-entries; entries with a `not_listed` or failed status are reported as skipped.
+folder and `--out` the report path prefix. `--user-dir`, `--dlc-load` and repeatable
+`--mod-path MOD=FOLDER` select the playset whose English localisation folders count as game
+text. A `game vs app` run requires captured game entries; entries with a `not_listed` or
+failed status are reported as skipped.
 
 The comparison tolerates OCR noise in the game text and lists everything it accepts, per entry
 under `toleratedLabels` and `toleratedPopups` in the JSON and in two report sections:
@@ -68,38 +78,39 @@ under `toleratedLabels` and `toleratedPopups` in the JSON and in two report sect
   label.
 - A game popup word missing from the app popup counts as covered when it is within OCR
   distance (0.15 per character, at least 5 letters) of an app popup word, or when it is
-  not a number and appears nowhere in the game and mod English localisation, the checklist or
-  the app text (`--localisation` selects the folders). Such a word can only be OCR garbage.
+  not a number and appears nowhere in the game and playset English localisation, the checklist
+  or the app text (`--localisation` selects the folders; the default is the game's English
+  folder plus each playset mod's English folder). Such a word can only be OCR garbage.
 
 `ocr_tolerance_spotcheck.md` lists 38 accepted cases checked against the PNGs.
 
 ## make_userdir.py
 
 ```
-python tools/stellaris_lab/ui_audit/make_userdir.py
+python tools/stellaris_lab/ui_audit/make_userdir.py --dry-run
 ```
 
 Builds the `--user-dir` snapshot `eac-stellaris-lab/ui-audit-userdir` for
 `run_sandbox.py --capture`. It copies `settings.txt`, `dlc_load.json` and the enabled mod
-descriptors from the real Stellaris user folder, which it only reads. The enabled EaC entry
-(the local `eac_magiccat` copy or the workshop item) becomes `eac_repo.mod`, which points at a
-`git archive` export of the repo's mod folders under `eac-stellaris-lab/ui-audit-mod/eac_<commit>`.
-The other enabled mods, UI Overhaul Dynamic and its patches among them, keep their place in
-the load order. `snapshot.json` lists the commit, the export and the enabled mods. `--rev`
-exports another revision (default `HEAD`); `--user-dir`, `--out` and `--export-root`
-override the paths.
+descriptors from the real Stellaris user folder, which it only reads. The snapshot runs the
+active playset as-is: the mods and their load order come from `dlc_load.json` and each
+descriptor's `path=`. `--dry-run` prints the plan, including every playset mod's descriptor
+name and resolved path, without writing files. `--user-dir`, `--dlc-load` and `--out` override
+the default paths. `--mod-path MOD=FOLDER` (repeatable) points one playset mod at another
+folder, such as a checkout at HEAD, in its load-order place by rewriting its descriptor path.
+`snapshot.json` lists the enabled mods and each playset mod with an `overridden` flag.
 
 `--overlay` builds `eac-stellaris-lab/ui-audit-userdir-overlay` with one more mod,
 `eac_capture_overlay`, loading last. It shows the entries the designer never shows
-(`capture.overlay_plan`, 94 on 2026-12-20):
+(`capture.overlay_plan`; 94 on 2026-12-20, and the count changes with the playset). The overlay's entries come from `planner/data.js` in the planner repo, so they
+change with the playset:
 
-- Each file that defines such a civic (`01_special_civics.txt` from the game,
-  `EaC_PrimPlayer_civics.txt`, `EaC_civics.txt` and `EaC_origins.txt` from the export) gets a
-  copy in which each such civic has `playable = { always = yes }` and a potential without the
-  conditions no designer state meets: a special country type, the civic itself, an origin the
-  designer does not offer. A copy at the same path replaces the file at its place in the load
-  order, so each civic keeps its other fields and wins the way the original did. `possible`
-  stays: it only greys a civic, and the tooltip keeps its requirement lines.
+- Each file that defines such a civic, from the game or a playset mod, gets a copy in which
+  each such civic has `playable = { always = yes }` and a potential without the conditions no
+  designer state meets: a special country type, the civic itself, an origin the designer does
+  not offer. A copy at the same path replaces the file at its place in the load order, so each
+  civic keeps its other fields and wins the way the original did. `possible` stays: it only
+  greys a civic, and the tooltip keeps its requirement lines.
 - The GUI file that holds the live ethics wheel (`customize_species_editors_government.gui`
   from UI Overhaul Dynamic + Ethics and Civics Classic) gets a button for each absolute ethic,
   in two rows under the wheel, at the screen positions `capture.ABSOLUTE_ETHIC_ICONS` names.
@@ -116,11 +127,13 @@ python -X utf8 tools/stellaris_lab/ui_audit/capture.py --finalize
 
 Captures the game side of the audit from the empire designer into `game.json` and
 `game/<id>/` under the data folder. The session must be at the main menu or in the designer;
-the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
+the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic. Entries come
+from `planner/data.js` in the planner repo (default `--repo`), generated from the playset, so
+their count changes with the playset.
 
 - The designer lists each civic whose `potential` passes for the current species, origin,
   ethics, authority and nomadic setting, greyed when `possible` fails, and greyed civics show
-  tooltips too. `CONFIGS` holds 13 designer states that together list all 317 civics the
+  tooltips too. `CONFIGS` holds 13 designer states that together list the civics the playset's
   designer can show: no authority, corporate, hive mind and machine intelligence, each with
   nomadic gameplay off and on where it adds civics, a machine species, and the Early Space Age
   origin. The ethics come from the 25 icons of the ethics wheel.

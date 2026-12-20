@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build a --user-dir snapshot whose mod list runs this repo's EaC content at HEAD.
+"""Build a --user-dir snapshot that runs the active mod playset.
 
 The snapshot copies the user's settings.txt, dlc_load.json and enabled mod descriptors. The
-enabled EaC entry (the local eac_magiccat copy or the workshop item) is replaced by a descriptor
-that points at a `git archive` export of the repo's mod folders at HEAD. The other enabled mods
-keep their slot in the load order. The real user folder is only read.
+mods and their load order come from dlc_load.json. --mod-path NAME=FOLDER points one playset
+mod at another folder, such as a checkout at HEAD, by rewriting its descriptor path. The real
+user folder is only read.
 
 --overlay adds a capture-only mod that loads last and shows the entries the empire designer
 never shows (capture.overlay_plan): copies of the files that define those civics, each civic
@@ -14,22 +14,20 @@ with a button for each absolute ethic under the ethics wheel.
 
 import argparse
 import codecs
-import io
 import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
-import tarfile
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
+sys.path.insert(0, str(REPO / "tools" / "wiki_generator"))
+
+from eac_wiki.playset import PlaysetError, read_playset  # noqa: E402
+
 LAB_BASE = Path(r"C:\Users\Magic\AppData\Local\eac-stellaris-lab")
 DEFAULT_USER_DIR = Path(r"C:\Users\Magic\Documents\Paradox Interactive\Stellaris")
-MOD_ENTRIES = ("common", "events", "gfx", "interface", "localisation", "map", "prescripted_countries", "sound", "music", "flags", "fonts", "thumbnail.png")
-EAC_NAME = "Ethics and Civics Classic"
-DESCRIPTOR_NAME = "eac_repo.mod"
 VANILLA = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Stellaris")
 OVERLAY_NAME = "EaC UI audit capture overlay"
 OVERLAY_FOLDER = "eac_capture_overlay"
@@ -38,35 +36,17 @@ OVERLAY_FOLDER = "eac_capture_overlay"
 def parse_args():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--user-dir", type=Path, default=DEFAULT_USER_DIR, help="real Stellaris user folder (read only)")
+    ap.add_argument("--dlc-load", type=Path, help="playset file to read instead of <user-dir>/dlc_load.json")
+    ap.add_argument("--mod-path", action="append", default=[], metavar="MOD=FOLDER",
+                    help="load the playset mod with this name or Workshop id from FOLDER, in its load-order place; repeatable")
     ap.add_argument("--out", type=Path, help="snapshot folder to (re)create (default ui-audit-userdir, "
                                              "ui-audit-userdir-overlay with --overlay)")
     ap.add_argument("--overlay", action="store_true", help="add the capture overlay mod, loading last")
-    ap.add_argument("--export-root", type=Path, default=LAB_BASE / "ui-audit-mod", help="folder that holds the mod exports, one per commit")
-    ap.add_argument("--rev", default="HEAD", help="git revision to export (default HEAD)")
+    ap.add_argument("--dry-run", action="store_true", help="print the snapshot plan without writing files")
     args = ap.parse_args()
     if args.out is None:
         args.out = LAB_BASE / ("ui-audit-userdir-overlay" if args.overlay else "ui-audit-userdir")
     return args
-
-
-def git(*args):
-    return subprocess.run(["git", "-C", str(REPO), *args], check=True, capture_output=True).stdout
-
-
-def export_mod(rev, export_root):
-    sha = git("rev-parse", rev).decode().strip()
-    tracked = set(git("ls-tree", "--name-only", sha).decode().split())
-    entries = [name for name in MOD_ENTRIES if name in tracked]
-    target = export_root / f"eac_{sha[:12]}"
-    if (target / ".complete").is_file():
-        return sha, target, entries
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
-    with tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", sha, *entries))) as tar:
-        tar.extractall(target, filter="data")
-    (target / ".complete").write_text(sha + "\n", encoding="utf-8")
-    return sha, target, entries
 
 
 _TOKEN = re.compile(r'(\s+|#[^\n]*)|("(?:[^"\\]|\\.)*")|([{}])|([<>!?=]=|[<>=])|([^\s{}#=<>!?"]+|.)', re.S)
@@ -281,71 +261,80 @@ def mod_root(text):
     return Path(path.group(1)) if path else None
 
 
-def is_eac(text):
-    name = re.search(r'(?m)^\s*name\s*=\s*"([^"]*)"', text)
-    return bool(name and name.group(1).strip() == EAC_NAME)
-
-
 def main():
     args = parse_args()
     user_dir = args.user_dir
-    dlc = json.loads((user_dir / "dlc_load.json").read_text(encoding="utf-8"))
-    sha, export, entries = export_mod(args.rev, args.export_root)
+    dlc_path = args.dlc_load or user_dir / "dlc_load.json"
+    dlc = json.loads(dlc_path.read_text(encoding="utf-8-sig"))
+    try:
+        mods = read_playset(user_dir, dlc_path, args.mod_path)
+    except PlaysetError as exc:
+        raise SystemExit(str(exc)) from exc
+    mod_by_descriptor = {mod.descriptor.resolve(): mod for mod in mods}
 
-    if args.out.exists():
-        shutil.rmtree(args.out)
-    (args.out / "mod").mkdir(parents=True)
-    shutil.copy2(user_dir / "settings.txt", args.out / "settings.txt")
+    if not args.dry_run:
+        if args.out.exists():
+            shutil.rmtree(args.out)
+        (args.out / "mod").mkdir(parents=True)
+        shutil.copy2(user_dir / "settings.txt", args.out / "settings.txt")
 
     enabled = []
-    replaced = []
     roots = [VANILLA]
+    summary_mods = []
     for ref in dlc.get("enabled_mods") or []:
-        name = Path(ref.replace("\\", "/")).name
-        text = (user_dir / "mod" / name).read_text(encoding="utf-8-sig")
-        if is_eac(text):
-            replaced.append(ref)
-            if f"mod/{DESCRIPTOR_NAME}" not in enabled:
-                enabled.append(f"mod/{DESCRIPTOR_NAME}")
-                roots.append(export)
-            continue
-        (args.out / "mod" / name).write_text(text, encoding="utf-8")
+        rel = str(ref).replace("\\", "/")
+        name = Path(rel).name
+        src = user_dir / rel
+        if not src.is_file():
+            src = user_dir / "mod" / name
+        mod = mod_by_descriptor.get(src.resolve())
+        if mod is None:
+            raise SystemExit(f"enabled mod descriptor is not in the playset: {src}")
+        text = src.read_text(encoding="utf-8-sig")
+        original = mod_root(text)
+        original_path = Path(original).expanduser() if original is not None else None
+        if original_path is not None and not original_path.is_absolute():
+            original_path = user_dir / original_path
+        overridden = original_path is None or original_path.resolve() != mod.path
+        if overridden:
+            text = re.sub(r'(?m)^(\s*path\s*=\s*")[^"]*(")',
+                          lambda m: m.group(1) + mod.path.as_posix() + m.group(2), text, count=1)
+        if not args.dry_run:
+            (args.out / "mod" / name).write_text(text, encoding="utf-8")
         enabled.append(ref)
-        if mod_root(text):
-            roots.append(mod_root(text))
-    if not replaced:
-        raise SystemExit(f"no enabled mod named {EAC_NAME!r} in {user_dir / 'dlc_load.json'}")
+        roots.append(mod.path)
+        summary_mods.append({
+            "ref": ref,
+            "name": mod.name,
+            "path": str(mod.path),
+            "overridden": overridden,
+        })
 
-    descriptor = (
-        f'version="repo {sha[:12]}"\n'
-        f'name="{EAC_NAME}"\n'
-        'tags={\n\t"Overhaul"\n}\n'
-        'picture="thumbnail.png"\n'
-        'supported_version="v4.6.*"\n'
-        f'path="{export.as_posix()}"\n'
-    )
-    (args.out / "mod" / DESCRIPTOR_NAME).write_text(descriptor, encoding="utf-8")
     overlay = None
     if args.overlay:
-        overlay = build_overlay(args.out / "mod" / OVERLAY_FOLDER, roots)
-        (args.out / "mod" / f"{OVERLAY_FOLDER}.mod").write_text(
-            f'version="capture overlay"\nname="{OVERLAY_NAME}"\ntags={{\n\t"Utilities"\n}}\n'
-            f'supported_version="v4.6.*"\npath="{(args.out / "mod" / OVERLAY_FOLDER).as_posix()}"\n',
-            encoding="utf-8")
+        if args.dry_run:
+            overlay = "skipped in dry-run"
+        else:
+            overlay = build_overlay(args.out / "mod" / OVERLAY_FOLDER, roots)
+            (args.out / "mod" / f"{OVERLAY_FOLDER}.mod").write_text(
+                f'version="capture overlay"\nname="{OVERLAY_NAME}"\ntags={{\n\t"Utilities"\n}}\n'
+                f'supported_version="v4.6.*"\npath="{(args.out / "mod" / OVERLAY_FOLDER).as_posix()}"\n',
+                encoding="utf-8")
         enabled.append(f"mod/{OVERLAY_FOLDER}.mod")
-    dlc_out = {"enabled_mods": enabled, "disabled_dlcs": list(dlc.get("disabled_dlcs") or [])}
-    (args.out / "dlc_load.json").write_text(json.dumps(dlc_out, indent=2), encoding="utf-8")
+
+    if not args.dry_run:
+        dlc_out = {"enabled_mods": enabled, "disabled_dlcs": list(dlc.get("disabled_dlcs") or [])}
+        (args.out / "dlc_load.json").write_text(json.dumps(dlc_out, indent=2), encoding="utf-8")
+
     summary = {
-        "commit": sha,
-        "export": str(export),
-        "export_entries": entries,
         "user_dir": str(args.out),
-        "replaced": replaced,
         "enabled_mods": enabled,
+        "mods": summary_mods,
     }
-    if overlay:
+    if overlay is not None:
         summary["overlay"] = overlay
-    (args.out / "snapshot.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    if not args.dry_run:
+        (args.out / "snapshot.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
     return 0
 
