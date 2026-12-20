@@ -34,6 +34,8 @@ DATA_ROOT = LAB_BASE / "ui-audit"
 
 SCREEN_HEIGHT = 1059
 GUI_SCALE = 1.0
+# Largest colour spread along an underline (vision.find_underlines max_std); scale_layout sets it.
+UNDERLINE_STD = 18
 NEUTRAL = (1000, 1040)
 MENU_NEW_GAME = (140, 303)
 MENU_CREATE_NEW = (146, 180)
@@ -66,6 +68,16 @@ ETHIC_ICONS = {
     "ethic_authoritarian": (769, 772), "ethic_industrial": (801, 769),
     "ethic_fanatic_materialist": (857, 765), "ethic_fanatic_pacifist": (716, 798),
     "ethic_fanatic_authoritarian": (769, 805), "ethic_fanatic_industrial": (822, 798),
+}
+# Screen centres of the absolute ethic buttons that the capture overlay (make_userdir.py
+# --overlay) adds in two rows under the ethics wheel.
+ABSOLUTE_ETHIC_ICONS = {
+    "ethic_absolute_authoritarian": (679, 895), "ethic_absolute_egalitarian": (715, 895),
+    "ethic_absolute_xenophobe": (751, 895), "ethic_absolute_xenophile": (787, 895),
+    "ethic_absolute_militarist": (823, 895), "ethic_absolute_pacifist": (859, 895),
+    "ethic_absolute_spiritualist": (679, 932), "ethic_absolute_materialist": (715, 932),
+    "ethic_absolute_green": (751, 932), "ethic_absolute_industrial": (787, 932),
+    "ethic_absolute_socialism": (823, 932), "ethic_absolute_capitalism": (859, 932),
 }
 NOMADIC_ICON = (887, 602)
 CIVIC_LIST = (1296, 532, 300, 446)
@@ -197,6 +209,50 @@ def _never_playable(script):
     return any(_get(block, "always") == ["no"] for block in _get(script, "playable"))
 
 
+def overlay_potential(entry_id, entry):
+    """The potential the capture overlay gives a civic: its own without the conditions no
+    designer state meets (a special country type, the civic itself, origins the designer does
+    not offer); empty when what is left lists the civic in no designer state."""
+    kept = []
+    for key, op, value in (item for block in _get(entry.get("script") or [], "potential") for item in block):
+        required = _required(value) if isinstance(value, list) else []
+        if (key == "country_type" and "default" not in required
+                or key == "civics" and entry_id in required
+                or key == "origin" and not set(required) & set(ORIGIN_IDS.values())):
+            continue
+        kept.append([key, op, value])
+    return kept if any(_trigger(kept, designer_state(config)) for config in CONFIGS) else []
+
+
+def overlay_plan(entries, origins):
+    """How the capture overlay shows the entries the designer never shows: {id: plan or None}.
+
+    A civic's plan holds its overlay potential and the first designer state that lists it
+    without another civic of the same name; an absolute ethic's plan names the ethics wheel.
+    None marks an entry the overlay cannot show."""
+    targets = {key: entry for key, entry in entries.items() if not_listed_reason(key, entry, origins)}
+    potentials = {key: overlay_potential(key, entry) for key, entry in targets.items() if entry["kind"] == "civic"}
+
+    def visible(key, config):
+        if key in potentials:
+            return _trigger(potentials[key], designer_state(config))
+        return entries[key]["kind"] == "civic" and civic_listed(entries[key], config)
+
+    names = {}
+    for key, entry in entries.items():
+        names.setdefault(normalise(entry["name"]), []).append(key)
+    plan = {}
+    for key, entry in targets.items():
+        if entry["kind"] == "ethic":
+            plan[key] = {"config": "ethics"} if key in ABSOLUTE_ETHIC_ICONS else None
+            continue
+        twins = [other for other in names[normalise(entry["name"])] if other != key]
+        config = next((c["name"] for c in CONFIGS
+                       if visible(key, c) and not any(visible(twin, c) for twin in twins)), None)
+        plan[key] = {"potential": potentials[key], "config": config} if config else None
+    return plan
+
+
 def not_listed_reason(entry_id, entry, origins):
     """Why no designer configuration lists an entry, or None when one should."""
     if entry["kind"] == "ethic":
@@ -320,10 +376,20 @@ def cut_below(image, box, pos):
     return vision.cut_at_bottom(panel, box, image.height, 0.9)
 
 
+def ocr_scale(gui_scale):
+    """OCR upscale for text drawn at a game UI scale: 2 at scale 1, 3 below it."""
+    return 2 if gui_scale >= 1 else 3
+
+
 def check_title(record):
     """Set titleOcr to the reading closer to the entry name, from the title strip or the first
     line of the whole tooltip (Windows OCR sometimes reads nothing from the strip alone), and
     fail the record when neither matches."""
+    if record.get("gameName") == "":
+        # The game's own name for the entry is an empty string: the tooltip has no title.
+        record["titleOcr"] = ""
+        record["status"] = "captured"
+        return
     name = normalise(record["name"])
     ratio = lambda text: difflib.SequenceMatcher(None, normalise(text), name).ratio()
     title = max((record.get("titleOcr") or "", first_line(record.get("ocrText", ""))), key=ratio)
@@ -348,8 +414,9 @@ def words_over(ocr_result, line):
 # ---------------------------------------------------------------- capture
 
 class Capture:
-    def __init__(self, guest, ocr, out, entries, origins, only=None, recapture=False, log=print):
+    def __init__(self, guest, ocr, out, entries, origins, only=None, recapture=False, log=print, overlay=False):
         self.g = guest
+        self.overlay = overlay_plan(entries, origins) if overlay else {}
         self.only = only
         self.recapture = recapture
         self.captured_now = set()
@@ -391,6 +458,23 @@ class Capture:
 
     def read(self, image, box):
         return self.ocr.recognize(image, box)["text"]
+
+    def visible(self, entry_id, config):
+        """Whether the designer in config lists the civic, with the overlay's potential for an
+        overlay civic."""
+        plan = self.overlay.get(entry_id)
+        if plan:
+            return _trigger(plan["potential"], designer_state(config))
+        return civic_listed(self.entries[entry_id], config)
+
+    def assigned(self, entry_id, config):
+        """Whether this run captures the civic in config: the plan's state for an overlay civic."""
+        if entry_id in self.overlay:
+            return bool(self.overlay[entry_id]) and self.overlay[entry_id]["config"] == config["name"]
+        return civic_listed(self.entries[entry_id], config)
+
+    def ethic_icons(self):
+        return {**ETHIC_ICONS, **ABSOLUTE_ETHIC_ICONS} if self.overlay else ETHIC_ICONS
 
     def save(self):
         write_json(self.game_path, self.game)
@@ -512,6 +596,9 @@ class Capture:
             self.g.run([f"move {NEUTRAL[0]} {NEUTRAL[1]}", "sleep 200", f"move {x} {y}", f"sleep {HOVER_MS}"])
             image = self.shot("t")
             box = vision.find_frame(image, reference, anchor=(x, y), max_distance=80)
+            if box is None:
+                # A tooltip with a title and one line has side lines shorter than 60 pixels.
+                box = vision.find_frame(image, reference, anchor=(x, y), max_distance=80, min_length=40, min_width=120)
             if box is not None:
                 return image, box
         return image, None
@@ -566,6 +653,8 @@ class Capture:
             old.unlink()
         image, box = self.hover(pos, reference)
         record = {"name": name, "surface": SURFACE, "build": build, "hover": list(pos)}
+        if entry_id in self.overlay:
+            record["captureMode"] = "overlay"
         if GUI_SCALE != 1:
             record["guiScale"] = GUI_SCALE
         if box is None:
@@ -589,7 +678,7 @@ class Capture:
                 title = self.read(image, (box[0] + 4, box[1] + 4, box[2] - 8, 36)).split("\n")[0]
         tooltip = image.crop((box[0], box[1], box[0] + box[2], box[1] + box[3]))
         tooltip.save(folder / "tooltip.png")
-        found = vision.find_underlines(image, box)
+        found = vision.find_underlines(image, box, max_std=UNDERLINE_STD)
         underlines = []
         if found:
             # The tooltip locks after the cursor rests on the row; links need a locked tooltip.
@@ -610,7 +699,7 @@ class Capture:
                 popup.save(folder / popup_name)
                 underline["popupPng"] = f"game/{entry_id}/{popup_name}"
                 underline["popupBox"] = list(popup_box)
-                underline["popupLines"] = [u["line"] for u in vision.find_underlines(popup, (0, 0, popup.width, popup.height))]
+                underline["popupLines"] = [u["line"] for u in vision.find_underlines(popup, (0, 0, popup.width, popup.height), max_std=UNDERLINE_STD)]
             else:
                 popup_image.save(folder / f"u{index:02d}_failed.png")
                 underline["popupPng"] = None
@@ -634,18 +723,31 @@ class Capture:
         return record
 
     def ocr_record(self, entry_id, record):
-        """Fill ocrText, underline texts and popup OCR from the saved images."""
+        """Fill ocrText, underline texts and popup OCR from the saved images. Links merged from a
+        capture at a smaller UI scale (merge_scaled.py) read their text from that capture's
+        tooltip image; text at a smaller UI scale gets a larger OCR scale."""
+        scale = ocr_scale(record.get("guiScale", 1))
         with Image.open(self.out / record["tooltipPng"]) as image:
             tooltip = image.convert("RGB")
-        lines = [u["line"] for u in record["underlines"]]
-        result = self.ocr.recognize(mask_underlines(tooltip, lines))
+        lines = [u["line"] for u in record["underlines"] if not u.get("source")]
+        result = self.ocr.recognize(mask_underlines(tooltip, lines), scale=scale)
         record["ocrText"] = result["text"]
+        results = {None: result}
+        scaled = record.get("scaledCapture")
+        if scaled:
+            with Image.open(self.out / scaled["tooltipPng"]) as image:
+                other = image.convert("RGB")
+            results[scaled["source"]] = self.ocr.recognize(mask_underlines(other, scaled["lines"]),
+                                                           scale=ocr_scale(scaled["guiScale"]))
+            scaled["ocrText"] = results[scaled["source"]]["text"]
         for underline in record["underlines"]:
-            underline["text"] = words_over(result, underline["line"])
+            underline["text"] = words_over(results[underline.get("source")], underline["line"])
             if underline.get("popupPng"):
                 with Image.open(self.out / underline["popupPng"]) as image:
                     popup = image.convert("RGB")
-                popup_result = self.ocr.recognize(mask_underlines(popup, underline.get("popupLines", [])))
+                popup_scale = ocr_scale(scaled["guiScale"]) if underline.get("source") else scale
+                popup_result = self.ocr.recognize(mask_underlines(popup, underline.get("popupLines", [])),
+                                                  scale=popup_scale)
                 underline["popupOcrText"] = popup_result["text"]
                 underline["popupTitle"] = first_line(popup_result["text"])
                 underline["nested"] = [words_over(popup_result, line) for line in underline.get("popupLines", [])]
@@ -671,7 +773,7 @@ class Capture:
             return None
         ids = [i for i in self.names[best] if self.entries[i]["kind"] == "civic"]
         if len(ids) > 1:
-            listed = [i for i in ids if civic_listed(self.entries[i], config)]
+            listed = [i for i in ids if self.visible(i, config)]
             ids = listed or ids
         return ids[0] if len(ids) == 1 else None
 
@@ -736,7 +838,7 @@ class Capture:
         started = time.monotonic()
         build = describe(CONFIGS[0])
         reference = self.neutral()
-        for ethic, pos in ETHIC_ICONS.items():
+        for ethic, pos in self.ethic_icons().items():
             if not self.wanted(ethic):
                 continue
             self.log(f"ethics: {ethic}")
@@ -773,8 +875,11 @@ class Capture:
             if record and str(record.get("status", "")).startswith("captured"):
                 continue
             reason = not_listed_reason(entry_id, entry, self.origins)
-            if reason:
-                status = "not_listed: " + reason
+            tried = entry_id in self.overlay and (not self.only or entry_id in self.only)
+            if tried and record and record.get("captureMode") == "overlay" and record["status"].startswith("failed"):
+                status = record["status"]
+            elif reason:
+                status = "not_listed: " + reason + ("; the capture overlay did not show it either" if tried else "")
             elif record and record.get("status", "").startswith("failed"):
                 status = record["status"]
             else:
@@ -811,6 +916,9 @@ def parse_args():
     ap.add_argument("--skip-ethics", action="store_true")
     ap.add_argument("--ocr-only", action="store_true", help="redo the OCR of every captured entry and exit")
     ap.add_argument("--finalize", action="store_true", help="after capturing, mark every other id not_listed or failed")
+    ap.add_argument("--overlay", action="store_true",
+                    help="capture the entries the designer never shows, in a session whose user folder has the "
+                         "capture overlay (make_userdir.py --overlay); records get captureMode overlay")
     ap.add_argument("--gui-scale", type=float, default=1.0,
                     help="game UI scale of the session (run_sandbox.py --gui-scale); moves every screen position")
     return ap.parse_args()
@@ -823,6 +931,7 @@ def scale_layout(scale):
     global GUI_SCALE, NAV, NAV_TEXT, MENU_CREATE_NEW, MENU_NEW_GAME, MENU_TEXT, MENU_SELECT, NEUTRAL
     global FIRST_PORTRAIT, ORIGIN_WHEEL, NOMADIC_ICON, CIVIC_WHEEL, ORIGIN_CAPTIONS, ORIGIN_SELECTED
     global AUTHORITY_TEXT, CIVIC_LIST, SPECIES_CLASS, AUTHORITY, ETHIC_ICONS, CIVIC_ROW_X, CIVIC_ROW_Y
+    global ABSOLUTE_ETHIC_ICONS, UNDERLINE_STD
     cx, cy = 960, SCREEN_HEIGHT / 2
     corner = lambda x, y: (scale * x, scale * y)
     centre = lambda x, y: (cx + scale * (x - cx), cy + scale * (y - cy))
@@ -835,6 +944,7 @@ def scale_layout(scale):
         return (round(x0), round(y0), round(x1 - x0), round(y1 - y0))
 
     GUI_SCALE = scale
+    UNDERLINE_STD = 18 if scale >= 1 else 24
     NAV = {key: point(corner, p) for key, p in NAV.items()}
     NAV_TEXT = box(corner, NAV_TEXT)
     MENU_CREATE_NEW = point(corner, MENU_CREATE_NEW)
@@ -846,6 +956,7 @@ def scale_layout(scale):
     SPECIES_CLASS = {key: point(centre, p) for key, p in SPECIES_CLASS.items()}
     AUTHORITY = {key: point(centre, p) for key, p in AUTHORITY.items()}
     ETHIC_ICONS = {key: point(centre, p) for key, p in ETHIC_ICONS.items()}
+    ABSOLUTE_ETHIC_ICONS = {key: point(centre, p) for key, p in ABSOLUTE_ETHIC_ICONS.items()}
     CIVIC_ROW_X = round(centre(CIVIC_ROW_X, cy)[0])
     CIVIC_ROW_Y = tuple(round(centre(cx, y)[1]) for y in CIVIC_ROW_Y)
 
@@ -870,7 +981,8 @@ def main():
             print(json.dumps(coverage(cap.game, entries)))
             return
         guest = Guest(args.lab_root)
-        cap = Capture(guest, ocr, args.out, entries, origins, only=only, recapture=args.recapture)
+        cap = Capture(guest, ocr, args.out, entries, origins, only=only, recapture=args.recapture,
+                      overlay=args.overlay)
         plan_path = args.lab_root / "out" / "capture_plan.json"
         if plan_path.exists():
             plan = json.loads(plan_path.read_text(encoding="utf-8"))
@@ -878,12 +990,12 @@ def main():
             cap.run["mods"] = [mod["name"] for mod in plan.get("mods", [])]
         started = time.monotonic()
         configs = [c for c in CONFIGS if not args.configs or c["name"] in args.configs.split(",")]
-        if not args.skip_ethics and any(cap.wanted(e) for e in ETHIC_ICONS):
+        if not args.skip_ethics and any(cap.wanted(e) for e in cap.ethic_icons()):
             cap.apply(CONFIGS[0])
             cap.scan_ethics()
         for config in configs:
             todo = [e for e, entry in entries.items()
-                    if entry["kind"] == "civic" and civic_listed(entry, config) and cap.wanted(e)]
+                    if entry["kind"] == "civic" and cap.assigned(e, config) and cap.wanted(e)]
             if not todo:
                 continue
             cap.log(f"config {config['name']}: {len(todo)} expected to capture")

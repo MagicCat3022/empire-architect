@@ -89,6 +89,23 @@ the load order. `snapshot.json` lists the commit, the export and the enabled mod
 exports another revision (default `HEAD`); `--user-dir`, `--out` and `--export-root`
 override the paths.
 
+`--overlay` builds `eac-stellaris-lab/ui-audit-userdir-overlay` with one more mod,
+`eac_capture_overlay`, loading last. It shows the entries the designer never shows
+(`capture.overlay_plan`, 94 on 2026-12-20):
+
+- Each file that defines such a civic (`01_special_civics.txt` from the game,
+  `EaC_PrimPlayer_civics.txt`, `EaC_civics.txt` and `EaC_origins.txt` from the export) gets a
+  copy in which each such civic has `playable = { always = yes }` and a potential without the
+  conditions no designer state meets: a special country type, the civic itself, an origin the
+  designer does not offer. A copy at the same path replaces the file at its place in the load
+  order, so each civic keeps its other fields and wins the way the original did. `possible`
+  stays: it only greys a civic, and the tooltip keeps its requirement lines.
+- The GUI file that holds the live ethics wheel (`customize_species_editors_government.gui`
+  from UI Overhaul Dynamic + Ethics and Civics Classic) gets a button for each absolute ethic,
+  in two rows under the wheel, at the screen positions `capture.ABSOLUTE_ETHIC_ICONS` names.
+
+`snapshot.json` lists the copied files and the button positions.
+
 ## capture.py
 
 Start a capture session (see "Capture mode" in `tools/stellaris_lab/README.md`), then:
@@ -111,7 +128,9 @@ the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
   them to entry ids by name; duplicate names resolve to the civic whose `potential` passes in
   that state. It hovers each row for its tooltip, finds the tooltip by its teal frame, saves
   `tooltip.png`, finds underlined links (a flat teal two-pixel line under text),
-  hovers each link after the tooltip locks and saves the link popup as `uNN.png`.
+  hovers each link after the tooltip locks and saves the link popup as `uNN.png`. At UI
+  scale 0.8 the game draws the underline soft over two rows, so the colour spread allowed
+  along it rises from 18 to 24.
 - Windows OCR reads every image (`ocr.py`); underlines are painted out first so they do not
   change the letters above them. Each record has `ocrText`, the underlines with `text`,
   `bbox` and `line` (in `tooltip.png` pixels), `popupPng`, `popupBox` (screen pixels),
@@ -125,12 +144,21 @@ the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
   tooltip that opened below the cursor and got cut is hovered again; a civic row then moves one
   wheel notch so that its tooltip opens above it, and an ethic icon is hovered 12 pixels lower.
   A tooltip taller than the screen stays cut at UI scale 1.
+- `--overlay` captures the entries the designer never shows, in a session started with
+  `--user-dir eac-stellaris-lab/ui-audit-userdir-overlay`. A civic is captured in the first
+  designer state that lists it under its overlay potential without another civic of the same
+  name (the hive versions of the primitive civics in the hive mind state, the pre-FTL
+  Isolationism in the corporate state), an absolute ethic from its button under the wheel.
+  Records get `captureMode: "overlay"`: the designer state and the requirement lines differ
+  from real play, and the effect text, the description links and their popups are what the
+  audit compares. With `--finalize`, an overlay entry that still shows nowhere keeps its
+  `not_listed` reason, followed by "the capture overlay did not show it either".
 - `--gui-scale S` moves every screen position for a session started with
   `run_sandbox.py --gui-scale S`: the designer's left column and the empire list scale from
   the top left corner, the designer's content from the screen centre, and the main menu from
-  the left edge and the centre row. Records get `guiScale`. At 0.8 the seven civic tooltips
-  taller than the screen fit (2026-12-20), but three got a frame that starts inside the tooltip
-  and OCR garbled most link texts, so `game.json` keeps their scale 1 captures.
+  the left edge and the centre row. Records get `guiScale`, and their OCR runs at scale 3. The
+  eight civic tooltips taller than the screen fit at 0.8; `merge_scaled.py` adds their links
+  below the scale 1 screen bottom to the scale 1 records.
 - `game.json` is written after every entry, and a rerun skips captured ids. `--only` limits
   the run to some ids, `--configs` to some designer states, `--recapture` captures captured
   ids again, `--skip-ethics` skips the wheel and `--ocr-only` redoes the OCR of the saved
@@ -143,6 +171,34 @@ the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
 - A run of 12 entries over 7 designer states with 63 link popups took 5.6 minutes (2026-12-20),
   about 28 seconds per entry; the link popups take most of it. The first sweep of all 342
   listable entries took 61 minutes, and a rerun of the 54 entries it got wrong 14 minutes.
+
+## merge_scaled.py
+
+Start a capture session with `run_sandbox.py --gui-scale 0.8` and the overlay user folder
+(the vanilla Great Khan's Plan is one of the tall tooltips), then:
+
+```
+python -X utf8 tools/stellaris_lab/ui_audit/capture.py --gui-scale 0.8 --overlay --out C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit/scaled --only civic_anarchy_utopia,civic_eco_warfare,civic_terraforming,civic_naturalism,civic_privatized_exploration,civic_military_dictatorship_corporate,civic_barbaric_despoilers_khan
+python -X utf8 tools/stellaris_lab/ui_audit/capture.py --gui-scale 0.8 --out C:/Users/Magic/AppData/Local/eac-stellaris-lab/ui-audit/scaled --only PrimPlayer_civic_barbaric_despoilers_khan
+python -X utf8 tools/stellaris_lab/ui_audit/merge_scaled.py
+python -X utf8 tools/stellaris_lab/ui_audit/capture.py --ocr-only
+```
+
+The PrimPlayer Great Khan's Plan needs the run without `--overlay`: in its designer state the
+overlay also lists the vanilla civic of the same name, and `--overlay` leaves such a row
+unmatched.
+
+Adds the links of the part of a tooltip below the scale 1 screen bottom to each record with
+`tooltipClipped`. It pairs the scaled links with the scale 1 links in reading order by popup
+title or link text, fits scale 1 rows to scaled rows through the pairs, and adds every unpaired
+scaled link whose row falls in the last 9 rows of the scale 1 tooltip or below it, with
+`source: "gui_scale_0.8"`. The scale 1 capture skips links in the last 8 rows, which end at the
+screen bottom; the ninth row absorbs the row fit error.
+The scaled tooltip becomes `scaled_tooltip.png` and the added popups `scaled_uNN.png` next to
+the record's images. The record gets `scaledCapture`: the scaled tooltip, its link rows, the
+counts of scaled, paired and added links, the scaled links left unpaired above the bottom and
+the scale 1 links left unpaired. `--ocr-only` then reads the added links from the scaled tooltip
+at OCR scale 3. `--data`, `--scaled` and `--only` override the folders and the ids.
 
 The helpers: `guest.py` sends command batches to the session, `vision.py` finds tooltip frames
 (a link popup also by the frame lines of the tooltip under it, where the game pins both to the
