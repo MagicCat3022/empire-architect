@@ -1,5 +1,7 @@
 'use strict';
 
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
@@ -30,8 +32,8 @@ function render(status) {
   $('mods').textContent = status.mods ? (status.mods.length ? `${status.mods.length} mods: ${status.mods.join(', ')}` : 'No mods') : '';
 }
 
-$('retry').addEventListener('click', () => window.desktop.retry());
-$('choose-game').addEventListener('click', () => window.desktop.choose('game'));
-$('choose-user').addEventListener('click', () => window.desktop.choose('user'));
-window.desktop.onStatus(render);
-window.desktop.status().then(render);
+$('retry').addEventListener('click', () => invoke('retry'));
+$('choose-game').addEventListener('click', () => invoke('choose', { kind: 'game' }));
+$('choose-user').addEventListener('click', () => invoke('choose', { kind: 'user' }));
+listen('status', event => render(event.payload));
+invoke('status').then(render);
