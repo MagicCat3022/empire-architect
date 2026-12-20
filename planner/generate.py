@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from functools import cache
 import json
@@ -506,6 +507,9 @@ class Icons:
         self.warnings = warnings
         self.missing = []
         self.sprites = {}
+        # Pillow's encoders release the GIL, so icon files encode on every core while the generator reads on.
+        self.pool = ThreadPoolExecutor()
+        self.saves: dict[Path, tuple[str, Future]] = {}
         for file in files.files("interface", "*.gfx", recursive=True):
             text = file.path.read_text(encoding="utf-8-sig", errors="replace")
             self.sprites.update(re.findall(
@@ -535,7 +539,7 @@ class Icons:
             return ""
         path = file.path
         output = (source if source.parts[0] == "icons" else Path("icons") / source).with_suffix(".png" if png else ".webp")
-        options = {} if png else {"quality": 90, "method": 6}
+        options = {} if png else {"quality": 90, "method": 4}
         destination = PLANNER / output
         destination.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -543,23 +547,38 @@ class Icons:
                 image = Image.open(path)
             except NotImplementedError:
                 image = WikiGenerator._decode_uncompressed_dx10_dds(path, Image)
-            with image:
-                if slate:
-                    tinted = ImageOps.colorize(image.convert("L"), "#040609", "#b2d1f4")
-                    tinted.putalpha(image.getchannel("A"))
-                    image = tinted
-                if frames:
-                    width = image.width // len(frames)
-                    for i, state in enumerate(frames):
-                        frame = image.crop((i * width, 0, (i + 1) * width, image.height))
-                        frame.save(destination.with_stem(f"{destination.stem}_{state}"), **options)
-                    output = output.with_stem(f"{output.stem}_{frames[0]}")
-                else:
-                    image.save(destination, **options)
+            # load() reads the pixels and closes the file, so the encoder thread owns the image.
+            image.load()
+            if slate:
+                tinted = ImageOps.colorize(image.convert("L"), "#040609", "#b2d1f4")
+                tinted.putalpha(image.getchannel("A"))
+                image = tinted
+            if frames:
+                width = image.width // len(frames)
+                for i, state in enumerate(frames):
+                    frame = image.crop((i * width, 0, (i + 1) * width, image.height))
+                    self.save(relative, frame, destination.with_stem(f"{destination.stem}_{state}"), options)
+                output = output.with_stem(f"{output.stem}_{frames[0]}")
+            else:
+                self.save(relative, image, destination, options)
         except (OSError, ValueError, NotImplementedError) as exc:
             self.warnings.append(f"Cannot convert {relative}: {exc}")
             return ""
         return output.as_posix()
+
+    def save(self, relative: str, image: Image.Image, destination: Path, options: dict) -> None:
+        # A second conversion to the same file waits for the first, so the later one wins as in a serial run.
+        earlier = self.saves.get(destination)
+        if earlier:
+            earlier[1].exception()
+        self.saves[destination] = (relative, self.pool.submit(image.save, destination, **options))
+
+    def finish(self) -> None:
+        """Waits for every icon file and warns about the files the encoder could not write."""
+        self.pool.shutdown()
+        for relative, future in self.saves.values():
+            if future.exception():
+                self.warnings.append(f"Cannot convert {relative}: {future.exception()}")
 
     def concept(self, key: str, block: Block | None = None) -> str:
         if block:
@@ -3252,6 +3271,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     render.percentage_flags.update(modifier_percentages(
         scripts, catalog, entries.stat_keys, static_modifiers, scripted_modifiers))
     entries.resolve_links(glossary["terms"])
+    icons.finish()
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)
     if scripts.missing_hooks:
