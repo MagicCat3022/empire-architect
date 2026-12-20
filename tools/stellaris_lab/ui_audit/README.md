@@ -115,10 +115,16 @@ the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
 - Windows OCR reads every image (`ocr.py`); underlines are painted out first so they do not
   change the letters above them. Each record has `ocrText`, the underlines with `text`,
   `bbox` and `line` (in `tooltip.png` pixels), `popupPng`, `popupBox` (screen pixels),
-  `popupTitle`, `popupOcrText`, `nested` (link texts inside the popup) and `popupClipped`
-  (the popup runs past the top or right screen edge), plus `titleOcr` and `listName`. A record
-  whose tooltip title (the title strip or the first OCR line) does not match the entry name
-  gets a `failed` status.
+  `popupTitle`, `popupOcrText`, `nested` (link texts inside the popup) and `popupClipped`,
+  plus `titleOcr`, `listName` and `tooltipClipped`. A record whose tooltip title (the title
+  strip or the first OCR line) does not match the entry name gets a `failed` status.
+- The game opens a tooltip below the cursor when its first layout fits there, else above it,
+  and pins it to the screen top when it fits neither way. Tooltips and link popups keep their
+  frame on screen at the top and sides, so only the bottom can be cut: `tooltipClipped` and
+  `popupClipped` mean the panel reaches the screen bottom without its bottom frame row. A
+  tooltip that opened below the cursor and got cut is hovered again; a civic row then moves one
+  wheel notch so that its tooltip opens above it, and an ethic icon is hovered 12 pixels lower.
+  A tooltip taller than the screen stays cut at UI scale 1.
 - `game.json` is written after every entry, and a rerun skips captured ids. `--only` limits
   the run to some ids, `--configs` to some designer states, `--recapture` captures captured
   ids again, `--skip-ethics` skips the wheel and `--ocr-only` redoes the OCR of the saved
@@ -133,5 +139,6 @@ the screen positions belong to a 1920x1059 game window with UI Overhaul Dynamic.
   listable entries took 61 minutes, and a rerun of the 54 entries it got wrong 14 minutes.
 
 The helpers: `guest.py` sends command batches to the session, `vision.py` finds tooltip frames
-and underlines, and `ocr.py` keeps one `ocr.ps1` process (Windows.Media.Ocr) running and
+(a link popup also by the frame lines of the tooltip under it, where the game pins both to the
+same screen edge) and underlines, and `ocr.py` keeps one `ocr.ps1` process (Windows.Media.Ocr) running and
 prepares each image (brightest channel, inverted, gamma 0.7, scaled 2x).

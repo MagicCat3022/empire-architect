@@ -32,11 +32,12 @@ REPO = HERE.parents[2]
 LAB_BASE = Path(r"C:\Users\Magic\AppData\Local\eac-stellaris-lab")
 DATA_ROOT = LAB_BASE / "ui-audit"
 
+SCREEN_HEIGHT = 1059
 NEUTRAL = (1000, 1040)
 MENU_NEW_GAME = (140, 303)
 MENU_CREATE_NEW = (146, 180)
 MENU_SELECT = (1316, 963)
-MENU_TEXT = (20, 250, 400, 120)
+MENU_TEXT = (20, 250, 400, 160)
 NAV = {"species": (110, 62), "government": (110, 100), "origin": (110, 138)}
 NAV_TEXT = (10, 40, 200, 120)
 SPECIES_CLASS = {"bio": (500, 468), "machine": (500, 500)}
@@ -310,6 +311,14 @@ def first_line(text):
     return ""
 
 
+def cut_below(image, box, pos):
+    """Whether the tooltip at box opened below the cursor at pos and runs past the screen bottom."""
+    if box[1] <= pos[1]:
+        return False
+    panel = image.crop((box[0], box[1], box[0] + box[2], box[1] + box[3]))
+    return vision.cut_at_bottom(panel, box, image.height, 0.9)
+
+
 def check_title(record):
     """Set titleOcr to the reading closer to the entry name, from the title strip or the first
     line of the whole tooltip (Windows OCR sometimes reads nothing from the strip alone), and
@@ -518,9 +527,12 @@ class Capture:
                 self.relock(pos)
             self.g.run([f"move {link[0]} {link[1]}", f"sleep {POPUP_MS + 250 * attempt}"])
             shot = self.shot("p")
-            popup_box = vision.find_frame(shot, image, anchor=link, min_length=30, min_width=120, max_distance=60)
-            if popup_box is not None and parent_alive(shot, image, box, popup_box):
-                return shot, popup_box
+            # The tooltip frame lines help when the popup frame lies on one; else they mislead.
+            for panel in (box, None):
+                popup_box = vision.find_frame(shot, image, anchor=link, min_length=30, min_width=120,
+                                              max_distance=60, panel=panel)
+                if popup_box is not None and parent_alive(shot, image, box, popup_box):
+                    return shot, popup_box
         return shot, None
 
     def close_popup(self, pos, box, image, popup_box):
@@ -541,8 +553,11 @@ class Capture:
         self.log("a link popup did not close")
         return False
 
-    def capture(self, entry_id, pos, reference, build):
-        """Capture one tooltip at pos with its underline popups; returns the game.json record."""
+    def capture(self, entry_id, pos, reference, build, retry_pos=None):
+        """Capture one tooltip at pos with its underline popups; returns the game.json record.
+
+        A tooltip the game opens below the cursor can run past the screen bottom; it is hovered
+        once more at pos, then at retry_pos when given."""
         name = self.entries[entry_id]["name"]
         folder = self.out / "game" / entry_id
         folder.mkdir(parents=True, exist_ok=True)
@@ -561,6 +576,14 @@ class Capture:
                 record["status"] = "failed: no tooltip appeared"
                 return record
             title = self.read(image, (box[0] + 4, box[1] + 4, box[2] - 8, 36)).split("\n")[0]
+        for retry in (pos, retry_pos):
+            if retry is None or not cut_below(image, box, pos):
+                break
+            again, again_box = self.hover(retry, self.neutral())
+            if again_box is not None:
+                image, box, pos = again, again_box, retry
+                record["hover"] = list(pos)
+                title = self.read(image, (box[0] + 4, box[1] + 4, box[2] - 8, 36)).split("\n")[0]
         tooltip = image.crop((box[0], box[1], box[0] + box[2], box[1] + box[3]))
         tooltip.save(folder / "tooltip.png")
         found = vision.find_underlines(image, box)
@@ -584,8 +607,6 @@ class Capture:
                 popup.save(folder / popup_name)
                 underline["popupPng"] = f"game/{entry_id}/{popup_name}"
                 underline["popupBox"] = list(popup_box)
-                if popup_box[1] <= 2 or popup_box[0] + popup_box[2] >= image.width:
-                    underline["popupClipped"] = True
                 underline["popupLines"] = [u["line"] for u in vision.find_underlines(popup, (0, 0, popup.width, popup.height))]
             else:
                 popup_image.save(folder / f"u{index:02d}_failed.png")
@@ -625,6 +646,8 @@ class Capture:
                 underline["popupOcrText"] = popup_result["text"]
                 underline["popupTitle"] = first_line(popup_result["text"])
                 underline["nested"] = [words_over(popup_result, line) for line in underline.get("popupLines", [])]
+                underline["popupClipped"] = vision.cut_at_bottom(popup, underline["popupBox"], SCREEN_HEIGHT, 0.15)
+        record["tooltipClipped"] = vision.cut_at_bottom(tooltip, record["tooltipBox"], SCREEN_HEIGHT, 0.9)
 
     # -- civic list
 
@@ -691,6 +714,8 @@ class Capture:
                     continue
                 self.log(f"{config['name']}: {civic}")
                 record = self.capture(civic, (CIVIC_ROW_X, y), reference, build)
+                if record.get("tooltipClipped") and record["tooltipBox"][1] > record["hover"][1]:
+                    record = self.capture_moved(civic, config, build, y) or record
                 record["listName"] = text
                 self.game[civic] = record
                 self.captured_now.add(civic)
@@ -712,7 +737,7 @@ class Capture:
             if not self.wanted(ethic):
                 continue
             self.log(f"ethics: {ethic}")
-            record = self.capture(ethic, pos, reference, build)
+            record = self.capture(ethic, pos, reference, build, retry_pos=(pos[0], pos[1] + 12))
             self.game[ethic] = record
             self.captured_now.add(ethic)
             stats["captured"] += 1
@@ -720,6 +745,23 @@ class Capture:
             reference = self.neutral()
         stats["seconds"] = round(time.monotonic() - started, 1)
         self.save()
+
+    def capture_moved(self, civic, config, build, y):
+        """Capture a civic again after scrolling its row away from y: one notch up moves the row
+        down, so that a tooltip the game opened below the row and cut at the screen bottom opens
+        above it; at the top of the list one notch down gives the tooltip more room below.
+        Returns None when the row did not move."""
+        for notch, moved in ((120, lambda row_y: row_y > y), (-120, lambda row_y: row_y < y)):
+            self.g.run([f"wheel {CIVIC_WHEEL[0]} {CIVIC_WHEEL[1]} {notch}", "sleep 500"])
+            try:
+                reference = self.neutral()
+                for row_y, text in self.list_rows(reference):
+                    if moved(row_y) and self.match_civic(text, config) == civic:
+                        self.log(f"{config['name']}: {civic} again at y {row_y}")
+                        return self.capture(civic, (CIVIC_ROW_X, row_y), reference, build)
+            finally:
+                self.g.run([f"wheel {CIVIC_WHEEL[0]} {CIVIC_WHEEL[1]} {-notch}", "sleep 500"])
+        return None
 
     def finalize(self):
         """Give every entry without a capture a not_listed or failed status."""

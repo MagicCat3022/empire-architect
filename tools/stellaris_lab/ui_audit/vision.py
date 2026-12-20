@@ -101,7 +101,8 @@ def _vertical_lines(mask, min_length, max_gap=30):
     return lines
 
 
-def find_frame(shot, reference, anchor=None, min_length=60, min_width=100, max_width=600, max_distance=None):
+def find_frame(shot, reference, anchor=None, min_length=60, min_width=100, max_width=600, max_distance=None,
+               panel=None):
     """Find a tooltip or popup by its teal frame. Returns the panel box (x, y, w, h) with the
     3-pixel margin outside the frame, or None.
 
@@ -112,6 +113,11 @@ def find_frame(shot, reference, anchor=None, min_length=60, min_width=100, max_w
     match. Lines of unequal extent pair only when each covers half of those rows: changing UI
     next to a frame line (an animated portrait) lengthens or splits it.
 
+    panel is the box of a panel already in `reference` (the locked tooltip under a link popup):
+    the game pins both panels to the same screen edge, so a popup frame line can lie on the
+    tooltip frame line and not differ from the reference. Teal lines in the first and last 7
+    columns of panel count as candidates too.
+
     With anchor (x, y), the cursor, the pair whose box lies nearest to it wins, then a pair of
     matched lines, then the smaller box (a popup over a tooltip can pair with a tooltip frame
     line); otherwise the largest. max_distance drops boxes farther than that from the anchor.
@@ -119,9 +125,14 @@ def find_frame(shot, reference, anchor=None, min_length=60, min_width=100, max_w
     a = as_array(shot)
     b = as_array(reference)
     changed = np.abs(a - b).max(axis=2) > 10
-    lines = _vertical_lines(_teal(a) & changed, min_length)
+    teal = _teal(a)
+    lines = _vertical_lines(teal & changed, min_length)
+    if panel:
+        edge = lambda x: panel[0] <= x <= panel[0] + 6 or panel[0] + panel[2] - 7 <= x < panel[0] + panel[2]
+        lines = sorted(set(lines) | {line for line in _vertical_lines(teal, min_length) if edge(line[0])})
     height, width = a.shape[:2]
-    # A popup that runs past the right screen edge has no right frame line; the edge stands in.
+    # A popup pinned to the right screen edge can merge its frame line with a tooltip frame line
+    # two pixels away, which is then no thin line; the screen edge stands in.
     lines.append((width, 0, height - 1))
     best = None
     for i, (x1, s1, e1) in enumerate(lines):
@@ -154,6 +165,16 @@ def find_frame(shot, reference, anchor=None, min_length=60, min_width=100, max_w
     _, x1, y1, x2, y2 = best
     left, top = max(0, x1 - 3), max(0, y1 - 3)
     return (left, top, min(width, x2 + 4) - left, min(height, y2 + 4) - top)
+
+
+def cut_at_bottom(panel, box, screen_height, solid):
+    """Whether a panel image (cropped at box on a screen screen_height rows tall) runs past the
+    screen bottom: the box reaches the last rows and none of its last 8 rows is a frame row, a
+    row where at least `solid` of the pixels between the side lines are teal."""
+    if box[1] + box[3] < screen_height - 2:
+        return False
+    teal = _teal(as_array(panel))[-8:, 8:-8]
+    return bool(teal.size == 0 or teal.mean(axis=1).max() < solid)
 
 
 def _cover(start, end, y1, y2):
