@@ -394,7 +394,9 @@
       if (response.ok && data) return data;
     } catch { /* The sheet below reports a server that does not answer. */ }
     const reason = data?.error || (status ? 'This server has no game designs.' : 'The planner server does not answer.');
-    sheet(`<h2>${title}</h2><p>${escape(reason)}</p><p>Start the planner with <code>python planner/serve.py</code> and open it from the address that command prints.</p>`, true);
+    // A JSON error comes from a designs API, so starting serve.py would not help.
+    const hint = data?.error ? '' : '<p>Start the planner with <code>python planner/serve.py</code> and open it from the address that command prints.</p>';
+    sheet(`<h2>${title}</h2><p>${escape(reason)}</p>${hint}`, true);
     return null;
   }
 
