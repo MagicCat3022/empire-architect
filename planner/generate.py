@@ -1165,6 +1165,22 @@ def label_reference(raw: str) -> str:
 
 
 class Entries:
+    MODIFIER_METADATA = frozenset({
+        "icon", "icon_frame", "custom_tooltip", "show_only_custom_tooltip",
+        "apply_modifier_to_other_planets", "important", "hide_from_country_list",
+        "trigger", "potential", "limit", "mult", "multiplier",
+    })
+    DEPOSIT_METADATA = frozenset({"mult", "multiplier", "trigger", "potential", "limit", "modifier"})
+    REGULATION_MODIFIERS = {
+        "add_default_planet_regulation_modifier": ("add", "planet_population_control"),
+        "remove_default_planet_regulation_modifier": ("remove", "planet_population_control"),
+        "add_gestalt_planet_regulation_modifier": ("add", "planet_population_control_gestalt"),
+        "remove_gestalt_planet_regulation_modifier": ("remove", "planet_population_control_gestalt"),
+        "add_robot_planet_regulation_modifier": ("add", "planet_robot_assembly_control"),
+        "remove_robot_planet_regulation_modifier": ("remove", "planet_robot_assembly_control"),
+    }
+    SCOPE_WRAPPERS = frozenset({"owner", "owner?", "from", "root", "this", "prev", "controller", "solar_system"})
+
     def __init__(self, catalog: LocalizationCatalog, icons: Icons, scripts: Scripts, triggers: dict[str, list]):
         self.catalog = catalog
         self.icons = icons
@@ -1236,6 +1252,14 @@ class Entries:
         def resolve(text: str) -> str:
             return LINK_TOKEN.sub(lambda m: f"⟦{t}|{m[2]}⟧" if (t := target(m[1])) else m[2], text)
 
+        def resolve_ops(ops: list) -> None:
+            for op in ops:
+                for field in ("text", "heading", "tooltip", "prefix"):
+                    if isinstance(op.get(field), str) and "⟦" in op[field]:
+                        op[field] = resolve(op[field])
+                for option in op.get("options", []):
+                    resolve_ops(option.get("ops", []))
+
         for entry in self.entries.values():
             for field in ("desc", "effects"):
                 if "⟦" in entry.get(field, ""):
@@ -1244,6 +1268,8 @@ class Entries:
                 item["text"] = resolve(item["text"])
             for key, text in entry.get("modifierTips", {}).items():
                 entry["modifierTips"][key] = resolve(text)
+            if entry.get("effectOps"):
+                resolve_ops(entry["effectOps"])
             for councilor in entry.get("councilors", []):
                 for field in ("customTooltip", "conditionalTooltip"):
                     if "⟦" in councilor.get(field, ""):
@@ -1251,6 +1277,231 @@ class Entries:
 
     def modifier_names(self) -> dict[str, str]:
         return modifier_names(self.catalog, self.stat_keys, self.text)
+
+    def _effect_heading(self, key: str, fallback: str, values: dict[str, str]) -> str:
+        raw = self.catalog.get(key) or fallback
+        for name, value in values.items():
+            raw = re.sub(r"\$" + re.escape(name) + r"(?:\|[^$]*)?\$", lambda _match, text=value: text, raw)
+        raw = re.sub(r"\$EFFECT(?:\|[^$]*)?\$", "", raw)
+        raw = raw.replace("\\n", " ").replace("$TABBED_NEW_LINE$", " ").replace("$NEW_LINE$", " ")
+        raw = re.sub(r"§.", "", raw)
+        return re.sub(r"\s+", " ", raw).strip()
+
+    def _stat_triples(self, block: Block, metadata: frozenset[str]) -> list[list[str]]:
+        stats = []
+        for entry in block.entries:
+            if not entry.key or entry.key in metadata or not isinstance(entry.value, Scalar):
+                continue
+            if as_number(entry.value.value) is None:
+                continue
+            self.stat_keys.add(entry.key)
+            stats.append([entry.key, entry.value.value])
+        return stats
+
+    def _static_modifier(self, modifier_id: str) -> dict:
+        definitions = getattr(self, "_static_modifier_definitions", None)
+        if definitions is None:
+            definitions = self.scripts.definitions("static_modifiers", "modifier")
+            self._static_modifier_definitions = definitions
+        definition = definitions.get(modifier_id)
+        if not definition:
+            return {}
+        block = definition.block
+        return {
+            "stats": self._stat_triples(block, self.MODIFIER_METADATA),
+            "tooltip": self.linked(block.first_scalar("custom_tooltip", "") or ""),
+            "showOnly": block.first_scalar("show_only_custom_tooltip") == "yes",
+        }
+
+    def _modifier_parts(self, action: str, modifier_id: str, values: dict[str, str], when=None) -> dict:
+        name = (self.text(modifier_id) or self.text(f"mod_{modifier_id}")
+                or humanize_identifier(modifier_id))
+        op = {"kind": "modifier", "action": action, "id": modifier_id, "name": name}
+        if action == "add":
+            days = values.get("days")
+            if days not in (None, "-1"):
+                field, period = days, self.text("DAYS") or "days"
+            elif (years := values.get("years")) is not None:
+                field, period = years, self.text("YEARS") or "Years"
+            elif (months := values.get("months")) is not None:
+                field, period = months, self.text("MONTHS") or "months"
+            else:
+                field = period = None
+            if field is not None:
+                op["heading"] = self._effect_heading(
+                    "ADD_MODIFIER_DAYS", "$MODNAME|Y$ modifier added for $TIME|Y$ $PERIOD$:",
+                    {"MODNAME": name, "TIME": field, "PERIOD": period})
+            else:
+                op["heading"] = self._effect_heading(
+                    "ADD_MODIFIER", "$MODNAME|Y$ modifier added:", {"MODNAME": name})
+            details = self._static_modifier(modifier_id)
+            if details.get("stats"):
+                op["stats"] = details["stats"]
+            if details.get("tooltip"):
+                op["tooltip"] = details["tooltip"]
+            if details.get("showOnly"):
+                op["showOnlyTooltip"] = True
+        else:
+            op["heading"] = self._effect_heading(
+                "REMOVE_MODIFIER", "$MODNAME|Y$ modifier removed", {"MODNAME": name})
+        if when:
+            op["when"] = when
+        return op
+
+    def _deposit_parts(self, action: str, deposit_id: str, when=None) -> dict:
+        definitions = getattr(self, "_deposit_definitions", None)
+        if definitions is None:
+            definitions = self.scripts.definitions("deposits", "deposit")
+            self._deposit_definitions = definitions
+        name = (self.text(deposit_id) or self.text(f"{deposit_id}_name")
+                or humanize_identifier(deposit_id.removeprefix("d_")))
+        key, fallback = (("ADD_DEPOSIT_EFFECT", "Add $DEPOSIT|Y$ to $PLANET|Y$") if action == "add"
+                         else ("REMOVE_DEPOSIT_EFFECT", "Remove $DEPOSIT|Y$ from $PLANET|Y$"))
+        op = {"kind": "deposit", "action": action, "id": deposit_id, "name": name,
+              "heading": self._effect_heading(key, fallback, {"DEPOSIT": name, "PLANET": "this planet"})}
+        if action == "add" and (definition := definitions.get(deposit_id)):
+            stats = []
+            for modifier in definition.block.all("planet_modifier"):
+                if isinstance(modifier.value, Block):
+                    stats.extend(self._stat_triples(modifier.value, self.DEPOSIT_METADATA))
+            if stats:
+                op["stats"] = stats
+        if when:
+            op["when"] = when
+        return op
+
+    @staticmethod
+    def _effect_block(entries: list[Entry]) -> Block:
+        return Block([entry for entry in entries if (entry.key or "").lower() != "limit"])
+
+    def _random_effect(self, block: Block, when=None) -> dict | None:
+        branches = []
+        for entry in block.entries:
+            if not entry.key or not isinstance(entry.value, Block):
+                continue
+            weight = as_number(entry.key)
+            if weight is None:
+                continue
+            branches.append((weight, self._effect_ops(entry.value, None)))
+        if not branches:
+            return None
+        total = sum(weight for weight, _ in branches) or 1
+        heading = self._effect_heading("RANDOM_LIST_EFFECT", "One of $SIZE$ options will happen:",
+                                       {"SIZE": str(len(branches))})
+        options = []
+        for weight, ops in branches:
+            chance = weight / total * 100
+            chance_text = str(int(chance)) if chance.is_integer() else f"{chance:.1f}"
+            options.append({
+                "ops": ops,
+                "prefix": self._effect_heading(
+                    "RANDOM_EFFECT", "$CHANCE$% chance of ", {"CHANCE": chance_text}),
+            })
+        op = {"kind": "random", "heading": heading, "options": options}
+        if when:
+            op["when"] = when
+        return op
+
+    def _switch_effects(self, block: Block, when=None) -> list[dict]:
+        trigger = block.first_scalar("trigger", "")
+        if not trigger:
+            return []
+        ops = []
+        for entry in block.entries:
+            if entry.key in (None, "trigger") or not isinstance(entry.value, Block):
+                continue
+            ops.extend(self._effect_ops(entry.value, [*(when or []), [trigger, "=", entry.key]]))
+        return ops
+
+    def _effect_ops(self, block: Block, when: list | None = None) -> list[dict]:
+        ops = []
+        entries = block.entries
+        i = 0
+        while i < len(entries):
+            entry = entries[i]
+            i += 1
+            key = (entry.key or "").lower()
+            if key in ("hidden_effect", "hidden_trigger"):
+                continue
+            if key == "custom_tooltip" and isinstance(entry.value, Scalar):
+                text = self.linked(entry.value.value)
+                if text:
+                    op = {"kind": "tooltip", "text": text}
+                    if when:
+                        op["when"] = when
+                    ops.append(op)
+                continue
+            if key == "add_modifier" and isinstance(entry.value, Block):
+                values = {field: entry.value.first_scalar(field) for field in ("days", "years", "months")}
+                modifier_id = entry.value.first_scalar("modifier", "")
+                if modifier_id:
+                    ops.append(self._modifier_parts("add", modifier_id, values, when))
+                continue
+            if key == "remove_modifier":
+                modifier_id = (entry.value.first_scalar("modifier", "") if isinstance(entry.value, Block)
+                               else entry.value.value if isinstance(entry.value, Scalar) else "")
+                if modifier_id:
+                    ops.append(self._modifier_parts("remove", modifier_id, {}, when))
+                continue
+            if key == "add_deposit" and isinstance(entry.value, Scalar):
+                ops.append(self._deposit_parts("add", entry.value.value, when))
+                continue
+            if key == "remove_deposit" and isinstance(entry.value, Scalar) and entry.value.value != "yes":
+                ops.append(self._deposit_parts("remove", entry.value.value, when))
+                continue
+            if key in self.REGULATION_MODIFIERS:
+                action, modifier_id = self.REGULATION_MODIFIERS[key]
+                ops.append(self._modifier_parts(action, modifier_id, {}, when))
+                continue
+            if key == "random_list" and isinstance(entry.value, Block):
+                if op := self._random_effect(entry.value, when):
+                    ops.append(op)
+                continue
+            if key == "switch" and isinstance(entry.value, Block):
+                ops.extend(self._switch_effects(entry.value, when))
+                continue
+            if key in ("if", "else_if"):
+                chain = []
+                else_body = None
+                current = entry
+                while True:
+                    body = current.value if isinstance(current.value, Block) else None
+                    if body is None:
+                        break
+                    limit = body.first_block("limit")
+                    limit_rows = triples(limit) if limit else []
+                    chain.append((limit_rows, self._effect_block(body.entries)))
+                    if i < len(entries) and (entries[i].key or "").lower() == "else_if":
+                        current = entries[i]
+                        i += 1
+                        continue
+                    if i < len(entries) and (entries[i].key or "").lower() == "else":
+                        value = entries[i].value
+                        i += 1
+                        if isinstance(value, Block):
+                            else_body = self._effect_block(value.entries)
+                    break
+                negations = []
+                for rows, body in chain:
+                    effective = [*(when or []), *negations, *rows]
+                    ops.extend(self._effect_ops(body, effective or None))
+                    if rows:
+                        negations.append(["NOT", "=", rows])
+                if else_body is not None:
+                    effective = [*(when or []), *negations]
+                    ops.extend(self._effect_ops(else_body, effective or None))
+                continue
+            if key in self.SCOPE_WRAPPERS and isinstance(entry.value, Block):
+                ops.extend(self._effect_ops(entry.value, when))
+                continue
+        return ops
+
+    def effect_ops(self, block: Block) -> list[dict]:
+        ops = []
+        for effect in block.all("effect"):
+            if isinstance(effect.value, Block):
+                ops.extend(self._effect_ops(effect.value))
+        return ops
 
     def add(self, item: Definition | JobVariant):
         kind = "variant" if isinstance(item, JobVariant) else item.kind
@@ -1329,18 +1580,22 @@ class Entries:
                             and text not in effects]
         if conditional:
             extra["triggeredDescs"] = conditional
-        # A civic's triggered modifier can name its effects in a custom tooltip, which can hold
+        # A triggered modifier can name its effects in a custom tooltip, which can hold
         # effects its modifier block lacks, such as Social Concord's Ideological Strength.
-        if kind in ("civic", "origin"):
-            tips = {key: text for e in block.entries
-                    if re.fullmatch(r"triggered_(?:planet_|country_)?modifier", e.key or "") and isinstance(e.value, Block)
-                    and (key := e.value.first_scalar("custom_tooltip", "")) and (text := self.linked(key))}
-            if tips:
-                extra["modifierTips"] = tips
+        tips = {key: text for e in block.entries
+                if re.fullmatch(r"triggered_(?:planet_|country_)?modifier", e.key or "") and isinstance(e.value, Block)
+                and (key := e.value.first_scalar("custom_tooltip", "")) and (text := self.linked(key))}
+        if tips:
+            extra["modifierTips"] = tips
         if kind == "tradition":
             tree = key.removeprefix("tr_").rsplit("_", 1)[0]
             desc = self.linked(f"{loc}_delayed", f"tradition_{tree}_desc" if key.endswith(("_adopt", "_finish")) else "")
             effects.append(self.linked(f"{loc}_desc"))
+            if agenda := block.first_scalar("unlocks_agenda"):
+                label = self.text("UNLOCKS_AGENDA") or "Unlocks Agenda:"
+                agenda_name = (self.text(f"council_agenda_{agenda}_name")
+                               or humanize_identifier(agenda.removeprefix("agenda_")))
+                effects.append(f"{label} {agenda_name}")
         else:
             desc = self.linked(custom, f"{loc}_desc", f"{key}_desc")
             if not desc and kind == "variant":
@@ -1374,9 +1629,16 @@ class Entries:
                 self.icons.missing.append(key)
         # A scripted tooltip can include a whole second tooltip by reference.
         parts = dict.fromkeys(t for t in effects if t and t != name and t not in desc)
+        effect_text = "\n".join(t for t in parts if not any(t != other and t in other for other in parts))
+        if kind in ("decision", "edict"):
+            ops = self.effect_ops(block)
+            ops = [op for op in ops
+                   if not (op.get("kind") == "tooltip" and op.get("text") and op["text"] in effect_text)]
+            if ops:
+                extra["effectOps"] = ops
         self.entries[identifier] = {
             "id": identifier, "kind": kind, "name": name, "desc": desc,
-            "effects": "\n".join(t for t in parts if not any(t != other and t in other for other in parts)),
+            "effects": effect_text,
             "icon": icon,
             "source": f"{item.source.path}:{item.source.line}", "script": triples(block, self.stat_keys), **extra,
         }

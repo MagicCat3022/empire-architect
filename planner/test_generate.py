@@ -894,5 +894,217 @@ class TechnologyUnlockTests(unittest.TestCase):
         self.assertNotIn("unlocks", self.entries.entries["tech_test_plain"])
 
 
+EFFECT_DECISIONS = """
+decision_food_growth = {
+    potential = { always = yes }
+    effect = { add_modifier = { modifier = planet_food_boost days = 3600 } }
+}
+decision_remove_growth = {
+    effect = { remove_modifier = planet_growth_discouraged }
+}
+decision_tooltip_only = {
+    effect = { custom_tooltip = test_decision_tooltip }
+}
+decision_deposit = {
+    effect = { add_deposit = d_project_cornucopia }
+}
+decision_conditional = {
+    effect = {
+        if = {
+            limit = { has_civic = civic_a }
+            custom_tooltip = test_if_tooltip
+        }
+        else_if = {
+            limit = { has_civic = civic_b }
+            add_modifier = { modifier = planet_growth_discouraged }
+        }
+        else = {
+            custom_tooltip = test_else_tooltip
+        }
+    }
+}
+decision_hidden = {
+    effect = { hidden_effect = { add_modifier = { modifier = planet_food_boost } } }
+}
+decision_regulation = {
+    effect = { add_default_planet_regulation_modifier = yes }
+}
+"""
+
+EFFECT_EDICTS = """
+edict_hunker = {
+    effect = { custom_tooltip = test_edict_tooltip }
+}
+edict_power = {
+    effect = { custom_tooltip = test_edict_tooltip }
+    triggered_country_modifier = {
+        potential = { is_at_war = yes }
+        custom_tooltip = test_modifier_tip
+    }
+}
+"""
+
+EFFECT_TRADITIONS = """
+tr_test_adopt = {
+    unlocks_agenda = agenda_conquer_nature
+    triggered_modifier = {
+        potential = { is_wilderness_empire = no }
+        pop_housing_usage_mult = -0.10
+    }
+}
+"""
+
+EFFECT_STATIC_MODIFIERS = """
+planet_food_boost = {
+    icon = "gfx/icons/test.dds"
+    icon_frame = 1
+    logistic_growth_mult = 0.25
+}
+planet_growth_discouraged = {
+    logistic_growth_mult = -0.75
+}
+planet_population_control = {
+    custom_tooltip = test_stop_growth
+    show_only_custom_tooltip = no
+    planet_stability_add = -5
+    planet_resettlement_unemployed_mult = 1.0
+}
+"""
+
+EFFECT_DEPOSITS = """
+d_project_cornucopia = {
+    planet_modifier = {
+        district_mining_max_add = 4
+    }
+}
+"""
+
+EFFECT_LOCALISATION = """l_english:
+ ADD_MODIFIER:0 "$MODNAME|Y$ modifier added:\\n$EFFECT$\\n"
+ ADD_MODIFIER_DAYS:2 "$MODNAME|Y$ modifier added for $TIME|Y$ $PERIOD$:\\n$EFFECT$\\n"
+ REMOVE_MODIFIER:0 "$MODNAME|Y$ modifier removed\\n"
+ DAYS:0 "days"
+ YEARS:0 "Years"
+ MONTHS:0 "months"
+ ADD_DEPOSIT_EFFECT:1 "Add $DEPOSIT|Y$ to $PLANET|Y$\\n"
+ REMOVE_DEPOSIT_EFFECT:1 "Remove $DEPOSIT|Y$ from $PLANET|Y$\\n"
+ RANDOM_LIST_EFFECT:0 "One of $SIZE$ options will happen:\\n"
+ RANDOM_EFFECT:0 "$CHANCE$% chance of "
+ UNLOCKS_AGENDA:1 "Unlocks Agenda:"
+ planet_food_boost:0 "Growth Encouraged"
+ planet_growth_discouraged:0 "Growth Discouraged"
+ planet_population_control:0 "Declared Population Controls"
+ d_project_cornucopia:0 "Project Cornucopia"
+ test_decision_tooltip:0 "500 Pops will move to this planet."
+ test_if_tooltip:0 "When civic A."
+ test_else_tooltip:0 "Otherwise."
+ test_edict_tooltip:0 "Toggles a decision."
+ test_stop_growth:0 "No Population Growth on Colony"
+ test_modifier_tip:0 "Test modifier tip"
+ MOD_LOGISTIC_GROWTH_MULT:0 "Pop Growth Speed"
+ council_agenda_agenda_conquer_nature_name:0 "Conquer Nature"
+"""
+
+
+class EffectBlockTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        game = Path(cls.temp.name)
+        files = {
+            "common/decisions/00_test_decisions.txt": EFFECT_DECISIONS,
+            "common/edicts/00_test_edicts.txt": EFFECT_EDICTS,
+            "common/traditions/00_test_traditions.txt": EFFECT_TRADITIONS,
+            "common/static_modifiers/00_test_static_modifiers.txt": EFFECT_STATIC_MODIFIERS,
+            "common/deposits/00_test_deposits.txt": EFFECT_DEPOSITS,
+        }
+        for relative, text in files.items():
+            path = game / relative
+            path.parent.mkdir(parents=True)
+            path.write_text(text, encoding="utf-8")
+        path = game / "test_l_english.yml"
+        path.write_text(EFFECT_LOCALISATION, encoding="utf-8")
+        scripts = generate.Scripts(game)
+        catalog = generate.PlannerCatalog(scripts)
+        catalog.add_file(path, "test_l_english.yml", "mod")
+        icons = SimpleNamespace(get=lambda *args, **kwargs: "", missing=[])
+        entries = generate.Entries(catalog, icons, scripts, {})
+        for folder, kind in (("decisions", "decision"), ("edicts", "edict"),
+                             ("traditions", "tradition")):
+            for item in scripts.definitions(folder, kind).values():
+                entries.add(item)
+        cls.entries = entries
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temp.cleanup()
+
+    def ops(self, identifier: str) -> list:
+        return self.entries.entries[identifier]["effectOps"]
+
+    def test_a_timed_add_modifier_exports_the_modifier_stats_and_duration(self) -> None:
+        self.assertEqual(self.ops("decision_food_growth"), [{
+            "kind": "modifier", "action": "add", "id": "planet_food_boost",
+            "name": "Growth Encouraged",
+            "heading": "Growth Encouraged modifier added for 3600 days:",
+            "stats": [["logistic_growth_mult", "0.25"]],
+        }])
+        self.assertEqual(self.entries.modifier_names()["logistic_growth_mult"], "Pop Growth Speed")
+
+    def test_a_custom_tooltip_in_an_effect_exports_its_game_text(self) -> None:
+        self.assertEqual(self.ops("decision_tooltip_only"), [
+            {"kind": "tooltip", "text": "500 Pops will move to this planet."},
+        ])
+
+    def test_removing_a_modifier_names_the_removed_modifier(self) -> None:
+        self.assertEqual(self.ops("decision_remove_growth"), [{
+            "kind": "modifier", "action": "remove", "id": "planet_growth_discouraged",
+            "name": "Growth Discouraged",
+            "heading": "Growth Discouraged modifier removed",
+        }])
+
+    def test_adding_a_deposit_names_the_deposit_and_its_planet_modifier(self) -> None:
+        self.assertEqual(self.ops("decision_deposit"), [{
+            "kind": "deposit", "action": "add", "id": "d_project_cornucopia",
+            "name": "Project Cornucopia",
+            "heading": "Add Project Cornucopia to this planet",
+            "stats": [["district_mining_max_add", "4"]],
+        }])
+
+    def test_default_planet_regulation_resolves_to_its_static_modifier(self) -> None:
+        self.assertEqual(self.ops("decision_regulation"), [{
+            "kind": "modifier", "action": "add", "id": "planet_population_control",
+            "name": "Declared Population Controls",
+            "heading": "Declared Population Controls modifier added:",
+            "stats": [["planet_stability_add", "-5"], ["planet_resettlement_unemployed_mult", "1.0"]],
+            "tooltip": "No Population Growth on Colony",
+        }])
+
+    def test_if_else_branches_keep_their_effective_triggers(self) -> None:
+        a, b = [("has_civic", "=", "civic_a")], [("has_civic", "=", "civic_b")]
+        self.assertEqual(self.ops("decision_conditional")[0], {
+            "kind": "tooltip", "text": "When civic A.", "when": [*a],
+        })
+        self.assertEqual(self.ops("decision_conditional")[1]["when"], [["NOT", "=", a], *b])
+        self.assertEqual(self.ops("decision_conditional")[2]["when"],
+                         [["NOT", "=", a], ["NOT", "=", b]])
+
+    def test_a_hidden_effect_is_not_a_decision_effect(self) -> None:
+        self.assertNotIn("effectOps", self.entries.entries["decision_hidden"])
+
+    def test_an_edict_effect_tooltip_is_exported(self) -> None:
+        self.assertEqual(self.ops("edict_hunker"), [
+            {"kind": "tooltip", "text": "Toggles a decision."},
+        ])
+
+    def test_a_tradition_agenda_unlock_names_the_agenda(self) -> None:
+        self.assertEqual(self.entries.entries["tr_test_adopt"]["effects"],
+                         "Unlocks Agenda: Conquer Nature")
+
+    def test_triggered_modifier_custom_tooltips_are_built_for_non_civic_kinds(self) -> None:
+        self.assertEqual(self.entries.entries["edict_power"]["modifierTips"],
+                         {"test_modifier_tip": "Test modifier tip"})
+
+
 if __name__ == "__main__":
     unittest.main()

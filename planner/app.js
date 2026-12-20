@@ -1868,6 +1868,58 @@
     return percentStat(stat) ? percent(+value,inverse) : amount(+value,inverse);
   }
 
+  // Modifier stat rows for an effect block from generate.py.
+  function modifierRows(stats, e, b) {
+    return (stats || []).flatMap(([stat, value]) => {
+      if (Array.isArray(value) || !Number.isFinite(+value)) return [];
+      const [, job, perPop] = stat.match(/^job_(\w+?)_(?:add|(per_pop))$/) || [];
+      if (job && entries[job]?.kind === 'job') {
+        return [`<div class="stat-row"><span>${ref(Economy.activeVariant(entries[job], b) || job)} jobs${perPop ? ' per pop' : ''}</span>${amount(+value)}</div>`];
+      }
+      const label = whole(modifierLabel(stat), e.id);
+      return [`<div class="stat-row"><span>${label}</span>${statAmount(stat, +value, undefined, label)}</div>`];
+    });
+  }
+
+  // Decision and edict effect blocks: the game's modifier, deposit and tooltip lines, with
+  // conditional branches settled for the build.
+  function effectBlock(e, b) {
+    const ops = e.effectOps;
+    if (!Array.isArray(ops) || !ops.length) return '';
+    const statGrid = rows => rows.length ? `<div class="stat-grid">${rows.join('')}</div>` : '';
+    const heading = text => text ? `<p class="effect-heading">${marked(text, e.id)}</p>` : '';
+    const effectHTML = op => {
+      if (op.kind === 'tooltip') return effectLines(op.text, e.id);
+      if (op.kind === 'modifier') {
+        const tooltip = op.tooltip ? effectLines(op.tooltip, e.id) : '';
+        const rows = op.action === 'add' && !(op.showOnlyTooltip && op.tooltip) ? modifierRows(op.stats, e, b) : [];
+        return heading(op.heading) + tooltip + statGrid(rows);
+      }
+      if (op.kind === 'deposit') {
+        const rows = op.action === 'add' ? modifierRows(op.stats, e, b) : [];
+        return heading(op.heading) + statGrid(rows);
+      }
+      if (op.kind === 'random') {
+        const options = (op.options || []).map(option => {
+          const inner = (option.ops || []).map(effectHTML).join('');
+          return `<div class="conditional-effect">${heading(option.prefix)}${inner}</div>`;
+        }).join('');
+        return heading(op.heading) + options;
+      }
+      return '';
+    };
+    const direct = [], folds = [];
+    for (const op of ops) {
+      const html = effectHTML(op);
+      if (!html) continue;
+      if (!op.when?.length) { direct.push(html); continue; }
+      const ok = Rules.test(op.when, b);
+      if (ok === true) direct.push(html);
+      else folds.push({trigger: op.when, ok, html});
+    }
+    return direct.join('') + conditionalDrawer(e, b, folds);
+  }
+
   function effects(e, b) {
     const attunement = [];
     const jobCard = e.kind === 'job' || e.kind === 'variant';
@@ -1899,7 +1951,7 @@
     const {jobs, other, texts, replaces} = conditionalEffects(e, b);
     const allRows = uniqueRows([...rows, ...jobs]);
     const stats = allRows.length ? `<div class="stat-grid">${allRows.join('')}</div>` : '';
-    return {stats: stats + texts + other, attunement:drawer('Attunement',attunement.join('')), replaces};
+    return {stats: effectBlock(e, b) + stats + texts + other, attunement:drawer('Attunement',attunement.join('')), replaces};
   }
 
   // Triggered modifier blocks. A building's jobs often sit here, one block per kind of owner:
@@ -1913,8 +1965,62 @@
     while (effectBullet.test(text) || tightBullet.test(text)) text = text.replace(effectBullet, '').replace(tightBullet, '');
     return unmark(text).replace(/\s+/g, ' ').replace(/[:.\s]+$/, '').toLowerCase();
   };
+  // One group per condition: met first, then unsettled, then unmet. The summary names the
+  // conditions that are not met or not settled; the full list stays under Conditions.
+  function conditionalDrawer(e, b, folds) {
+    if (!folds.length) return '';
+    // Each distinct line appears once, under the most certain condition that shows it.
+    const certainty = ok => ok === true ? 2 : ok === null ? 1 : 0;
+    const best = new Map();
+    for (const item of folds) {
+      const key = visibleRow(item.html), previous = best.get(key);
+      if (!previous || certainty(item.ok) > certainty(previous.ok)) best.set(key, item);
+    }
+    const kept = folds.filter(item => best.get(visibleRow(item.html)) === item);
+    const groups = new Map();
+    for (const {trigger, ok, html} of kept) {
+      const key = JSON.stringify(trigger ?? []);
+      if (!groups.has(key)) groups.set(key, {trigger, ok, lines: []});
+      groups.get(key).lines.push(html);
+    }
+    const render = list => {
+      const merged = new Map();
+      for (const {trigger, lines} of list) {
+        const open = [...new Set(trigger ? openLeaves(Rules.conditions(trigger, b).items) : [])];
+        const summary = open.length ? open.slice(0, 3).join(', ') + (open.length > 3 ? ` and ${open.length - 3} more` : '') : 'Met by this empire';
+        const label = summary.charAt(0).toUpperCase() + summary.slice(1);
+        if (!merged.has(label)) merged.set(label, {count: 0, blocks: ''});
+        const group = merged.get(label);
+        group.count += lines.length;
+        group.blocks += `<div class="conditional-effect">${lines.join('')}${effectConditions(trigger, e.id, b)}</div>`;
+      }
+      return [...merged].map(([summary, {count, blocks}]) => `<details class="conditional-group"><summary>${names(summary, e.id)} <small>· ${count}</small></summary>${blocks}</details>`).join('');
+    };
+    const all = [...groups.values()];
+    const unmet = all.filter(g => g.ok === false);
+    const unmetCount = unmet.reduce((n, g) => n + g.lines.length, 0);
+    // Effects this empire cannot get fold into their own section, so the effects it might get lead.
+    const body = render(all.filter(g => g.ok === true)) + render(all.filter(g => g.ok === null))
+      + (unmet.length ? `<details class="conditional-group"><summary>Not met by this empire <small>· ${unmetCount}</small></summary><div class="conditional-unmet">${render(unmet)}</div></details>` : '');
+    return drawer(`Conditional effects (${kept.length})`, body);
+  }
+
   function conditionalEffects(e, b) {
-    if (e.kind === 'job' || e.kind === 'variant') return {jobs: [], other: '', texts: '', replaces: false};
+    if (e.kind === 'job' || e.kind === 'variant') {
+      // Jobs show numeric triggered modifiers in their output breakdown; a custom tooltip on one
+      // belongs in the dossier.
+      const folds = [];
+      for (const [key,,block] of e.script) {
+        if (!/^triggered_(?:planet_|country_)?modifier$/.test(key) || !Array.isArray(block)) continue;
+        const get = name => block.find(([k]) => k === name)?.[2];
+        const tipKey = get('custom_tooltip') ?? block.find(([k]) => k === 'custom_tooltip')?.[2];
+        const tip = e.modifierTips?.[tipKey];
+        if (!tip) continue;
+        const trigger = get('potential') ?? get('trigger');
+        folds.push({trigger, ok: trigger ? Rules.test(trigger, b) : true, html: effectLines(tip, e.id)});
+      }
+      return {jobs: [], other: conditionalDrawer(e, b, folds), texts: '', replaces: false};
+    }
     const hidden = e.script.some(([key,,value]) => key === 'hide_modifiers' && value === 'yes');
     const civic = e.kind === 'civic' || e.kind === 'origin' ? Economy.civicSwap(e, b) : { active: null, swaps: [] };
     const swapTriggers = civic.swaps.map(({ trigger }) => JSON.stringify(trigger ?? []));
@@ -2023,43 +2129,7 @@
     const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
     for (const [job, most] of possible) if (!jobs.has(job) && most > 0 && eligible(job, b)) rows.push(row(job, 'Up to ', amount(most)));
     const jobRows = uniqueRows(rows);
-    // Each distinct line appears once, under the most certain condition that shows it.
-    const certainty = ok => ok === true ? 2 : ok === null ? 1 : 0;
-    const best = new Map();
-    for (const item of folds) {
-      const key = visibleRow(item.html), previous = best.get(key);
-      if (!previous || certainty(item.ok) > certainty(previous.ok)) best.set(key, item);
-    }
-    const kept = folds.filter(item => best.get(visibleRow(item.html)) === item);
-    const groups = new Map();
-    for (const {trigger, ok, html} of kept) {
-      const key = JSON.stringify(trigger ?? []);
-      if (!groups.has(key)) groups.set(key, {trigger, ok, lines: []});
-      groups.get(key).lines.push(html);
-    }
-    // One group per condition: met first, then unsettled, then unmet. The summary names the
-    // conditions that are not met or not settled; the full list stays under Conditions.
-    // Groups whose summaries read the same merge; each keeps its own Conditions list.
-    const render = list => {
-      const merged = new Map();
-      for (const {trigger, lines} of list) {
-        const open = [...new Set(trigger ? openLeaves(Rules.conditions(trigger, b).items) : [])];
-        const summary = open.length ? open.slice(0, 3).join(', ') + (open.length > 3 ? ` and ${open.length - 3} more` : '') : 'Met by this empire';
-        const label = summary.charAt(0).toUpperCase() + summary.slice(1);
-        if (!merged.has(label)) merged.set(label, {count: 0, blocks: ''});
-        const group = merged.get(label);
-        group.count += lines.length;
-        group.blocks += `<div class="conditional-effect">${lines.join('')}${effectConditions(trigger, e.id, b)}</div>`;
-      }
-      return [...merged].map(([summary, {count, blocks}]) => `<details class="conditional-group"><summary>${names(summary, e.id)} <small>· ${count}</small></summary>${blocks}</details>`).join('');
-    };
-    const all = [...groups.values()];
-    const unmet = all.filter(g => g.ok === false);
-    const unmetCount = unmet.reduce((n, g) => n + g.lines.length, 0);
-    // Effects this empire cannot get fold into their own section, so the effects it might get lead.
-    const body = render(all.filter(g => g.ok === true)) + render(all.filter(g => g.ok === null))
-      + (unmet.length ? `<details class="conditional-group"><summary>Not met by this empire <small>· ${unmetCount}</small></summary><div class="conditional-unmet">${render(unmet)}</div></details>` : '');
-    return {jobs: jobRows, texts, other: kept.length ? drawer(`Conditional effects (${kept.length})`, body) : '', replaces};
+    return {jobs: jobRows, texts, other: conditionalDrawer(e, b, folds), replaces};
   }
 
   // The texts of the conditions that do not hold yet, at any depth.
