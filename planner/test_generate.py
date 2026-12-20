@@ -638,6 +638,10 @@ class CivicLockTests(unittest.TestCase):
         cases = {
             "modification = no": "CIVIC_NOT_MODDABLE",
             "modification = { remove = { always = no } }": "CIVIC_NOT_MODDABLE_ONLY_REMOVE",
+            "modification = { add = { hidden_trigger = { has_civic = civic_b_corporate } }"
+            " remove = { always = no } }": "CIVIC_NOT_MODDABLE",
+            "modification = { add = { has_civic = civic_b_megacorp } remove = { always = no } }":
+                "CIVIC_NOT_MODDABLE",
             "modification = { moddable_conditions_custom_tooltip = CIVIC_NOT_MODDABLE_ONLY_REMOVE"
             " add = { has_technology = tech_x } remove = { custom_tooltip = { fail_text = CIVIC_LOCKED"
             " NOT = { has_country_flag = f } } } }": "CIVIC_NOT_MODDABLE_ONLY_REMOVE",

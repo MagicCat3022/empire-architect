@@ -283,6 +283,13 @@ def civic_lock_key(block: Block) -> str | None:
     if not remove:
         return None
     if [(e.key, e.value.value) for e in remove.entries if isinstance(e.value, Scalar)] == [("always", "no")]:
+        # An add trigger that only asks for the civic's twin holds only during the engine's
+        # corporate swap, so a player cannot pick the civic either.
+        add = modification.first_block("add")
+        hidden = add and add.first_block("hidden_trigger")
+        trigger = hidden if hidden and len(add.entries) == 1 else add
+        if trigger and trigger.entries and all(e.key == "has_civic" for e in trigger.entries):
+            return "CIVIC_NOT_MODDABLE"
         return "CIVIC_NOT_MODDABLE_ONLY_REMOVE"
     # CIVIC_NOT_MODDABLE_UNTIL_INACTIVE states a standing rule; other fail texts describe a passing state.
     return next((e.value.value for _, e in remove.walk()
