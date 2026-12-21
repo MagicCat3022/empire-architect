@@ -5,6 +5,8 @@
   <meta name="color-scheme" content="dark">
   <title>Page not found · Empire Architect</title>
   <link rel="stylesheet" href="/not-found.css">
+  <link rel="stylesheet" href="/app-menu.css">
+  <script defer src="/app-menu.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -19,6 +21,22 @@
     <div>
       <p class="brand-title">Empire Architect</p>
       <p class="brand-tagline">Build planner for Stellaris</p>
+    </div>
+  </div>
+  <div class="app-menu-wrap">
+    <button id="app-menu-btn" class="app-menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu" aria-label="App menu" title="App menu">⋯</button>
+    <div id="app-menu" class="app-menu" role="menu" aria-labelledby="app-menu-btn" data-rebuild="rebuild_data" hidden>
+      <button role="menuitem" type="button" data-app-action="rebuild">Rebuild the data from the playset</button>
+      <button role="menuitem" type="button" data-app-action="choose-game">Choose the Stellaris folder…</button>
+      <button role="menuitem" type="button" data-app-action="choose-user">Choose the user folder…</button>
+      <button role="menuitem" type="button" data-app-action="open-data">Open the data folder</button>
+      <hr role="separator">
+      <button role="menuitem" type="button" data-app-action="check-updates">Check for updates</button>
+      <button role="menuitem" type="button" data-app-action="about">About<span class="app-menu-key" aria-hidden="true">F1</span></button>
+      <hr role="separator">
+      <button role="menuitem" type="button" data-app-action="reload">Reload</button>
+      <button role="menuitem" type="button" data-app-action="full-screen">Full screen<span class="app-menu-key" aria-hidden="true">F11</span></button>
+      <button role="menuitem" type="button" data-app-action="exit">Exit</button>
     </div>
   </div>
 </header>

@@ -28,6 +28,8 @@ body {
 }
 
 .topbar {
+  display: flex;
+  align-items: center;
   padding: .75rem clamp(1rem, 3vw, 2rem);
   border-bottom: 1px solid var(--border);
   background: linear-gradient(#151b23f2, #10141af2);

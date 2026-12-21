@@ -19,12 +19,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
-use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::window::{Color, ProgressBarState, ProgressBarStatus};
-use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri::{
+    AppHandle, Emitter, Manager, Theme, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry,
+};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::{Update, UpdaterBuilder, UpdaterExt};
 
 const TITLE: &str = "Empire Architect";
 const WINDOW: &str = "main";
@@ -427,7 +429,7 @@ fn rebuild(app: &AppHandle, background: bool) {
             tell(
                 app,
                 MessageDialogKind::Warning,
-                format!("{missing}\n\nChoose the folder in the Planner menu."),
+                format!("{missing}\n\nChoose the folder in the app menu."),
             );
         }
         return;
@@ -582,27 +584,19 @@ struct AboutInfo {
     data_dir: PathBuf,
 }
 
-fn open_about(app: &AppHandle) {
+pub fn open_about(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(ABOUT) {
         let _ = window.unminimize();
         let _ = window.set_focus();
         return;
     }
-    let empty_menu = match MenuBuilder::new(app).build() {
-        Ok(menu) => menu,
-        Err(error) => {
-            let shared = app.state::<Shared>();
-            shared.log(&format!("The About window menu failed: {error}"));
-            return;
-        }
-    };
     let navigation = app.clone();
     let built = WebviewWindowBuilder::new(app, ABOUT, WebviewUrl::App("about.html".into()))
         .title(format!("About {TITLE}"))
         .inner_size(600.0, 480.0)
         .resizable(false)
         .maximizable(false)
-        .menu(empty_menu)
+        .theme(Some(Theme::Dark))
         .visible(false)
         .center()
         .background_color(Color(14, 17, 22, 255))
@@ -614,14 +608,9 @@ fn open_about(app: &AppHandle) {
             allowed
         })
         .build();
-    match built {
-        Ok(window) => {
-            let _ = window.remove_menu();
-        }
-        Err(error) => {
-            let shared = app.state::<Shared>();
-            shared.log(&format!("The About window failed: {error}"));
-        }
+    if let Err(error) = built {
+        let shared = app.state::<Shared>();
+        shared.log(&format!("The About window failed: {error}"));
     }
 }
 
@@ -667,59 +656,168 @@ fn close_about(app: AppHandle) {
     }
 }
 
-fn menu(app: &tauri::App) -> tauri::Result<Menu<Wry>> {
-    let about_item = MenuItemBuilder::with_id("about", "About")
-        .accelerator("F1")
-        .build(app)?;
-    let planner = SubmenuBuilder::new(app, "Planner")
-        .text("rebuild", "Rebuild the data from the playset")
-        .text("choose-game", "Choose the Stellaris folder…")
-        .text("choose-user", "Choose the Stellaris user folder…")
-        .text("open-data", "Open the data folder")
-        .separator()
-        .item(&about_item)
-        .quit()
-        .build()?;
-    let view = SubmenuBuilder::new(app, "View")
-        .text("reload", "Reload")
-        .item(
-            &MenuItemBuilder::with_id("full-screen", "Full screen")
-                .accelerator("F11")
-                .build(app)?,
-        )
-        .build()?;
-    MenuBuilder::new(app).items(&[&planner, &view]).build()
-}
-
-fn on_menu(app: &AppHandle, id: &str) {
-    let window = app.get_webview_window(WINDOW);
-    match id {
-        "rebuild" => rebuild(app, true),
-        "choose-game" | "choose-user" => {
-            let app = app.clone();
-            let game = id == "choose-game";
-            thread::spawn(move || pick_folder(&app, game));
-        }
-        "open-data" => {
-            let _ = app
-                .opener()
-                .open_path(app.state::<Shared>().data.to_string_lossy(), None::<&str>);
-        }
-        "about" => open_about(app),
-        "reload" => {
-            if let Some(window) = window {
-                let _ = window.reload();
-            }
-        }
-        "full-screen" => toggle_full_screen(app),
-        _ => {}
-    }
-}
-
 fn toggle_full_screen(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(WINDOW) {
         let _ = window.set_fullscreen(!window.is_fullscreen().unwrap_or(false));
     }
+}
+
+#[tauri::command]
+fn rebuild_data(app: AppHandle) {
+    app.state::<Shared>().log("App menu: rebuild the data");
+    rebuild(&app, true);
+}
+
+#[tauri::command]
+async fn show_about(app: AppHandle) {
+    app.state::<Shared>().log("App menu: About");
+    open_about(&app);
+}
+
+#[tauri::command]
+fn open_data_folder(app: AppHandle, shared: tauri::State<'_, Shared>) -> Result<(), String> {
+    shared.log("App menu: open the data folder");
+    app.opener()
+        .open_path(shared.data.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|error| format!("The data folder cannot be opened: {error}"))
+}
+
+#[tauri::command]
+fn reload_planner(app: AppHandle) {
+    app.state::<Shared>().log("App menu: Reload");
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        let _ = window.reload();
+    }
+}
+
+#[tauri::command]
+fn full_screen(app: AppHandle) {
+    app.state::<Shared>().log("App menu: Full screen");
+    toggle_full_screen(&app);
+}
+
+#[tauri::command]
+fn exit_app(app: AppHandle) {
+    app.state::<Shared>().log("App menu: Exit");
+    remember_window(&app, true);
+    app.exit(0);
+}
+
+/// The endpoint override exists for the update test in Windows Sandbox only.
+fn updater_builder(app: &AppHandle) -> Result<UpdaterBuilder, String> {
+    let builder = app.updater_builder().timeout(Duration::from_secs(30));
+    if let Ok(endpoint) = std::env::var("EMPIRE_ARCHITECT_UPDATE_ENDPOINT") {
+        let url = Url::parse(endpoint.trim()).map_err(|error| error.to_string())?;
+        return builder
+            .endpoints(vec![url])
+            .map_err(|error| error.to_string());
+    }
+    Ok(builder)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    available: bool,
+    current_version: String,
+    version: Option<String>,
+    notes: Option<String>,
+    date: Option<String>,
+}
+
+fn describe_update(current_version: String, update: Option<Update>) -> UpdateInfo {
+    match update {
+        Some(update) => UpdateInfo {
+            available: true,
+            current_version,
+            version: Some(update.version.clone()),
+            notes: update.body.clone(),
+            date: update.date.and_then(|date| {
+                date.format(&time::format_description::well_known::Rfc3339)
+                    .ok()
+            }),
+        },
+        None => UpdateInfo {
+            available: false,
+            current_version,
+            version: None,
+            notes: None,
+            date: None,
+        },
+    }
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<UpdateInfo, String> {
+    let updater = updater_builder(&app)?
+        .build()
+        .map_err(|error| error.to_string())?;
+    let current_version = app.package_info().version.to_string();
+    let update = updater.check().await.map_err(|error| error.to_string())?;
+    Ok(describe_update(current_version, update))
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgress {
+    phase: &'static str,
+    downloaded: u64,
+    total: Option<u64>,
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let updater = updater_builder(&app)?
+        .build()
+        .map_err(|error| error.to_string())?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "No update is available.".to_owned())?;
+    let progress = app.clone();
+    let mut downloaded = 0u64;
+    let mut reported = 0u64;
+    let mut last = Instant::now();
+    let bytes = update
+        .download(
+            |chunk, total| {
+                downloaded += chunk as u64;
+                let done = total.is_some_and(|total| downloaded >= total);
+                if done
+                    || downloaded - reported >= 512 * 1024
+                    || last.elapsed() >= Duration::from_millis(100)
+                {
+                    let _ = progress.emit(
+                        "update-progress",
+                        UpdateProgress {
+                            phase: "downloading",
+                            downloaded,
+                            total,
+                        },
+                    );
+                    reported = downloaded;
+                    last = Instant::now();
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|error| error.to_string())?;
+    let _ = app.emit(
+        "update-progress",
+        UpdateProgress {
+            phase: "installing",
+            downloaded,
+            total: Some(downloaded),
+        },
+    );
+    app.state::<Shared>()
+        .log(&format!("Installing update {}", update.version));
+    tauri::async_runtime::spawn_blocking(move || update.install(bytes))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -878,7 +976,6 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         shown(&locations.user_dir)
     ));
     app.manage(shared);
-    app.set_menu(menu(app)?)?;
     set_status(app.handle(), |_| {});
 
     let url = if current.is_some() && !missing {
@@ -892,6 +989,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         .title(TITLE)
         .inner_size(1440.0, 900.0)
         .min_inner_size(800.0, 600.0)
+        .theme(Some(Theme::Dark))
         .center()
         .visible(false)
         .background_color(Color(14, 17, 22, 255))
@@ -965,6 +1063,7 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("planner", |context, request, responder| {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
@@ -979,9 +1078,16 @@ fn main() {
             copy_log,
             about_info,
             fit_about,
-            close_about
+            close_about,
+            rebuild_data,
+            show_about,
+            open_data_folder,
+            reload_planner,
+            full_screen,
+            exit_app,
+            check_update,
+            install_update
         ])
-        .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .setup(move |app| start(app, started))
         .run(tauri::generate_context!())
         .expect("the app runs");

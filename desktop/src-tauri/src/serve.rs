@@ -15,6 +15,8 @@ const GENERATED: [&str; 3] = ["/data.js", "/glossary.js", "/scripts.js"];
 
 const NOT_FOUND_HTML: &str = include_str!("../../ui/not-found.html");
 const NOT_FOUND_CSS: &str = include_str!("../../ui/not-found.css");
+const APP_MENU_CSS: &str = include_str!("../../ui/app-menu.css");
+const APP_MENU_JS: &str = include_str!("../../ui/app-menu.js");
 
 fn not_found() -> Response<Vec<u8>> {
     answer(
@@ -123,7 +125,7 @@ fn api(shared: &Shared, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let (Some(game_root), Some(user_dir)) = (&locations.game_root, &locations.user_dir) else {
         return error(
             StatusCode::SERVICE_UNAVAILABLE,
-            "The app cannot find Stellaris or its user folder. Choose the folder in the Planner menu.",
+            "The app cannot find Stellaris or its user folder. Choose the folder in the app menu.",
         );
     };
     let reply = shared
@@ -150,6 +152,20 @@ pub fn handle(shared: &Shared, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
             StatusCode::OK,
             "text/css; charset=utf-8",
             NOT_FOUND_CSS.as_bytes().to_vec(),
+        );
+    }
+    if path == "/app-menu.css" {
+        return answer(
+            StatusCode::OK,
+            "text/css; charset=utf-8",
+            APP_MENU_CSS.as_bytes().to_vec(),
+        );
+    }
+    if path == "/app-menu.js" {
+        return answer(
+            StatusCode::OK,
+            "text/javascript; charset=utf-8",
+            APP_MENU_JS.as_bytes().to_vec(),
         );
     }
     if GENERATED.contains(&path) || path.starts_with("/icons/") {

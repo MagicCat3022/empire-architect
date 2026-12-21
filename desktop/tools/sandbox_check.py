@@ -68,8 +68,18 @@ public class Win {
   [DllImport("user32.dll")] public static extern uint GetMenuItemID(IntPtr hMenu, int nPos);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetMenuString(IntPtr hMenu, uint uID, StringBuilder sb, int max, uint flags);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+  public static void ClickAt(int x, int y) {
+    SetCursorPos(x, y);
+    System.Threading.Thread.Sleep(120);
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    System.Threading.Thread.Sleep(40);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+  }
   public static bool ClickButton(IntPtr parent, string label) {
     IntPtr found = IntPtr.Zero;
     EnumChildWindows(parent, delegate(IntPtr h, IntPtr l) {
@@ -156,19 +166,23 @@ public class Win {
 }
 "@
 function Log($text) { "$(Get-Date -Format o) $text" | Add-Content "$out\boot.log" }
-function UiaButton($label) {
+function UiaButton($label, [switch]$Exact) {
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
   $root = [System.Windows.Automation.AutomationElement]::RootElement
-  $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+  $buttonCondition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+  $menuItemCondition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)
+  $condition = New-Object System.Windows.Automation.OrCondition($buttonCondition, $menuItemCondition)
   $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
   foreach ($button in $buttons) {
-    if ($button.Current.Name -eq $label -or $button.Current.Name -like "*$label*") { return $button }
+    if ($Exact) {
+      if ($button.Current.Name -eq $label) { return $button }
+    } elseif ($button.Current.Name -eq $label -or $button.Current.Name -like "*$label*") { return $button }
   }
   return $null
 }
-function UiaClick($label) {
+function UiaClick($label, [switch]$Exact) {
   for ($attempt = 0; $attempt -lt 20; $attempt++) {
-    $button = UiaButton $label
+    $button = UiaButton $label -Exact:$Exact
     if ($null -ne $button) {
       Log "UIA click: $($button.Current.ControlType.ProgrammaticName)|$($button.Current.Name)"
       try {
@@ -177,11 +191,50 @@ function UiaClick($label) {
         return $true
       } catch {
         Log "UIA click error: $($_.Exception.Message)"
+        $rect = $button.Current.BoundingRectangle
+        if (-not $rect.IsEmpty -and $rect.Width -gt 0 -and $rect.Height -gt 0) {
+          $x = [int]($rect.Left + $rect.Width / 2)
+          $y = [int]($rect.Top + $rect.Height / 2)
+          [Win]::ClickAt($x, $y)
+          Log "UIA mouse click at $x,$y"
+          return $true
+        }
       }
     }
     Start-Sleep -Milliseconds 500
   }
   Log "UIA button missing: $label"
+  return $false
+}
+function UiaClickInWindow($hwnd, $label) {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+  if ($null -eq $root) { return $false }
+  $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+  for ($attempt = 0; $attempt -lt 20; $attempt++) {
+    $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    foreach ($b in $buttons) {
+      if ($b.Current.Name -ne $label) { continue }
+      Log "UIA window click: $($b.Current.ControlType.ProgrammaticName)|$($b.Current.Name)"
+      try {
+        $pattern = $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $pattern.Invoke()
+        return $true
+      } catch {
+        Log "UIA window click error: $($_.Exception.Message)"
+        $rect = $b.Current.BoundingRectangle
+        if (-not $rect.IsEmpty -and $rect.Width -gt 0 -and $rect.Height -gt 0) {
+          $x = [int]($rect.Left + $rect.Width / 2)
+          $y = [int]($rect.Top + $rect.Height / 2)
+          [Win]::ClickAt($x, $y)
+          Log "UIA window mouse click at $x,$y"
+          return $true
+        }
+      }
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  Log "UIA window button missing: $label"
   return $false
 }
 function SetFolder($title, $path) {
@@ -612,8 +665,199 @@ CopyState
 CloseApp
 """
 
+CHROME = r"""
+UserFiles $true
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup.exe'
+Start-Process $exe
+WaitLog $appLog 'Planner loaded' 600
+Start-Sleep 4
+$app = Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($app) {
+  $app.Refresh()
+  $hwnd = $app.MainWindowHandle
+  $rect = New-Object Win+RECT
+  [Win]::GetWindowRect($hwnd, [ref]$rect) | Out-Null
+  Log "normal window: $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top)"
+}
+Shot 'header-normal.png'
+Log "app menu click: $(UiaClick 'App menu' -Exact)"
+Start-Sleep 1
+Shot 'app-menu.png'
+Log "menu about click: $(UiaClick 'About' -Exact)"
+$about = [IntPtr]::Zero
+for ($i = 0; $i -lt 20 -and $about -eq [IntPtr]::Zero; $i++) {
+  Start-Sleep -Milliseconds 500
+  $about = [Win]::FindTopWindow('About Empire Architect')
+}
+Log "about window from menu: $about"
+if ($about -ne [IntPtr]::Zero) {
+  Start-Sleep 1
+  Shot 'about-window.png'
+  Log "about close click: $(UiaClickInWindow $about 'Close')"
+  Start-Sleep 1
+  Log "about closed: $([Win]::FindTopWindow('About Empire Architect') -eq [IntPtr]::Zero)"
+}
+$loadedBefore = MatchCount $appLog 'Planner loaded'
+Log "app menu for reload: $(UiaClick 'App menu' -Exact)"
+Start-Sleep 1
+Log "menu reload click: $(UiaClick 'Reload' -Exact)"
+Log "reload logged: $(WaitCount $appLog 'Planner loaded' ($loadedBefore + 1) 20)"
+Start-Sleep 2
+if ($app) {
+  $app.Refresh()
+  $hwnd = $app.MainWindowHandle
+  $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  Log "app menu for full screen: $(UiaClick 'App menu' -Exact)"
+  Start-Sleep 1
+  Log "full screen click: $(UiaClick 'Full screen' -Exact)"
+  Start-Sleep 2
+  $rect = New-Object Win+RECT
+  [Win]::GetWindowRect($hwnd, [ref]$rect) | Out-Null
+  Log "full screen window: $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top) screen=$($bounds.Width)x$($bounds.Height)"
+  Log "app menu for restore: $(UiaClick 'App menu' -Exact)"
+  Start-Sleep 1
+  Log "full screen off click: $(UiaClick 'Full screen' -Exact)"
+  Start-Sleep 2
+  [Win]::GetWindowRect($hwnd, [ref]$rect) | Out-Null
+  Log "restored window: $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top)"
+  Log "maximize: $([Win]::ShowWindow($hwnd, 3))"
+  Start-Sleep 2
+  $rect = New-Object Win+RECT
+  [Win]::GetWindowRect($hwnd, [ref]$rect) | Out-Null
+  $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  Log "maximized window: $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top) screen=$($bounds.Width)x$($bounds.Height)"
+}
+Shot 'header-maximized.png'
+CopyState
+Log "app menu for exit: $(UiaClick 'App menu' -Exact)"
+Start-Sleep 1
+Log "menu exit click: $(UiaClick 'Exit' -Exact)"
+for ($i = 0; $i -lt 20; $i++) {
+  if (-not (Get-Process 'empire-architect' -ErrorAction SilentlyContinue)) { Log "app exited from menu after $i half-seconds"; break }
+  Start-Sleep -Milliseconds 500
+}
+Log "app processes after exit: $((Get-Process 'empire-architect', 'planner-core' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+Start-Process explorer.exe -ArgumentList 'C:\Windows'
+Start-Sleep 3
+Shot 'native-app.png'
+"""
+
+UPDATE_APPLY = r"""
+UserFiles $true
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+$server = @'
+$root = 'C:\update'
+$listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 8731)
+$listener.Start()
+while ($true) {
+  $client = $listener.AcceptTcpClient()
+  try {
+    $stream = $client.GetStream()
+    $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::ASCII, $false, 1024, $true)
+    $line = $reader.ReadLine()
+    while ($true) { $h = $reader.ReadLine(); if (-not $h) { break } }
+    $path = ($line -split ' ')[1].TrimStart('/')
+    if ($path.Contains('?')) { $path = $path.Split('?')[0] }
+    $file = Join-Path $root $path
+    if (Test-Path $file -PathType Leaf) {
+      $bytes = [System.IO.File]::ReadAllBytes($file)
+      $type = if ($path.EndsWith('.json')) { 'application/json' } else { 'application/octet-stream' }
+      $head = "HTTP/1.1 200 OK`r`nContent-Type: $type`r`nContent-Length: $($bytes.Length)`r`nConnection: close`r`n`r`n"
+      $hbytes = [System.Text.Encoding]::ASCII.GetBytes($head)
+      $stream.Write($hbytes, 0, $hbytes.Length)
+      $chunk = 262144
+      for ($i = 0; $i -lt $bytes.Length; $i += $chunk) {
+        if ($bytes.Length -gt 1000000) { Start-Sleep -Milliseconds 35 }
+        $n = [Math]::Min($chunk, $bytes.Length - $i)
+        $stream.Write($bytes, $i, $n)
+        $stream.Flush()
+      }
+    } else {
+      $body = [System.Text.Encoding]::ASCII.GetBytes('not found')
+      $head = "HTTP/1.1 404 Not Found`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n"
+      $hbytes = [System.Text.Encoding]::ASCII.GetBytes($head)
+      $stream.Write($hbytes, 0, $hbytes.Length)
+      $stream.Write($body, 0, $body.Length)
+    }
+  } catch {
+  } finally {
+    if ($client) { $client.Close() }
+  }
+}
+'@
+Set-Content "$env:TEMP\eac-http.ps1" $server -Encoding UTF8
+Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$env:TEMP\eac-http.ps1" -WindowStyle Hidden
+Start-Sleep 2
+try {
+  $manifest = (Invoke-WebRequest 'http://127.0.0.1:8731/latest.json' -UseBasicParsing -TimeoutSec 5).Content
+  Log "local update server: $manifest"
+} catch {
+  Log "local update server failed: $($_.Exception.Message)"
+}
+Install 'setup.exe'
+$vi = (Get-Item $exe).VersionInfo
+Log "installed exe version: file=$($vi.FileVersion) product=$($vi.ProductVersion)"
+$env:EMPIRE_ARCHITECT_UPDATE_ENDPOINT = 'http://127.0.0.1:8731/latest.json'
+Start-Process $exe
+WaitLog $appLog 'Planner loaded' 600
+Start-Sleep 2
+$app = Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($app) {
+  $app.Refresh()
+  Log "window resize: $([Win]::MoveWindow($app.MainWindowHandle, 80, 24, 1200, 740, $true))"
+}
+Start-Sleep 4
+Shot 'update-banner.png'
+Log "whats new click: $(UiaClick "What's new" -Exact)"
+Start-Sleep 1
+Shot 'update-notes.png'
+Log "update click: $(UiaClick 'Update and restart' -Exact)"
+Start-Sleep 1
+Shot 'update-progress.png'
+$deadline = (Get-Date).AddSeconds(240)
+$updated = $false
+while ((Get-Date) -lt $deadline) {
+  if ((MatchCount $appLog 'Planner loaded') -ge 2 -and (Select-String -Path $appLog -Pattern 'Started 1\.0\.1' -Quiet -ErrorAction SilentlyContinue)) {
+    $updated = $true
+    break
+  }
+  Start-Sleep 1
+}
+Log "updated and relaunched: $updated"
+Start-Sleep 5
+Shot 'update-relaunched.png'
+CopyState
+$vi = (Get-Item $exe).VersionInfo
+Log "after update exe version: file=$($vi.FileVersion) product=$($vi.ProductVersion)"
+Log "app log tail: $((Get-Content $appLog -Tail 8) -join ' | ')"
+CloseApp
+Start-Sleep 2
+try {
+  $again = (Invoke-WebRequest 'http://127.0.0.1:8731/latest.json' -UseBasicParsing -TimeoutSec 5).StatusCode
+  Log "local update server after update: $again"
+} catch {
+  Log "local update server after update failed: $($_.Exception.Message)"
+}
+$env:EMPIRE_ARCHITECT_UPDATE_ENDPOINT = 'http://127.0.0.1:8731/latest.json'
+$loadedBefore = MatchCount $appLog 'Planner loaded'
+Start-Process $exe
+Log "relaunched for check: $(WaitCount $appLog 'Planner loaded' ($loadedBefore + 1) 60)"
+Start-Sleep 3
+Log "app menu for check: $(UiaClick 'App menu' -Exact)"
+Start-Sleep 1
+Log "check updates click: $(UiaClick 'Check for updates' -Exact)"
+Start-Sleep 2
+Shot 'update-uptodate.png'
+Log "app processes after check: $((Get-Process 'empire-architect', 'planner-core' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+CopyState
+CloseApp
+"""
+
 SCENARIOS = {
     "main": MAIN,
+    "chrome": CHROME,
+    "update-apply": UPDATE_APPLY,
     "upgrade": UPGRADE,
     "crash": CRASH,
     "missing": MISSING,
@@ -658,7 +902,14 @@ def write_lab(scenario: str, installer: Path | None = None) -> Path:
             text = descriptor.read_text(encoding="utf-8-sig")
             if local_mod in text:
                 descriptor.write_text(text.replace(local_mod, "C:/lab/userdir/mod/"), encoding="utf-8")
-    shutil.copy2(installer or find_installer("1.0.0"), LAB / "setup.exe")
+    if scenario == "update-apply":
+        payload = REPO / "desktop" / "build" / "update-test"
+        chosen = installer or (payload / "setup-1.0.0-test.exe")
+        if not chosen.exists():
+            raise SystemExit(f"No update test installer at {chosen}")
+        shutil.copy2(chosen, LAB / "setup.exe")
+    else:
+        shutil.copy2(installer or find_installer("1.0.0"), LAB / "setup.exe")
     if scenario == "upgrade":
         shutil.copy2(find_installer("1.0.0-pre"), LAB / "setup-pre.exe")
     body = INTRO + SCENARIOS[scenario] + OUTRO
@@ -669,6 +920,9 @@ def write_lab(scenario: str, installer: Path | None = None) -> Path:
             (lab.DEFAULT_GAME_DIR, r"C:\gamefiles", True),
             (lab.DEFAULT_WORKSHOP_DIR, str(lab.DEFAULT_WORKSHOP_DIR), True),
         ]
+    elif scenario == "update-apply":
+        folders = [(LAB, r"C:\lab", False)] + [(folder, folder, True) for folder in READ_ONLY]
+        folders.append((REPO / "desktop" / "build" / "update-test", r"C:\update", True))
     else:
         folders = [(LAB, r"C:\lab", False)] + [(folder, folder, True) for folder in READ_ONLY]
     mapped = "".join(
@@ -676,9 +930,10 @@ def write_lab(scenario: str, installer: Path | None = None) -> Path:
         f"<ReadOnly>{str(read_only).lower()}</ReadOnly></MappedFolder>"
         for host, inside, read_only in folders
     )
+    networking = "Enable" if scenario == "update-apply" else "Disable"
     wsb = LAB / "check.wsb"
     wsb.write_text(
-        "<Configuration><vGPU>Enable</vGPU><Networking>Disable</Networking>"
+        f"<Configuration><vGPU>Enable</vGPU><Networking>{networking}</Networking>"
         "<AudioInput>Disable</AudioInput><VideoInput>Disable</VideoInput>"
         "<ClipboardRedirection>Disable</ClipboardRedirection><PrinterRedirection>Disable</PrinterRedirection>"
         f"<MappedFolders>{mapped}</MappedFolders>"

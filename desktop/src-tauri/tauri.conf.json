@@ -22,6 +22,7 @@
     "shortDescription": "Build planner for Stellaris",
     "longDescription": "Build planner for Stellaris. Plan species, origin, ethics, authority, civics and planets from your installed game and active mod playset.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "createUpdaterArtifacts": true,
     "resources": {
       "../build/core/planner-core/": "core/",
       "../build/planner/": "planner/"
@@ -39,6 +40,15 @@
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico",
         "uninstallerHeaderImage": "icons/installer-header.bmp"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/MagicCat3022/empire-architect/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBENDlCM0Y2MDkzMTI0NTUKUldSVkpERUo5ck5KRFQzV0wrdlpmcWNWcnJ2d2pLbFFuZW5tQzY1RkJxMTZkaUthcDN4bk5xeTIK",
+      "windows": {
+        "installMode": "passive"
       }
     }
   }
