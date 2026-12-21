@@ -2,7 +2,6 @@
   'use strict';
 
   const SECTIONS = new Set(['potential', 'possible', 'playable', 'allow']);
-  const GESTALT = 'ethic_gestalt_consciousness';
   const get = (script, key) => script.find(row => row[0] === key)?.[2];
   const baseOf = id => id.replace(/^ethic_(?:fanatic_)?/, '');
   const costOf = id => Number(get(DATA.entries[id].script, 'cost') ?? 1);
@@ -19,8 +18,6 @@
 
     if (id.startsWith('ethic_absolute_')) return null;
     const ethics = build.ethics;
-    if (id === GESTALT) return ethics.length ? null : { ...build, ethics: [id] };
-    if (ethics.includes(GESTALT)) return null;
     const axis = get(entry.script, 'category');
     const same = ethics.find(e => get(DATA.entries[e]?.script || [], 'category') === axis);
     let next;

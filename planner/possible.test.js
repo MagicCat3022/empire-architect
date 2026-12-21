@@ -103,10 +103,14 @@ test('an ethic requirement needs the points for all of its parts', () => {
   assert.equal(can({ ethics: ['ethic_fanatic_authoritarian', 'ethic_fanatic_materialist'] }, 'civic_two_things'), false);
 });
 
-test('gestalt is possible only while no other ethic is chosen', () => {
+test('gestalt shares the budget with ethics on other axes', () => {
   assert.equal(can({}, 'civic_hive_mind_only'), true);
-  assert.equal(can({ ethics: ['ethic_materialist'] }, 'civic_hive_mind_only'), false);
-  assert.equal(can({ ethics: ['ethic_gestalt_consciousness'] }, 'civic_technocracy'), false);
+  assert.equal(can({ ethics: ['ethic_materialist'] }, 'civic_hive_mind_only'), true);
+  assert.equal(can({ ethics: ['ethic_fanatic_materialist'] }, 'civic_hive_mind_only'), false);
+  assert.equal(can({ ethics: ['ethic_gestalt_consciousness'] }, 'civic_technocracy'), true);
+  assert.equal(can({ ethics: ['ethic_gestalt_consciousness'] }, 'civic_enforcers'), false);
+  assert.equal(can({ ethics: ['ethic_gestalt_consciousness'] }, 'civic_egalitarian_only'), true);
+  assert.equal(can({ ethics: ['ethic_gestalt_consciousness', 'ethic_xenophile'] }, 'civic_technocracy'), false);
 });
 
 test('an OR requirement succeeds through any branch that can be completed', () => {
