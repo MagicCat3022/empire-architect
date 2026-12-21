@@ -2979,6 +2979,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tempfile",
  "time",
+ "webview2-com",
  "winreg",
 ]
 

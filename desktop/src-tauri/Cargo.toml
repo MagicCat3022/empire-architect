@@ -21,6 +21,7 @@ tauri-plugin-single-instance = "2"
 time = { version = "0.3", features = ["formatting"] }
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
 winreg = "0.56"
 
 [dev-dependencies]

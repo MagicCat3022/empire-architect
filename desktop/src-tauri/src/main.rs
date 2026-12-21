@@ -1,6 +1,7 @@
 // A release build on Windows runs without a console window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accelerators;
 mod fingerprint;
 mod locate;
 mod serve;
@@ -582,12 +583,14 @@ fn on_menu(app: &AppHandle, id: &str) {
                 let _ = window.reload();
             }
         }
-        "full-screen" => {
-            if let Some(window) = window {
-                let _ = window.set_fullscreen(!window.is_fullscreen().unwrap_or(false));
-            }
-        }
+        "full-screen" => toggle_full_screen(app),
         _ => {}
+    }
+}
+
+fn toggle_full_screen(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(WINDOW) {
+        let _ = window.set_fullscreen(!window.is_fullscreen().unwrap_or(false));
     }
 }
 
@@ -686,7 +689,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     };
     let navigation = app.handle().clone();
     let popups = app.handle().clone();
-    WebviewWindowBuilder::new(app, WINDOW, url)
+    let window = WebviewWindowBuilder::new(app, WINDOW, url)
         .title(TITLE)
         .inner_size(1440.0, 900.0)
         .min_inner_size(800.0, 600.0)
@@ -712,6 +715,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
             }
         })
         .build()?;
+    accelerators::install(&window, app.handle().clone())?;
 
     let app = app.handle().clone();
     thread::spawn(move || {
