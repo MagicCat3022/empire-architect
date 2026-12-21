@@ -3898,6 +3898,7 @@
           traditionTree = id;
           query = '';
           renderStage();
+          renderInspector();
           $('stage-body').scrollTop = 0;
         } else go('wiki', {kind: 'tradition', tree: id});
         return focus ? inspect(entries[focus]?.kind === 'tradition' ? shownTradition(focus) : focus) : undefined;
