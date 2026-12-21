@@ -85,7 +85,7 @@
   }
 
   function rowFor(result, id) {
-    return result.jobs.find(row => row.id === id || row.aliases[id] !== undefined);
+    return result.jobs.find(row => row.id === id || row.aliases[id] !== undefined || row.resolvedFrom?.includes(id));
   }
 
   function skip(source, what, why) {
@@ -169,6 +169,21 @@
   const roboticPop = /^robotic_pop_cat_\w+_bonus_workforce_mult$/;
   function roboticSpecies(build) {
     return DATA.speciesClasses?.find(cls => cls.id === build.species)?.archetype === 'MACHINE';
+  }
+
+  // common/inline_scripts/jobs/*_add.txt gives gestalt empires drone jobs in place of these
+  // regular economy jobs. For example researchers_add.txt:19-35, clerks_add.txt:23-25,
+  // entertainers_add.txt:14-16 and unity_jobs_add.txt:16-19.
+  const gestaltJobs = {
+    physicist: 'calculator_physicist', biologist: 'calculator_biologist', engineer: 'calculator_engineer',
+    clerk: 'logistics_drone', entertainer: 'logistics_drone', trader: 'logistics_drone',
+    foundry: 'fabricator', artisan: 'artisan_drone', bureaucrat: 'coordinator',
+    miner: 'mining_drone', technician: 'technician_drone', farmer: 'agri_drone',
+    culture_worker: 'culture_worker_gestalt', soldier: 'warrior_drone',
+  };
+  function gestaltJob(id, gestalt) {
+    const target = gestalt && gestaltJobs[id];
+    return target && DATA.entries[target]?.kind === 'job' ? target : id;
   }
 
   function selectEffects(source, ctx) {
@@ -776,7 +791,7 @@
     ];
     const ctx = { build, net: {}, modifiers: new Map(), accounts: new Map() };
     const jobs = [], sources = [];
-    function addSource(id, count, aliased = {}) {
+    function addSource(id, count, aliased = {}, resolvedFrom = []) {
       if (!id || !count) return;
       const entry = DATA.entries[id];
       if (!entry) {
@@ -789,7 +804,7 @@
         source.prefix = '';
         source.notes = [];
         const variant = activeVariant(entry, build, source);
-        source.row = { id, variant, variantReason: source.variantReason || '', pops: count, aliases: aliased, net: {}, notes: source.notes, breakdown: [], local: [], conditional: [], workforce: null };
+        source.row = { id, variant, variantReason: source.variantReason || '', pops: count, aliases: aliased, resolvedFrom, net: {}, notes: source.notes, breakdown: [], local: [], conditional: [], workforce: null };
         jobs.push(source.row);
         for (const [stubId, stubCount] of Object.entries(aliased)) {
           const { variant: wanted } = aliases().get(stubId);
@@ -814,15 +829,18 @@
     for (const id of [...build.ethics, build.authority, build.origin, ...build.civics, ...build.traditions, ...build.technologies]) addSource(id, 1);
     for (const [id, count] of Object.entries(build.buildings)) addSource(id, count);
     const grouped = new Map();
+    const gestalt = matches([['is_gestalt', '=', 'yes']], build) === true;
     for (const [id, count] of Object.entries(build.jobs)) {
       const alias = aliases().get(id);
       const base = alias?.job ?? id;
-      if (!grouped.has(base)) grouped.set(base, { count: 0, aliased: {} });
-      const group = grouped.get(base);
+      const job = gestaltJob(base, gestalt);
+      if (!grouped.has(job)) grouped.set(job, { count: 0, aliased: {}, resolvedFrom: [] });
+      const group = grouped.get(job);
       group.count += count;
       if (alias && count) group.aliased[id] = count;
+      if (job !== base && count) group.resolvedFrom.push(id);
     }
-    for (const [id, { count, aliased }] of grouped) addSource(id, count, aliased);
+    for (const [id, { count, aliased, resolvedFrom }] of grouped) addSource(id, count, aliased, resolvedFrom);
     for (const source of sources) if (source.row) workforce(source, ctx);
     indexModifiers(ctx);
     for (const source of sources) {

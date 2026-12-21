@@ -57,3 +57,52 @@ test('ledger puts job outputs under Produces and other local stats under Planet 
   ]);
   assert.deepEqual(ledger.upkeep.stats, []);
 });
+
+// common/inline_scripts/jobs/researchers_add.txt: hive and machine empires staff
+// calculator physicist, biologist and engineer. clerks_add.txt and entertainers_add.txt route
+// both jobs to logistics_drone for gestalt empires. common/pop_jobs/04_gestalt_jobs.txt gives
+// hive drones minerals upkeep instead of consumer goods.
+const hiveWorld = {
+  species: 'ART',
+  ethics: ['ethic_gestalt_consciousness'],
+  authority: 'auth_hive_mind',
+  origin: 'origin_progenitor_hive',
+  civics: ['civic_hive_ascetic', 'civic_hive_one_mind'],
+  technologies: [], traditions: [], buildings: {},
+  jobs: { physicist: 100, biologist: 100, engineer: 100, clerk: 100, entertainer: 100 },
+  months: 12, climate: 'wet', resort: false, disabled: [],
+};
+
+test('hive Tech World resolves regular jobs to drone jobs and needs no consumer goods', () => {
+  const result = Economy.calculate(hiveWorld);
+  assert.deepEqual(result.jobs.map(job => [job.id, job.variant, job.pops]), [
+    ['calculator_physicist', 'calculator_physicist--brain_drone_physicist', 100],
+    ['calculator_biologist', 'calculator_biologist--brain_drone_biologist', 100],
+    ['calculator_engineer', 'calculator_engineer--brain_drone_engineer', 100],
+    ['logistics_drone', '', 200],
+  ]);
+  assert.equal(Economy.rowFor(result, 'clerk'), result.jobs[3]);
+  assert.equal(result.net.consumer_goods, undefined);
+  assert.deepEqual(result.net, {
+    physics_research: 3, society_research: 3, engineering_research: 3,
+    trade: 12, minerals: -16, influence: 1,
+  });
+});
+
+const machineGestalt = {
+  ...hiveWorld, species: 'MACHINE', authority: 'auth_machine_intelligence',
+  origin: 'origin_default', civics: [],
+};
+
+test('machine Intelligence uses drone jobs with energy upkeep and no consumer goods', () => {
+  const result = Economy.calculate(machineGestalt);
+  assert.deepEqual(result.jobs.map(job => [job.id, job.pops]), [
+    ['calculator_physicist', 100], ['calculator_biologist', 100],
+    ['calculator_engineer', 100], ['logistics_drone', 200],
+  ]);
+  assert.equal(result.net.consumer_goods, undefined);
+  assert.deepEqual(result.net, {
+    physics_research: 3, society_research: 3, engineering_research: 3,
+    trade: 12, energy: -13, influence: 1,
+  });
+});
