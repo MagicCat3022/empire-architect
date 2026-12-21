@@ -2841,9 +2841,9 @@ class InstalledWikiExportTests(unittest.TestCase):
     def test_the_export_lists_all_fifteen_categories_with_counts_and_icons(self) -> None:
         counts = {category["kind"]: category["count"] for category in self.wiki["categories"]}
         self.assertEqual(counts, {
-            "civic": 399, "origin": 76, "ethic": 33, "authority": 9, "government": 221,
-            "tradition": 245, "job": 503, "building": 684, "technology": 1041,
-            "policy": 68, "decision": 232, "edict": 229, "trait": 108, "resource": 35,
+            "civic": 399, "origin": 76, "ethic": 33, "authority": 9, "government": 214,
+            "tradition": 245, "job": 503, "building": 680, "technology": 1035,
+            "policy": 68, "decision": 211, "edict": 228, "trait": 108, "resource": 35,
             "concept": 981,
         })
         for category in self.wiki["categories"]:
@@ -2923,6 +2923,15 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertEqual(curators["types"], ["corporate"])
         self.assertEqual(self.entry("civic_machine_chosen")["types"], ["machine"])
         self.assertEqual(self.entry("civic_machine_remnants")["types"], [])
+
+    def test_entries_no_player_can_ever_meet_are_not_listed(self) -> None:
+        for entry_id in ("decision_giga_city_district",  # AI empires only
+                         "tech_archeology_lab",  # only without a DLC
+                         "decision_machine_oracle"):  # a flag nothing sets
+            self.assertNotIn(entry_id, self.entries)
+        # Its flag is composed by a script parameter, so Fallen Empire buildings stay.
+        self.assertIn("building_fe_lab_1", self.entries)
+        self.assertNotIn("fe_lab_1_can_build", self.data["names"]["unsetFlags"])
 
     def test_planet_classes_named_in_conditions_export_their_game_names(self) -> None:
         self.assertEqual(self.data["names"]["gameNames"]["pc_city"], "Ecumenopolis")

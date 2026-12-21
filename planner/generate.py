@@ -4248,8 +4248,88 @@ WIKI_UNLOCK_KIND = {
 }
 
 
+# Kinds the Encyclopedia leaves out when no player can ever meet their conditions.
+WIKI_PLAYER_ONLY_KINDS = frozenset(("building", "decision", "technology", "edict", "government"))
+
+
+def player_can_meet(rows: list, triggers: dict, unset: frozenset = frozenset(),
+                    seen: frozenset = frozenset()) -> bool | None:
+    """Whether a player who owns every DLC can meet a condition block: True, False or None (it depends)."""
+    states = []
+    for key, _, value in rows:
+        name = key.lower().rstrip("?")
+        if not name or name in ("text", "fail_text", "limit"):
+            continue
+        if isinstance(value, list):
+            if name in ("or", "nor", "not"):
+                each = [player_can_meet([row], triggers, unset, seen) for row in value if row[0] not in ("text", "fail_text")]
+                state = True if True in each else None if None in each else False
+                states.append(state if name == "or" or state is None else not state)
+                continue
+            if name in ("if", "else_if", "else"):
+                states.append(None)
+                continue
+            state = player_can_meet(value, triggers, unset, seen)
+            if name == "nand":
+                state = None if state is None else not state
+            elif name not in ("and", "owner", "hidden_trigger", "custom_tooltip") and state is not False:
+                # Another scope may not exist at all.
+                state = None
+            states.append(state)
+        elif name in ("has_dlc", "host_has_dlc"):
+            states.append(True)
+        elif value in unset and re.fullmatch(r"has_\w*flag", name):
+            states.append(False)
+        elif value in ("yes", "no") and (name in ("is_ai", "always") or key in triggers and key not in seen):
+            state = (False if name == "is_ai" else True if name == "always"
+                     else player_can_meet(triggers[key], triggers, unset, seen | {key}))
+            states.append(state if state is None or value == "yes" else not state)
+        else:
+            states.append(None)
+    return False if False in states else None if None in states else True
+
+
+def never_for_players(entry: dict, triggers: dict, unset: frozenset = frozenset()) -> bool:
+    return entry.get("kind") in WIKI_PLAYER_ONLY_KINDS and any(
+        key in ("potential", "possible", "playable", "allow") and isinstance(value, list)
+        and player_can_meet(value, triggers, unset) is False
+        for key, _, value in entry.get("script", []))
+
+
+FLAG_CHECK = re.compile(r"has_\w*flag\s*=\s*[\w$@.|]+")
+# A flag name built from a script parameter, such as $BUILDING$_can_build.
+COMPOSED_FLAG = re.compile(r"set_\w*flag\s*=\s*(?:\{[^{}]*?\bflag\s*=\s*)?(\w*\$\w+\$[\w$]*)")
+
+
+def unset_flags(scripts: Scripts, blocks: list) -> list[str]:
+    """Flags that conditions check and no file of the playset ever sets."""
+    checked = set()
+
+    def collect(rows):
+        for key, _, value in rows:
+            if isinstance(value, list):
+                collect(value)
+            elif re.fullmatch(r"has_\w*flag", key) and re.fullmatch(r"\w+", value):
+                checked.add(value)
+
+    for rows in blocks:
+        collect(rows)
+    words, composed = set(), []
+    for folder in ("common", "events"):
+        for file in scripts.files.files(folder, recursive=True):
+            text = re.sub(r"#[^\n]*", "", file.path.read_text(encoding="utf-8-sig", errors="replace"))
+            for name in COMPOSED_FLAG.findall(text):
+                parts = re.split(r"\$\w+\$", name)
+                # A name that is nearly all parameters, such as $TYPE$_$CLASS$, would match anything.
+                if len("".join(parts).replace("_", "")) >= 4:
+                    composed.append(r"\w+".join(map(re.escape, parts)))
+            words.update(re.findall(r"\w+", FLAG_CHECK.sub("", text)))
+    built = re.compile("|".join(sorted(set(composed))) or r"(?!)")
+    return sorted(name for name in checked - words if not built.fullmatch(name))
+
+
 def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
-               links: list[dict], tradition_trees: list[dict]) -> dict:
+               links: list[dict], tradition_trees: list[dict], unset: frozenset = frozenset()) -> dict:
     terms = glossary["terms"]
     all_entries = entries.entries
     all_entry_ids = set(all_entries)
@@ -4258,6 +4338,7 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
         entry_id: entry for entry_id, entry in all_entries.items()
         if entry.get("kind") in WIKI_BASE_KINDS
         and (not entry.get("glossaryOnly") or entry_id in extra_jobs)
+        and not never_for_players(entry, entries.triggers, unset)
     }
     trait_defs = entries._traits()
 
@@ -4872,7 +4953,10 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "effects": entries.text("EFFECTS_CLEAN"),
         "edictHint": entries.text("EDICT_DESC"),
     }
-    wiki_export = build_wiki(entries, glossary, scripts, groups, links, tradition_trees)
+    planner_names["unsetFlags"] = unset_flags(
+        scripts, [entry["script"] for entry in entries.entries.values()] + list(trigger_rows.values()))
+    wiki_export = build_wiki(entries, glossary, scripts, groups, links, tradition_trees,
+                             frozenset(planner_names["unsetFlags"]))
     return {
         "version": _game_version(wiki.game_root),
         "playset": [{"name": mod.name, "id": mod.remote_id} for mod in wiki.mods],
