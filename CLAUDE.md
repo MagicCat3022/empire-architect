@@ -1,0 +1,33 @@
+# Empire Architect
+
+Empire Architect is a build planner for Stellaris: a local web app (`planner/`) and a Tauri desktop app (`desktop/`). It builds its data from the player's own game folder and active playset.
+
+## Layout
+- `planner/`: the web app.
+  - Entry: `index.html`, which loads global `<script defer>` files.
+  - Views: `app.js` renders every view.
+  - Logic: `rules.js`, `economy.js`, `governments.js`, `views.js`, `possible.js`, `finder.js`, `connections.js`, `traditions.js`, `saves.js`, `keywords.js`.
+  - Styles: `planner.css`, `keywords.css`.
+  - Python: `generate.py` builds the data, `serve.py` serves the app and the designs API, `designs.py` imports and exports game designs.
+- Generated and git-ignored: `planner/data.js` (the `DATA` browser global), `glossary.js` (`GLOSSARY`), `scripts.js` (`SCRIPTS`), and `icons/`.
+- `desktop/`: the Tauri v2 shell (`src-tauri/`), its pages (`ui/`), and the frozen Python core (`core/`). See `desktop/README.md`.
+- `tests/e2e/`: Playwright specs. `tools/`: the Windows Sandbox game lab and the wiki generator. `wiki/`: a generated wiki. `docs/`: release notes and designs.
+
+## Commands
+- **Generate the data** (30–110 s) from the active playset in the game's `dlc_load.json`:
+  `flock C:/Users/Magic/AppData/Local/Temp/eac-planner-generate.lock python -X utf8 planner/generate.py --game-root "C:/Program Files (x86)/Steam/steamapps/common/Stellaris"`
+- **Serve:** `python -X utf8 planner/serve.py --port 8765`. The user's server runs on 8765; agents use `http://localhost:8765/` in their own headless browser, never the `127.0.0.1` origin, which holds the user's drafts.
+- **Tests:**
+  - `node --test planner/*.test.js`
+  - `cd planner && python -X utf8 -m unittest test_generate test_designs`
+  - `cd desktop/src-tauri && cargo test`
+  - `npm run test:e2e` (Playwright, Edge, 1920×1080 only; this is a PC app)
+- **Desktop release build:** `python desktop/core/build.py`, then `cargo tauri build`. Plain `cargo build --release` makes a dev binary.
+- **Windows Sandbox runs:** use `flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock`.
+
+## Rules
+- **The reference is the game.** Compare UI with the game's screens and tooltips, and data with the game and mod scripts (quote file:line). Look at every screenshot you take before you call UI work done.
+- **Assets:** every changed JS or CSS asset needs its `?v=` bumped in `planner/index.html`, because `serve.py` caches them as immutable.
+- **Data in tests:** `data.js` is a browser global. Node tests load it with `require('./data.js')` and read `globalThis.DATA`.
+- **Git:** work on `planner-app`, and fast-forward `main` for a release. Commit subjects are past tense ("Added …", "Fixed …"). No attribution trailers. Never commit the user's saved design names or private save data: the repo is public.
+- **Releases:** the managed skill `empire-architect-release` describes them.
