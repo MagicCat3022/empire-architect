@@ -24,6 +24,14 @@ Empire Architect is a build planner for Stellaris: a local web app (`planner/`) 
   - `npm run test:e2e` (Playwright, Edge, 1920×1080 only; this is a PC app)
 - **Desktop release build:** `python desktop/core/build.py`, then `cargo tauri build`. Plain `cargo build --release` makes a dev binary.
 - **Windows Sandbox runs:** use `flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock`.
+- **Inspect data:** `node tools/inspect_data.js <command> [args] [--json]`; compact text by default, stable JSON with `--json`, and the generate command when `planner/data.js` is missing.
+  - `entry <id>`: kind, name, icon, source mod and file, requirements, effects summary, variants and linked entries.
+  - `find <text> [--kind civic|job|...]`: fuzzy name or id search, top 20.
+  - `kinds`: entry counts by kind.
+  - `job <id> --build <machine|organic|hive|megacorp|file.json>`: `Economy.calculate` and `Economy.ledger` for one job.
+  - `check --build <machine|organic|hive|megacorp|file.json>`: `Rules.check` conflicts, shortfalls and unknowns.
+  - `script <id>`: the entry's raw game script from `SCRIPTS`.
+  - `game <glob> <regex>`: grep the game and active playset folders in load order, printing `mod:path:line: text`.
 
 ## Rules
 - **The reference is the game.** Compare UI with the game's screens and tooltips, and data with the game and mod scripts (quote file:line). Look at every screenshot you take before you call UI work done.
