@@ -22,7 +22,8 @@
   const meta = id => DATA.wiki.entries[id] || {};
   const pretty = key => String(key).replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
   const nameOf = id => entryOf(id)?.name || pretty(String(id).replace(/^\w+:/, ''));
-  const icon = id => entryOf(id)?.icon ? `<img src="${escape(entryOf(id).icon)}" alt="">` : RichText.icon(id, true);
+  // An entry without a game icon keeps an empty slot, so the names in a list still line up.
+  const icon = id => entryOf(id)?.icon ? `<img src="${escape(entryOf(id).icon)}" alt="">` : '<span class="no-icon"></span>';
   const route = id => ({kind: globalThis.Wiki?.categoryOf(id) || meta(id).kind || entryOf(id)?.kind || '', id});
   const href = id => globalThis.Wiki?.href(route(id)) || `#/wiki/${route(id).kind}/${id}`;
   const ref = (id, label = nameOf(id)) => entryOf(id)
@@ -397,22 +398,19 @@
     const shownJobs = new Set(groups.flatMap(g => [g.key, ...g.swaps.map(s => s.to)]));
     const unlisted = [...new Set([...w.unlocks?.jobs || [], ...named.filter(x => DATA.entries[x]?.kind === 'job')])]
       .filter(job => !shownJobs.has(job) && job !== id && entryOf(job));
-    let html = relationList(groups, unlisted);
-    if (html) html = `<h3>Jobs</h3>${html}`;
-    if (jobKind) {
-      const civics = relationList(jobCivics(id));
-      html = civics && `<h3>Changed by</h3>${civics}`;
-    }
+    const labelled = (title, body) => body ? `<div class="group-row"><h3>${title}</h3><div>${body}</div></div>` : '';
+    const bare = ids => ids && `<ul class="rel inline">${ids}</ul>`;
+    let html = jobKind ? labelled('Changed by', relationList(jobCivics(id))) : labelled('Jobs', relationList(groups, unlisted));
     const via = groups.flatMap(g => g.adds.map(a => a.via));
     for (const [key, title, kinds] of RELATED) {
       const ids = new Set([...w.unlocks?.[key] || [], ...named.filter(x => kinds.includes(entryOf(x).kind)),
         ...key === 'buildings' ? via : []]);
       ids.delete(id);
       const rows = [...ids].filter(entryOf).sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map(x => `<li>${ref(x)}</li>`).join('');
-      if (rows) html += `<div class="group-row"><h3>${title}</h3><ul class="rel inline">${rows}</ul></div>`;
+      html += labelled(title, bare(rows));
     }
     const needed = dependents(id).filter(entryOf).map(x => `<li>${ref(x)}</li>`).join('');
-    if (needed) html += `<div class="group-row"><h3>Required by</h3><ul class="rel inline">${needed}</ul></div>`;
+    html += labelled('Required by', bare(needed));
     return section('related', 'Related', html);
   }
 
@@ -441,7 +439,7 @@
     const effects = effectsHTML(id, e, w, kind);
     return `<article class="wiki-entry">
       <div class="entry-main">
-        <header class="entry-title">${e.icon ? `<img src="${escape(e.icon)}" alt="">` : RichText.icon(id, true)}<div><h1>${escape(e.name)}</h1><p class="kind">${escape(kindLine(e, w, kind))}</p></div></header>
+        <header class="entry-title">${e.icon ? `<img src="${escape(e.icon)}" alt="">` : ''}<div><h1>${escape(e.name)}</h1><p class="kind">${escape(kindLine(e, w, kind))}</p></div></header>
         ${flavor ? `<p class="lore">${RichText.flavor(flavor, id)}</p>` : ''}
         ${section('effects', kind === 'resource' || kind === 'concept' ? 'Summary' : 'Effects', effects)}
         ${requirements(id)}

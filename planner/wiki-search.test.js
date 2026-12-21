@@ -83,3 +83,8 @@ test('a category filter gets the matches of that category, and null without a qu
   assert.ok(ids.includes('civic_technocracy'));
   assert.ok(ids.every(id => DATA.wiki.entries[id].kind === 'civic'));
 });
+
+test('results that share a name say what tells them apart', () => {
+  const buildings = real.groups('soul siphon').find(group => group.kind === 'building');
+  assert.deepEqual(buildings.hits.map(hit => hit.which), [undefined, 'Hive Mind']);
+});

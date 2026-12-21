@@ -6,6 +6,13 @@
   // How a name can match, best first. A match found only after correcting a typo ranks TYPO lower.
   const [EXACT, PREFIX, WORD, PART, ALIAS, ALIAS_PREFIX, ALIAS_PART, LETTERS, EFFECT, TEXT, TYPO] = [0,1,2,3,4,5,6,7,8,9,10];
   const PER_GROUP = 3;
+  // Id words that name the side of the game an entry belongs to, for entries that share a name.
+  const SIDES = {hive: 'Hive Mind', machine: 'Machine Intelligence', robot: 'Robot', corporate: 'Corporate', megacorp: 'Corporate',
+    lithoid: 'Lithoid', infernal: 'Infernal', wilderness: 'Wilderness', gestalt: 'Gestalt', drone: 'Gestalt',
+    primitive: 'Primitive', primplayer: 'Primitive', nomad: 'Nomadic', nomadic: 'Nomadic', overlord: 'Overlord', fe: 'Fallen Empire'};
+  const TYPES = {standard: 'Standard', corporate: 'Corporate', hive: 'Hive Mind', machine: 'Machine Intelligence'};
+  const idWords = id => id.toLowerCase().split(/[_:-]+/);
+  const unique = (list, joiner = ', ') => [...new Set(list.filter(Boolean))].join(joiner);
   // Words players type for an entry that the glossary has no alias for.
   const EXTRA_ALIASES = {auth_machine_intelligence: ['Robot']};
   const TOKEN = /⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g;
@@ -168,6 +175,32 @@
         || (a.doc.id < b.doc.id ? -1 : 1));
     }
 
+    // What tells entries with one name apart: the first facet that differs between all of them,
+    // else the words of their ids that they don't share.
+    const facets = [
+      id => unique(idWords(id).map(word => SIDES[word])),
+      id => unique((data.wiki.entries[id]?.types || []).map(type => TYPES[type])),
+      id => data.wiki.entries[id]?.source?.mod || '',
+      id => (data.traditionCategories || []).find(tree => tree.id === data.wiki.entries[id]?.tree)?.name || '',
+      id => data.wiki.entries[id]?.tierLabel || data.wiki.entries[id]?.category || ''
+    ];
+    function apart(hits) {
+      const named = Map.groupBy(hits, hit => hit.name);
+      for (const same of named.values()) {
+        if (same.length < 2) continue;
+        const ids = same.map(hit => hit.id);
+        const facet = facets.find(of => new Set(ids.map(of)).size === ids.length);
+        const shared = idWords(ids[0]).filter(word => ids.every(id => idWords(id).includes(word)));
+        same.forEach(hit => {
+          const own = idWords(hit.id).filter(word => !shared.includes(word))
+            .map(word => SIDES[word] || word.replace(/^./, c => c.toUpperCase()));
+          const which = facet ? facet(hit.id) : unique(own, ' ');
+          if (which) hit.which = which;
+        });
+      }
+      return hits;
+    }
+
     // The hits by category: the category with the best hit first, ties in rail order.
     function groups(text) {
       const byKind = new Map();
@@ -178,7 +211,7 @@
       return [...byKind]
         .sort(([a, x], [b, y]) => x[0].tier - y[0].tier || rail.get(a).at - rail.get(b).at)
         .map(([kind, hits]) => ({kind, name: rail.get(kind).name, total: hits.length,
-          hits: hits.slice(0, PER_GROUP).map(hit => ({id: hit.doc.id, name: hit.doc.title, line: line(hit), terms: hit.terms, query: hit.query}))}));
+          hits: apart(hits.slice(0, PER_GROUP).map(hit => ({id: hit.doc.id, name: hit.doc.title, line: line(hit), terms: hit.terms, query: hit.query})))}));
     }
 
     // The line of text that matched: one holding the whole query, else the most of its words.
@@ -199,7 +232,7 @@
       const doc = byId.get(id);
       return doc && {id, kind: doc.kind, name: doc.title, line: doc.lines[0] || '', terms: [], query: ''};
     };
-    return {rank, groups, entry};
+    return {rank, groups, entry, apart};
   }
 
   // Positions of `text` to mark for a query: the whole phrase, else each of its words.
@@ -315,7 +348,7 @@
 
     function row(hit, kind) {
       return `<a class="wiki-sres" role="option" tabindex="-1" href="${escape(Wiki.href({kind, id: hit.id}))}">
-        <span class="wiki-sicon">${api.entryIcon(hit.id)}</span><span class="nm">${marked(hit.name, nameMarks(hit.name, hit.query, hit.terms))}</span><span class="sum">${snippet(hit.line, hit.query, hit.terms)}</span></a>`;
+        <span class="wiki-sicon">${iconOf(hit.id) ? `<img alt="" src="${escape(iconOf(hit.id))}">` : ''}</span><span class="nm">${marked(hit.name, nameMarks(hit.name, hit.query, hit.terms))}${hit.which ? `<span class="which">${escape(hit.which)}</span>` : ''}</span><span class="sum">${snippet(hit.line, hit.query, hit.terms)}</span></a>`;
     }
 
     function group(name, rows, more = '') {
@@ -327,7 +360,7 @@
         const ids = recent();
         if (!ids.length) return '';
         const search = current();
-        const rows = ids.map(search.entry).filter(Boolean).map(hit => row(hit, hit.kind)).join('');
+        const rows = search.apart(ids.map(search.entry).filter(Boolean)).map(hit => row(hit, hit.kind)).join('');
         return rows && group('Recent', rows);
       }
       const found = current().groups(query);

@@ -25,8 +25,9 @@
 .wiki-entry .req { list-style: none; }
 .req li { padding: .1rem 0; }
 .wiki-entry .term > img.resource-icon,
-.wiki-ref > :is(img, svg) { width: 1.15em; height: 1.15em; margin-right: .3em; vertical-align: -.22em; object-fit: contain; }
-.wiki-ref > svg.kind-glyph { width: 1.15em; height: 1.15em; }
+.wiki-ref > img { width: 1.15em; height: 1.15em; margin-right: .3em; vertical-align: -.22em; object-fit: contain; }
+.no-icon { display: none; }
+.rel > li > .wiki-ref > .no-icon, .names .wiki-ref > .no-icon { display: block; }
 .wiki-ref { color: var(--cyan); text-decoration: none; }
 .wiki-ref:hover { color: var(--amber); }
 
@@ -38,20 +39,21 @@
 /* Conflicting entries: two columns of full-width rows. */
 .wiki-entry .names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
 .names .wiki-ref { display: flex; align-items: center; min-height: 1.85rem; padding: .1rem .5rem; background: var(--row); color: var(--text); font-size: .94rem; }
-.names .wiki-ref > :is(img, svg) { width: 1.4rem; height: 1.4rem; margin: 0 .5rem 0 0; }
+.names .wiki-ref > :is(img, .no-icon) { flex: none; width: 1.4rem; height: 1.4rem; margin: 0 .5rem 0 0; object-fit: contain; }
 .names .wiki-ref:hover { background: var(--row-hover); color: var(--amber); }
 
 .wiki-entry .rel { list-style: none; }
 .rel > li { padding: .05rem 0; }
-.rel.rows > li { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 0 .75rem; align-items: baseline; }
+/* Rows with notes and bare names share two columns, so icons, names and notes each line up. */
+.rel.rows > li, .wiki-entry .rel.inline { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0 .75rem; align-items: start; }
 .rel > li > .wiki-ref { color: var(--text); }
 .rel > li > .wiki-ref:hover { color: var(--amber); }
-.rel > li > .wiki-ref > :is(img, svg) { width: 1.5rem; height: 1.5rem; margin-right: .5rem; vertical-align: middle; }
+.rel > li > .wiki-ref { display: flex; align-items: flex-start; }
+.rel > li > .wiki-ref > :is(img, .no-icon) { flex: none; width: 1.4rem; height: 1.4rem; margin: 0 .5rem 0 0; object-fit: contain; }
 .rel .what { display: block; color: var(--text-2); font-size: .94rem; }
-.wiki-entry .rel.inline { display: flex; flex-wrap: wrap; column-gap: 1.4rem; }
-.group-row { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 0 .75rem; margin-top: .5rem; align-items: start; }
-.wiki-entry .group-row h3 { padding-top: .1rem; }
-.wiki-entry .group-row h3 { margin: 0; }
+.rel:not(.rows, .inline) > li > :not(.wiki-ref) { margin-left: 1.9rem; }
+.group-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0 .75rem; margin-top: .5rem; align-items: start; }
+.wiki-entry .group-row h3 { margin: 0; padding-top: .15rem; }
 
 .wiki-entry .src-line { margin: 1rem 0 0; font: .82rem/1.6 var(--font-mono); color: var(--text-3); overflow-wrap: anywhere; }
 .wiki-script { padding: 0; border: 0; background: none; color: var(--cyan); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
