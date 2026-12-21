@@ -17,19 +17,17 @@ button.term {
   overflow-wrap: anywhere;
   cursor: pointer;
   touch-action: manipulation;
-  color: var(--ice);
+  color: var(--cyan);
   text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent);
   text-underline-offset: .2em;
 }
-.term-highlight { color: var(--gold-bright); }
-button.term-job, button.term-variant { color: var(--gold-bright); }
-button.term-resource { color: var(--teal); }
+.term-highlight { color: var(--amber); }
 button.term:is(:hover, :focus-visible, [aria-describedby]) {
-  color: var(--text);
-  background: #a8cfec1a;
+  color: var(--cyan);
+  background: var(--row-selected);
   text-decoration-style: solid;
 }
-button.term:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+button.term:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 button.term > img.resource-icon {
   display: inline-block;
   width: 1.18em;
@@ -39,7 +37,7 @@ button.term > img.resource-icon {
   object-fit: contain;
 }
 .effect-list { padding-inline-start: 1.15rem; }
-.effect-list li::marker { color: var(--gold); }
+.effect-list li::marker { color: var(--text-3); }
 
 .game-tip {
   position: fixed;
@@ -50,12 +48,10 @@ button.term > img.resource-icon {
   max-height: min(34rem, calc(100dvh - 16px));
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--void);
+  background: var(--rail-bg);
   color: var(--text);
-  border: 1px solid var(--border-strong);
-  border-image: url('icons/tiles/tooltip.png?v=7') 10 fill / 10px;
+  border: 1px solid var(--frame);
   border-radius: 0;
-  box-shadow: 0 8px 20px #0009;
   font: .95rem/1.4 var(--font-body);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -65,7 +61,7 @@ button.term > img.resource-icon {
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
-  background: var(--ice);
+  background: var(--text-3);
   transform-origin: left;
 }
 .game-tip:not(.is-locked)::before { animation: tip-lock var(--lock-delay) linear both; }
@@ -75,47 +71,47 @@ button.term > img.resource-icon {
 }
 .game-tip .tip-title { display: flex; gap: .6rem; align-items: center; }
 .game-tip .tip-title > img { width: 2.25rem; height: 2.25rem; flex: none; object-fit: contain; }
-.game-tip .tip-title b { color: var(--gold-bright); font: 600 1.12rem/1.2 var(--font-body); }
+.game-tip .tip-title b { color: var(--amber); font: 600 1.12rem/1.2 var(--font-body); }
 .game-tip .tip-lock {
   width: 1rem;
   height: 1rem;
   flex: none;
   margin-left: auto;
   align-self: flex-start;
-  stroke: var(--muted);
+  stroke: var(--text-3);
   stroke-width: 2;
   fill: none;
 }
 .game-tip:not(.is-locked) .bolt { display: none; }
-.game-tip.is-locked .tip-lock { stroke: var(--ice); }
-.game-tip small { display: block; font-size: .85rem; color: var(--muted); }
+.game-tip.is-locked .tip-lock { stroke: var(--text); }
+.game-tip small { display: block; font-size: .85rem; color: var(--text-3); }
 .game-tip :is(p, .flavor-quote, .effect-list) {
   margin: .55rem 0 0;
-  color: var(--text-soft);
+  color: var(--text-2);
   font: inherit;
 }
 .game-tip :is(p, .flavor-quote) { white-space: pre-line; }
+.game-tip .flavor-quote { color: var(--lore); }
 .game-tip .tip-stats {
   margin-top: .65rem;
   padding-top: .55rem;
-  border-top: 1px solid var(--border);
-  color: var(--ice);
+  border-top: 1px solid var(--hairline);
+  color: var(--text-2);
 }
 .game-tip .tip-facts { display: flex; flex-wrap: wrap; gap: .2em .85em; margin-top: .35rem; }
 .game-tip .stat-grid { margin-top: .5rem; }
 .game-tip .stat-row { gap: .45rem; padding-block: .15rem; }
-.game-tip .bad { color: var(--danger); }
+.game-tip .bad { color: var(--bad); }
 .game-tip .tip-stats-head { display: flex; align-items: center; gap: .6rem; }
 .game-tip .tip-toggle {
   margin-left: auto;
   padding: .05rem .5rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: 1px solid var(--hairline);
   background: none;
-  color: var(--muted);
+  color: var(--text-3);
   font: inherit;
   font-size: .8rem;
   cursor: pointer;
 }
-.game-tip .tip-toggle[aria-pressed="true"] { border-color: var(--ice); color: var(--ice); }
+.game-tip .tip-toggle[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 .game-tip .tip-stats:not(.show-base) .tip-base, .game-tip .tip-stats.show-base .tip-build { display: none; }

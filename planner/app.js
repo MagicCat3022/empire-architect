@@ -1029,7 +1029,7 @@
     for (let i = 0; i < 6; i++) {
       const [x1, y1] = polar(i * 30, rOuter + 14);
       const [x2, y2] = polar(i * 30 + 180, rOuter + 14);
-      spokeLines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(98,162,188,0.16)" stroke-width="1"/>`);
+      spokeLines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-width="1"/>`);
     }
 
     const activeRays = [];
@@ -1046,7 +1046,7 @@
         const note = `${itemName(id)} — ${plural(cost, 'ethic point')}`;
         const unavailable = `Unavailable: would put you over ${maxEthics} points`;
         if (sel) {
-          activeRays.push(`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(232,198,120,0.55)" stroke-width="2" stroke-linecap="round"/>`);
+          activeRays.push(`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke-width="2" stroke-linecap="round"/>`);
         }
         nodes.push(`<button class="ethic-node ${tier==='fanatic'?'is-fanatic':''} ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
           style="left:${(x/348*100).toFixed(2)}%;top:${(y/348*100).toFixed(2)}%"
@@ -1105,11 +1105,11 @@
         </div>
         <div class="wheel-canvas">
           <svg class="wheel-svg" viewBox="0 0 348 348" aria-hidden="true">
-            <circle cx="${cx}" cy="${cy}" r="${rOuter + 14}" fill="none" stroke="rgba(88,152,178,0.12)" stroke-width="1" stroke-dasharray="3 5"/>
-            <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="none" stroke="rgba(232,198,120,0.22)" stroke-width="1"/>
-            <circle cx="${cx}" cy="${cy}" r="${rInner}" fill="none" stroke="rgba(60,216,178,0.28)" stroke-width="1"/>
-            <circle cx="${cx}" cy="${cy}" r="36" fill="rgba(11,26,38,0.65)" stroke="rgba(108,186,212,0.28)" stroke-width="1"/>
-            <g stroke="#dbbb7f" stroke-width=".8" opacity=".68">
+            <circle cx="${cx}" cy="${cy}" r="${rOuter + 14}" fill="none" stroke-width="1" stroke-dasharray="3 5"/>
+            <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="none" stroke-width="1"/>
+            <circle cx="${cx}" cy="${cy}" r="${rInner}" fill="none" stroke-width="1"/>
+            <circle cx="${cx}" cy="${cy}" r="36" stroke-width="1"/>
+            <g stroke-width=".8" opacity=".68">
               ${Array.from({length:120},(_,i)=>`<path transform="rotate(${i*3} 174 174)" d="M174 14v-${i%10===0?8:i%5===0?5:2}"/>`).join('')}
             </g>
             ${spokeLines.join('')}
@@ -2977,7 +2977,7 @@
       const diff = jobChanges(j, prev);
       const swap = prev?.variant !== j.variant && j.variant ? `<span class="swap-badge">${ref(j.id)} → ${ref(j.variant)}</span>` : '';
       if (!diff && !swap) return '';
-      return `<div class="source-row" style="--res-color:var(--gold)">
+      return `<div class="source-row">
         <div class="source-row-head">${swap || ref(j.id)}</div>
         ${diff ? `<div style="font-size:.82rem">${diff}</div>` : '<small>Job swap, same output</small>'}
       </div>`;
@@ -2995,7 +2995,7 @@
         const prefix = job.endsWith(`_${slug}`) ? job.slice(0, -slug.length - 1).replace(/_+$/, '') : '';
         if (prefix) label = link(job, `${pretty(prefix)} ${name}`);
       }
-      return `<div class="source-row" style="--res-color:var(--gold)">
+      return `<div class="source-row">
         <div class="source-row-head">${label}</div>
         <div style="font-size:.82rem">${amount(value)}/pop</div>
       </div>`;
@@ -3456,7 +3456,7 @@
       <div class="dossier-section">
         <h3>Civic modifiers</h3>
         <table><thead><tr><th>Modifier</th><th>Current</th><th>Saved</th></tr></thead><tbody>
-          ${modifierTable(build, other) || '<tr><td colspan="3" style="text-align:center;color:var(--muted)">No civic modifiers to compare.</td></tr>'}
+          ${modifierTable(build, other) || '<tr><td colspan="3" style="text-align:center;color:var(--text-3)">No civic modifiers to compare.</td></tr>'}
         </tbody></table>
       </div>
       </div>`;

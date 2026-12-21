@@ -19,9 +19,8 @@
   width: max-content;
   min-width: 14.5rem;
   padding: .3rem;
-  background: var(--surface, #171d25);
-  border: 1px solid var(--border-strong, #5f6e82);
-  box-shadow: 0 1rem 2.5rem #0009;
+  background: var(--row);
+  border: 1px solid var(--frame);
 }
 .desktop-menu button {
   display: flex;
@@ -33,16 +32,16 @@
   border-radius: 0;
   background: none;
   box-shadow: none;
-  color: var(--text, #efeadc);
-  font: 500 .92rem/1.35 var(--font-body, 'Segoe UI', Tahoma, sans-serif);
+  color: var(--text);
+  font: 500 .92rem/1.35 var(--font-body);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
 }
-.desktop-menu button:hover { background: var(--surface-3, #2a3544); color: white; }
+.desktop-menu button:hover { background: var(--row-selected); color: var(--text); }
 .desktop-menu button:focus-visible { outline-offset: -2px; }
-.desktop-menu hr { width: 100%; margin: .3rem 0; border: 0; border-top: 1px solid var(--border, #384352); }
-.desktop-menu-key { color: var(--muted, #98a3b1); font-size: .8rem; font-weight: 400; }
+.desktop-menu hr { width: 100%; margin: .3rem 0; border: 0; border-top: 1px solid var(--hairline); }
+.desktop-menu-key { color: var(--text-3); font-size: .8rem; font-weight: 400; }
 .desktop-update, .desktop-update * { box-sizing: border-box; }
 .desktop-update {
   position: fixed;
@@ -51,13 +50,11 @@
   z-index: 55;
   width: min(23rem, calc(100vw - 2rem));
   padding: .8rem .9rem .85rem;
-  border: 1px solid var(--border-strong, #5f6e82);
-  border-top: 2px solid var(--gold, #d2b36c);
-  border-radius: 3px;
-  background: linear-gradient(#1a222cfa, #10161dfa);
-  box-shadow: 0 .9rem 2.4rem #000b, inset 0 1px #d6e6ff12;
-  color: var(--text, #efeadc);
-  font: 14px/1.45 var(--font-body, 'Segoe UI', Tahoma, sans-serif);
+  border: 1px solid var(--frame);
+  border-top-width: 2px;
+  background: var(--row);
+  color: var(--text);
+  font: 14px/1.45 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 .desktop-update-head { display: flex; align-items: flex-start; gap: .6rem; }
@@ -67,76 +64,71 @@
   flex: none;
   width: 1.55rem;
   height: 1.55rem;
-  border: 1px solid #3c3423;
+  border: 1px solid var(--frame);
   border-radius: 50%;
-  background: linear-gradient(#1d2530, #10141a);
-  color: var(--gold, #d2b36c);
+  background: var(--rail-bg);
+  color: var(--text-2);
   font-size: .85rem;
   line-height: 1;
 }
 .desktop-update-copy { display: grid; flex: 1; min-width: 0; gap: .15rem; }
-.desktop-update-title { font: 600 .95rem/1.3 var(--font-body); color: var(--gold-bright, #ead49a); }
-.desktop-update-sub { color: var(--muted, #98a3b1); font-size: .82rem; }
+.desktop-update-title { font: 600 .95rem/1.3 var(--font-body); color: var(--text); }
+.desktop-update-sub { color: var(--text-3); font-size: .82rem; }
 .desktop-update-close {
   flex: none;
   padding: .1rem .35rem;
   border: 0;
   background: none;
   box-shadow: none;
-  color: var(--muted, #98a3b1);
+  color: var(--text-3);
   font-size: 1.05rem;
   line-height: 1;
 }
-.desktop-update-close:hover { color: white; background: none; }
-.desktop-update-notes { margin-top: .55rem; padding-top: .55rem; border-top: 1px solid var(--border, #384352); }
-.desktop-update-notes h3 { margin: 0; font: 600 .82rem/1.3 var(--font-body); color: var(--text-soft, #cfcdc3); }
+.desktop-update-close:hover { color: var(--text); background: none; }
+.desktop-update-notes { margin-top: .55rem; padding-top: .55rem; border-top: 1px solid var(--hairline); }
+.desktop-update-notes h3 { margin: 0; font: 600 .82rem/1.3 var(--font-body); color: var(--text-2); }
 .desktop-update-notes p {
   margin: .3rem 0 0;
   max-height: 8.5rem;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--text-soft, #cfcdc3);
+  color: var(--text-2);
   font-size: .84rem;
   line-height: 1.45;
 }
 .desktop-update-actions { display: flex; justify-content: flex-end; gap: .45rem; margin-top: .65rem; }
 .desktop-update-actions button {
   padding: .38rem .75rem;
-  border: 1px solid var(--border, #384352);
-  border-radius: 2px;
-  background: var(--surface-2, #1f2732) linear-gradient(#b4d2f00e, #0006101a);
-  box-shadow: inset 0 1px #d6e6ff12, inset 0 -1px #05080d80;
-  color: var(--text, #efeadc);
+  border: 1px solid var(--hairline);
+  background: var(--row-hover);
+  color: var(--text);
   font: 500 .86rem/1.35 var(--font-body);
   cursor: pointer;
 }
-.desktop-update-actions button:hover { border-color: var(--border-strong, #5f6e82); background-color: var(--surface-3, #2a3544); color: white; }
+.desktop-update-actions button:hover { border-color: var(--frame); background-color: var(--row-selected); color: var(--text); }
 .desktop-update-actions button:disabled { opacity: .6; cursor: default; }
 .desktop-update-actions .desktop-update-install {
-  border-color: #8f7644;
-  background: linear-gradient(#4a3d25, #2c2517);
-  color: var(--gold-bright, #ead49a);
+  border-color: var(--amber);
+  color: var(--amber);
 }
-.desktop-update-actions .desktop-update-install:hover { border-color: var(--gold, #d2b36c); background: linear-gradient(#5a4a2c, #342b1a); color: #fff5dc; }
+.desktop-update-actions .desktop-update-install:hover { border-color: var(--amber); color: var(--amber); }
 .desktop-update-progress { display: grid; gap: .35rem; margin-top: .65rem; }
 .desktop-update-track {
   height: .5rem;
-  border: 1px solid #2f3a49;
-  border-radius: 999px;
-  background: var(--void, #0a0d11);
+  border: 1px solid var(--frame);
+  background: var(--ground);
   overflow: hidden;
 }
 .desktop-update-fill {
   width: 0;
   height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--gold, #d2b36c) 0%, var(--gold-bright, #ead49a) 55%, var(--ice, #a8cfec) 100%);
+  background: var(--text-2);
   transition: width .18s linear;
 }
 .desktop-update-track.busy .desktop-update-fill { width: 100%; opacity: .45; }
-.desktop-update-status { color: var(--muted, #98a3b1); font-size: .8rem; }
-.desktop-update-status.is-bad { color: var(--danger, #f0867c); }
+.desktop-update-status { color: var(--text-3); font-size: .8rem; }
+.desktop-update-status.is-bad { color: var(--bad); }
 .desktop-toast {
   position: fixed;
   left: 50%;
@@ -145,12 +137,10 @@
   translate: -50% 0;
   max-width: min(30rem, calc(100vw - 2rem));
   padding: .5rem .85rem;
-  border: 1px solid var(--border-strong, #5f6e82);
-  border-radius: 3px;
-  background: #151c24f5;
-  box-shadow: 0 .6rem 1.8rem #000a;
-  color: var(--text, #efeadc);
-  font: 13px/1.4 var(--font-body, 'Segoe UI', Tahoma, sans-serif);
+  border: 1px solid var(--frame);
+  background: var(--row-hover);
+  color: var(--text);
+  font: 13px/1.4 var(--font-body);
 }
 html.has-update-banner .stage-foot {
   padding-right: calc(var(--gutter, 1rem) + max(0px, 23rem + 1.15rem - var(--right, 0px) + .8rem));
