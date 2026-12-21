@@ -514,6 +514,59 @@ ICON_FOLDERS = {
     "building": "buildings", "technology": "technologies", "tradition": "traditions",
     "decision": "decisions", "policy": "", "edict": "", "resource": "resources",
 }
+# The art the game shows when an entry has no icon of its own.
+ICON_DEFAULTS = {
+    "authority": "governments/authorities/unknown.dds",
+    "authority_variant": "governments/authorities/unknown.dds",
+    "building": "buildings/default.dds",
+    "civic": "governments/civics/unknown.dds",
+    "decision": "decisions/default.dds",
+    "job": "jobs/default.dds",
+    "origin": "origins/origins_default.dds",
+    "resource": "resources/default.dds",
+    "technology": "technologies/unknown.dds",
+    "tradition": "traditions/tradition_unknown.dds",
+    "tradition_variant": "traditions/tradition_unknown.dds",
+    "variant": "jobs/default.dds",
+}
+GOVERNMENT_AUTHORITY_TRIGGERS = {
+    "is_ecc_direct_democracy": "auth_direct_democratic",
+    "is_democratic_authority": "auth_democratic",
+    "is_democratic": "auth_democratic",
+    "is_oligarchic_authority": "auth_oligarchic",
+    "is_dictatorial_authority": "auth_dictatorial",
+    "is_imperial_authority": "auth_imperial",
+}
+AUTHORITY_ICON_ALIASES = {"auth_ancient_machine_intelligence": "auth_hive_mind"}
+
+
+def government_authority(key: str, block: Block) -> str:
+    """The authority whose icon represents a government, when its rules name one."""
+    possible = block.first_block("possible")
+    if not possible:
+        return ""
+    values: dict[str, set[str]] = {}
+    for _, entry in possible.walk():
+        if entry.key is not None and isinstance(entry.value, Scalar):
+            values.setdefault(entry.key.lower(), set()).add(entry.value.value.lower())
+    for value in values.get("has_authority", ()):
+        if value.startswith("auth_"):
+            return value
+    if (key == "gov_ancient_machine_intelligence"
+            or "civic_ancient_machine_intelligence" in values.get("has_civic", ())):
+        return "auth_ancient_machine_intelligence"
+    if "yes" in values.get("is_hive_empire", ()) or "yes" in values.get("is_wilderness_empire", ()):
+        return "auth_hive_mind"
+    if "yes" in values.get("is_machine_empire", ()):
+        return "auth_machine_intelligence"
+    if "yes" in values.get("is_megacorp", ()) and any(part in key for part in ("megacorp", "corp")):
+        return "auth_corporate"
+    for trigger, authority in GOVERNMENT_AUTHORITY_TRIGGERS.items():
+        if "yes" in values.get(trigger, ()):
+            return authority
+    if "yes" in values.get("is_megacorp", ()):
+        return "auth_corporate"
+    return ""
 
 
 class Icons:
@@ -686,9 +739,20 @@ class Icons:
             icon = self.convert(relative)
             if icon:
                 return icon
-        if not inherited and kind != "job":
-            self.missing.append(key)
+        if not inherited:
+            default = ICON_DEFAULTS.get(kind, "")
+            if default and (icon := self.convert("gfx/interface/icons/" + default)):
+                return icon
+            if kind != "job":
+                self.missing.append(key)
         return inherited
+
+    def government(self, key: str, block: Block) -> str:
+        authority = government_authority(key, block)
+        name = AUTHORITY_ICON_ALIASES.get(authority, authority) if authority else ""
+        if name and (icon := self.convert(f"gfx/interface/icons/governments/authorities/{name}.dds")):
+            return icon
+        return self.convert("gfx/interface/icons/governments/authorities/unknown.dds")
 
 
 class PlannerCatalog(LocalizationCatalog):
@@ -701,6 +765,8 @@ class PlannerCatalog(LocalizationCatalog):
                 if isinstance(e.value, Block):
                     defined.setdefault(e.value.first_scalar("name"), e.value)
         self.defaults = {name: default for name, block in defined.items() if (default := block.first_scalar("default"))}
+        self.defined = {name.lower(): block.first_scalar("default", "")
+                        for name, block in defined.items() if name}
         self.bracket_targets: set[str] = set()
 
     def _render_key(self, key: str, *, link_for, stack: tuple[str, ...], fallback: str | None) -> str:
@@ -721,6 +787,13 @@ class PlannerCatalog(LocalizationCatalog):
             return match[0]
         space = " " if match.start() and match.string[match.start() - 1].isalnum() else ""
         return f"{space}${key}$"
+
+    def defined_text(self, match: re.Match[str]) -> str:
+        name = match[1].lower()
+        if name not in self.defined:
+            return match[0]
+        key = self.defined[name]
+        return f"${key}$" if key and key in self.values else ""
 
     def bare_icon(self, match: re.Match[str]) -> str:
         # Some strings use the icon itself as the resource or stat name.
@@ -763,6 +836,7 @@ class PlannerCatalog(LocalizationCatalog):
             text = re.sub(r"\[\s*(?:[\w]+\s*\.\s*)*ideology\s*\.\s*Get(?:Name|EthicNoun)\s*\]",
                           "$IDEOLOGY$", text, flags=re.I)
             text = SCRIPTED_TEXT.sub(lambda m: self.scripted_text(m, stack), text)
+            text = re.sub(r"\[([A-Za-z_][A-Za-z0-9_]*)\]", self.defined_text, text)
             text = DYNAMIC_BRACKET.sub(self.dynamic_text, text)
             text = re.sub(r"\bthe (our|your species)\b", self.drop_article, text, flags=re.I)
             text = re.sub(r"\bevery (our|your species) (\w+)", self.rephrase_every, text, flags=re.I)
@@ -790,7 +864,9 @@ class PlannerCatalog(LocalizationCatalog):
             rendered = super()._render_text(f"\0{text}\0", link_for=link_for, stack=stack)[1:-1]
         else:
             rendered = super()._render_text(text, link_for=link_for, stack=stack)
-        return self.lower_after_icon(rendered) if "\x01" in rendered else rendered
+        rendered = self.lower_after_icon(rendered) if "\x01" in rendered else rendered
+        # Some strings name a resource and then repeat it as its icon: "Unity (£unity£)".
+        return re.sub(r"\b((?:[A-Z][\w'-]*)(?: [A-Z][\w'-]*)*) \(\s*\1\s*\)", r"\1", rendered)
 
     def dynamic_text(self, match: re.Match[str]) -> str:
         raw = re.sub(r"\s*\.\s*", ".", match[1].strip())
@@ -913,6 +989,23 @@ def _fuzzy_modifier_candidates(catalog: LocalizationCatalog) -> dict[int, list[t
     return by_length
 
 
+def _has_value_placeholder(catalog: LocalizationCatalog, loc: str) -> bool:
+    seen: set[str] = set()
+    pending = [loc]
+    while pending:
+        key = pending.pop()
+        if key in seen:
+            continue
+        seen.add(key)
+        raw = catalog.get(key)
+        if not raw:
+            continue
+        if re.search(r"\$(?:VALUE|VAL)(?![A-Za-z0-9_])", raw):
+            return True
+        pending.extend(_REFERENCE_RE.findall(raw))
+    return False
+
+
 def _fuzzy_modifier_label(catalog: LocalizationCatalog, key: str, text,
                           candidates: dict[int, list[tuple[str, tuple[str, ...]]]]) -> str:
     base = key
@@ -931,7 +1024,7 @@ def _fuzzy_modifier_label(catalog: LocalizationCatalog, key: str, text,
             if not _tokens_match(key_tokens, tokens):
                 continue
             raw = catalog.get(loc_key)
-            if not raw or "$VALUE" in raw:
+            if not raw or _has_value_placeholder(catalog, loc_key):
                 continue
             label = text(loc_key)
             if label and not re.search(r"[\n£§$\[\]]", label):
@@ -967,7 +1060,7 @@ def modifier_names(catalog: LocalizationCatalog, stat_keys: set[str], text=None)
 
     def label_for(loc: str) -> str:
         raw = catalog.get(loc)
-        if not raw or "$VALUE" in raw:
+        if not raw or _has_value_placeholder(catalog, loc):
             return ""
         rendered = render_label(loc)
         if rendered and not re.search(r"[\n£§$\[\]]", rendered):
@@ -2183,9 +2276,9 @@ class Entries:
             extra["triggeredDescs"] = conditional
         # A triggered modifier can name its effects in a custom tooltip, which can hold
         # effects its modifier block lacks, such as Social Concord's Ideological Strength.
-        tips = {key: text for e in block.entries
+        tips = {tip: text for e in block.entries
                 if re.fullmatch(r"triggered_(?:planet_|country_)?modifier", e.key or "") and isinstance(e.value, Block)
-                and (key := e.value.first_scalar("custom_tooltip", "")) and (text := self.linked(key))}
+                and (tip := e.value.first_scalar("custom_tooltip", "")) and (text := self.linked(tip))}
         if tips:
             extra["modifierTips"] = tips
         if kind == "tradition":
@@ -2221,7 +2314,8 @@ class Entries:
                 if isinstance(option.value, Block) and (option_key := option.value.first_scalar("name")):
                     title = self.text(option_key) or humanize_identifier(option_key)
                     effects.append(": ".join(filter(None, [title, self.linked(f"{option_key}_desc")])))
-        icon = "" if kind == "government" else self.icons.get(kind, key, display, inherited)
+        icon = (self.icons.government(key, block) if kind == "government"
+                else self.icons.get(kind, key, display, inherited))
         if kind == "origin":
             # The designer lists origins in definition order, game files first, then each mod in load order.
             extra["order"] = self.origin_count
@@ -2251,12 +2345,25 @@ class Entries:
                                       {"VALUE": self.text("UNTIL_CANCELLED") or "Until Cancelled"})
             if lasts:
                 extra["lasts"] = lasts
-        self.entries[identifier] = {
+        entry = {
             "id": identifier, "kind": kind, "name": name, "desc": desc,
             "effects": effect_text,
             "icon": icon,
             "source": f"{item.source.path}:{item.source.line}", "script": triples(block, self.stat_keys), **extra,
         }
+        # Kept for condition names and links, but left out of the catalog and pickers.
+        if (re.search(r"\bplaceholder\b", name, re.I) or name == identifier
+                or self.never_available(block)):
+            entry["glossaryOnly"] = True
+        self.entries[identifier] = entry
+
+    @staticmethod
+    def never_available(block: Block) -> bool:
+        for gate in ("potential", "playable", "possible", "allow"):
+            blocks = [e.value for e in block.all(gate) if isinstance(e.value, Block)]
+            if blocks and all(b.first_scalar("always") == "no" for b in blocks):
+                return True
+        return False
 
     def nested_tooltips(self, block: Block) -> list[str]:
         """Tooltip text inside a modifier block, and the text of an unconditional triggered_desc."""
@@ -2430,11 +2537,16 @@ class Entries:
             alias(self.loc_ids.get(owner, identifier), self.text(plural, f"{plural}_with_icon"))
 
         for key, resource in self.scripts.definitions("strategic_resources", "resource").items():
+            visibility = resource.block.first_block("visibility_prerequisite")
+            if visibility and visibility.first_scalar("always") == "no":
+                continue
+            token = key.removeprefix("sr_").removesuffix("_research")
+            name = self.text(key, f"r_{token}")
+            if not name:
+                continue
             identifier = f"resource:{key}"
             self.loc_ids[f"concept_{key}"] = identifier
             self.link_targets[f"concept_{key}"] = identifier
-            token = key.removeprefix("sr_").removesuffix("_research")
-            name = self.text(key, f"r_{token}") or humanize_identifier(key)
             desc = self.text(f"concept_{key}_desc_regular", f"concept_{key}_desc", f"{key}_desc")
             term(identifier, name, desc, self.icons.get("resource", key, resource.block))
             alias(identifier, humanize_identifier(key))

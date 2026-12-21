@@ -2532,5 +2532,186 @@ class TraditionCategoryTests(unittest.TestCase):
                       [tuple(row) for row in variant["script"]])
 
 
+class DefinedTextAndParentheticalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            scripted_loc = game / "common/scripted_loc/zz_planner_test_loc.txt"
+            scripted_loc.parent.mkdir(parents=True)
+            scripted_loc.write_text(
+                "defined_text = {\n"
+                "    name = FrameworldOutpostEmpireSizeModifier\n"
+                "    default = frameworld_blank\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            path = game / "test_l_english.yml"
+            path.write_text(
+                'l_english:\n'
+                ' EMPIRE_SIZE:0 "Empire Size"\n'
+                ' frameworld_blank:0 ""\n'
+                ' MOD_EMPIRE_SIZE_COLONIES_MULT_ORIGINAL:0 "$EMPIRE_SIZE$ from Planets"\n'
+                ' MOD_EMPIRE_SIZE_COLONIES_MULT:0 "$MOD_EMPIRE_SIZE_COLONIES_MULT_ORIGINAL$[frameworldoutpostEmpiresizeModifier]"\n'
+                ' unity:0 "Unity"\n'
+                ' r_unity:0 "Unity"\n'
+                ' EDICT_DESC:0 "Empire Edicts spend resources such as §H$unity$§! (£unity£)."\n'
+                ' job_test_priest:0 "Techno Priest"\n'
+                ' mod_job_techno_priest_per_pop:0 "§G+1§! $job_test_priest$ Job per $VALUE$ Pops"\n'
+                ' mod_job_machine_spirit_techno_priest_per_pop:0 "$mod_job_techno_priest_per_pop$"\n',
+                encoding="utf-8",
+            )
+            cls.scripts = generate.Scripts(game)
+            cls.catalog = generate.PlannerCatalog(cls.scripts)
+            cls.catalog.add_file(path, "test_l_english.yml", "mod")
+
+    def test_a_defined_text_reference_uses_its_default_branch(self) -> None:
+        self.assertEqual(
+            generate.modifier_names(self.catalog, {"empire_size_colonies_mult"}),
+            {"empire_size_colonies_mult": "Empire Size from Planets"},
+        )
+
+    def test_an_edict_hint_does_not_repeat_a_resource_name(self) -> None:
+        self.assertEqual(self.catalog.resolve_plain("EDICT_DESC"),
+                         "Empire Edicts spend resources such as Unity.")
+
+    def test_a_modifier_label_whose_reference_chain_has_a_value_placeholder_is_dropped(self) -> None:
+        self.assertEqual(generate.modifier_names(self.catalog, {"job_machine_spirit_techno_priest_per_pop"}), {})
+
+
+class HiddenEntryTests(unittest.TestCase):
+    def test_placeholder_and_unavailable_entries_stay_for_references_but_leave_the_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            definitions = game / "common/decisions/zz_planner_test_decisions.txt"
+            definitions.parent.mkdir(parents=True)
+            definitions.write_text(
+                "decision_placeholder = { }\n"
+                "decision_never = { potential = { always = no } }\n"
+                "decision_shown = { potential = { always = yes } }\n"
+                "decision_duplicate = { potential = { always = no } potential = { has_overlord_dlc = yes } }\n"
+                "decision_raw = { }\n",
+                encoding="utf-8",
+            )
+            path = game / "test_l_english.yml"
+            path.write_text(
+                'l_english:\n'
+                ' decision_placeholder:0 "PLACEHOLDER THING"\n'
+                ' decision_never:0 "Never Thing"\n'
+                ' decision_shown:0 "Shown Thing"\n'
+                ' decision_duplicate:0 "Duplicate Thing"\n'
+                ' decision_raw:0 "decision_raw"\n',
+                encoding="utf-8",
+            )
+            scripts = generate.Scripts(game)
+            catalog = generate.PlannerCatalog(scripts)
+            catalog.add_file(path, "test_l_english.yml", "mod")
+            icons = SimpleNamespace(get=lambda *args, **kwargs: "", missing=[])
+            entries = generate.Entries(catalog, icons, scripts, {})
+            for item in scripts.definitions("decisions", "decision").values():
+                entries.add(item)
+            hidden = {identifier for identifier, entry in entries.entries.items() if entry.get("glossaryOnly")}
+            self.assertEqual(hidden, {"decision_placeholder", "decision_never", "decision_raw"})
+            self.assertEqual(entries.entries["decision_placeholder"]["name"], "PLACEHOLDER THING")
+            self.assertNotIn("glossaryOnly", entries.entries["decision_shown"])
+            self.assertNotIn("glossaryOnly", entries.entries["decision_duplicate"])
+
+
+class IconFallbackTests(unittest.TestCase):
+    def test_missing_icons_use_the_game_default_and_governments_use_authority_art(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            game, planner = Path(temp) / "game", Path(temp) / "planner"
+            def art(relative: str, size: tuple[int, int] = (8, 8)) -> None:
+                path = game / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGBA", size, (40, 80, 160, 255)).save(path, format="PNG")
+            art("gfx/event_pictures/city_planet.dds")
+            for name in ("tooltip", "subwindow_tile_plain_solid", "tile_header_bg",
+                         "black_bg_green_frame_tile", "tiling_selection"):
+                art(f"gfx/interface/tiles/{name}.dds")
+            for name in ("trigger_yes", "trigger_no"):
+                art(f"gfx/interface/icons/text_icons/{name}.dds")
+            art("gfx/interface/buttons/tiling_button_standard.dds", (24, 8))
+            art("gfx/interface/icons/buildings/default.dds")
+            art("gfx/interface/icons/governments/authorities/auth_democratic.dds")
+            art("gfx/interface/icons/governments/authorities/unknown.dds")
+            planner.mkdir()
+            scripts = generate.Scripts(game)
+            with mock.patch.object(generate, "PLANNER", planner):
+                icons = generate.Icons(scripts.files, [])
+                building = icons.get("building", "building_missing",
+                                     generate.parse_text("potential = { always = yes }"))
+                government = icons.government(
+                    "gov_test", generate.parse_text("possible = { is_democratic_authority = yes }"))
+                unknown = icons.government("gov_none", generate.parse_text("possible = { always = yes }"))
+                icons.finish()
+            self.assertEqual(building, "icons/buildings/default.webp")
+            self.assertEqual(government, "icons/governments/authorities/auth_democratic.webp")
+            self.assertEqual(unknown, "icons/governments/authorities/unknown.webp")
+            self.assertEqual(icons.missing, [])
+
+
+class HiddenResourceGlossaryTests(unittest.TestCase):
+    def test_an_invisible_or_unnamed_resource_is_left_out_of_the_glossary(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            definitions = game / "common/strategic_resources/zz_planner_test_resources.txt"
+            definitions.parent.mkdir(parents=True)
+            definitions.write_text(
+                "ai_unobtainium = {\n"
+                "    category = other\n"
+                "    visibility_prerequisite = { always = no }\n"
+                "}\n"
+                "sr_unnamed = { category = basic }\n"
+                "sr_test = { category = basic }\n",
+                encoding="utf-8",
+            )
+            path = game / "test_l_english.yml"
+            path.write_text('l_english:\n r_test:0 "Test Resource"\n', encoding="utf-8")
+            scripts = generate.Scripts(game)
+            catalog = generate.PlannerCatalog(scripts)
+            catalog.add_file(path, "test_l_english.yml", "mod")
+            icons = SimpleNamespace(get=lambda *args, **kwargs: "", concept=lambda *args, **kwargs: "", missing=[])
+            entries = generate.Entries(catalog, icons, scripts, {})
+            terms = entries.glossary()["terms"]
+            self.assertIn("resource:sr_test", terms)
+            self.assertNotIn("resource:ai_unobtainium", terms)
+            self.assertNotIn("resource:sr_unnamed", terms)
+
+
+class TriggeredModifierKeyTests(unittest.TestCase):
+    def test_a_triggered_modifier_tooltip_does_not_replace_the_entry_key(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            definitions = game / "common/buildings/zz_planner_test_buildings.txt"
+            definitions.parent.mkdir(parents=True)
+            definitions.write_text(
+                "building_test_radio = {\n"
+                "    triggered_modifier = {\n"
+                "        custom_tooltip = building_test_radio_tip\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            path = game / "test_l_english.yml"
+            path.write_text(
+                'l_english:\n'
+                ' building_test_radio:0 "Test Radio"\n'
+                ' building_test_radio_tip:0 "Test radio tip"\n',
+                encoding="utf-8",
+            )
+            scripts = generate.Scripts(game)
+            catalog = generate.PlannerCatalog(scripts)
+            catalog.add_file(path, "test_l_english.yml", "mod")
+            seen = []
+            icons = SimpleNamespace(get=lambda kind, key, *args, **kwargs: seen.append((kind, key)) or "",
+                                    missing=[])
+            entries = generate.Entries(catalog, icons, scripts, {})
+            for item in scripts.definitions("buildings", "building").values():
+                entries.add(item)
+            self.assertEqual(seen, [("building", "building_test_radio")])
+            self.assertIn("building_test_radio", entries.entries)
+
+
 if __name__ == "__main__":
     unittest.main()
