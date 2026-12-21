@@ -390,11 +390,11 @@ fn build(
     Ok(current)
 }
 
-/// Rebuilds the planner data on a thread of its own. With planner data already on screen, the build
-/// runs in the background with taskbar progress and offers a reload at the end.
-fn rebuild(app: &AppHandle) {
+/// Rebuilds the planner data on a thread of its own. A background build keeps the planner on screen
+/// and offers a reload at the end; otherwise the progress page shows the build and the planner opens.
+fn rebuild(app: &AppHandle, background: bool) {
     let shared = app.state::<Shared>();
-    let (background, locations, estimate) = {
+    let (locations, estimate) = {
         let mut inner = shared.lock();
         if inner.rebuilding {
             return;
@@ -408,7 +408,7 @@ fn rebuild(app: &AppHandle) {
                 seconds: current.seconds,
                 icons: current.icons,
             });
-        (inner.current.is_some(), inner.locations.clone(), estimate)
+        (inner.locations.clone(), estimate)
     };
     let (Some(game_root), Some(user_dir)) = (locations.game_root.clone(), locations.user_dir)
     else {
@@ -516,6 +516,7 @@ fn rebuild(app: &AppHandle) {
 fn pick_folder(app: &AppHandle, game: bool) {
     let shared = app.state::<Shared>();
     let locations = shared.lock().locations.clone();
+    let background = locations.game_root.is_some() && locations.user_dir.is_some();
     let start = if game {
         locations.game_root
     } else {
@@ -564,7 +565,7 @@ fn pick_folder(app: &AppHandle, game: bool) {
     }
     shared.lock().locations = find_locations(app, &shared.data);
     set_status(app, |_| {});
-    rebuild(app);
+    rebuild(app, background);
 }
 
 #[derive(Serialize)]
@@ -693,7 +694,7 @@ fn menu(app: &tauri::App) -> tauri::Result<Menu<Wry>> {
 fn on_menu(app: &AppHandle, id: &str) {
     let window = app.get_webview_window(WINDOW);
     match id {
-        "rebuild" => rebuild(app),
+        "rebuild" => rebuild(app, true),
         "choose-game" | "choose-user" => {
             let app = app.clone();
             let game = id == "choose-game";
@@ -728,7 +729,7 @@ fn status(shared: tauri::State<'_, Shared>) -> Status {
 
 #[tauri::command]
 fn retry(app: AppHandle) {
-    rebuild(&app);
+    rebuild(&app, false);
 }
 
 #[tauri::command]
@@ -831,13 +832,18 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         ),
         None => format!("{version} dev"),
     };
-    let initial_status = match &data_error {
-        Some(error) => Status {
+    let missing = locations.game_root.is_none() || locations.user_dir.is_none();
+    let initial_status = match (&data_error, missing) {
+        (Some(error), _) => Status {
             state: "failed",
             error: Some(error.clone()),
             ..Status::default()
         },
-        None => Status::default(),
+        (None, true) => Status {
+            state: "missing",
+            ..Status::default()
+        },
+        (None, false) => Status::default(),
     };
     let shared = Shared {
         data,
@@ -875,7 +881,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     app.set_menu(menu(app)?)?;
     set_status(app.handle(), |_| {});
 
-    let url = if current.is_some() {
+    let url = if current.is_some() && !missing {
         WebviewUrl::CustomProtocol(planner_url())
     } else {
         WebviewUrl::App("progress.html".into())
@@ -933,7 +939,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         }
         remove_old_builds(&shared);
         let Some(current) = current else {
-            return rebuild(&app);
+            return rebuild(&app, false);
         };
         let (Some(game_root), Some(user_dir)) = (locations.game_root, locations.user_dir) else {
             return;
@@ -942,7 +948,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
             != current.hash
         {
             shared.log("The game, the playset or a mod changed since the last build");
-            rebuild(&app);
+            rebuild(&app, true);
         }
     });
     Ok(())

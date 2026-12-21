@@ -11,15 +11,15 @@ function friendlyError(error) {
     return 'Empire Architect cannot write to its data folder. Check the folder permissions, then click Retry.';
   }
   if (/does not start/i.test(error)) {
-    return 'The planner core did not start. The details are in the log below.';
+    return 'The data generator did not start. The details are in the log below.';
   }
   if (/stopped with|stopped without/i.test(error)) {
-    return 'The planner core stopped before the data was finished. Open the log for the full output.';
+    return 'The data generator stopped before the data was finished. Open the log for the full output.';
   }
   if (/cannot find|user folder/i.test(error)) {
     return 'A folder that the build needs is missing or unreadable. Choose the folders below, then click Retry.';
   }
-  return 'The planner core reported a problem while building the data. The last messages are shown below.';
+  return 'The data generator reported a problem while building the data. The last messages are shown below.';
 }
 
 function renderSteps(phase, building) {
@@ -40,13 +40,13 @@ function render(status) {
 
   const missingTitle = status.gameRoot ? 'Stellaris user folder not found' : 'Stellaris was not found';
   $('title').textContent = building
-    ? 'Building your planner data'
+    ? 'Building your game data'
     : failed
-      ? 'The planner data could not be built'
+      ? 'The game data could not be built'
       : missingTitle;
   $('message').textContent = {
-    building: 'Empire Architect is reading your game and active mods. The planner opens when the build is done.',
-    failed: 'The planner data could not be built. You can retry, or open the log to see what happened.',
+    building: 'Empire Architect is reading your game and active mods. Empire Architect opens when the build is done.',
+    failed: 'The game data could not be built. You can retry, or open the log to see what happened.',
     missing: status.gameRoot
       ? 'Empire Architect cannot find the Stellaris user folder. Choose the folder that holds dlc_load.json.'
       : 'Empire Architect cannot find Stellaris. Choose the folder that holds stellaris.exe and the common folder.',
@@ -67,7 +67,7 @@ function render(status) {
     const phase = {
       read: 'Step 1 of 3 · Reading the game and playset',
       icons: `Step 2 of 3 · Converting icons (${(status.icons ?? 0).toLocaleString()})`,
-      write: 'Step 3 of 3 · Writing the planner data',
+      write: 'Step 3 of 3 · Writing the game data',
     }[status.phase] ?? 'Starting the build';
     $('phase').textContent = phase;
     const elapsed = Number(status.seconds) || 0;

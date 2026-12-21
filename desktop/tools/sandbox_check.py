@@ -11,7 +11,8 @@ Scenarios:
   missing   starts without a Stellaris user folder and checks the missing-folder screen
   readonly  makes the data folder read-only and checks the error screen
   update    changes the game launcher version and checks the background rebuild
-  notfound  mounts no game folder and captures the 404 not-found page
+  notfound  starts without a detectable game or user folder, then chooses both folders
+  unknown   redirects the planner to an unknown address and checks the 404 page
 
 The sandbox maps the Stellaris folder, the Workshop mods and the local mods read-only at their
 host paths, so the copied playset descriptors resolve. It starts on a hidden desktop through the
@@ -58,6 +59,8 @@ public class Win {
   [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr lParam);
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder sb, int max);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder sb, int max);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SetWindowText(IntPtr hWnd, string text);
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr GetSubMenu(IntPtr hMenu, int nPos);
@@ -102,6 +105,35 @@ public class Win {
     }
     return false;
   }
+  public static IntPtr FindChildByText(IntPtr parent, string text) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(parent, delegate(IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h) || !IsWindowEnabled(h)) return true;
+      var sb = new StringBuilder(128);
+      GetWindowText(h, sb, 128);
+      if (sb.ToString().Replace("&", "").ToLowerInvariant().Contains(text.ToLowerInvariant())) {
+        found = h;
+        return false;
+      }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static IntPtr FindBottomEdit(IntPtr parent) {
+    IntPtr found = IntPtr.Zero;
+    int best = -1;
+    EnumChildWindows(parent, delegate(IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h) || !IsWindowEnabled(h)) return true;
+      var sb = new StringBuilder(128);
+      GetClassName(h, sb, 128);
+      if (sb.ToString() != "Edit") return true;
+      RECT rect;
+      if (!GetWindowRect(h, out rect)) return true;
+      if (rect.Top > best) { best = rect.Top; found = h; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
   public static IntPtr FindTopWindow(string title) {
     IntPtr found = IntPtr.Zero;
     EnumWindows(delegate(IntPtr h, IntPtr l) {
@@ -113,6 +145,10 @@ public class Win {
     }, IntPtr.Zero);
     return found;
   }
+  public static void TypeInto(IntPtr edit, string text) {
+    SetWindowText(edit, "");
+    foreach (char c in text) SendMessage(edit, 0x0102, (IntPtr)c, (IntPtr)1);
+  }
   public static void PressF1(IntPtr window) {
     PostMessage(window, 0x0100, (IntPtr)0x70, IntPtr.Zero);
     PostMessage(window, 0x0101, (IntPtr)0x70, IntPtr.Zero);
@@ -120,6 +156,62 @@ public class Win {
 }
 "@
 function Log($text) { "$(Get-Date -Format o) $text" | Add-Content "$out\boot.log" }
+function UiaButton($label) {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
+  $root = [System.Windows.Automation.AutomationElement]::RootElement
+  $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+  $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  foreach ($button in $buttons) {
+    if ($button.Current.Name -eq $label -or $button.Current.Name -like "*$label*") { return $button }
+  }
+  return $null
+}
+function UiaClick($label) {
+  for ($attempt = 0; $attempt -lt 20; $attempt++) {
+    $button = UiaButton $label
+    if ($null -ne $button) {
+      Log "UIA click: $($button.Current.ControlType.ProgrammaticName)|$($button.Current.Name)"
+      try {
+        $pattern = $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $pattern.Invoke()
+        return $true
+      } catch {
+        Log "UIA click error: $($_.Exception.Message)"
+      }
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  Log "UIA button missing: $label"
+  return $false
+}
+function SetFolder($title, $path) {
+  $dlg = [IntPtr]::Zero
+  for ($i = 0; $i -lt 20 -and $dlg -eq [IntPtr]::Zero; $i++) {
+    $dlg = [Win]::FindTopWindow($title)
+    if ($dlg -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 500 }
+  }
+  if ($dlg -eq [IntPtr]::Zero) { Log "folder dialog not found: $title"; return $false }
+  Start-Sleep -Milliseconds 500
+  $edit = [Win]::FindBottomEdit($dlg)
+  $button = [Win]::FindChildByText($dlg, 'Select Folder')
+  if ($edit -eq [IntPtr]::Zero -or $button -eq [IntPtr]::Zero) {
+    Log "folder dialog controls missing: edit=$edit button=$button"
+    return $false
+  }
+  [Win]::TypeInto($edit, $path)
+  Start-Sleep -Milliseconds 300
+  Log "folder typed: title=$title edit=$edit button=$button path=$path"
+  [Win]::PostMessage($edit, 0x0100, [IntPtr]13, [IntPtr]::Zero) | Out-Null
+  [Win]::PostMessage($edit, 0x0101, [IntPtr]13, [IntPtr]::Zero) | Out-Null
+  Start-Sleep -Milliseconds 500
+  if ([Win]::FindTopWindow($title) -eq [IntPtr]::Zero) {
+    Log 'folder picker closed after Enter'
+    return $true
+  }
+  $clicked = [Win]::ClickButton($dlg, 'Select Folder')
+  Log "folder select click: $clicked"
+  return $clicked
+}
 function Shot($name) {
   $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
@@ -417,7 +509,49 @@ CloseApp
 NOTFOUND = r"""
 Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
 Install 'setup.exe'
-Log "notfound game folder: $(Test-Path 'C:\Program Files (x86)\Steam\steamapps\common\Stellaris') user folder: $(Test-Path "$env:USERPROFILE\Documents\Paradox Interactive\Stellaris")"
+Log "notfound game folder: $(Test-Path 'C:\Program Files (x86)\Steam\steamapps\common\Stellaris') user file: $(Test-Path "$env:USERPROFILE\Documents\Paradox Interactive\Stellaris\dlc_load.json")"
+$seed = "$data\builds\seed"
+New-Item -ItemType Directory -Force $seed | Out-Null
+Set-Content "$seed\data.js" 'var DATA = { version: "v4.6.2", playset: [] };' -Encoding UTF8
+$current = @{
+  build = 'seed'; hash = 'seed'; seconds = 1; icons = 0; mods = @();
+  gameVersion = 'v4.6.2'; gameRoot = ''; userDir = ''; builtAt = '2026-01-01T00:00:00Z'
+} | ConvertTo-Json
+Set-Content "$data\current.json" $current -Encoding UTF8
+Start-Process $exe
+Start-Sleep 8
+Shot 'missing-game.png'
+CopyState
+Log "missing-game app processes: $((Get-Process 'empire-architect', 'msedgewebview2' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+Log "sandbox map: game=$(Test-Path 'C:\gamefiles') pop_jobs=$(Test-Path 'C:\gamefiles\common\pop_jobs') exe=$(Test-Path 'C:\gamefiles\stellaris.exe') userdir=$(Test-Path 'C:\lab\userdir\dlc_load.json')"
+Log "choose game click: $(UiaClick 'Choose the Stellaris folder')"
+$chosenGame = SetFolder 'Choose the Stellaris installation folder' 'C:\gamefiles'
+Start-Sleep 2
+Shot 'missing-after-game.png'
+$settingsAfterGame = Get-Content "$data\settings.json" -Raw -ErrorAction SilentlyContinue
+Log "chosen game: $chosenGame settings=$settingsAfterGame"
+if ($settingsAfterGame -match 'gamefiles') {
+  Log "choose user click: $(UiaClick 'Choose the user folder')"
+  $chosenUser = SetFolder 'Choose the Stellaris user folder' 'C:\lab\userdir'
+  Start-Sleep 2
+  $settingsAfterUser = Get-Content "$data\settings.json" -Raw -ErrorAction SilentlyContinue
+  Log "chosen user: $chosenUser settings=$settingsAfterUser"
+  if ($settingsAfterUser -match 'userdir') {
+    WaitLog $appLog 'Planner loaded|Build failed' 300
+    Start-Sleep 4
+    Shot 'notfound-recovered.png'
+    CopyState
+    Log "recovered app log: $(Get-Content $appLog -Raw -ErrorAction SilentlyContinue)"
+  }
+}
+Log "notfound app processes: $((Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+CloseApp
+"""
+
+UNKNOWN = r"""
+UserFiles $true
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup.exe'
 $seed = "$data\builds\seed"
 New-Item -ItemType Directory -Force $seed | Out-Null
 Set-Content "$seed\data.js" 'var DATA = { version: "v4.6.2", playset: [] };' -Encoding UTF8
@@ -431,7 +565,7 @@ Start-Process $exe
 Start-Sleep 8
 Shot 'not-found.png'
 CopyState
-Log "notfound app processes: $((Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+Log "unknown app processes: $((Get-Process 'empire-architect', 'msedgewebview2' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
 CloseApp
 """
 
@@ -480,6 +614,7 @@ SCENARIOS = {
     "readonly": READONLY,
     "update": UPDATE,
     "notfound": NOTFOUND,
+    "unknown": UNKNOWN,
 }
 
 OUTRO = r"""
@@ -508,12 +643,28 @@ def write_lab(scenario: str, installer: Path | None = None) -> Path:
         shutil.copy2(USER_DIR / name, LAB / "userdir" / name)
     for descriptor in (USER_DIR / "mod").glob("*.mod"):
         shutil.copy2(descriptor, LAB / "userdir" / "mod" / descriptor.name)
+    if scenario == "notfound":
+        for folder in (USER_DIR / "mod").iterdir():
+            if folder.is_dir():
+                shutil.copytree(folder, LAB / "userdir" / "mod" / folder.name)
+        local_mod = USER_DIR.as_posix() + "/mod/"
+        for descriptor in (LAB / "userdir" / "mod").glob("*.mod"):
+            text = descriptor.read_text(encoding="utf-8-sig")
+            if local_mod in text:
+                descriptor.write_text(text.replace(local_mod, "C:/lab/userdir/mod/"), encoding="utf-8")
     shutil.copy2(installer or find_installer("1.0.0"), LAB / "setup.exe")
     if scenario == "upgrade":
         shutil.copy2(find_installer("1.0.0-pre"), LAB / "setup-pre.exe")
     body = INTRO + SCENARIOS[scenario] + OUTRO
     (LAB / "boot.ps1").write_text(body, encoding="utf-8-sig")
-    folders = [(LAB, r"C:\lab", False)] + ([] if scenario == "notfound" else [(folder, folder, True) for folder in READ_ONLY])
+    if scenario == "notfound":
+        folders = [
+            (LAB, r"C:\lab", False),
+            (lab.DEFAULT_GAME_DIR, r"C:\gamefiles", True),
+            (lab.DEFAULT_WORKSHOP_DIR, str(lab.DEFAULT_WORKSHOP_DIR), True),
+        ]
+    else:
+        folders = [(LAB, r"C:\lab", False)] + [(folder, folder, True) for folder in READ_ONLY]
     mapped = "".join(
         f"<MappedFolder><HostFolder>{host}</HostFolder><SandboxFolder>{inside}</SandboxFolder>"
         f"<ReadOnly>{str(read_only).lower()}</ReadOnly></MappedFolder>"
