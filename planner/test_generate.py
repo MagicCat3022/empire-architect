@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -1705,6 +1706,11 @@ GLOSSARY_LOCALISATION = """l_english:
  zz_civic_tip_effects:0 "No extra effects."
  zz_tip_text:0 "Does NOT have a ['concept_zz_tip_group', Example Group] Civic"
  concept_zz_tip_group:0 "Example Group"
+zz_civic_plural:0 "Plural Civic"
+zz_civic_plural_effects:0 "Workers include $job_zz_hero_plural$ and produce $r_unity$."
+ unity:0 "Unity"
+r_unity:0 "Unity"
+unity_desc:0 "A shared resource."
  MOD_ZZ_LINKED_STAT_MULT:0 "['concept_zz_tip_group', Example Group] Strength"
 """
 
@@ -1720,6 +1726,7 @@ zz_civic_concept = { potential = { always = yes } }
 zz_civic_combo = { potential = { always = yes } }
 zz_civic_alias = { potential = { always = yes } }
 zz_civic_plain = { potential = { always = yes } }
+zz_civic_plural = { potential = { always = yes } }
 zz_civic_swap = {
     potential = { always = yes }
     swap_type = {
@@ -1767,6 +1774,7 @@ class GlossaryLinkTests(unittest.TestCase):
             "common/governments/civics/00_test_civics.txt": GLOSSARY_CIVICS,
             "common/pop_jobs/00_test_jobs.txt": GLOSSARY_JOB,
             "common/ethics/00_test_ethics.txt": GLOSSARY_ETHIC,
+            "common/strategic_resources/00_test_resources.txt": "unity = {}",
         }
         for relative, text in files.items():
             path = game / relative
@@ -1787,6 +1795,7 @@ class GlossaryLinkTests(unittest.TestCase):
         cls.glossary = entries.glossary()
         cls.terms = cls.glossary["terms"]
         entries.resolve_links(cls.terms)
+        cls.wiki = generate.build_wiki(entries, cls.glossary, scripts, {}, [], [])
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -1840,6 +1849,29 @@ class GlossaryLinkTests(unittest.TestCase):
     def test_a_modifier_name_keeps_its_concept_link(self) -> None:
         self.assertIn("⟦concept:zz_tip_group|Example Group⟧ Strength",
                       self.entries.modifier_links["zz_linked_stat_mult"])
+
+    def test_a_plural_job_token_links_to_the_job_entry(self) -> None:
+        self.assertIn("⟦zz_hero|Heroes⟧",
+                      self.entries.entries["zz_civic_plural"]["effects"])
+
+    def test_a_resource_token_links_to_the_resource_term(self) -> None:
+        self.assertIn("⟦resource:unity|Unity⟧",
+                      self.entries.entries["zz_civic_plural"]["effects"])
+
+    def test_the_wiki_export_carries_visible_entries_and_reference_terms(self) -> None:
+        export = self.wiki
+        entry = export["entries"]["zz_civic_plural"]
+        self.assertEqual(entry["kind"], "civic")
+        self.assertEqual(entry["types"], ["standard"])
+        self.assertIn("⟦zz_hero|Heroes⟧ and produce ⟦resource:unity|Unity⟧",
+                      " ".join(line["text"] for line in entry["summary"]))
+        resource = export["entries"]["resource:unity"]
+        self.assertEqual((resource["kind"], resource["category"]), ("resource", "Unity"))
+        self.assertEqual(export["entries"]["concept:zz_hero"]["kind"], "concept")
+        self.assertEqual([c["kind"] for c in export["categories"]],
+                         ["civic", "origin", "ethic", "authority", "government", "tradition",
+                          "job", "building", "technology", "policy", "decision", "edict",
+                          "trait", "resource", "concept"])
 
 
 BUILDING_POPUP_LOCALISATION = """l_english:
@@ -2787,6 +2819,94 @@ class InstalledPlaysetJobSwapTests(unittest.TestCase):
         swaps = generate.job_swaps(generate.Scripts(GAME_ROOT, mods))
         self.assertEqual(swaps["hive"]["clerk"], "logistics_drone")
         self.assertEqual(swaps["machine"]["clerk"], "logistics_drone")
+
+
+class InstalledWikiExportTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        if not (GAME_ROOT / "common/pop_jobs").is_dir():
+            raise unittest.SkipTest("Stellaris is not installed at the default path")
+        try:
+            mods = read_playset()
+        except PlaysetError as exc:
+            raise unittest.SkipTest(str(exc)) from exc
+        wiki = generate.WikiGenerator(generate.PLANNER.parent, mods=mods, game_root=GAME_ROOT)
+        cls.data, cls.glossary = generate.generate(wiki)
+        cls.wiki = cls.data["wiki"]
+        cls.entries = cls.wiki["entries"]
+
+    def entry(self, entry_id: str) -> dict:
+        return self.entries[entry_id]
+
+    def plain_requires(self, entry: dict) -> list[str]:
+        return [re.sub(r"⟦[^|⟧]*\|([^⟧]*)⟧", r"\1", line["text"])
+                for line in entry["requires"]]
+
+    def test_the_export_lists_all_fifteen_categories_with_counts_and_icons(self) -> None:
+        counts = {category["kind"]: category["count"] for category in self.wiki["categories"]}
+        self.assertEqual(counts, {
+            "civic": 399, "origin": 76, "ethic": 33, "authority": 9, "government": 221,
+            "tradition": 245, "job": 435, "building": 684, "technology": 1041,
+            "policy": 68, "decision": 232, "edict": 229, "trait": 155, "resource": 35,
+            "concept": 934,
+        })
+        for category in self.wiki["categories"]:
+            self.assertTrue((generate.PLANNER / category["icon"]).is_file(), category["icon"])
+
+    def test_technocracy_exports_its_types_requirements_links_and_job_relations(self) -> None:
+        entry = self.entry("civic_technocracy")
+        self.assertEqual(entry["types"], ["standard"])
+        self.assertEqual(entry["source"], {"mod": "Ethics and Civics Classic"})
+        self.assertEqual(len(entry["exclusive"]), 16)
+        self.assertNotIn("civic_technocracy", entry["exclusive"])
+        texts = [line["text"] for line in entry["requires"]]
+        self.assertEqual(self.plain_requires(entry),
+                         ["Not Gestalt Consciousness", "Materialist or Fanatic Materialist"])
+        self.assertIn("⟦ethic_gestalt_consciousness|Not Gestalt Consciousness⟧", texts)
+        self.assertIn("⟦ethic_materialist|Materialist⟧ or ⟦ethic_fanatic_materialist|Fanatic Materialist⟧",
+                      texts)
+        implied = {line["text"]: line.get("implied", False) for line in entry["requires"]}
+        self.assertTrue(implied["⟦ethic_gestalt_consciousness|Not Gestalt Consciousness⟧"])
+        self.assertFalse(implied["⟦ethic_materialist|Materialist⟧ or ⟦ethic_fanatic_materialist|Fanatic Materialist⟧"])
+        effects = self.data["entries"]["civic_technocracy"]["effects"]
+        self.assertIn("⟦head_researcher|Science Directors⟧", effects)
+        self.assertIn("⟦researcher|Researchers⟧", effects)
+        self.assertIn("⟦resource:unity|Unity⟧", effects)
+        self.assertIn("⟦resource:unity|Unity⟧",
+                      " ".join(line["text"] for line in entry["summary"]))
+        self.assertIn("head_researcher", entry["unlocks"]["jobs"])
+        self.assertIn("researcher", entry["unlocks"]["jobs"])
+        self.assertNotIn("politician--head_researcher", entry["unlocks"]["jobs"])
+        self.assertIn("resource:unity", entry["unlocks"]["resources"])
+        self.assertEqual(len(entry["relations"]), 9)
+        for row in entry["relations"]:
+            if row["job"] in self.entries:
+                self.assertIn(row, self.entry(row["job"])["relations"])
+        councilors = self.data["entries"]["civic_technocracy"]["councilors"]
+        self.assertEqual(councilors[0]["name"], "Senior Science Director")
+
+    def test_four_shared_civics_export_both_standard_and_corporate(self) -> None:
+        for entry_id in ("civic_anarchy_ideals", "civic_anarchy_utopia", "civic_feudal_realm",
+                         "PrimPlayer_civic_heirs_of_the_khan"):
+            self.assertEqual(self.entry(entry_id)["types"], ["standard", "corporate"], entry_id)
+
+    def test_type_specific_civics_export_their_type_and_requirements(self) -> None:
+        torpor = self.entry("civic_hive_deep_sleep")
+        self.assertEqual(torpor["types"], ["hive"])
+        self.assertIn("A nomadic empire", self.plain_requires(torpor))
+        curators = self.entry("civic_corporate_galactic_curators")
+        self.assertEqual(curators["types"], ["corporate"])
+        self.assertTrue(curators["requires"])
+        self.assertTrue(all(line.get("implied") for line in curators["requires"]))
+        self.assertEqual(self.entry("civic_machine_chosen")["types"], ["machine"])
+        self.assertEqual(self.entry("civic_machine_remnants")["types"], [])
+
+    def test_anglers_has_no_dlc_requirement_field_or_tag(self) -> None:
+        entry = self.entry("civic_anglers")
+        self.assertNotIn("dlc", entry)
+        self.assertNotIn("dlc", entry["tags"])
+        self.assertNotIn("dlc", json.dumps(entry).casefold())
+        self.assertTrue(all("dlc" not in text.casefold() for text in self.plain_requires(entry)))
 
 
 if __name__ == "__main__":

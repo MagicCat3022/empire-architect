@@ -1573,18 +1573,33 @@ class Entries:
     def resolve_links(self, terms: dict) -> None:
         """Turns each ⟦key|label⟧ into ⟦id|label⟧ for a known entry or glossary term, or into its plain label."""
         def target(key: str) -> str | None:
-            if key in self.link_targets:
-                return self.link_targets[key]
-            _, _, stem = key.partition(":")
-            database = database_label(key) if stem else None
-            for candidate in (self.loc_ids.get(key), key, f"concept:{key.removeprefix('concept_')}",
-                              f"concept:{key.removeprefix('concept_').lower()}" if key.startswith("concept_") else None,
-                              f"resource:{key.removeprefix('r_')}" if key.startswith("r_") else None,
-                              self.loc_ids.get(database) if database else None,
-                              f"concept:{database}" if database else None,
-                              stem.partition(":")[0] or None):
-                if candidate and (candidate in self.entries or candidate in terms):
-                    return candidate
+            variants = [key]
+            for suffix in ("_plural_with_icon", "_plural", "_with_icon"):
+                if key.endswith(suffix):
+                    variants.append(key[:-len(suffix)])
+                    break
+            for variant in variants:
+                if variant in self.link_targets:
+                    return self.link_targets[variant]
+                _, _, stem = variant.partition(":")
+                database = database_label(variant) if stem else None
+                resources = []
+                if variant.startswith(("r_", "i_")):
+                    resource = variant[2:]
+                    resources = [f"resource:{resource}", f"resource:{resource}_research",
+                                 f"resource:sr_{resource}", f"concept:{resource}"]
+                elif not variant.startswith(("resource:", "concept:")):
+                    resources = [f"resource:{variant}"]
+                for candidate in (self.loc_ids.get(variant), variant,
+                                  f"concept:{variant.removeprefix('concept_')}",
+                                  f"concept:{variant.removeprefix('concept_').lower()}" if variant.startswith("concept_") else None,
+                                  *(resource for resource in resources
+                                    if resource in self.entries or resource in terms),
+                                  self.loc_ids.get(database) if database else None,
+                                  f"concept:{database}" if database else None,
+                                  stem.partition(":")[0] or None):
+                    if candidate and (candidate in self.entries or candidate in terms):
+                        return candidate
             return None
 
         def resolve(text: str) -> str:
@@ -3616,6 +3631,1231 @@ def tradition_categories(scripts: Scripts, entries: Entries, icons) -> list[dict
     return result
 
 
+WIKI_CATEGORIES = (
+    ("civic", "Civics", "empire", "icons/governments/civics/civic_technocracy.webp"),
+    ("origin", "Origins", "empire", "icons/origins/origins_default.webp"),
+    ("ethic", "Ethics", "empire", "icons/ethics/ethic_materialist.webp"),
+    ("authority", "Authorities", "empire", "icons/governments/authorities/auth_democratic.webp"),
+    ("government", "Governments", "empire", "icons/governments/authorities/auth_hive_mind.webp"),
+    ("tradition", "Traditions", "empire", "icons/traditions/tree_icons/tradition_icon_adaptability.webp"),
+    ("job", "Jobs", "world", "icons/jobs/job_biologist.webp"),
+    ("building", "Buildings", "world", "icons/buildings/building_institute.webp"),
+    ("technology", "Technologies", "world", "icons/concepts/concept_technology.webp"),
+    ("policy", "Policies", "world", "icons/menu_icon_policies.webp"),
+    ("decision", "Decisions", "world", "icons/decisions/decision_resources.webp"),
+    ("edict", "Edicts", "world", "icons/menu_icon_edicts.webp"),
+    ("trait", "Species traits", "reference", "icons/traits/trait_intelligent.webp"),
+    ("resource", "Resources", "reference", "icons/resources/unity.webp"),
+    ("concept", "Concepts", "reference", "icons/concepts/concept.webp"),
+)
+WIKI_KINDS = {
+    "civic": {"columns": ["effects", "requires", "type", "source"], "facets": ["type", "source"]},
+    "origin": {"columns": ["effects", "requires", "type", "source"], "facets": ["type", "source"]},
+    "ethic": {"columns": ["effects", "requires", "axis", "opposite", "source"], "facets": ["axis", "cost"]},
+    "authority": {"columns": ["effects", "requires", "type", "source"], "facets": ["type"]},
+    "government": {"columns": ["authority", "civics", "effects", "variants", "source"], "facets": ["type"]},
+    "tradition": {"columns": ["tree", "tier", "effects", "requires", "source"], "facets": ["tree", "tier"]},
+    "job": {"columns": ["stratum", "produces", "upkeep", "requires", "source"], "facets": ["stratum", "source"]},
+    "building": {"columns": ["category", "cost", "time", "upkeep", "effects", "requires", "source"],
+                 "facets": ["category", "source"]},
+    "technology": {"columns": ["area", "tier", "cost", "prerequisites", "unlocks", "weight", "source"],
+                   "facets": ["area", "tier", "source"]},
+    "policy": {"columns": ["group", "options", "effects", "requires", "source"], "facets": ["group"]},
+    "decision": {"columns": ["category", "cost", "time", "requires", "effects", "source"],
+                 "facets": ["category", "source"]},
+    "edict": {"columns": ["group", "cost", "time", "effects", "requires", "source"],
+              "facets": ["group", "source"]},
+    "trait": {"columns": ["category", "points", "effects", "source"], "facets": ["category", "points", "source"]},
+    "resource": {"columns": ["category", "summary", "related", "source"], "facets": ["category"]},
+    "concept": {"columns": ["summary", "related", "source"], "facets": ["group"]},
+}
+WIKI_BASE_KINDS = frozenset(kind for kind, *_ in WIKI_CATEGORIES[:12])
+WIKI_TYPE_ORDER = ("standard", "corporate", "hive", "machine")
+AUTHORITY_TYPES = {
+    "auth_corporate": "corporate",
+    "auth_hive_mind": "hive",
+    "auth_machine_intelligence": "machine",
+    "auth_ancient_machine_intelligence": "machine",
+}
+SOURCE_SLUGS = {
+    "Base game": "base",
+    "Ethics and Civics Classic": "eac",
+    "Gigastructural Engineering & More (4.6)": "giga",
+}
+
+
+def wiki_number(value):
+    if isinstance(value, (int, float)):
+        number = float(value)
+    elif isinstance(value, str):
+        number = as_number(value)
+    else:
+        return None
+    if number is None:
+        return None
+    return int(number) if float(number).is_integer() else number
+
+
+def wiki_mod(source_path: str) -> str:
+    prefix = source_path.partition(":")[0] if ":" in source_path else "vanilla"
+    return "Base game" if prefix == "vanilla" else prefix
+
+
+def wiki_source_slug(mod: str) -> str:
+    if mod in SOURCE_SLUGS:
+        return SOURCE_SLUGS[mod]
+    return re.sub(r"[^a-z0-9]+", "_", mod.lower()).strip("_") or "mod"
+
+
+def wiki_sentence(text: str) -> str:
+    text = (text or "").strip()
+    if not text:
+        return ""
+    match = re.match(r"(.+?[.!?])(?:\s|$)", text, re.S)
+    return (match.group(1) if match else text.splitlines()[0]).strip()
+
+
+def _humanize_wiki(value: str) -> str:
+    value = value.replace("_", " ").strip()
+    if not value:
+        return ""
+    return " ".join(word.capitalize() if word.islower() else word for word in value.split())
+
+
+class WikiRequirements:
+    ENTITY_FIELDS = {
+        "authority": "authority", "has_authority": "authority",
+        "ethics": "ethic", "ethic": "ethic", "has_ethic": "ethic",
+        "origin": "origin", "has_origin": "origin",
+        "civics": "civic", "civic": "civic", "has_civic": "civic", "has_valid_civic": "civic",
+        "has_trait": "trait",
+    }
+    SKIP_KEYS = {"text", "fail_text", "triggered_desc", "optimize_memory", "sound", "icon",
+                 "ai_weight", "weight", "hidden_trigger"}
+
+    def __init__(self, entries: Entries, terms: dict, triggers: dict, types_by_id: dict,
+                 is_dlc_trigger):
+        self.entries = entries
+        self.terms = terms
+        self.triggers = triggers
+        self.types_by_id = types_by_id
+        self.is_dlc_trigger = is_dlc_trigger
+        self.types: list[str] = []
+
+    def target(self, value: str) -> str | None:
+        if value in self.entries.entries or value in self.terms:
+            return value
+        candidates = [self.entries.link_targets.get(value), self.entries.loc_ids.get(value),
+                      f"concept:{value}", f"resource:{value}"]
+        if value.startswith("trait_"):
+            candidates.insert(0, f"concept:{value}")
+        if value.startswith("concept_"):
+            candidates.insert(0, f"concept:{value.removeprefix('concept_')}")
+        for candidate in candidates:
+            if candidate and (candidate in self.entries.entries or candidate in self.terms):
+                return candidate
+        return None
+
+    def label(self, value: str, target: str | None = None) -> str:
+        target = target or self.target(value)
+        if target in self.entries.entries:
+            return self.entries.entries[target]["name"]
+        if target in self.terms:
+            return self.terms[target]["name"]
+        return self.entries.catalog.resolve_plain(value) or _humanize_wiki(value)
+
+    def token(self, target: str | None, label: str) -> str:
+        if target and (target in self.entries.entries or target in self.terms):
+            return f"⟦{target}|{label.replace('|', '/')}⟧"
+        return label
+
+    def leaf(self, label: str, target: str | None = None, neg: bool = False,
+             implied_pos: bool = False, implied_neg: bool = False) -> dict:
+        return {"kind": "leaf", "label": label, "target": target, "neg": neg,
+                "implied_pos": implied_pos, "implied_neg": implied_neg}
+
+    @staticmethod
+    def toggle(node: dict | None) -> dict | None:
+        if not node:
+            return None
+        result = dict(node)
+        result["neg"] = not result.get("neg", False)
+        return result
+
+    @staticmethod
+    def group(kind: str, children: list[dict], neg: bool = False) -> dict | None:
+        children = [child for child in children if child]
+        if not children:
+            return None
+        if len(children) == 1 and not neg:
+            return children[0]
+        return {"kind": kind, "children": children, "neg": neg}
+
+    def render(self, node: dict) -> str:
+        if node["kind"] == "leaf":
+            return self.token(node["target"], ("Not " if node["neg"] else "") + node["label"])
+        children = node["children"]
+        if not node["neg"]:
+            separator = " or " if node["kind"] == "or" else ", "
+            return separator.join(self.render(child) for child in children)
+        first = self.toggle(children[0])
+        return ", ".join([self.render(first), *(self.render(child) for child in children[1:])])
+
+    def implied(self, node: dict) -> bool:
+        if node["kind"] == "leaf":
+            return bool(node["implied_neg"] if node["neg"] else node["implied_pos"])
+        if node["neg"]:
+            return all(self.implied(self.toggle(child)) for child in node["children"])
+        return all(self.implied(child) for child in node["children"])
+
+    def entity_leaf(self, kind: str, value: str, neg: bool = False) -> dict | None:
+        if kind == "species_archetype":
+            label = {"MACHINE": "Machine", "BIOLOGICAL": "Biological", "LITHOID": "Lithoid",
+                     "PLANTOID": "Plantoid", "TOXOID": "Toxoid", "ROBOT": "Robot"}.get(
+                         value.upper(), _humanize_wiki(value))
+            implied_pos = value.upper() == "MACHINE" and set(self.types) == {"machine"}
+            implied_neg = value.upper() == "MACHINE" and "machine" not in self.types
+            return self.leaf(label, None, neg, implied_pos, implied_neg)
+        if kind == "country_type":
+            label = COUNTRY_TYPE_NAMES.get(value, _humanize_wiki(value))
+            return self.leaf(label, None, neg)
+        target = self.target(value)
+        label = self.label(value, target)
+        if kind == "authority":
+            mapped = AUTHORITY_TYPES.get(value, "standard")
+            implied_pos = mapped in ("corporate", "hive", "machine") and self.types == [mapped]
+            implied_neg = mapped in ("corporate", "hive", "machine") and mapped not in self.types
+        elif kind == "ethic":
+            if value == "ethic_gestalt_consciousness":
+                implied_pos = bool(self.types) and set(self.types) <= {"hive", "machine"}
+                implied_neg = "hive" not in self.types and "machine" not in self.types
+            else:
+                implied_pos = implied_neg = False
+        elif kind == "civic":
+            target_types = self.types_by_id.get(value, ["standard"])
+            implied_pos = (bool(target_types) and set(target_types) <= set(self.types)
+                           and set(target_types) != {"standard"} and set(self.types) != {"standard"})
+            implied_neg = False
+        else:
+            implied_pos = implied_neg = False
+        return self.leaf(label, target, neg, implied_pos, implied_neg)
+
+    def field_block(self, kind: str, rows: list, neg: bool = False) -> dict | None:
+        if not isinstance(rows, list):
+            return self.entity_leaf(kind, str(rows), neg)
+        nodes = []
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) < 3:
+                continue
+            key, _, value = row[0], row[1], row[2]
+            if not isinstance(key, str) or key.lower() in self.SKIP_KEYS:
+                continue
+            if key == "NOT":
+                child = self.field_block(kind, value) if isinstance(value, list) else self.entity_leaf(kind, str(value))
+                nodes.append(self.toggle(child))
+            elif key in ("OR", "NOR", "AND", "NAND"):
+                children = []
+                if isinstance(value, list):
+                    for inner in value:
+                        if isinstance(inner, (list, tuple)):
+                            child = self.field_block(kind, [inner])
+                            if child:
+                                children.append(child)
+                node = self.group("or" if key in ("OR", "NOR") else "and", children)
+                if key in ("NOR", "NAND"):
+                    node = self.toggle(node)
+                if node:
+                    nodes.append(node)
+            elif key == "value":
+                nodes.append(self.entity_leaf(kind, value) if isinstance(value, str)
+                             else self.field_block(kind, value))
+            elif key in self.ENTITY_FIELDS:
+                inner_kind = self.ENTITY_FIELDS[key]
+                nodes.append(self.entity_leaf(inner_kind, value) if isinstance(value, str)
+                             else self.field_block(inner_kind, value))
+            elif key == "species_archetype":
+                nodes.append(self.entity_leaf("species_archetype", value) if isinstance(value, str)
+                             else self.field_block("species_archetype", value))
+            elif key in ("country_type", "is_country_type"):
+                nodes.append(self.entity_leaf("country_type", value) if isinstance(value, str)
+                             else self.field_block("country_type", value))
+            elif isinstance(value, list):
+                nodes.append(self.block(value))
+            elif isinstance(value, str):
+                nodes.append(self.scalar(key, value))
+        node = self.group("and", nodes)
+        return self.toggle(node) if neg else node
+
+    def block(self, rows: list, neg: bool = False, field: str | None = None) -> dict | None:
+        if not isinstance(rows, list):
+            return None
+        nodes = []
+        for row in rows:
+            if isinstance(row, (list, tuple)) and len(row) >= 3:
+                node = self.row(row, field)
+                if node:
+                    nodes.append(node)
+        node = self.group("and", nodes)
+        return self.toggle(node) if neg else node
+
+    def row(self, row: list, field: str | None = None) -> dict | None:
+        key, _, value = row[0], row[1], row[2]
+        if not isinstance(key, str):
+            return None
+        lowered = key.lower()
+        if lowered in self.SKIP_KEYS:
+            return None
+        if key == "custom_tooltip":
+            return self.block(value, field=field) if isinstance(value, list) else None
+        if key == "NOT":
+            return self.toggle(self.block(value, field=field) if isinstance(value, list) else None)
+        if key in ("OR", "NOR", "AND", "NAND"):
+            children = []
+            if isinstance(value, list):
+                for inner in value:
+                    if isinstance(inner, (list, tuple)) and len(inner) >= 3:
+                        child = self.row(inner, field)
+                        if child:
+                            children.append(child)
+            node = self.group("or" if key in ("OR", "NOR") else "and", children)
+            if key in ("NOR", "NAND"):
+                node = self.toggle(node)
+            return node
+        if key in self.ENTITY_FIELDS:
+            kind = self.ENTITY_FIELDS[key]
+            if field and key == "value":
+                kind = field
+            if kind == "civic" and isinstance(value, list):
+                keys = [r[0] for r in value if isinstance(r, (list, tuple)) and r]
+                if keys and keys[0] in ("NOR", "NOT"):
+                    return None
+            return self.entity_leaf(kind, value) if isinstance(value, str) else self.field_block(kind, value)
+        if field and key == "value" and isinstance(value, str):
+            return self.entity_leaf(field, value)
+        if key in ("species_archetype", "country_type", "is_country_type"):
+            kind = "species_archetype" if key == "species_archetype" else "country_type"
+            return (self.entity_leaf(kind, value) if isinstance(value, str)
+                    else self.field_block(kind, value))
+        if key in self.triggers:
+            if self.is_dlc_trigger(key):
+                return None
+            if isinstance(value, list):
+                return self.block(self.triggers[key], field=field)
+            if isinstance(value, str):
+                return self.block(self.triggers[key], neg=value in ("no", "false"), field=field)
+            return None
+        if lowered in ("has_dlc", "host_has_dlc") or lowered.endswith("_dlc"):
+            return None
+        if isinstance(value, list):
+            return self.block(value, field=field)
+        if isinstance(value, str):
+            return self.scalar(key, value)
+        return None
+
+    def scalar(self, key: str, value: str) -> dict | None:
+        if key in ("always", "exists", "is_scope_valid"):
+            return None
+        special = {
+            "is_nomadic": ("A nomadic empire", "A settled empire"),
+            "is_regular_empire": ("A regular empire", "Not a regular empire"),
+            "is_gestalt": ("Gestalt Consciousness", "Not Gestalt Consciousness"),
+            "is_ai": ("An AI empire", "Not an AI empire"),
+            "is_primitive": ("A primitive civilization", "Not a primitive civilization"),
+            "is_fallen_empire": ("A Fallen Empire", "Not a Fallen Empire"),
+            "is_megacorp": ("A megacorporation", "Not a megacorp"),
+            "is_hive_empire": ("A Hive Mind", "Not a Hive Mind"),
+            "is_machine_empire": ("A Machine Intelligence", "Not a Machine Intelligence"),
+            "is_wilderness_empire": ("A Wilderness empire", "Not a Wilderness empire"),
+            "is_at_war": ("At war", "At peace"),
+        }
+        neg = value in ("no", "false")
+        if key in special:
+            return self.leaf(special[key][1] if neg else special[key][0], None, False)
+        if value in ("yes", "true", "no", "false"):
+            label = _humanize_wiki(key)
+        else:
+            other = self.label(value) if self.target(value) else _humanize_wiki(value)
+            label = f"{_humanize_wiki(key)}: {other}"
+            neg = False
+        return self.leaf(label, None, neg)
+
+    def lines(self, entry: dict, types: list[str]) -> list[dict]:
+        self.types = types
+        lines: list[dict] = []
+        seen: set[str] = set()
+        for section in ("potential", "possible", "playable", "allow", "trigger", "prerequisites"):
+            for row in entry.get("script", []):
+                if row[0] != section or not isinstance(row[2], list):
+                    continue
+                node = self.block(row[2])
+                if not node:
+                    continue
+                nodes = (node["children"] if node["kind"] == "and" and not node.get("neg") else [node])
+                for item in nodes:
+                    text = self.render(item)
+                    if not text or text in seen:
+                        continue
+                    seen.add(text)
+                    line = {"text": text}
+                    if self.implied(item):
+                        line["implied"] = True
+                    lines.append(line)
+        return lines
+
+
+def wiki_dlc_checker(triggers: dict):
+    cache: dict[str, bool] = {}
+
+    def rows_dlc(rows, seen: tuple[str, ...]) -> bool:
+        meaningful = [row for row in rows or [] if isinstance(row, (list, tuple)) and len(row) >= 3
+                      and row[0] not in ("", "optimize_memory", None)]
+        if not meaningful:
+            return False
+        for key, _, value in meaningful:
+            if not isinstance(key, str):
+                return False
+            if key in ("host_has_dlc", "has_dlc"):
+                continue
+            if key in ("NOT", "AND", "OR", "NOR", "NAND"):
+                if isinstance(value, list) and rows_dlc(value, seen):
+                    continue
+                return False
+            if key in triggers and key not in seen and trigger_dlc(key):
+                continue
+            return False
+        return True
+
+    def trigger_dlc(key: str) -> bool:
+        if key in cache:
+            return cache[key]
+        if key in ("host_has_dlc", "has_dlc"):
+            return True
+        if key not in triggers:
+            return False
+        cache[key] = False
+        cache[key] = rows_dlc(triggers[key], (key,))
+        return cache[key]
+
+    return trigger_dlc
+
+
+def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: dict,
+                     triggers: dict, is_dlc_trigger, definitions: dict) -> list[str]:
+    if kind == "authority":
+        return [AUTHORITY_TYPES.get(entry_id, "standard")]
+    if kind == "government":
+        definition = (groups.get("government") or {}).get(entry_id)
+        authority = government_authority(entry_id, definition.block) if definition else ""
+        if authority:
+            return [AUTHORITY_TYPES.get(authority, "standard")]
+    authorities: set[str] = set()
+    machine_archetype = False
+    nondefault_country = False
+
+    def walk(rows, neg: bool = False, field: str | None = None, seen: tuple[str, ...] = ()) -> None:
+        nonlocal machine_archetype, nondefault_country
+        if not isinstance(rows, list):
+            return
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) < 3:
+                continue
+            key, _, value = row[0], row[1], row[2]
+            if not isinstance(key, str):
+                continue
+            if key in ("text", "fail_text", "custom_tooltip", "hidden_trigger"):
+                continue
+            if key in ("NOT", "NOR"):
+                walk(value, not neg, field, seen)
+            elif key in ("OR", "AND"):
+                walk(value, neg, field, seen)
+            elif key in ("NAND",):
+                continue
+            elif key in ("authority", "has_authority"):
+                if isinstance(value, str):
+                    if not neg and value.startswith("auth_"):
+                        authorities.add(value)
+                else:
+                    walk(value, neg, "authority", seen)
+            elif key == "species_archetype":
+                if isinstance(value, str):
+                    if not neg and value.upper() == "MACHINE":
+                        machine_archetype = True
+                else:
+                    walk(value, neg, "species_archetype", seen)
+            elif key in ("country_type", "is_country_type"):
+                if isinstance(value, str):
+                    if not neg and value != "default":
+                        nondefault_country = True
+                else:
+                    walk(value, neg, "country_type", seen)
+            elif key == "value":
+                if not isinstance(value, str):
+                    walk(value, neg, field, seen)
+                elif field == "authority" and not neg and value.startswith("auth_"):
+                    authorities.add(value)
+                elif field == "species_archetype" and not neg and value.upper() == "MACHINE":
+                    machine_archetype = True
+                elif field == "country_type" and not neg and value != "default":
+                    nondefault_country = True
+            elif key in triggers and key not in seen:
+                if is_dlc_trigger(key):
+                    continue
+                if isinstance(value, str):
+                    walk(triggers[key], neg ^ (value in ("no", "false")), field, (*seen, key))
+                elif isinstance(value, list):
+                    walk(triggers[key], neg, field, (*seen, key))
+            elif isinstance(value, list):
+                walk(value, neg, field, seen)
+
+    for section in ("potential", "possible", "playable", "allow"):
+        for row in script or []:
+            if row[0] == section and isinstance(row[2], list):
+                walk(row[2])
+    if nondefault_country:
+        return []
+    mapped = {AUTHORITY_TYPES.get(authority, "standard") for authority in authorities}
+    if mapped:
+        return [kind for kind in WIKI_TYPE_ORDER if kind in mapped]
+    if machine_archetype:
+        return ["machine"]
+    if (kind == "civic" and (entry_id == "civic_galactic_sovereign_megacorp"
+                             or (("megacorp" in entry_id and (desc or "").startswith("This Megacorporation"))))):
+        return ["corporate"]
+    return ["standard"]
+
+
+def wiki_collect_conflicts(visible: dict, triggers: dict, is_dlc_trigger) -> dict[str, list[str]]:
+    conflicts: dict[str, set[str]] = {entry_id: set() for entry_id in visible}
+
+    for entry_id, entry in visible.items():
+        if entry.get("lock"):
+            continue
+        found: set[str] = set()
+
+        def walk(rows, field: str | None = None, neg: bool = False, seen: tuple[str, ...] = ()) -> None:
+            if not isinstance(rows, list):
+                return
+            for row in rows:
+                if not isinstance(row, (list, tuple)) or len(row) < 3:
+                    continue
+                key, _, value = row[0], row[1], row[2]
+                if not isinstance(key, str):
+                    continue
+                if key in ("text", "fail_text", "triggered_desc", "optimize_memory"):
+                    continue
+                if key == "NOT":
+                    walk(value, field, not neg, seen)
+                elif key == "NOR":
+                    walk(value, field, not neg, seen)
+                elif key in ("OR", "AND"):
+                    walk(value, field, neg, seen)
+                elif key in ("NAND",):
+                    continue
+                elif key in ("civics", "civic"):
+                    if isinstance(value, str):
+                        if neg:
+                            found.add(value)
+                    else:
+                        walk(value, "civic", neg, seen)
+                elif key in ("has_civic", "has_valid_civic"):
+                    if isinstance(value, str):
+                        if neg:
+                            found.add(value)
+                    else:
+                        walk(value, "civic", neg, seen)
+                elif key == "value" and field == "civic" and isinstance(value, str):
+                    if neg:
+                        found.add(value)
+                elif key in ("species_archetype", "country_type", "is_country_type", "authority", "ethics"):
+                    if isinstance(value, list):
+                        walk(value, field, neg, seen)
+                elif key in triggers and key not in seen:
+                    if is_dlc_trigger(key):
+                        continue
+                    if isinstance(value, str):
+                        walk(triggers[key], field, neg ^ (value in ("no", "false")), (*seen, key))
+                    elif isinstance(value, list):
+                        walk(triggers[key], field, neg, (*seen, key))
+                elif isinstance(value, list):
+                    walk(value, field, neg, seen)
+
+        for section in ("potential", "possible", "playable", "allow", "trigger", "prerequisites"):
+            for row in entry.get("script", []):
+                if row[0] == section and isinstance(row[2], list):
+                    walk(row[2])
+        for target in found:
+            if target == entry_id or target not in visible or visible[target].get("lock"):
+                continue
+            conflicts[entry_id].add(target)
+            conflicts.setdefault(target, set()).add(entry_id)
+    return {entry_id: sorted(values) for entry_id, values in conflicts.items()}
+
+
+def _wiki_script_value(script: list, key: str):
+    for row in script or []:
+        if row[0] == key:
+            return row[2]
+    return None
+
+
+def _wiki_resource_amounts(script: list, section: str) -> list[tuple[str, int | float]]:
+    resources = _wiki_script_value(script, "resources")
+    if not isinstance(resources, list):
+        return []
+    for key, _, block in resources:
+        if key != section or not isinstance(block, list):
+            continue
+        amounts = []
+        for item in block:
+            if not isinstance(item, (list, tuple)) or len(item) < 3:
+                continue
+            key_name, _, value = item[0], item[1], item[2]
+            if not isinstance(key_name, str) or key_name in (
+                    "trigger", "multiplier", "mult", "category", "potential", "limit"):
+                continue
+            if isinstance(value, str):
+                number = wiki_number(value)
+                if number is not None:
+                    amounts.append((key_name, number))
+        if amounts:
+            return amounts
+    return []
+
+
+def _wiki_cost(script: list) -> int | float | None:
+    amounts = _wiki_resource_amounts(script, "cost")
+    return sum(value for _, value in amounts) if amounts else None
+
+
+def _wiki_prerequisites(script: list, valid_ids: set[str]) -> list[str]:
+    value = _wiki_script_value(script, "prerequisites")
+    if value is None:
+        return []
+    found: list[str] = []
+
+    def walk(node) -> None:
+        if isinstance(node, str):
+            if node in valid_ids and node not in found:
+                found.append(node)
+            return
+        if isinstance(node, (list, tuple)):
+            if len(node) >= 3 and isinstance(node[0], str) and node[0] in ("prerequisites", "trigger"):
+                walk(node[2])
+                return
+            if len(node) == 3:
+                key, _, inner = node
+                if isinstance(inner, str):
+                    if inner in valid_ids and inner not in found:
+                        found.append(inner)
+                else:
+                    walk(inner)
+                if isinstance(key, str) and key in valid_ids and key not in found:
+                    found.append(key)
+                return
+            for item in node:
+                walk(item)
+
+    walk(value)
+    return found
+
+
+def _wiki_summary(entry: dict) -> list[dict]:
+    lines: list[str] = []
+
+    def add(text) -> bool:
+        if not isinstance(text, str):
+            return False
+        for raw in text.splitlines():
+            line = raw.strip()
+            if line.startswith("- "):
+                line = line[2:].strip()
+            if line and line not in lines:
+                lines.append(line)
+            if len(lines) >= 3:
+                return True
+        return False
+
+    if add(entry.get("effects", "")):
+        return [{"text": line} for line in lines[:3]]
+    for item in entry.get("triggeredDescs", []) or []:
+        if add(item.get("text", "")):
+            return [{"text": line} for line in lines[:3]]
+    for text in (entry.get("modifierTips") or {}).values():
+        if add(text):
+            return [{"text": line} for line in lines[:3]]
+    if len(lines) < 3 and (sentence := wiki_sentence(entry.get("desc", ""))):
+        if sentence not in lines:
+            lines.append(sentence)
+    return [{"text": line} for line in lines[:3]]
+
+
+TRAIT_CATEGORY_NAMES = {
+    "normal": "Biological",
+    "robotic": "Machine",
+    "cyborg": "Cybernetic",
+    "psionic": "Psionic",
+    "advanced_genetic": "Advanced Genetic",
+    "overtuned": "Overtuned",
+    "malleable": "Malleable",
+    "mutation": "Mutation",
+    "planet_pops_traits": "Planet Pop Traits",
+    "maintenance_drone": "Maintenance Drone",
+    "civilian": "Civilian",
+}
+RESOURCE_CATEGORY_NAMES = {
+    "basic": "Basic",
+    "advanced": "Advanced",
+    "strategic": "Strategic",
+    "rare": "Rare",
+    "other": "Other",
+}
+CONCEPT_GROUP_NAMES = {
+    "db_empire": "Empire",
+    "db_conquest": "Conquest",
+    "db_colony": "Colony",
+    "db_development": "Development",
+    "db_interface": "Interface",
+    "db_exploration": "Exploration",
+    "db_resource": "Resources",
+}
+WIKI_UNLOCK_KEYS = ("jobs", "buildings", "technologies", "policies", "edicts",
+                    "traditions", "concepts", "resources")
+WIKI_UNLOCK_KIND = {
+    "job": "jobs", "variant": "jobs",
+    "building": "buildings",
+    "technology": "technologies",
+    "policy": "policies",
+    "edict": "edicts",
+    "tradition": "traditions", "tradition_variant": "traditions",
+    "concept": "concepts", "resource": "resources",
+}
+
+
+def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
+               links: list[dict], tradition_trees: list[dict]) -> dict:
+    terms = glossary["terms"]
+    all_entries = entries.entries
+    all_entry_ids = set(all_entries)
+    visible = {
+        entry_id: entry for entry_id, entry in all_entries.items()
+        if not entry.get("glossaryOnly") and entry.get("kind") in WIKI_BASE_KINDS
+    }
+    trait_terms = [term_id for term_id, term in terms.items()
+                   if (term.get("icon") or "").startswith("icons/traits/")]
+    resource_terms = [term_id for term_id, term in terms.items()
+                      if term.get("kind") == "resource"]
+    concept_terms = [term_id for term_id, term in terms.items()
+                     if term.get("kind") == "concept"
+                     and not (term.get("icon") or "").startswith("icons/traits/")]
+    trait_term_set = set(trait_terms)
+    term_ids = [*trait_terms, *resource_terms, *concept_terms]
+    reference_ids = set(term_ids)
+    visible_ids = set(visible)
+    all_ids = visible_ids | reference_ids
+
+    is_dlc_trigger = wiki_dlc_checker(entries.triggers)
+    types_by_id: dict[str, list[str]] = {}
+    for entry_id, entry in visible.items():
+        types_by_id[entry_id] = wiki_entry_types(
+            entry.get("kind", ""), entry.get("script", []), entry_id, entry.get("desc", ""),
+            groups, entries.triggers, is_dlc_trigger, groups)
+    for term_id in term_ids:
+        types_by_id[term_id] = ["standard"]
+
+    conflicts = wiki_collect_conflicts(visible, entries.triggers, is_dlc_trigger)
+    low = {entry_id: set(values) for entry_id, values in conflicts.items()}
+
+    trait_defs = entries._traits()
+
+    def trait_key(term_id: str) -> str | None:
+        key = term_id.removeprefix("concept:")
+        return key if key in trait_defs else None
+
+    def trait_points(definition) -> int | float | None:
+        cost = definition.block.first("cost")
+        if not cost:
+            return None
+        if isinstance(cost.value, Scalar):
+            return wiki_number(cost.value.value)
+        if isinstance(cost.value, Block):
+            base = cost.value.first_scalar("base", "")
+            if base:
+                return wiki_number(base)
+            for item in cost.value.entries:
+                if isinstance(item.value, Scalar) and wiki_number(item.value.value) is not None:
+                    return wiki_number(item.value.value)
+        return None
+
+    trait_term_by_key = {term_id.removeprefix("concept:"): term_id for term_id in trait_terms}
+    for term_id in trait_terms:
+        key = trait_key(term_id)
+        if not key:
+            continue
+        block = trait_defs[key].block.first_block("opposites")
+        if not block:
+            continue
+        for opposite in block.bare_values():
+            target = trait_term_by_key.get(opposite)
+            if target:
+                low.setdefault(term_id, set()).add(target)
+                low.setdefault(target, set()).add(term_id)
+
+    resource_defs = scripts.definitions("strategic_resources", "resource")
+    concept_defs = scripts.definitions("game_concepts", "concept")
+
+    def term_source(term_id: str) -> str:
+        if term_id.startswith("resource:"):
+            definition = resource_defs.get(term_id.partition(":")[2])
+            if definition:
+                return wiki_mod(definition.source.path)
+        key = trait_key(term_id)
+        if key:
+            return wiki_mod(trait_defs[key].source.path)
+        slug = term_id.removeprefix("concept:")
+        for candidate in (f"concept_{slug}", slug):
+            definition = concept_defs.get(candidate)
+            if definition:
+                return wiki_mod(definition.source.path)
+        return "Base game"
+
+    def source_for(entry_id: str) -> str:
+        if entry_id in visible:
+            return wiki_mod(visible[entry_id].get("source", ""))
+        return term_source(entry_id)
+
+    def resource_category(term_id: str) -> str:
+        key = term_id.partition(":")[2]
+        if key == "unity":
+            return "Unity"
+        if key == "influence":
+            return "Influence"
+        if key in ("physics_research", "society_research", "engineering_research"):
+            return "Research"
+        definition = resource_defs.get(key)
+        category = definition.block.first_scalar("category", "") if definition else ""
+        return RESOURCE_CATEGORY_NAMES.get(category, _humanize_wiki(category) or "Other")
+
+    def concept_group(term_id: str) -> str:
+        slug = term_id.removeprefix("concept:")
+        for candidate in (f"concept_{slug}", slug):
+            definition = concept_defs.get(candidate)
+            if not definition:
+                continue
+            databank = definition.block.first_block("databank")
+            category = databank.first_scalar("category", "") if databank else ""
+            if category in CONCEPT_GROUP_NAMES:
+                return CONCEPT_GROUP_NAMES[category]
+        icon = terms[term_id].get("icon") or ""
+        parts = icon.split("/")
+        if len(parts) >= 3 and parts[0] == "icons":
+            folder = parts[1]
+            return {
+                "concepts": "Concepts", "jobs": "Jobs", "buildings": "Buildings",
+                "governments": "Governments", "pop_categories": "Pop Categories",
+                "resources": "Resources", "menu_ui": "Interface", "diplomacy": "Diplomacy",
+                "traditions": "Traditions", "origins": "Origins", "ethics": "Ethics",
+                "technologies": "Technologies", "decisions": "Decisions", "system": "Systems",
+            }.get(folder, _humanize_wiki(folder))
+        return "Concepts"
+
+    unlock_lists: dict[str, dict[str, list[str]]] = {
+        entry_id: {key: [] for key in WIKI_UNLOCK_KEYS} for entry_id in all_ids
+    }
+
+    def add_unlock(entry_id: str, key: str, target: str) -> None:
+        if entry_id not in unlock_lists or not target:
+            return
+        if target not in terms and (target not in all_entries
+                                    or all_entries[target].get("kind") == "variant"):
+            return
+        values = unlock_lists[entry_id][key]
+        if target not in values:
+            values.append(target)
+
+    relations_by_id: dict[str, list[dict]] = {}
+    for row in links:
+        for field in ("civic", "job"):
+            target = row.get(field)
+            if target:
+                relations_by_id.setdefault(target, []).append(row)
+    for entry_id, rows in relations_by_id.items():
+        if entry_id not in unlock_lists:
+            continue
+        for row in rows:
+            if row.get("civic") != entry_id:
+                continue
+            for target in (row.get("job"), row.get("variant")):
+                if target:
+                    add_unlock(entry_id, "jobs", target)
+
+    names_by_kind: dict[str, dict[str, list[str]]] = {}
+    for entry_id, entry in visible.items():
+        names_by_kind.setdefault(entry.get("kind", ""), {}).setdefault(
+            entry.get("name", ""), []).append(entry_id)
+
+    heading_kinds = (
+        ("building", "building"), ("technology", "technology"), ("tech", "technology"),
+        ("policy", "policy"), ("edict", "edict"), ("decision", "decision"),
+        ("tradition", "tradition"),
+    )
+    for entry_id, entry in visible.items():
+        if entry.get("kind") != "technology":
+            continue
+        for row in entry.get("unlocks", []) or []:
+            if not isinstance(row, dict):
+                continue
+            target = row.get("id")
+            if target and (target in all_entries or target in terms or target in visible):
+                target_kind = all_entries[target].get("kind") if target in all_entries else "technology"
+                key = WIKI_UNLOCK_KIND.get(target_kind)
+                if key:
+                    add_unlock(entry_id, key, target)
+                continue
+            heading = (row.get("heading") or "").lower()
+            name = row.get("name") or ""
+            for word, kind in heading_kinds:
+                if word in heading:
+                    matches = names_by_kind.get(kind, {}).get(name, [])
+                    if len(matches) == 1:
+                        add_unlock(entry_id, WIKI_UNLOCK_KIND.get(kind, ""), matches[0])
+                    break
+
+    token_re = re.compile(r"⟦([^|⟦⟧]+)\|")
+    for entry_id, entry in visible.items():
+        for field in ("desc", "effects"):
+            value = entry.get(field)
+            if not isinstance(value, str):
+                continue
+            for match in token_re.finditer(value):
+                target = match.group(1)
+                if target in terms:
+                    kind = terms[target].get("kind")
+                    if kind == "concept":
+                        add_unlock(entry_id, "concepts", target)
+                    elif kind == "resource":
+                        add_unlock(entry_id, "resources", target)
+
+    tree_by_entry: dict[str, dict] = {}
+    tradition_children: dict[str, list[str]] = {}
+    for tree in tradition_trees:
+        tree_id = tree.get("id", "")
+        for member in tree.get("members", []) or []:
+            member_id = member.get("id")
+            if not member_id:
+                continue
+            tree_by_entry[member_id] = {
+                "tree": tree_id, "tier": (member.get("row") or 0) + 1,
+                "tierLabel": f"Tier {(member.get('row') or 0) + 1}",
+            }
+            for parent in member.get("requires", []) or []:
+                tradition_children.setdefault(parent, []).append(member_id)
+                add_unlock(parent, "traditions", member_id)
+            if not member.get("requires") and tree.get("adopt"):
+                add_unlock(tree["adopt"], "traditions", member_id)
+        for field, label in (("adopt", "Adoption"), ("finish", "Finisher")):
+            entry_id = tree.get(field)
+            if entry_id:
+                tree_by_entry[entry_id] = {"tree": tree_id, "tier": 0, "tierLabel": label}
+
+    variants_by_entry: dict[str, list[str]] = {}
+    for entry_id, entry in all_entries.items():
+        base = entry.get("base")
+        if base:
+            variants_by_entry.setdefault(base, []).append(entry_id)
+
+    ethic_items: dict[str, dict] = {}
+    for entry_id, entry in visible.items():
+        if entry.get("kind") != "ethic":
+            continue
+        script = entry.get("script", [])
+        category = _wiki_script_value(script, "category")
+        if not isinstance(category, str):
+            category = ""
+        axis = entries.text(f"{category.upper()}_LABEL") if category else ""
+        if not axis:
+            axis = {"hive": "Gestalt Consciousness"}.get(category, _humanize_wiki(category))
+        cost = wiki_number(_wiki_script_value(script, "cost"))
+        optic = _wiki_script_value(script, "category_opposite") == "yes"
+        ethic_items[entry_id] = {"category": category, "axis": axis, "cost": cost, "opposite_pole": optic}
+
+    ethic_opposites: dict[str, str] = {}
+    by_category: dict[str, list[str]] = {}
+    for entry_id, info in ethic_items.items():
+        by_category.setdefault(info["category"], []).append(entry_id)
+    for ids in by_category.values():
+        if len(ids) < 2:
+            continue
+        poles = [
+            [entry_id for entry_id in ids if ethic_items[entry_id]["opposite_pole"]],
+            [entry_id for entry_id in ids if not ethic_items[entry_id]["opposite_pole"]],
+        ]
+        for entry_id in ids:
+            other = poles[0] if not ethic_items[entry_id]["opposite_pole"] else poles[1]
+            if not other:
+                continue
+            cost = ethic_items[entry_id]["cost"]
+            best = min(other, key=lambda candidate: (
+                abs((ethic_items[candidate]["cost"] or 0) - (cost or 0)),
+                candidate,
+            ))
+            ethic_opposites[entry_id] = best
+
+    wiki_entries: dict[str, dict] = {}
+    category_entries: dict[str, list[str]] = {kind: [] for kind, *_ in WIKI_CATEGORIES}
+
+    for entry_id, entry in visible.items():
+        kind = entry.get("kind", "")
+        types = types_by_id.get(entry_id, ["standard"])
+        source_mod = source_for(entry_id)
+        wiki = {
+            "kind": kind,
+            "category": kind,
+            "types": types,
+            "tags": [*(types or ["none"]), wiki_source_slug(source_mod)],
+            "source": {"mod": source_mod},
+            "summary": _wiki_summary(entry),
+            "requires": [],
+            "exclusive": sorted(low.get(entry_id, ())),
+            "variants": list(dict.fromkeys([*entry.get("variants", []), *variants_by_entry.get(entry_id, [])])),
+            "unlocks": unlock_lists[entry_id],
+        }
+        script = entry.get("script", [])
+        if kind == "ethic":
+            info = ethic_items.get(entry_id, {})
+            if info.get("axis"):
+                wiki["axis"] = info["axis"]
+            if info.get("cost") is not None:
+                wiki["cost"] = info["cost"]
+            if entry_id in ethic_opposites:
+                wiki["opposite"] = ethic_opposites[entry_id]
+        elif kind == "government":
+            definition = (groups.get("government") or {}).get(entry_id)
+            authority = government_authority(entry_id, definition.block) if definition else ""
+            if authority:
+                wiki["authority"] = authority
+            civics = []
+            for section in ("potential", "possible", "playable", "allow"):
+                for row in script:
+                    if row[0] != section or not isinstance(row[2], list):
+                        continue
+                    stack = [(row[2], False)]
+                    while stack:
+                        rows, neg = stack.pop()
+                        for item in rows:
+                            if not isinstance(item, (list, tuple)) or len(item) < 3:
+                                continue
+                            key, _, value = item[0], item[1], item[2]
+                            if not isinstance(key, str):
+                                continue
+                            if key == "NOT" or key == "NOR":
+                                if isinstance(value, list):
+                                    stack.append((value, not neg))
+                            elif key in ("OR", "AND"):
+                                if isinstance(value, list):
+                                    stack.append((value, neg))
+                            elif key in ("civics", "has_civic", "has_valid_civic"):
+                                if isinstance(value, str) and not neg and value not in civics:
+                                    civics.append(value)
+                                elif isinstance(value, list):
+                                    stack.append((value, neg))
+                            elif isinstance(value, list):
+                                stack.append((value, neg))
+            if civics:
+                wiki["civics"] = civics
+        elif kind == "tradition":
+            info = tree_by_entry.get(entry_id)
+            if info:
+                wiki.update(info)
+            prerequisites = _wiki_prerequisites(script, all_entry_ids)
+            if prerequisites:
+                wiki["prerequisites"] = prerequisites
+        elif kind == "job":
+            category = _wiki_script_value(script, "category")
+            if isinstance(category, str):
+                wiki["stratum"] = _humanize_wiki(category)
+        elif kind == "building":
+            category = _wiki_script_value(script, "category")
+            if isinstance(category, str):
+                wiki["category"] = _humanize_wiki(category)
+            cost = _wiki_cost(script)
+            if cost is not None:
+                wiki["cost"] = cost
+            time = wiki_number(_wiki_script_value(script, "base_buildtime"))
+            if time is not None:
+                wiki["time"] = time
+            prerequisites = _wiki_prerequisites(script, all_entry_ids)
+            if prerequisites:
+                wiki["prerequisites"] = prerequisites
+        elif kind == "technology":
+            area = _wiki_script_value(script, "area")
+            if isinstance(area, str):
+                wiki["area"] = _humanize_wiki(area)
+            tier = wiki_number(_wiki_script_value(script, "tier"))
+            if tier is not None:
+                wiki["tier"] = tier
+            cost = wiki_number(_wiki_script_value(script, "cost"))
+            if cost is not None:
+                wiki["cost"] = cost
+            weight = _wiki_script_value(script, "weight")
+            if isinstance(weight, str):
+                weight = wiki_number(weight)
+            elif isinstance(weight, list):
+                base = next((value for key, _, value in weight if key in ("base", "weight")), None)
+                weight = wiki_number(base) if isinstance(base, str) else None
+            else:
+                weight = None
+            if weight is not None:
+                wiki["weight"] = weight
+            prerequisites = _wiki_prerequisites(script, all_entry_ids)
+            if prerequisites:
+                wiki["prerequisites"] = prerequisites
+        elif kind == "policy":
+            group = _wiki_script_value(script, "category")
+            if isinstance(group, str):
+                wiki["group"] = _humanize_wiki(group)
+            options = []
+            for row in script:
+                if row[0] != "option" or not isinstance(row[2], list):
+                    continue
+                name = _wiki_script_value(row[2], "name")
+                if isinstance(name, str):
+                    label = entries.text(name, f"{name}_name") or _humanize_wiki(name)
+                    if label and label not in options:
+                        options.append(label)
+            if options:
+                wiki["options"] = options
+            prerequisites = _wiki_prerequisites(script, all_entry_ids)
+            if prerequisites:
+                wiki["prerequisites"] = prerequisites
+        elif kind == "decision":
+            category = _wiki_script_value(script, "category")
+            if isinstance(category, str):
+                wiki["category"] = _humanize_wiki(category)
+            else:
+                resources = _wiki_script_value(script, "resources")
+                res_category = ""
+                if isinstance(resources, list):
+                    res_category = next((value for key, _, value in resources
+                                         if key == "category" and isinstance(value, str)), "")
+                wiki["category"] = _humanize_wiki(res_category) or "Decisions"
+            cost = _wiki_cost(script)
+            if cost is not None:
+                wiki["cost"] = cost
+            time = wiki_number(_wiki_script_value(script, "enactment_time"))
+            if time is not None:
+                wiki["time"] = time
+            prerequisites = _wiki_prerequisites(script, all_entry_ids)
+            if prerequisites:
+                wiki["prerequisites"] = prerequisites
+        elif kind == "edict":
+            group = _wiki_script_value(script, "category")
+            if not isinstance(group, str):
+                ambition = _wiki_script_value(script, "is_ambition") == "yes"
+                group = "Ambitions" if ambition else "Edicts"
+            wiki["group"] = _humanize_wiki(group)
+            cost = _wiki_cost(script)
+            if cost is not None:
+                wiki["cost"] = cost
+            time = wiki_number(_wiki_script_value(script, "length"))
+            if time is not None:
+                wiki["time"] = time
+            prerequisites = _wiki_prerequisites(script, all_entry_ids)
+            if prerequisites:
+                wiki["prerequisites"] = prerequisites
+        if entry_id in relations_by_id:
+            wiki["relations"] = relations_by_id[entry_id]
+        wiki_entries[entry_id] = wiki
+        category_entries[kind].append(entry_id)
+
+    for term_id in trait_terms:
+        term = terms[term_id]
+        types = ["standard"]
+        source_mod = source_for(term_id)
+        wiki = {
+            "kind": "trait",
+            "category": "trait",
+            "types": types,
+            "tags": [*types, wiki_source_slug(source_mod)],
+            "source": {"mod": source_mod},
+            "summary": [{"text": wiki_sentence(term.get("desc", ""))}] if wiki_sentence(term.get("desc", "")) else [],
+            "requires": [],
+            "exclusive": sorted(low.get(term_id, ())),
+            "variants": [],
+            "unlocks": unlock_lists[term_id],
+        }
+        definition = trait_defs.get(trait_key(term_id) or "")
+        if definition:
+            category = definition.block.first_scalar("category", "")
+            if category:
+                wiki["category"] = TRAIT_CATEGORY_NAMES.get(category, _humanize_wiki(category))
+            points = trait_points(definition)
+            if points is not None:
+                wiki["points"] = points
+        if term_id in low:
+            wiki["excludes"] = sorted(low[term_id])
+        wiki_entries[term_id] = wiki
+        category_entries["trait"].append(term_id)
+
+    for term_id in resource_terms:
+        term = terms[term_id]
+        types = ["standard"]
+        source_mod = source_for(term_id)
+        category = resource_category(term_id)
+        sentence = wiki_sentence(term.get("desc", ""))
+        wiki = {
+            "kind": "resource",
+            "category": category,
+            "types": types,
+            "tags": [*types, wiki_source_slug(source_mod)],
+            "source": {"mod": source_mod},
+            "summary": [{"text": sentence}] if sentence else [],
+            "requires": [],
+            "exclusive": [],
+            "variants": [],
+            "unlocks": unlock_lists[term_id],
+        }
+        wiki_entries[term_id] = wiki
+        category_entries["resource"].append(term_id)
+
+    for term_id in concept_terms:
+        term = terms[term_id]
+        types = ["standard"]
+        source_mod = source_for(term_id)
+        sentence = wiki_sentence(term.get("desc", ""))
+        wiki = {
+            "kind": "concept",
+            "category": "concept",
+            "group": concept_group(term_id),
+            "types": types,
+            "tags": [*types, wiki_source_slug(source_mod)],
+            "source": {"mod": source_mod},
+            "summary": [{"text": sentence}] if sentence else [],
+            "requires": [],
+            "exclusive": [],
+            "variants": [],
+            "unlocks": unlock_lists[term_id],
+        }
+        wiki_entries[term_id] = wiki
+        category_entries["concept"].append(term_id)
+
+    requirement_renderer = WikiRequirements(entries, terms, entries.triggers, types_by_id, is_dlc_trigger)
+    # Attach requirements after every entry's types are known.
+    for entry_id, entry in visible.items():
+        wiki_entries[entry_id]["requires"] = requirement_renderer.lines(entry, types_by_id[entry_id])
+
+    categories = []
+    for order, (kind, name, group, icon) in enumerate(WIKI_CATEGORIES):
+        categories.append({
+            "id": kind, "kind": kind, "name": name, "group": group, "order": order,
+            "icon": icon, "count": len(category_entries[kind]),
+        })
+    return {
+        "categories": categories,
+        "kinds": WIKI_KINDS,
+        "entries": wiki_entries,
+    }
+
+
 def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     scripts = Scripts(wiki.game_root, wiki.mods)
     limits = scripts.limits()
@@ -3711,10 +4951,11 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "effects": entries.text("EFFECTS_CLEAN"),
         "edictHint": entries.text("EDICT_DESC"),
     }
+    wiki_export = build_wiki(entries, glossary, scripts, groups, links, tradition_trees)
     return {
         "version": _game_version(wiki.game_root),
         "playset": [{"name": mod.name, "id": mod.remote_id} for mod in wiki.mods],
-        "limits": limits, "entries": entries.entries,
+        "limits": limits, "entries": entries.entries, "wiki": wiki_export,
         "triggers": trigger_rows, "relations": links, "startBuildings": starts,
         "ascensionGates": ascension_gates(scripts), "jobSwaps": job_swaps(scripts),
         "traditionCategories": tradition_trees,
