@@ -9,7 +9,6 @@ import argparse
 import ctypes
 from ctypes import wintypes
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -32,14 +31,6 @@ LAB_MOD_ID = "eac_stellaris_lab"
 OUT_DIR = HERE / "out"
 # Files the game writes in whichever user folder it uses; a change in the real folder means --userdir was ignored.
 USER_WATCH = ["settings.txt", "dlc_load.json", "continue_game.json", "logs/game.log", "logs/error.log", "logs/system.log"]
-
-REFERENCE_ETHICS = ["ethic_fanatic_spiritualist", "ethic_authoritarian", "ethic_socialism"]
-REFERENCE_CIVICS = [
-    "civic_superstitious_beliefs",
-    "civic_divine_council",
-    "civic_harmonious_hierarchy",
-    "civic_machine_cult_machine",
-]
 
 
 def parse_args():

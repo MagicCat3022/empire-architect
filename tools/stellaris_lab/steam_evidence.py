@@ -180,7 +180,6 @@ def read_engine_dlc(game_log):
 
 def build_report(lab_root, game_dir=None, game_log=None):
     lab_root = Path(lab_root)
-    repo = Path(__file__).resolve().parents[2]
     if game_dir is None:
         game_dir = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Stellaris")
     if game_log is None:

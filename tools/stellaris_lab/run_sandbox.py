@@ -12,11 +12,9 @@ import ctypes
 from ctypes import wintypes
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import time
@@ -37,7 +35,6 @@ DEFAULT_WORKSHOP_DIR = Path(r"C:\Program Files (x86)\Steam\steamapps\workshop\co
 SYSTEM32 = Path(r"C:\Windows\System32")
 WINDOWS_SANDBOX = Path(r"C:\Windows\System32\WindowsSandbox.exe")
 DESKTOP = "eac-stellaris-lab"
-LAB_SANDBOX_ROOT = r"C:\lab"
 SANDBOX_USER_DIR = r"C:\Users\WDAGUtilityAccount\Documents\Paradox Interactive\Stellaris"
 LAB_MOD_ID = "eac_stellaris_lab"
 CASE_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -1210,7 +1207,7 @@ def find_case_effect_file(cases_path, case, files_dir=None):
     raise SystemExit(f"case {cid}: {wanted} not found (searched {search_root})")
 
 
-def build_session_plan(args, case_doc, cases_path):
+def build_session_plan(case_doc, cases_path):
     cases_path = Path(cases_path).resolve()
     entries = []
     for case in case_doc["cases"]:
@@ -1357,7 +1354,7 @@ def find_lab_script_docs(lab_root, explicit=None):
     return run_lab.find_script_docs(*candidates)
 
 
-def collect_plan(args, save_info, save_source, session=None):
+def collect_plan(args, save_source, session=None):
     if not WINDOWS_SANDBOX.is_file():
         raise SystemExit(f"WindowsSandbox.exe not found: {WINDOWS_SANDBOX}")
     if not (args.game_dir / "stellaris.exe").is_file():
@@ -1487,10 +1484,10 @@ def copy_lab_save(src, dst):
     return {"stripped": bool(removed), "removed_required_dlcs": names, "rewritten_entries": sorted(removed)}
 
 
-def prepare_lab(args, save_info, plan, previous_out):
+def prepare_lab(args, save_info, plan):
     lab = args.lab_root
     lab.mkdir(parents=True, exist_ok=True)
-    # The previous out/ was just moved to history/, so a docs path found there moved with it.
+    # out/ moves to history/ before preparation, so a docs path found there moves with it.
     if plan.get("script_docs") and not ((Path(plan["script_docs"]) / "triggers.log").is_file() and (Path(plan["script_docs"]) / "scopes.log").is_file()):
         refreshed = find_lab_script_docs(lab, getattr(args, "script_docs", None))
         if refreshed:
@@ -2050,12 +2047,12 @@ def main():
                     save_source = "explicit --save (session override)"
                 else:
                     save_info, save_source = resolve_case_save(case_doc["save"], args)
-                session = build_session_plan(args, case_doc, args.cases)
+                session = build_session_plan(case_doc, args.cases)
         elif args.capture:
             save_info, save_source = None, None
         else:
             save_info, save_source = choose_save(args.user_dir, args.save)
-        plan = collect_plan(args, save_info, save_source, session=session)
+        plan = collect_plan(args, save_source, session=session)
     except SystemExit as exc:
         if args.dry_run:
             print(f"DRY RUN error: {exc}")
@@ -2080,7 +2077,7 @@ def main():
     if previous_out:
         print(f"Archived previous outputs to {previous_out}")
     try:
-        runtime_info = prepare_lab(args, save_info, plan, previous_out)
+        runtime_info = prepare_lab(args, save_info, plan)
     except Exception as exc:
         print(f"Lab preparation failed: {exc}", file=sys.stderr)
         return 1
