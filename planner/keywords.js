@@ -235,6 +235,9 @@
 
   function install(preview) {
     const selector = '[data-action="inspect"], [data-action="focus"], [data-action="jump"], .ethic-node, .authority-tile, [data-job-focus]';
+    // A click on these controls opens the entry in the inspector, so their tip only previews it:
+    // it never locks by itself and closes as the pointer or focus leaves.
+    const previewSelector = '.ethic-node, .authority-tile';
     const lockDelay = 600, crossingDelay = 320, intentDelay = 350;
     const stack = [];
     let pending, timer;
@@ -298,6 +301,9 @@
         if (h < height) tip.style.maxHeight = `${h}px`;
         y = down ? r.bottom + gap : r.top - h - gap;
       }
+      // A wheel tip beside the wheel stays level with it and leaves the authority tiles below uncovered.
+      const card = !parent && x != null && anchor.closest('.wheel-card')?.getBoundingClientRect();
+      if (card && h <= card.height - 2*gap) y = Math.max(card.top + gap, Math.min(y, card.bottom - h - gap));
       tip.style.left = `${Math.max(gap, Math.min(x, maxX))}px`;
       tip.style.top = `${Math.max(gap, Math.min(y, innerHeight - h - gap))}px`;
     }
@@ -308,7 +314,7 @@
       if (!html) return;
       const tip = document.createElement('aside');
       tip.id = depth ? `game-tip-${depth}` : 'game-tip';
-      tip.className = 'game-tip';
+      tip.className = anchor.matches(previewSelector) ? 'game-tip is-preview' : 'game-tip';
       if (depth) tip.style.maxWidth = stack[depth-1].tip.style.maxWidth;
       tip.popover = 'manual';
       tip.tabIndex = -1;
@@ -333,7 +339,7 @@
       tip.showPopover();
       place(layer, stack[depth-1]);
       if (locked) lock(layer);
-      else layer.lockTimer = setTimeout(() => lock(layer), lockDelay);
+      else if (!anchor.matches(previewSelector)) layer.lockTimer = setTimeout(() => lock(layer), lockDelay);
     }
 
     function settle() { show(pending.depth, pending.anchor, pending.locked); }
@@ -359,7 +365,7 @@
       cancel();
       if (!anchor && depth === stack.length) return;
       const crossing = stack[depth]?.locked;
-      if (keyboard || (event.shiftKey && anchor && !crossing)) return show(depth, anchor, true);
+      if (keyboard || (event.shiftKey && anchor && !crossing)) return show(depth, anchor, event.shiftKey || !anchor?.matches(previewSelector));
       pending = {depth, anchor, locked:event.shiftKey};
       if (crossing) pending.destination = stack.at(-1).tip.getBoundingClientRect();
       timer = setTimeout(settle, crossing ? crossingDelay : anchor ? (depth ? 160 : intentDelay) : 100);

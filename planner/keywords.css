@@ -69,6 +69,7 @@ button.term > img.resource-icon {
   transform-origin: left;
 }
 .game-tip:not(.is-locked)::before { animation: tip-lock var(--lock-delay) linear both; }
+.game-tip.is-preview:not(.is-locked)::before { animation: none; visibility: hidden; }
 @keyframes tip-lock { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   .game-tip:not(.is-locked)::before { animation: none; visibility: hidden; }

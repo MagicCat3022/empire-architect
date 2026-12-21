@@ -1212,6 +1212,7 @@
 
     const activeRays = [];
     const nodes = [];
+    const nodeState = new Map();
     for (const s of WHEEL_SPOKES) {
       for (const [tier, id, radius] of [['normal', s.normal, rInner], ['fanatic', s.fanatic, rOuter]]) {
         if (!entries[id]) continue;
@@ -1223,6 +1224,7 @@
         const canPick = sel || check.points + extra <= maxEthics;
         const note = `${itemName(id)} — ${plural(cost, 'ethic point')}`;
         const unavailable = `Unavailable: would put you over ${maxEthics} points`;
+        nodeState.set(id, {sel, canPick});
         if (sel) {
           activeRays.push(`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(232,198,120,0.55)" stroke-width="2" stroke-linecap="round"/>`);
         }
@@ -1243,6 +1245,7 @@
       const canPick = sel || check.points + cost <= maxEthics;
       const note = `${itemName(GESTALT_ID)} — ${plural(cost, 'ethic point')}. Can share the wheel with a 1-point ethic`;
       const unavailable = `Unavailable: would put you over ${maxEthics} points`;
+      nodeState.set(GESTALT_ID, {sel, canPick});
       nodes.push(`<button class="ethic-node is-gestalt ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
         style="left:50%;top:50%"
         data-action="wheel-ethic" data-value="${GESTALT_ID}"
@@ -1268,6 +1271,18 @@
     }).join('');
 
 
+    // Every node's name, in the order the ring runs: the right column reads 12 o'clock to 5, the left 11 to 6.
+    const nameLine = id => {
+      const {sel, canPick} = nodeState.get(id);
+      const full = itemName(id), [, prefix = '', rest = full] = /^(Fanatic )?(.*)$/.exec(full);
+      return `<span class="wheel-name ${id.startsWith('ethic_fanatic_') ? 'is-fanatic' : ''} ${sel ? 'is-selected' : ''} ${canPick ? '' : 'is-unavailable'}">${ethicArt(id)}<span>${prefix ? `<span class="wheel-name-prefix">${prefix}</span>` : ''}<span class="wheel-name-rest">${escape(rest)}</span></span></span>`;
+    };
+    const nameGroup = s => `<div class="wheel-name-group">${[s.normal, s.fanatic].filter(id => nodeState.has(id)).map(nameLine).join('')}</div>`;
+    const nameColumn = (spokes, extra = '') => `<div class="wheel-names" aria-hidden="true">${spokes.map(nameGroup).join('')}${extra}</div>`;
+    const leftSpokes = WHEEL_SPOKES.filter(s => s.angle > 150).reverse();
+    const rightSpokes = WHEEL_SPOKES.filter(s => s.angle <= 150);
+    const gestaltName = nodeState.has(GESTALT_ID) ? `<div class="wheel-name-group">${nameLine(GESTALT_ID)}</div>` : '';
+
     const legend = `Inner ring: 1 point. Outer ring: Fanatic, 2 points.${entries[GESTALT_ID] ? ` Centre: Gestalt Consciousness, ${ethicCost(GESTALT_ID)} points.` : ''} Pick one ethic per axis;${entries[GESTALT_ID] ? ' a Gestalt empire can add one 1-point ethic.' : ''} Spend ${rangeText} points in all.`;
     const advice = remaining < 0
       ? `${plural(-remaining, 'point')} over the ${maxEthics}-point limit. Remove an ethic or replace a fanatic ethic with its normal version.`
@@ -1284,6 +1299,8 @@
             ${build.ethics.length ? button('clear-ethics', 'Reset', '', 'link') : ''}
           </div>
         </div>
+        <div class="wheel-body">
+        ${nameColumn(leftSpokes)}
         <div class="wheel-canvas">
           <svg class="wheel-svg" viewBox="0 0 348 348" aria-hidden="true">
             <circle cx="${cx}" cy="${cy}" r="${rOuter + 14}" fill="none" stroke="rgba(88,152,178,0.12)" stroke-width="1" stroke-dasharray="3 5"/>
@@ -1297,6 +1314,8 @@
             ${activeRays.join('')}
           </svg>
           ${nodes.join('')}
+        </div>
+        ${nameColumn(rightSpokes, gestaltName)}
         </div>
       </div>
       ${advice ? `<p class="wheel-advice" role="status">${escape(advice)}</p>` : ''}
@@ -3420,9 +3439,8 @@
 
   function tooltip(id, anchor) {
     // The inspector already shows the entry it is open on.
-    if (id === inspected) return '';
     const e = entries[jobAliases.get(id)?.variant || id];
-    if (!e) return '';
+    if (!e || e.id === inspected || id === inspected) return '';
     const chain = [...contextOf(anchor), e.id];
     const b = contextBuild(chain);
     let facts = '';
@@ -3451,7 +3469,7 @@
         facts = `<small>${escape(cost)} ethic point${+cost===1?'':'s'}</small>`;
       }
     }
-    return `<div data-context="${escape(chain.join(' '))}"><div class="tip-title">${e.icon ? iconImg(e.id,true) : ''}<b>${displayName(e.id)}</b></div>${contextNote(b)}${facts}${requirements(e, b)}${description(e, b)}</div>`;
+    return `<div data-context="${escape(chain.join(' '))}"><div class="tip-title">${e.icon ? iconImg(e.id,true) : ''}<b>${displayName(e.id)}</b></div>${contextNote(b, e.id)}${facts}${requirements(e, b)}${description(e, b)}</div>`;
   }
 
   function dossier(id) {
