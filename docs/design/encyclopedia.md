@@ -8,17 +8,19 @@ Static mockups and 1920×1080 screenshots live in [`encyclopedia-mockups/`](ency
 - Civics category: [`civics.png`](encyclopedia-mockups/civics.png)
 - Entry page: [`entry-technocracy.png`](encyclopedia-mockups/entry-technocracy.png)
 
+The `*-v2-before.png` files beside them are the first version, kept for comparison with the audit in [Visual language](#visual-language).
+
 The mockups are static HTML. Open `home.html`, `civics.html` and `entry-technocracy.html` in a browser from the mockup folder to use the links and hover states.
 
 ## Goals
 
 1. **Fast lookup.** A player opens the Encyclopedia to answer one question: what does this pick do, what does it ask for, and can my empire take it? Search and category tables answer in one screen.
-2. **Scannable category pages.** Every category has one table whose rows repeat the same anatomy: icon, name, one-line flavor, effects summary, requirements, exclusive-with, type, source.
+2. **Scannable category pages.** Every category has one table whose rows repeat the same anatomy: icon, name, effects summary, requirements, exclusive-with, type, source, and a fit-state column.
 3. **Entry pages with an infobox.** Each entry has its own page. The page explains the entry in full and a sticky infobox repeats status against the open build, requirements, council position, source and actions.
-4. **Cross-links.** Every icon, entry name, requirement chip, related job, building or entry opens its own entry. Breadcrumbs and search stay visible on every page.
+4. **Cross-links.** Every icon, entry name, requirement line, related job, building or entry opens its own entry. Breadcrumbs and search stay visible on every page.
 5. **Game-accurate text and icons.** Names, flavor text, effect lines and icons come from the generated data and localization. The wiki shows game text; it does not paraphrase mechanics.
 6. **Filter by the player's build.** "Fits my empire" filters the category table to entries whose requirements the current build meets. Requirements are checked live against the build in the editor.
-7. **Fits the product.** The Encyclopedia uses the planner's dark and gold theme, the existing top bar and the 1920×1080 and 1280×800 desktop viewports.
+7. **Fits the product.** The Encyclopedia uses the game's own palette and tooltip grammar (see Visual language), the existing top bar and the 1920×1080 and 1280×800 desktop viewports.
 
 ## The reference: Stellaris wiki
 
@@ -53,15 +55,15 @@ Reference pages reviewed at `https://stellaris.paradoxwikis.com`: the main page,
 
 ### What this design borrows and what it changes
 
-Borrowed: icon-first rows, italic flavor under the name, inline game-icon effect text, compact requirement chips, an exclusive-with column, grouped category sections, sortable headers, an entry infobox, a source column, an icon tile index and related-entry links.
+Borrowed: icon-first rows, inline game-icon effect text, compact requirement lines, an exclusive-with column, grouped category sections, sortable headers, an entry infobox, a source column, a grouped category index and related-entry links. Flavor text stays on the entry page.
 
 Changed for the planner:
 
-- **Live fit state replaces version boxes.** The infobox and requirement chips check the player's open build and say which conditions pass. The wiki can only list requirements.
+- **Live fit state replaces version boxes.** The infobox and requirement lines check the player's open build and say which conditions pass. The wiki can only list requirements.
 - **Editable build actions.** The infobox can add or remove the entry in the build, or test it on the planet, through the planner's existing services.
 - **Fuzzy search replaces the wiki search box.** Search ranks names, aliases, descriptions and effects, and groups results by category.
 - **The planner is the whole page.** No edit tabs, talk pages, edit links, footnotes, ads, table of contents boxes or news rails. The top bar from the planner stays.
-- **The category index is the home page.** The home page is the set of category tiles plus search, not an article.
+- **The category index is the home page.** The home page is the grouped category list plus search, not an article.
 - **Tables are generated.** Group columns, sort keys, requirements and sources come from the playset data. Nothing in the Encyclopedia is hand-copied from the wiki.
 
 ## Current Encyclopedia
@@ -82,21 +84,21 @@ The redesign gives the Encyclopedia its own mount point, data module and view co
 
 The Encyclopedia view has three regions below the existing top bar:
 
-1. **Left rail (16.5rem).** The "Codex" heading with game version and playset count, then "Home", then category links grouped as Empire, World and Reference. Each link shows its icon, name and entry count. A sticky "Your empire" card at the bottom shows the open build: name, origin, ethics icons, civics icons, slot count and a note that fit checks use this build.
+1. **Left rail (16.5rem).** "Home", then category links grouped as Empire, World and Reference. Each link shows its icon, name and entry count. At the bottom, a build card names the build that fit checks use (name, origin, ethics icons, civics icons, an "Open build" link) and the game version and mod count.
 2. **Top strip.** Back and forward buttons, breadcrumbs (`Encyclopedia › Civics › Technocracy`), and the global search field with the `/` shortcut hint.
-3. **Content.** Home tiles, a category table, or an entry page. On an entry page the content region splits into the main column and a sticky 23rem infobox on the right.
+3. **Content.** The home list, a category table, or an entry page. On an entry page the content region splits into the main column and a sticky 23rem infobox on the right.
 
 The shell does not show the Planner stage head, the shared Inspector or the Planner filter row.
 
 ### Home
 
-- Hero: eyebrow (`Codex`), heading "Encyclopedia", one-line subtitle with the version, mod count and entry count (`Stellaris v4.6.2 and 8 mods · 4,796 entries`), and a one-paragraph explainer. There is no separate stat block; the space goes to the category tiles.
-- Three sections of category tiles:
+- Left column: the title "Encyclopedia", one sentence on what the Encyclopedia answers, and one sentence with the entry count, game version, mod count and the open build. There is no eyebrow, stat block or second search field; the top strip holds the search.
+- Right column: three lists with plain headings, each row an icon, a name, a one-line description and a count:
   - **Empire:** Civics (399), Origins (76), Ethics (33), Authorities (9), Governments (221), Traditions (36).
   - **World:** Jobs (435), Buildings (684), Technologies (1,041), Policies (68), Decisions (232), Edicts (229).
   - **Reference:** Species traits (155), Resources (35), Concepts (934).
-- Each tile shows a game icon in a gold frame, the category icon/name, the count, a one-line description, and a hover lift. Tiles link to the category page.
-- A footer note states that fit checks use the open build and links to the build.
+- Rows link to the category page. Hover steps the row background and turns the name amber.
+- The build note is in the intro sentence; there is no footer note.
 
 Counts above come from the local playset used for the mockups. The live page computes them from the generated category data.
 
@@ -104,14 +106,14 @@ Counts above come from the local playset used for the mockups. The live page com
 
 A category page has:
 
-- **Banner.** Tile-styled header with category icon, name, entry count, a one-sentence description and counts: "Fit your empire · N", "In build · M", "Selectable · K". A small bar shows the fit share of selectable entries.
-- **Filters.** A category-scoped text field, toggle chips (`Selectable`, `Fits my empire`, `In my build`), facet groups (`Type`, `Source`, DLC when present) and a "N shown" counter. Filter state lives in the URL.
+- **Header.** The title and one sentence: the category description and the fit count ("44 of 328 selectable civics fit Organic default"). There is no banner, icon medal, stat strip or progress bar.
+- **Filters.** Row one: a category-scoped text field, the state toggles (`Selectable`, `Fits my empire`, `In my build`, each with its count) and a "N shown" counter. Row two: facet groups (`Type`, `Source`, DLC when present). Toggles are square buttons with `aria-pressed`; an active one has an amber outline. Filter state lives in the URL.
 - **Table.** Sortable columns with `aria-sort`, 50 rows per page loaded as the user scrolls, a footer with shown/total counts and the active build name, and a sticky header.
 - **Empty state.** One line that says no entries match, with a "Clear filters" button.
 
 #### Table columns
 
-Every table uses the same row anatomy: icon, name, one-line flavor under the name, status badges (`In build`, `Fits`, `Not selectable`), then the category columns.
+Every table uses the same row anatomy: a fit-state cell (`In build`, `Fits`, `? Unverified` or empty), icon and name, then the category columns. Flavor text is not in the row; it shows in the row tooltip and on the entry page.
 
 | Category | Columns beyond the name cell | Default group / sections | Facets |
 | --- | --- | --- | --- |
@@ -133,21 +135,21 @@ Every table uses the same row anatomy: icon, name, one-line flavor under the nam
 
 The mockups cover Civics only. Other categories use the same anatomy and the columns above; slice 5 in the plan fills their kind configs.
 
-Effects cells show up to two effect lines with inline game icons and signed values, then `+N more`. Requirements cells show up to three requirement chips with state colors:
-- green: met by the open build;
-- red: not met by the open build;
-- amber: DLC or data the build cannot confirm;
-- muted/unknown: the game script does not settle it.
+Effects cells show up to two effect lines with inline game icons and signed values, then `+N more` at the end of the last line. Requirements cells show up to two requirement lines, then `+N more` at the end of the last line. Lines sort unmet first, then unverified, then met. A line has a state icon only when it is not met:
+- met by the open build: plain text, no mark;
+- not met by the open build: red text with the game's cross icon;
+- DLC or data the build cannot confirm: muted text with a `?`;
+- the game script does not settle it: also muted with a `?`.
 
-Chips collapse groups as the game reads them: "Materialist or Fanatic Materialist", "not Dictatorial, Imperial", "Spiritualist or Fanatic Spiritualist". A hover or focus tooltip holds the full condition text.
+Lines collapse groups as the game reads them: "Materialist or Fanatic Materialist", "not Dictatorial, Imperial", "Spiritualist or Fanatic Spiritualist". A hover or focus tooltip holds the full condition text.
 
-Requirements that only restate the Type column are hidden in category tables. For a row without Hive Mind or Machine Intelligence, "not Gestalt Consciousness" is hidden. For a row without Corporate, "not Corporate" is hidden. Positive "Corporate" or "Corporate Sovereign" is hidden when every type of the row is Corporate; "Hive Mind" is hidden when every type is Hive Mind; "Machine Intelligence" is hidden when every type is Machine Intelligence. An "or" chip is hidden only when every option is type-implied, so "Direct Democracy or Corporate" stays on a Standard/Corporate row. If nothing distinctive remains, the cell shows a muted dash with the tooltip "Covered by the type column". Entry pages keep the full requirement list.
+Requirements that only restate the Type column are hidden in category tables. For a row without Hive Mind or Machine Intelligence, "not Gestalt Consciousness" is hidden. For a row without Corporate, "not Corporate" is hidden. Positive "Corporate" or "Corporate Sovereign" is hidden when every type of the row is Corporate; "Hive Mind" is hidden when every type is Hive Mind; "Machine Intelligence" is hidden when every type is Machine Intelligence. An "or" line is hidden only when every option is type-implied, so "Direct Democracy or Corporate" stays on a Standard/Corporate row. If nothing distinctive remains, the cell shows a muted dash with the tooltip "Covered by the type column". Entry pages keep the full requirement list.
 
 The Exclusive with cell shows the conflicting names, without icons, when one or two entries conflict. When three or more conflict, the cell shows the count ("16 civics") and the full name list sits in a hover and focus tooltip. A dash means no conflict. The entry page shows the full icon grid.
 
 The Source cell shows the mod name (`Base game` or the mod that defines the entry, with duplicate definitions resolved in favor of the playset order) and the DLC names the entry needs in a second line when present.
 
-The Type column shows the government types a civic, origin or authority allows: Standard, Corporate, Hive Mind or Machine Intelligence; other kinds use the kind-specific facet from the table above. A row can carry two types, and shared types show as two pills, such as "Standard" and "Corporate" on Anarchist Ideals. Gestalt and megacorp are therefore visible in every Civics row and filterable as Type facets.
+The Type column shows the government types a civic, origin or authority allows: Standard, Corporate, Hive Mind or Machine Intelligence; other kinds use the kind-specific facet from the table above. A row can carry two types, and shared types show as two names in one cell, such as "Standard, Corporate" on Anarchist Ideals. Gestalt and megacorp are therefore visible in every Civics row and filterable as Type facets.
 
 Type comes from the positive authority gates among `potential`, `possible`, `playable` and `allow`. Negative gates never assign a type:
 - `auth_corporate` assigns Corporate, `auth_hive_mind` assigns Hive Mind, `auth_machine_intelligence` assigns Machine Intelligence, and the other authorities assign Standard.
@@ -166,33 +168,30 @@ Filtering runs in this order: build fit (cached), facets, then text. The "Fits m
 
 An entry page has a hero, a main column and an infobox.
 
-**Hero.** Large icon medal, eyebrow (`Civic · Standard`, sentence case), name, flavor text, and status chips (`Fits your empire`, `In your build`). The hero holds no action buttons. Breadcrumbs sit above the hero in the top strip. All entry actions live in the infobox.
+**Title block.** The game icon at 72px, the name in amber Orbitron, one verdict line (`Fits Organic default` in green; `In your build, civic slot 3 of 3` in amber), and flavor text in the lore colour. No eyebrow, no status chips and no action buttons. Breadcrumbs sit in the top strip. All entry actions live in the infobox.
 
 **Main column sections:**
 
-1. **Effects.** Signed modifier rows first (`Research Alternatives +1`, green for a gain, red for a cost, with the game's sign convention), then effect bullet lines with inline icons, links and good/bad colors. Full effect lines come from `effects`; triggered effects (`triggeredDescs`) render as labeled sub-panels ("If …"). Modifier tooltips (`modifierTips`) render as expandable effect lines.
-2. **Council position** (civics with a councilor, governors, some origins). Icon medal, councilor name, available leader classes, and the per-skill-level modifier list in two columns. Upkeep lines read as costs and use red; gains use green.
-3. **Requirements.** One row per requirement section (`playable`, `potential`, `possible`, `allow`, `trigger`, `prerequisites`) with check, cross or unknown marker, the requirement text with icons and links, and the overall line: "Organic default meets these requirements." or "Organic default does not meet these requirements." plus an "Open build" link. The note "Checked against Organic default" sits in the section header.
-4. **Exclusive with.** Two-column linked rows of conflicting entries with icons and arrows; the first eight show and the rest expand in place.
-5. **Variants.** Present when the entry has variants. It lists the variant that matches the open build first with a "Fits your empire" chip and lists the remaining variants collapsed behind "Show N more".
-6. **Related.** Groups of linked chips with icons:
+1. **Effects.** Signed modifier lines first in the game's tooltip format (`Research Alternatives: +1`, green for a gain, red for a cost, with the game's sign convention), then effect lines with inline icons, links and good/bad colors. Full effect lines come from `effects`; triggered effects (`triggeredDescs`) render as labeled groups ("If …"). Modifier tooltips (`modifierTips`) render as expandable effect lines.
+2. **Requirements.** One row per requirement section (`playable`, `potential`, `possible`, `allow`, `trigger`, `prerequisites`) with check, cross or unknown marker, the requirement text with icons and links, and the overall line: "Organic default meets these requirements." or "Organic default does not meet these requirements." plus an "Open build" link.
+3. **Council position** (civics with a councilor, governors, some origins). Icon, councilor name, available leader classes, and the per-skill-level modifier list. Upkeep lines read as costs and use red; gains use green.
+4. **Exclusive with.** Two-column linked rows of conflicting entries with icons; the first eight show and the rest expand in place.
+5. **Variants.** Present when the entry has variants. It lists the variant that matches the open build first with the verdict "Fits your empire" and lists the remaining variants collapsed behind "Show N more".
+6. **Related.** Groups of linked rows with icons and, where useful, what changes:
    - Jobs this entry changes (conversions show `→`, outputs show `+1 Unity`, added jobs show `+200 jobs`);
    - Buildings this entry changes or unlocks;
    - Technologies, policies, edicts and traditions it unlocks or requires;
    - Concepts and resources it names.
-7. **Source.** Small mono footer: `Source: Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3555 · Stellaris v4.6.2 · Entry ID civic_technocracy · Icon from icons/...`. A "View script" button opens the existing script drawer with the full entry script when the drawer is available.
+7. **Source.** Small mono footer with the entry id and the script path: `civic_technocracy   Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3555`. A "View script" button opens the existing script drawer with the full entry script when the drawer is available.
 
-**Infobox.** Sticky on the right, tile header, gold keyline. The header strip reads "At a glance"; it does not repeat the hero's icon, kind or title. Body as label/value rows, with labels in sentence case:
-- **Fits:** green check and "Fits Organic default", or a cross and the first unmet requirement;
-- **In build:** "Chosen · 3 of 3 slots" or "Not chosen";
-- **Requires:** up to two requirement chips with state;
-- **Council:** councilor name and class (when present);
-- **Exclusive:** count of conflicting entries;
-- **Source:** mod name (and DLC);
-- **Game:** Stellaris version;
-- **Entry ID:** monospace, copyable.
+**Infobox.** Sticky on the right, one 1px frame, no header strip. It holds the actions and three facts in sentence form, so it repeats nothing from the page:
 
-Actions: a gold primary `Add to build` or `Remove from build` button, a square copy-deep-link button, and a secondary `Test on planet` button. The infobox is the only place the entry actions appear. The infobox footnote repeats "Requirement checks use Organic default. Open build". The infobox uses `<dl>` for the rows.
+- **Actions:** a `Remove from build` or `Add to build` button (amber outline when it is the primary action), a square copy-deep-link button, and a `Test on planet` button. The infobox is the only place the entry actions appear;
+- **Type:** `Standard civic`;
+- **Exclusive:** `Excludes 16 civics`, linking to the Exclusive with section;
+- **Source:** `Added by Ethics and Civics Classic` (and the DLC when present).
+
+The verdict, requirements and council position stay in the main column. The game version is in the rail, and the entry id is in the page footer.
 
 Kind-specific infobox rows replace the civic rows where they apply: technology (Area, Tier, Research cost, Weight, Prerequisites, Unlocks), species trait (Category, Points, Excludes, Requires), building (Category, Cost, Build time, Upkeep, Produces), job (Stratum, Produces, Upkeep), tradition (Tree, Tier, Adoption, Finisher), origin (Type, Starting bonuses), policy (Group, Options), decision/edict (Category, Cost, Duration), tradition tree (Traditions, Adoption, Finisher), concept/resource (Group, Related).
 
@@ -201,7 +200,7 @@ Kind-specific infobox rows replace the civic rows where they apply: technology (
 Variant data exists for authority variants, governments, job variants and tradition swaps. The Encyclopedia treats variants in four places:
 
 - **Government entries** show their authority variant that matches the open build first, with the other authority variants collapsed.
-- **Civic, origin, tradition and job entries** show any variants that belong to them. The fitting variant is marked and listed first. On category tables the base entry carries a variant count badge and variants are hidden behind a "Show variants" toggle, so the table does not fill with near-duplicates.
+- **Civic, origin, tradition and job entries** show any variants that belong to them. The fitting variant is marked and listed first. On category tables the base entry carries a variant count and variants are hidden behind a "Show variants" toggle, so the table does not fill with near-duplicates.
 - **Tradition trees** use the tree variant that fits the open build.
 - **Traditions category page** keeps the tree view as the default for the tradition kind. The view toggle switches between the tree layout and the tier table. The entry page for a tradition shows a mini-tree with the node highlighted, using the existing `Traditions` module.
 
@@ -217,7 +216,7 @@ The Encyclopedia uses hash routes so the static server and the desktop shell nee
 - `#/wiki/civic?type=corporate&fit=1&sort=name&dir=asc&q=unity` opens a filtered, sorted table.
 - `#/wiki/civic/civic_technocracy/requirements` scrolls to the Requirements section after opening the entry.
 
-The `#build=` hash prefix belongs to shared build links in `planner/saves.js`. Wiki routes use `#/wiki`, so the two never collide. A `hashchange` handler checks for `#/wiki` first, lets `#build=` through to the existing share-link opener, and pushes a history entry for each category, entry and filter change. Back and forward buttons call `history.back()` and `history.forward()` through the existing browser history. On `popstate` or `hashchange`, the wiki restores the route and scroll position from `history.state`. Leaving the Encyclopedia clears the wiki hash with `replaceState` so a copied URL starts in the Planner view, and stores the last wiki route so the next Encyclopedia click returns to it. Every table row, related chip, requirement reference and search result points at a route; copying the infobox link button copies the entry URL.
+The `#build=` hash prefix belongs to shared build links in `planner/saves.js`. Wiki routes use `#/wiki`, so the two never collide. A `hashchange` handler checks for `#/wiki` first, lets `#build=` through to the existing share-link opener, and pushes a history entry for each category, entry and filter change. Back and forward buttons call `history.back()` and `history.forward()` through the existing browser history. On `popstate` or `hashchange`, the wiki restores the route and scroll position from `history.state`. Leaving the Encyclopedia clears the wiki hash with `replaceState` so a copied URL starts in the Planner view, and stores the last wiki route so the next Encyclopedia click returns to it. Every table row, related row, requirement reference and search result points at a route; copying the infobox link button copies the entry URL.
 
 ### Search
 
@@ -235,8 +234,8 @@ Keyboard: `/` or `Ctrl+K` focuses search from any Encyclopedia page, Arrow Up/Do
 ### Cross-links and hover
 
 - Inline tokens in effect text (`⟦token|label⟧` and `⟦?guess⟧`) render the entity icon where one exists, link to its route, and fall back to plain text. The existing `KeywordGuide` installs hover definitions for glossary terms inside the wiki root.
-- Requirement chips link to the referenced civic, ethic, authority, origin or technology. DLC chips open the DLC note tooltip.
-- Related job, building and unlock chips open their entry pages.
+- Requirement lines link to the referenced civic, ethic, authority, origin or technology. DLC lines open the DLC note tooltip.
+- Related job, building and unlock rows open their entry pages.
 - Breadcrumb segments link up the hierarchy. Browser back and forward, and the strip buttons, follow the wiki history.
 - A glossary term page appears when the entry exists in `DATA.entries`; otherwise the concept entry page uses its `GLOSSARY` definition, icon and related links.
 
@@ -290,7 +289,7 @@ DATA.wiki = {
 
 Rules for the export:
 
-- **Category descriptors** drive both the home tiles and sidebar. They replace hardcoded counts and include glossary-backed categories (Species traits, Resources, Concepts) using the same selection rules the mockups used: no `glossaryOnly` entries, no variant kinds, trait terms from `GLOSSARY` by icon family, resources by glossary kind, concepts as the remaining glossary terms.
+- **Category descriptors** drive both the home list and sidebar. They replace hardcoded counts and include glossary-backed categories (Species traits, Resources, Concepts) using the same selection rules the mockups used: no `glossaryOnly` entries, no variant kinds, trait terms from `GLOSSARY` by icon family, resources by glossary kind, concepts as the remaining glossary terms.
 - **`types`** comes from positive authority gates in `potential`, `possible`, `playable` and `allow`, using the derivation in "Category pages": `auth_corporate` gives `corporate`, `auth_hive_mind` gives `hive`, `auth_machine_intelligence` gives `machine`, and the other authorities give `standard`; a positive `OR` across standard and corporate yields both `standard` and `corporate`; `species_archetype = MACHINE` without an authority gate yields `machine`; non-default country types yield an empty list; no positive gate defaults to `standard`. Negative authority gates do not assign a type. Every entry uses the same order: `standard`, `corporate`, `hive`, `machine`. `tags` carries every facet value a filter or cell can use, including each type.
 - **`source.dlc`** lists DLC names found in positive positions of `potential`, `possible`, `playable`, `allow`, `trigger`, `prerequisites` and any scripted triggers those reach. `source.mod` is the defining mod name from the existing `source` field (`Base game` for vanilla). The Source cell shows both; the DLC filter uses the same list.
 - **`summary`** is the first up to three effect lines the entry page would show, chosen once in Python: `effects` first, then `triggeredDescs`, then `modifierTips`, then the first sentence of `desc`. Each line keeps the `⟦token⟧` markup so `richtext.js` renders the same icons and numbers as the entry page.
@@ -305,12 +304,12 @@ Size and timing budget: `DATA.wiki` adds roughly one short object per visible en
 The Encyclopedia is its own script and stylesheet, not more of `app.js`:
 
 - **`planner/wiki.js`** — shell and state: `Wiki.mount(root, api)`, `Wiki.show(route)`, `Wiki.hide()`, hash router, history stack, breadcrumbs, sidebar, build card, filters and table state serialization. About 500 lines.
-- **`planner/wiki-catalog.js`** — home tiles, category banner, filters, table renderer, paging, sorting and URL query sync. About 500 lines.
+- **`planner/wiki-catalog.js`** — home list, category header, filters, table renderer, paging, sorting and URL query sync. About 500 lines.
 - **`planner/wiki-entry.js`** — entry hero, infobox, effects, council, requirements, exclusive-with, variants, related and source footer; kind configs for non-civic layouts. About 700 lines.
 - **`planner/wiki-search.js`** — search index, scoring, grouped dropdown and keyboard handling. About 200 lines.
 - **`planner/wiki-traditions.js`** — tradition tree category view and mini-tree wrapper over the existing `Traditions` module. About 150 lines.
 - **`planner/richtext.js`** — shared inline token renderer: `RichText.inline(text)`, `RichText.plain(text)`, icon lookup, signed number coloring and lower-is-better detection. Mirrors the inline renderer currently inside `app.js` so both the wiki and future views share one routine. About 120 lines.
-- **`planner/wiki.css`** and **`planner/wiki-entry.css`** — shell, home, tiles, table, filters, search dropdown; entry page, infobox, section panels. Both start from the token block in `planner/planner.css` and never redefine app-wide selectors.
+- **`planner/wiki.css`** and **`planner/wiki-entry.css`** — shell, home, list, table, filters, search dropdown; entry page, infobox, sections. Both start from the token block in `planner/planner.css` and never redefine app-wide selectors.
 - **Tests:** `planner/wiki.test.js`, `planner/wiki-search.test.js`, `planner/wiki-entry.test.js`, `planner/richtext.test.js` for pure helpers; `tests/e2e/wiki.spec.js` for the browser flows.
 
 `planner/index.html` (parent-owned) loads the new scripts and styles with `?v=` versions. The parent also bumps `?v=` after each slice that changes a wiki file.
@@ -325,20 +324,180 @@ The wiki exposes `Wiki.mount(root, api)` with `api = { getBuild, setBuild, updat
 
 ## Visual language
 
-The mockup palette extends `planner/planner.css` without redefining its root tokens:
+The first mockups (`*-v2-before.png`) read as generated. This section lists why, sets a direction taken from the game and from the player, and turns it into rules. The mockups follow these rules.
 
-- **Backgrounds:** void `#0a0d11`, space `#10141a`, surface `#171d25`, raised panel `#1a2431` and `#141c26`, with soft radial blue haze at the top-right and bottom-left.
-- **Gold:** `--gold #d2b36c`, bright `--gold-bright #ead49a`, used for keylines, active filters, section rules, the medal rim and primary buttons. Gold is an accent; most of the page stays dark slate.
-- **Text:** warm ivory `--text #efeadc`, soft `#cfcdc3`, muted `#98a3b1`.
-- **States:** good `#7fdc74`, danger `#f0867c`, warn `#e6b676`, unknown muted grey.
-- **Fonts:** the planner's body stack (`Segoe UI`) with `Consolas` for IDs and sources; headings use weight and normal letter-spacing, not a new display face. Labels use sentence case: the eyebrow ("Codex", "Category · Empire", "Civic · Standard"), sidebar group names, filter labels, table headers, the "In your build" badge and Type pills ("Standard", "Corporate", "Hive Mind", "Machine Intelligence"). No tracked all-caps labels.
-- **Section headings:** the game's heading style. Every section heading ("Effects", "Council position", "Requirements", "Exclusive with", "Related"; also the home group headings "Empire", "World", "Reference") is gold, normal case, with a thin gold rule that fades to the right. Entry section headings carry a small gold diamond before the text.
-- **Game styling:** the wiki header strip uses the game's tile texture (`icons/tiles/tile_header_bg.png`), category tiles use the same header texture, icon medallions use dark circular sockets with a gold double rim, and panels use thin 1px borders with a 2px gold left keyline on the active nav item and selected rows. The table header is a dark strip with gold sentence-case labels rather than a plain grid header.
-- **Density:** 1920×1080 shows nine Civics rows plus the footer without scrolling. Row hover lifts the background one step; the selected or in-build row gets a gold left edge.
-- **No template look:** no drop-shadow cards floating on white, no rounded pill overload, no gradient text, no emoji, no purple. Gold lines, dark slate, game icons and the tile texture carry the look.
-- **Accessibility:** focus rings use the ice color, chips are real buttons with `aria-pressed`, sortable headers are buttons with `aria-sort`, icons in text are decorative (`alt=""`) and every icon-only control has an `aria-label`. Reduced motion turns off tile lift and row transitions.
+### Who uses it
 
-The mockups show the target at 1920×1080. The same layout fits 1280×800 with a narrower rail; the infobox moves under the hero below 1200 px only if it cannot keep its 23rem width.
+A Stellaris player with the game open or just closed, planning an empire. The player asks four questions, in this order:
+
+1. What does this pick do?
+2. Can my empire take it, and if not, what blocks it?
+3. What does it exclude?
+4. How does it compare with the picks next to it?
+
+The player knows the game's own screens well and reads its tooltips at a glance. The player does not read the Encyclopedia like an article. NN/g found that people scan pages and pick out words and sentences ([How Users Read on the Web](#references)). Every page therefore answers question 1 and question 2 on the first screen, without scrolling.
+
+### Tells in the first mockups
+
+Each row is a tell that appears in `home-v2-before.png`, `civics-v2-before.png` or `entry-technocracy-v2-before.png`, with the rule that replaces it. Single tells prove nothing; the combination reads as a template ([Signs of AI design](#references), [InterfaceKit](#references)).
+
+| # | Tell | Where | Instead |
+| --- | --- | --- | --- |
+| 1 | Every block is the same bordered card: tinted fill, 1px border, same radius, same padding | 15 home tiles; the category banner; every entry section; the infobox | Content sits on the page surface. A frame goes around one distinct object per page: the infobox ([Refactoring UI](#references): use fewer borders; [Codex Design](#references): same radius and shadow on everything) |
+| 2 | Cards inside cards | Icon socket inside tile; chip inside table cell; council seat inside council panel | One level of containment at most |
+| 3 | Symmetrical tile grid | Home: 3 × 5 tiles of identical size, icon, name, subtext, count and chevron | A list with a name column, a description column and a count column. Rows differ by content, not by chrome |
+| 4 | Pill chips everywhere | Requirement chips, type pills in four colours, source pills, the "In your build" badge, the status pills in the hero, related chips | Plain text. A button only for a real filter or action. Requirement state shows as the game's check and cross icons |
+| 5 | Colour without a role | Four accent hues at once: teal icons, ice focus rings, gold headings, rules, counts, rims and buttons, plus blue, green and amber chip borders. Four type pills each have their own colour | Each colour has one job (see Colour roles). Type is text |
+| 6 | Glow and haze | Radial blue haze behind the page, gradient rail header, drop shadows on every icon, double gold rims on icon medallions | Flat grounds, no shadows, raw game icons |
+| 7 | Tiny grey subtext under everything | Tile descriptions, `entries` under every count, two-line truncated flavor under each civic name, `+4 more effects` on its own line, notes right of every section heading, small grey sub-labels under related chips | One line per element. Flavor text moves to the entry page. `+N more` ends the line it belongs to. Notes that restate the heading are cut |
+| 8 | Decorative diamonds and rules | Gold diamond before every eyebrow, section heading and bullet; a fading gold rule after every heading; dividers between every infobox row | Space and size separate groups. No ornaments |
+| 9 | Eyebrows | `Codex`, `Category · Empire`, `Civic · Standard` above titles | The title stands alone. The breadcrumb and the infobox carry the category and type |
+| 10 | Meta strings with middle dots | `399 entries · 328 selectable · 3 in your build · 44 fit your empire`; `Stellaris v4.6.2 and 8 mods · 4,796 entries` | One sentence that states the fact the player needs |
+| 11 | Decorative data | A progress bar for 44 of 328 fitting civics | The number, in a sentence |
+| 12 | Labels on everything | An infobox of eight `label: value` rows; a `Your build` label above `Organic default` | Merge label and value (`Standard civic`, `Excludes 16 civics`). Keep a label only where the reader scans for it ([Refactoring UI](#references): labels are a last resort) |
+| 13 | Repeated content | The infobox restates Requires and Council, which sit beside it; the home tiles repeat the rail; the footer note repeats the rail's build card | Say each fact once, where the player looks for it |
+| 14 | Gold-filled primary button, glossy secondary | `Remove from build` | Game button style: flat, 1px frame; the primary action gets the amber outline the game uses for the chosen option |
+| 15 | Monospace for data | The entry id in a mono infobox row | Monospace only for the script path and entry id in the page footer |
+| 16 | Small type | Many labels at 11–12px | 13px floor; 14px in table cells; 15–16px for reading text ([Butterick](#references): 15–25px for web text) |
+| 17 | Uniform rhythm | Every section gets the same panel, heading, rule and padding | Size follows importance: Effects and Requirements first, Related last |
+| 18 | Page ends with a wall of equal chips | Related: eight chips with sub-labels | A two-line list: name and what changes |
+
+What the first mockups did well and the rewrite keeps: real game icons, real data, sentence case, one row anatomy per table.
+
+### Direction: the tooltip, kept open
+
+The Encyclopedia reads like the game's own tooltip and Databank, made wider and searchable. The player already knows the grammar: an amber name, tan lore, green and red numbers, cyan words that open another tooltip, check and cross icons for requirements. The mockups reuse it exactly. Reasons:
+
+- **It belongs to the game.** The colours come from the game's `textcolors` table in `interface/fonts.gfx`; the title face is the game's `large_title_font` (`gfx/fonts/orbitron`); the surfaces are sampled from the game's panels. The first mockups used a blue-slate and gold palette that no Stellaris screen uses.
+- **Colour already means something to this user.** Green is a gain, red is a cost or a failure, amber names the thing you are looking at or chose, cyan opens another tooltip. A player reads the page without learning a legend. Kyle Kukshtel lists a consistent colour scheme as a core rule of 4X interface design: once the player knows what the colours mean, a new panel explains itself ([Game UI principles](#references)). PC Gamer credits the same habit in Stellaris, where a resource number turns from white to green once its station exists ([Why I love Stellaris' slick interface](#references)).
+- **The game's lists are rows, not cards.** The civic picker, the trait list and the Databank list are flat bars a few pixels apart with the name on the left and a value on the right. The mockups use that row everywhere. The game's own Databank puts the list on the left and the entry on the right, with keywords in amber and links in cyan; tooltip titles are amber.
+- **One memorable thing.** The entry title in amber Orbitron with the game's raw icon. Everything else stays quiet.
+
+Hierarchy comes from size, weight and position first, then from colour. Colour backs up the answer to "can I take it" and never decorates.
+
+### Colour roles
+
+Five colours carry meaning. Surfaces and greys carry none. Contrast ratios are measured on the ground `#0d1311`.
+
+| Role | Value | Game source | Used for | Never used for |
+| --- | --- | --- | --- | --- |
+| Amber | `#fbaa29` | `H` highlight | The title of an entry page; the chosen state (in-build row outline, `In build`, active filter outline, current rail item, primary button outline); hover on a row name; the focus ring | Headings, icons, rules, counts, decoration |
+| Cyan | `#1fe0ca` | `C` concept text | Words that open another entry or tooltip; breadcrumb links; `+N more` | Static emphasis |
+| Green | `#29e126` | `G` positive | Gains (`+1`), met requirements, `Fits` | Brand accent, buttons |
+| Red | `#fc5646` | `R` negative | Costs (`-1`), unmet requirements | Errors in the app chrome |
+| Lore | `#c3b091` | `L` lore | Flavor text on entry pages | Anything mechanical |
+
+Text greys: standard `#eef2ee` (16.6:1), secondary `#c6c6c6` (game `t`), muted `#93a09a` (6.9:1, lightened from the game's `g` grey so small text passes 4.5:1). Unverified state is muted grey with a `?`.
+
+Surfaces, from the game's panels: ground `#0d1311`, rail `#0a0f0d`, row `#141d1a`, row hover `#1b2924`, selected `#21322b`, frame `#2e5745`, hairline `#1a2621`. There is no second accent hue and no gradient. State never relies on colour alone: every green and red also has an icon or a word (the check, the cross, `Fits`, `In build`, `?`), because colour-only state fails some players ([Usertack](#references)).
+
+The top bar keeps the planner's chrome unchanged. The mockups do not restyle it. See "Open decisions" for whether the rest of the app follows.
+
+### Type
+
+- **Body and UI:** the planner's `Segoe UI` stack.
+- **Page titles:** Orbitron, 500 weight, 32px (35px on entry pages), tracking +0.02em. It appears only in the page title: `Encyclopedia`, the category name and the entry name. The game sets its own titles in the same face. Orbitron is licensed under the SIL OFL (`assets/fonts/OFL-Orbitron.txt`); the app must bundle it.
+- **Scale:** 13px floor (rail counts, notes), 14px column headers and filters, 15px table cells, 16–17px reading text and row names, 19.5px section headings, 32px page title (34px on entry pages). Row names and game keywords are 600 weight; everything else is 400.
+- **Section headings:** plain text, sentence case, no rule, no ornament, no colour.
+- **Numbers:** tabular figures. Left-align text columns; right-align counts ([Material Design](#references), [data.europa.eu](#references)).
+- **Reading text:** prose lines stay under about 70 characters (`max-width: 40rem` for flavor), effect lists under about 100 ([Butterick](#references): 45–90 characters for body text). Line height 1.5 to 1.6.
+- **Monospace:** only the entry id and script path in the page footer.
+- **Case:** sentence case everywhere. No all-caps labels, no eyebrows, no italics for emphasis.
+
+### Surfaces, borders and density
+
+- **One frame per page.** The infobox is the only framed object on an entry page. Category and home pages have none. Filter buttons and the search field use the game's flat button: a hairline frame at rest, amber outline when on.
+- **Rows, not cards.** Lists and tables are full-width bars of `--row`, two pixels apart, no borders, no radius (0). Hover steps the background one level and turns the name amber. The chosen row gets a 1px amber outline.
+- **No shadows, no gradients, no blur, no rounded corners.** The game's panels are square with bevelled hex corners; the mockups keep square corners and leave the bevel out.
+- **Separation by space.** Headings sit 2rem above their group. A rule appears only between the rail and the page, and above the rail's build card, where two regions meet.
+- **Density.** The category table shows nine rows with 15px cells, the rail, the two filter rows and the header, with the footer in view. Rows are as tall as their longest cell; effects wrap to two lines, requirements show two lines, `+N more` ends the last line. Row height is not fixed, because a fixed height forces truncation with `…`, which hides the effect the player came for.
+- **Order follows the questions.** Entry page: title and verdict (can I take it), Effects, Requirements, Council position, Exclusive with, Related, footer. Requirements come before Council position so the answer to question 2 stays above the fold at 1920×1080.
+- **Requirements list failures first.** In a table cell, unmet requirements come first, then unverified, then met. Met ones are plain text with no mark. The cell shows two lines and `+N more`.
+- **Fit column.** A narrow first column shows `In build` (amber), `Fits` (green check) or `? Unverified` (grey). Blocked rows show nothing there; their cause is the red line in Requires. Success is loud and failure stays where it happens.
+
+### Icons
+
+- Game icons only, raw, at the size the layout needs: 16px inline, 24–30px in rows, 72px on the entry page. No sockets, rims, tinted backgrounds or drop shadows.
+- Check and cross icons are the game's `trigger_yes` and `trigger_no` text icons.
+- Interface icons (search, link, home) are 2px outline strokes in the secondary text colour. There are no emoji and no sparkle icons.
+- An icon never sits next to a label that repeats it unless the icon helps recognition: category icons and ethic icons do; decoration does not.
+
+### Motion and states
+
+- **Motion:** background and text colour change in 80ms on hover. Nothing slides, fades or lifts. No page-load animation. `prefers-reduced-motion` removes the colour transition. Tooltips appear without a transition, as in the game.
+- **States:** the mockups define rest, hover, chosen (amber outline), pressed filter (amber outline and text), disabled (`#4d5a54`), focus (2px amber outline, 2px offset), unmet (red), unverified (muted `?`) and met (green check, entry pages only).
+- **Empty and failure states:** one line that says what is missing and the action that fixes it, such as `No civics match. Clear filters`.
+
+### Page compositions
+
+- **Home.** Left: the title, one sentence on what the Encyclopedia answers, one sentence on the entry count and the build. Right: three lists, `Empire`, `World`, `Reference`, each row an icon, a name, a one-line description and a count. The persistent search field sits in the top strip, so the home page does not repeat it.
+- **Category.** Title with a single sentence that includes the fit count. Two filter rows: state toggles with the filter field, then facets. The table follows with the header row `Fit, Civic, Effects, Requires, Excludes, Type, Source`.
+- **Entry.** Icon and amber title; the verdict line (`Fits Organic default`, `In your build, civic slot 3 of 3`); flavor in lore colour; Effects as `label: value` lines in the game's tooltip format; Requirements with check icons; Council position; Exclusive with as two columns of rows; Related as short lists. The infobox is sticky on the right with the actions and three facts.
+
+### Banned patterns
+
+Do not use any of these in the Encyclopedia:
+
+1. Bordered rounded cards, or any box inside a box.
+2. Pill or capsule chips, except real filters and actions. Filters are square.
+3. Glow, haze, blur, gradients, drop shadows.
+4. Eyebrows, all-caps labels, middle-dot meta strings, section numbers.
+5. Diamonds, ornamental rules, fading rules, dividers between rows.
+6. A second accent colour, or amber, cyan, green or red used outside the roles above.
+7. Icon medallions, sockets and rims.
+8. Tiny grey subtext under names. Anything under 13px.
+9. Progress bars, rings or charts for numbers that fit in a sentence.
+10. Truncating an effect with `…`. Wrap it or end with `+N more`.
+11. Italic or accent-coloured single words in headings.
+12. Symmetric tile grids for navigation.
+
+### Changes to earlier decisions
+
+The research found these problems in the first design. Each changes a presentation rule above, not the routes, data or slices.
+
+- **Palette.** The Encyclopedia uses the game's colours instead of the planner's slate and gold (goal 7 changes from "dark and gold theme" to "the game's palette; the top bar stays as it is"). The top bar's gold underline and the Encyclopedia's amber differ slightly. See "Open decisions".
+- **Home.** The category index is a list, not a tile grid. The category index duplicated the left rail (same 15 names, icons and counts); the list adds the one-line descriptions the rail lacks.
+- **Category row anatomy.** The row drops the one-line flavor and the status badges. Flavor sits on the entry page and in the row tooltip. The first column shows fit state; the name column holds only the icon and name.
+- **Requirement and type chips.** Requirements are text lines with state icons. Type and source are plain text. The Type column still lists two types when an entry has two.
+- **Entry page.** The hero loses its eyebrow and status pills; the verdict is one line under the title. The infobox loses its header strip and the `Requires`, `Council` and `Game` rows, which repeat the page beside it. The entry id and script path move to the footer. Requirements move above Council position.
+- **Filters.** The banner and its progress bar go; counts live in a sentence and on the filter buttons.
+
+### Open decisions for this section
+
+- **App-wide palette.** The mockups keep the planner's top bar. If the Encyclopedia ships in the game's palette, the Planner and Compare views and the top bar read as a different product next to it. Decide whether to move the whole app to the game's palette, or to scope the Encyclopedia's palette to its own workspace.
+- **Orbitron bundling.** The app must ship `Orbitron.ttf` (39 KB, SIL OFL) for page titles, in `planner/` and the desktop shell.
+- **Type column colour.** Four types are plain text. If testing shows players miss Hive Mind and Machine Intelligence rows, add an icon for each type before adding colour.
+
+### References
+
+AI-generated design tells and fixes:
+
+- Codex Design, "AI UI design tells, and how to avoid them": https://codexdesign.io/guides/ai-ui-design-tells
+- InterfaceKit, "What makes a website look AI-generated?": https://blog.interfacekit.io/what-makes-a-website-look-ai-generated
+- Signs of AI design, a field guide: https://github.com/febbhav/signs-of-ai-design
+- Dashboard Templates, "The tells of an AI-generated dashboard": https://getdashboardtemplates.com/blog/ai-generated-dashboard-tells
+
+Interface design for dense reference data:
+
+- Refactoring UI, "Labels are a last resort": https://refactoringui.com/previews/labels-are-a-last-resort
+- Refactoring UI, the book (use fewer borders; emphasize by de-emphasizing): https://refactoringui.com/book/
+- NN/g, "Data Tables: Four Major User Tasks": https://www.nngroup.com/articles/data-tables/
+- NN/g, "How Users Read on the Web": http://www.nngroup.com/articles/how-users-read-on-the-web
+- NN/g, "Clutter-Free: One of the 3 Cs for Better Charts": https://www.nngroup.com/articles/clutter-charts
+- Butterick's Practical Typography, "Summary of key rules": https://practicaltypography.com/summary-of-key-rules.html
+- Butterick's Practical Typography, "Line length": https://practicaltypography.com/line-length.html
+- data.europa.eu, "Table design: scannability": https://data.europa.eu/apps/data-visualisation-guide/table-design-scannability
+- Material Design, "Data tables": https://material.io/components/data-tables
+
+Game UI and the Stellaris art direction:
+
+- Stellaris game files, `interface/fonts.gfx` (the `textcolors` table, `large_title_font` = `gfx/fonts/orbitron`), read from the local install.
+- Real in-game screenshots (civic picker, origin list, civic and ethic tooltips, Databank list and entry), captured from the running game at 1920×1059. They stay local and are not committed.
+- PC Gamer, "Why I love Stellaris' slick interface": https://www.pcgamer.com/why-i-love-stellaris-slick-interface
+- Kyle Kukshtel, "Some Game UI Principles": https://kylekukshtel.com/game-ui-principles
+- Usertack, "Strategy Game UI Design": https://usertack.com/blog/strategy-game-ui-design
+- Stellaris wiki, Civics: https://stellaris.paradoxwikis.com/Civics
+- Orbitron, SIL Open Font License: https://github.com/google/fonts/tree/main/ofl/orbitron
 
 ## Implementation slices
 
@@ -360,16 +519,16 @@ Each slice owns its files, so slices after the shell contract can run in paralle
 
 ### Slice 2 — Home and category tables
 
-- **Owns:** `planner/wiki-catalog.js`, `planner/wiki.css` (home, tiles, banner, filters, table), `planner/wiki.test.js` for table state helpers.
-- **Work:** render the home hero, subtitle and 15 category tiles from `DATA.wiki.categories`; render category banners, filter chips, sortable table, row anatomy, requirement chips through `Rules.requirements`, effects summaries through `RichText`, exclusive cells, source cells, 50-row paging and footer; wire fit/selectable/in-build counts using `Rules` and `Possible`; sync filter/sort/query state to the URL; add empty state and "Clear filters". Type-implied requirements are removed from table cells; Exclusive with shows names for one or two conflicts and a count with the names in a hover/focus tooltip for three or more.
-- **Acceptance:** compare screens with `home.png` and `civics.png`. Home shows 15 tiles in three groups with live counts and a one-line subtitle in place of the stat block. Civics shows 399 selectable-filtered rows with 328 selectable and 44 fitting the Organic default reference build; "Fits my empire" leaves 44; Type filters include Standard, Corporate, Hive Mind and Machine Intelligence, and shared rows carry both types (Anarchist Ideals and Anarchist Utopia show Standard and Corporate; Alternating Torpor shows Hive Mind; Antiquarian Expertise shows Corporate; Apostle Network shows Machine Intelligence); sorting by Source or Type works; text filter combines with facets; "not Gestalt Consciousness" and "not Corporate" do not appear on Standard rows; Exclusive with shows names for one or two conflicts and "16 civics" with the full name list in the tooltip for Technocracy's peers (hover/focus); deep link `#/wiki/civic?type=corporate&fit=1` restores the same view; row click opens the route; no horizontal overflow at 1280×800; helper tests pass.
+- **Owns:** `planner/wiki-catalog.js`, `planner/wiki.css` (home list, header, filters, table), `planner/wiki.test.js` for table state helpers.
+- **Work:** render the home intro and the 15-row category list from `DATA.wiki.categories`; render the category header sentence, filter rows, sortable table, row anatomy, requirement lines through `Rules.requirements`, effects summaries through `RichText`, exclusive cells, source cells, 50-row paging and footer; wire fit/selectable/in-build counts using `Rules` and `Possible`; sync filter/sort/query state to the URL; add empty state and "Clear filters". Type-implied requirements are removed from table cells; Exclusive with shows names for one or two conflicts and a count with the names in a hover/focus tooltip for three or more.
+- **Acceptance:** compare screens with `home.png` and `civics.png`. Home shows 15 rows in three groups with live counts, a one-line description each and no tile chrome. Civics shows 399 selectable-filtered rows with 328 selectable and 44 fitting the Organic default reference build; "Fits my empire" leaves 44; Type filters include Standard, Corporate, Hive Mind and Machine Intelligence, and shared rows carry both types (Anarchist Ideals and Anarchist Utopia show Standard and Corporate; Alternating Torpor shows Hive Mind; Antiquarian Expertise shows Corporate; Apostle Network shows Machine Intelligence); sorting by Source or Type works; text filter combines with facets; "not Gestalt Consciousness" and "not Corporate" do not appear on Standard rows; Exclusive with shows names for one or two conflicts and "16 civics" with the full name list in the tooltip for Technocracy's peers (hover/focus); deep link `#/wiki/civic?type=corporate&fit=1` restores the same view; row click opens the route; no horizontal overflow at 1280×800; helper tests pass.
 - **Screenshots:** home, civics default, civics fit filter on, civics sorted by type; compare with `home.png` and `civics.png`.
 
 ### Slice 3 — Entry pages and infobox
 
 - **Owns:** `planner/wiki-entry.js`, `planner/wiki-entry.css`, `planner/wiki-entry.test.js`.
-- **Work:** render hero, sticky infobox, effects panel (modifier rows, inline effect lines, triggered effects, modifier tips), council panel, requirements panel, exclusive-with grid, variants section, related chips, source footer; add civic layout first, then the kind configs for origin, ethic, authority, government, tradition, job, building, technology, policy, decision, edict, species trait, resource, concept and tradition tree; wire Add/Remove/Test on planet, copy deep link and View script through the `api`; install glossary hover for terms.
-- **Acceptance:** Technocracy entry matches `entry-technocracy.png` at 1920×1080; hero, "At a glance" infobox rows and the single action set in the infobox match; the hero has no duplicate action buttons and the infobox does not repeat the hero icon, kind or title; top view reaches Effects, Council, Requirements; scroll reaches Exclusive with (16 civics), Related jobs and buildings, and the source footer; Remove from build/Add to build updates the infobox and the build card, and requirement chips flip state on a build edit; a non-fitting entry (e.g. a Hive civic under Organic default) shows red requirement chips and the first unmet requirement in the infobox; a DLC-gated entry shows the amber DLC chip; deep link `#/wiki/civic/civic_technocracy/requirements` opens scrolled to Requirements; related chips open entries; 1280×800 keeps the infobox readable; tests pass.
+- **Work:** render title block and verdict line, sticky infobox, effects (modifier lines, inline effect lines, triggered effects, modifier tips), requirements, council position, exclusive-with list, variants section, related lists, source footer; add civic layout first, then the kind configs for origin, ethic, authority, government, tradition, job, building, technology, policy, decision, edict, species trait, resource, concept and tradition tree; wire Add/Remove/Test on planet, copy deep link and View script through the `api`; install glossary hover for terms.
+- **Acceptance:** Technocracy entry matches `entry-technocracy.png` at 1920×1080; title block, verdict line and the infobox (actions and three facts) match; the title block has no action buttons and the infobox repeats nothing from the page; the top view reaches Effects and Requirements; scroll reaches Council position, Exclusive with (16 civics), Related jobs and buildings, and the source footer; Remove from build/Add to build updates the infobox and the build card, and requirement lines flip state on a build edit; a non-fitting entry (e.g. a Hive civic under Organic default) shows red requirement lines and a verdict line that names the first unmet requirement; a DLC-gated entry shows the muted `?` line; deep link `#/wiki/civic/civic_technocracy/requirements` opens scrolled to Requirements; related rows open entries; 1280×800 keeps the infobox readable; no banned pattern from Visual language appears; tests pass.
 - **Screenshots:** entry top (compare `entry-technocracy.png`), entry scrolled (council, exclusive, related), non-fitting entry, in-build state after Add.
 
 ### Slice 4 — Search
@@ -413,14 +572,14 @@ Slice 0 (shell contract + `RichText`) and Slice 1 (data export) start together b
 ## Acceptance checks for the finished feature
 
 - Home, a category page and an entry page are reachable from the top bar in one click.
-- Home tiles show live counts for all 15 categories.
-- Civics table shows icon, name, flavor, effects summary, requirement chips, exclusive-with, type and source; sorts and filters work and are in the URL.
-- "Fits my empire" matches requirement checks against the open build; counts agree between the banner, filters and rows.
-- Entry pages show an "At a glance" infobox, effects, requirements, exclusive-with, variants when present, related entries and the source footer. Actions appear once, in the infobox.
+- Home rows show live counts for all 15 categories.
+- Civics table shows fit state, icon, name, effects summary, requirement lines, exclusive-with, type and source; sorts and filters work and are in the URL.
+- "Fits my empire" matches requirement checks against the open build; counts agree between the header sentence, filters and rows.
+- Entry pages show a verdict line, a framed infobox with the actions and three facts, effects, requirements, council position, exclusive-with, variants when present, related entries and the source footer. Actions appear once, in the infobox.
 - Every image on the three pages resolves (`naturalWidth > 0`), and the screenshot check fails on a broken icon path.
-- Labels use sentence case, and section headings are gold, normal case, with a rule.
+- Labels use sentence case; section headings are plain text with no rule, ornament or colour; no banned pattern from Visual language appears.
 - Requirements and counts change after the build is edited in the Planner.
-- Every icon, chip and related entry links to the right entry; breadcrumbs, back and forward behave.
+- Every icon, requirement and related entry links to the right entry; breadcrumbs, back and forward behave.
 - Search handles prefixes, aliases and one- or two-character typos and opens results from the keyboard.
 - Tradition trees remain trees and use the variant that fits the empire.
 - 1920×1080 matches the mockups; 1280×800 has no clipping or horizontal scroll.
@@ -435,8 +594,8 @@ These are recorded so the implementation agents do not have to guess:
 - **Fit definition.** "Fits my empire" means every requirement section passes and the entry is selectable. "Can add" from `Possible.canTake` is used for the Add action, not for the fit filter.
 - **Data ownership.** `generate.py` exports facts (type lists, facets, source mod/DLC, summaries, exclusive ids, variants, unlocks, kind facets); `wiki.js` owns presentation and build-state evaluation.
 - **Type derivation.** Positive authority gates only, plus `species_archetype = MACHINE` when no authority gate exists; standard+corporate ORs carry both types; negative gates do not assign a type; non-default country types carry no player type.
-- **Table requirement de-duplication.** Hide requirement chips the Type column already implies; show only distinctive requirements, with an em dash when none remain.
-- **Actions and identity.** The hero holds the identity and status; the infobox holds the one set of actions and does not repeat the hero icon, kind or title.
-- **Label case.** Sentence case everywhere; section headings use the game's gold heading style with a rule.
+- **Table requirement de-duplication.** Hide requirement lines the Type column already implies; show only distinctive requirements, with an em dash when none remain.
+- **Actions and identity.** The title block holds the identity and the verdict line; the infobox holds the one set of actions and three facts, and repeats nothing from the page.
+- **Label case.** Sentence case everywhere; section headings are plain text, with no rule.
 - **Traditions.** The tree view is the default for the Traditions category; the table view is a toggle.
 - **The wiki copy is not the source of truth.** Text and icons come from the generated game data; the wiki is the layout reference.
