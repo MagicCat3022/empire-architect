@@ -1912,6 +1912,16 @@
   };
 
   // `short` sums up long lists and nested alternatives.
+  function builtOrBuilding(kind, items) {
+    const building = kind === 'or' && items.find(item => item.head === 'Under construction');
+    if (!building) return items;
+    const names = new Set(building.names);
+    const built = items.filter(item => item.kind === 'leaf' && !item.head && names.has(item.name));
+    if (built.length !== names.size) return items;
+    const both = { ...building, head: '', names: [`${oneOf([...names].map(name => linked(name, building.ids)))}, built or under construction`] };
+    return items.filter(item => !built.includes(item)).map(item => item === building ? both : item);
+  }
+
   function render(node, self, short = false) {
     if (node.kind === 'leaf') {
       const names = distinct(node.names || [node.name]).map(name => linked(name, node.ids));
@@ -1922,7 +1932,7 @@
       }
       return headed(node.head, `one of several, such as ${some.join(', ')}`);
     }
-    const items = merged(node);
+    const items = builtOrBuilding(node.kind, merged(node));
     const texts = distinct(items.map(item => {
       const text = render(item, self, short);
       return item.kind !== 'leaf' && item.kind !== node.kind ? `(${text})` : text;

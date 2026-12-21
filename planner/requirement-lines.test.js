@@ -22,6 +22,7 @@ entry('ethic_gestalt_consciousness', 'ethic', 'Gestalt Consciousness');
 entry('civic_guild', 'civic', 'Merchant Guilds');
 entry('civic_rivals', 'civic', 'Rival Guilds');
 entry('tech_docks', 'technology', 'Orbital Docks');
+entry('building_x', 'building', 'X Works');
 
 const lines = (rows, wiki, section = 'potential') => {
   const id = `building_${Object.keys(DATA.entries).length}`;
@@ -114,4 +115,9 @@ test('a condition that only holds in some cases says when', () => {
 test('a capital upgrade is named as one, not as the buildings of every colony', () => {
   DATA.triggers.has_upgraded_capital = [eq('capital_tier', '2')];
   assert.deepEqual(texts([eq('has_upgraded_capital', 'yes')]), ['A capital building of tier 2 or higher']);
+});
+
+test('a building that counts while under construction is named once', () => {
+  assert.deepEqual(texts([eq('OR', [eq('has_building', 'building_x'), eq('has_building_construction', 'building_x')])]),
+    ['X Works, built or under construction']);
 });
