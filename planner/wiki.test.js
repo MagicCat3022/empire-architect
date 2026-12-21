@@ -13,6 +13,15 @@ globalThis.DATA = {entries: {}, wiki: {entries: {
 }}};
 for (const [id, name] of [['anarchist', 'Anarchist Ideals'], ['apostle', 'Apostle Network'], ['brand', 'Brand Loyalty'], ['cult', 'Cult']]) DATA.entries[id] = {id, name, kind: 'civic'};
 globalThis.GLOSSARY = {terms: {}};
+globalThis.DATA.triggers = {};
+for (const [id, name] of [['ethic_gestalt_consciousness', 'Gestalt Consciousness'], ['ethic_materialist', 'Materialist'],
+  ['ethic_pacifist', 'Pacifist']]) DATA.entries[id] = {id, name, kind: 'ethic'};
+const requiring = (id, ...rows) => DATA.entries[id].script = [['potential', '=', rows]];
+const not = value => ['ethics', '=', [['NOT', '=', [['value', '=', value]]]]];
+requiring('brand', not('ethic_gestalt_consciousness'), ['ethics', '=', [['value', '=', 'ethic_materialist']]],
+  ['is_nomadic', '=', 'no'], not('ethic_pacifist'));
+requiring('apostle', ['authority', '=', [['NOT', '=', [['value', '=', 'auth_corporate']]]]]);
+require('./rules.js');
 RichText.init({entries: DATA.entries});
 require('./wiki-catalog.js');
 
@@ -47,17 +56,14 @@ test('the state is written to the route and keeps the parameters of others', () 
 });
 
 test('a requirement the Type column already states is left out of the cell', () => {
-  const row = {id: 'brand', kind: 'civic', wiki: {requires: [
-    {text: 'Not Gestalt Consciousness', implied: true}, {text: 'Materialist'}, {text: 'A settled empire'}, {text: 'Not Pacifist'},
-  ]}};
-  const html = WikiCatalog.cells.requires(row);
+  const html = WikiCatalog.cells.requires({id: 'brand', kind: 'civic'});
   const shown = html.replace(/ title="[^"]*"/g, '');
   assert.doesNotMatch(shown, /Gestalt|Pacifist/);
   assert.match(shown, /Materialist.*A settled empire.*>\+1 more</s);
 });
 
 test('a row whose requirements are all type-implied says the Type column covers them', () => {
-  const html = WikiCatalog.cells.requires({id: 'brand', kind: 'civic', wiki: {requires: [{text: 'Not Corporate', implied: true}]}});
+  const html = WikiCatalog.cells.requires({id: 'apostle', kind: 'civic'});
   assert.match(html, /title="Covered by the Type column">—/);
 });
 

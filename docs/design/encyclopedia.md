@@ -163,6 +163,14 @@ Effects cells show up to two effect lines with inline game icons and signed valu
 
 Lines collapse groups as the game reads them: "Materialist or Fanatic Materialist", "Not Dictatorial, Imperial", "Spiritualist or Fanatic Spiritualist". A hover or focus tooltip holds the full condition text.
 
+`Rules.lines` follows these rules:
+
+- One line per top-level condition. Alternatives of one sort share a heading: "Planet type: Desert World or Arid World".
+- The game's own sentence stands where the conditions cannot be listed whole and briefly. A sentence that says why something is blocked starts with "Unavailable if:".
+- State a player cannot see or act on (flags, variables, AI checks) is left out. An alternative that goes with it reads "or a special case", and no line says "none" or "not" about a condition that is only partly known.
+- A line over 300 characters is summed up: a few examples of a long list, or the sorts of condition that have to match. No line counts options.
+- Lines do not repeat the Can't be taken with list.
+
 Requirements that only restate the Type column are hidden in category tables. For a row without Hive Mind or Machine Intelligence, "Not Gestalt Consciousness" is hidden. For a row without Corporate, "Not Corporate" is hidden. Positive "Corporate" or "Corporate Sovereign" is hidden when every type of the row is Corporate; "Hive Mind" is hidden when every type is Hive Mind; "Machine Intelligence" is hidden when every type is Machine Intelligence. An "or" line is hidden only when every option is type-implied, so "Direct Democracy or Corporate" stays on a Standard/Corporate row. If nothing distinctive remains, the cell shows a muted dash with the tooltip "Covered by the Type column". Entry pages keep the full requirement list.
 
 The Source cell shows the mod name only: `Base game` or the mod that defines the entry, with duplicate definitions resolved in favor of the playset order.
@@ -191,7 +199,7 @@ An entry page has a title block and two columns. There is no infobox: its action
 **Left column:**
 
 1. **Effects.** Kind facts and signed modifier lines first in the game's tooltip format (`Research Alternatives: +1`, green for a gain, red for a cost, with the game's sign convention; a technology lists `Area`, `Tier` and `Research cost` here), then effect lines with inline icons, links and good/bad colors. Full effect lines come from `effects`; triggered effects (`triggeredDescs`) render as labeled groups ("If …"). Modifier tooltips (`modifierTips`) render as expandable effect lines. Q1, Q8, Q9.
-2. **Requirements.** A plain list, one line per condition, with the ethic, authority or origin icon where one exists and no check, cross or colour: `Materialist or Fanatic Materialist`, `Not Gestalt Consciousness`. Lines come from `requires` in script order and are not hidden by the Type column. Conflicts with other entries are not listed here; they have their own section. DLC conditions are absent from the data. Q2.
+2. **Requirements.** A plain list, one line per condition, with the ethic, authority or origin icon where one exists and no check, cross or colour: `Materialist or Fanatic Materialist`, `Not Gestalt Consciousness`. Lines come from `Rules.lines` in script order and are not hidden by the Type column. Conflicts with other entries are not listed here; they have their own section. DLC conditions are absent from the data. Q2.
 3. **Council position** (civics with a councilor, governors, some origins). Icon, councilor name, available leader classes, and the per-skill-level modifier list. Upkeep lines read as costs and use red; gains use green. Q1.
 
 **Right column:**
@@ -268,7 +276,7 @@ The Encyclopedia reads the existing generated data:
 - `GLOSSARY.terms` and `GLOSSARY.aliases`: concepts, resources, traits, icons, descriptions and aliases.
 - `SCRIPTS`: full entry scripts for the existing script drawer.
 
-The Encyclopedia does not use `Rules`, `Possible`, `Economy` or any build object. Requirement lines come from the export below, so no code path in the wiki can read the open build.
+The Encyclopedia does not use `Possible`, `Economy` or any build object. Requirement lines come from `Rules.lines(id)`, which words an entry's conditions as the Planner words them and judges them against an empty build, so no code path in the wiki can read the open build.
 
 A requirement line's token resolves its icon and route through `DATA.entries` or `GLOSSARY`; non-entry atoms (country type, species class) resolve through a small label map in the wiki or `DATA.labels`.
 
@@ -295,7 +303,6 @@ DATA.wiki = {
       tags,                 // normalized facet values: the types above plus 'base', 'eac', ... for filters
       source: { mod },
       summary,              // up to 3 { text, tone? } effect lines chosen from effects/modifierTips/triggeredDescs/desc
-      requires,             // ordered list of { text, implied? } lines, one per condition, in script order
       exclusive,            // entry ids that cannot be selected with this entry
       variants,             // entry ids that belong to this entry
       unlocks,              // { jobs: [...], buildings: [...], technologies: [...], policies: [...], edicts: [...], traditions: [...] }
@@ -311,7 +318,7 @@ Rules for the export:
 - **Category descriptors** drive the rail. They replace hardcoded counts and include glossary-backed categories (Species traits, Resources, Concepts) using the same selection rules the mockups used: no variant kinds; jobs include glossary-only swap targets and shared job stubs referenced by real jobs (503 job entries in the installed playset); Species traits are the `GLOSSARY` terms backed by a scripted species trait definition, with their category from the script (108 entries); resources are the glossary terms of kind resource (35 entries); Concepts are the remaining glossary terms (981 entries).
 - **`types`** comes from positive authority gates in `potential`, `possible`, `playable` and `allow`, using the derivation in "Category pages": `auth_corporate` gives `corporate`, `auth_hive_mind` gives `hive`, `auth_machine_intelligence` gives `machine`, and the other authorities give `standard`; a positive `OR` across standard and corporate yields both `standard` and `corporate`; `species_archetype = MACHINE` without an authority gate yields `machine`; non-default country types yield an empty list (shown as "Not for players"); no positive gate defaults to `standard`. Negative authority gates do not assign a type. Every entry uses the same order: `standard`, `corporate`, `hive`, `machine`. `tags` carries every facet value a filter or cell can use: each type (`none` for the empty list) and the source mod (`base`, `eac`, and so on).
 - **`source.mod`** is the defining mod name from the existing `source` field (`Base game` for vanilla). The Source cell and the Source filter use it. There is no DLC field, DLC facet or DLC line anywhere in the export: the planner assumes every DLC is owned.
-- **`requires`** is built from the positive conditions in `potential`, `possible`, `playable`, `allow`, `trigger` and `prerequisites` and the scripted triggers they reach, in script order, one line per condition, with groups collapsed as the game reads them ("Materialist or Fanatic Materialist", "Not Dictatorial, Imperial"). Each line is a `⟦token⟧` text so `richtext.js` renders its icons and links. DLC conditions are dropped. Conditions on other civics move to `exclusive`. A line that only restates the type carries `implied: true`; tables hide implied lines and entry pages show them.
+- **Requirement lines** are not exported. `rules.js` builds them from the entry's `potential`, `possible`, `playable`, `allow`, `trigger` and `prerequisites` blocks, in script order, when a page shows them.
 - **`summary`** is the first up to three effect lines the entry page would show, chosen once in Python: `effects` first, then `triggeredDescs`, then `modifierTips`, then the first sentence of `desc`. Each line keeps the `⟦token⟧` markup so `richtext.js` renders the same icons and numbers as the entry page.
 - **`exclusive`** is symmetric: for every civic, collect negative `has_civic` / `civics` gates in its requirement trees (following scripted triggers) and emit the conflicting entry ids. The wiki sorts by name and removes the entry itself. The entry page lists all of them by name; no table reads this field.
 - **`unlocks` and related ids** come from the existing extraction: civic/job `relations`, building and technology `unlocks`, tradition tree links, trait `opposite`/`requires`/`excludes`, and inline tokens found in `desc` and `effects` for concepts and resources.
@@ -566,14 +573,14 @@ Each slice owns its files, so slices after the shell contract can run in paralle
 ### Slice 1 — Data export
 
 - **Owns:** `planner/generate.py`, `planner/test_generate.py`.
-- **Work:** emit `DATA.wiki.categories`, `DATA.wiki.kinds` and per-entry `DATA.wiki.entries` as specified above: `types` lists, tags, source mod, summary lines, `requires` lines, symmetric exclusive ids, variants, unlocks/related ids and kind facets (axis, points, stratum, area, tier, tree, category, group, cost, time, weight, prerequisites, excludes, opposite, authority, options). Emit no DLC data. Keep existing entry fields unchanged.
-- **Acceptance:** regeneration succeeds; `test_generate.py` asserts the category list, an entry for every visible entry in the 15 categories, the current playset counts (Civics 399, Origins 76, Jobs 503, Technologies 1,041, Species traits 108, Resources 35, Concepts 981), and these samples: Technocracy (`types: ['standard']`, source EAC, exclusive count 16, `requires` of `Materialist or Fanatic Materialist` and `Not Gestalt Consciousness`, councilor Senior Science Director); Anarchist Ideals and Anarchist Utopia (`types: ['standard', 'corporate']`); Feudal Society and Heirs of the Khan (same two types); Alternating Torpor (`types: ['hive']`, `requires` of `A nomadic empire`); Antiquarian Expertise (`types: ['corporate']`, every `requires` line implied); Apostle Network (`types: ['machine']`); a non-default-country entry (empty `types`); a DLC-gated civic such as Anglers (no `requires` line names a DLC, and no entry has a `dlc` field or tag). Generation time and `data.js` size are recorded.
+- **Work:** emit `DATA.wiki.categories`, `DATA.wiki.kinds` and per-entry `DATA.wiki.entries` as specified above: `types` lists, tags, source mod, summary lines, symmetric exclusive ids, variants, unlocks/related ids and kind facets (axis, points, stratum, area, tier, tree, category, group, cost, time, weight, prerequisites, excludes, opposite, authority, options). Emit no DLC data. Keep existing entry fields unchanged.
+- **Acceptance:** regeneration succeeds; `test_generate.py` asserts the category list, an entry for every visible entry in the 15 categories, the current playset counts (Civics 399, Origins 76, Jobs 503, Technologies 1,041, Species traits 108, Resources 35, Concepts 981), and these samples: Technocracy (`types: ['standard']`, source EAC, exclusive count 16, councilor Senior Science Director); Anarchist Ideals and Anarchist Utopia (`types: ['standard', 'corporate']`); Feudal Society and Heirs of the Khan (same two types); Alternating Torpor (`types: ['hive']`); Antiquarian Expertise (`types: ['corporate']`); Apostle Network (`types: ['machine']`); a non-default-country entry (empty `types`); a DLC-gated civic such as Anglers (no `requires` line names a DLC, and no entry has a `dlc` field or tag). Generation time and `data.js` size are recorded.
 - **Screenshot:** none.
 
 ### Slice 2 — Category tables
 
 - **Owns:** `planner/wiki-catalog.js`, `planner/wiki.css` (filter row, table), `planner/wiki.test.js` for table state helpers.
-- **Work:** render the filter row (field, Type, Source, result count), sortable table, row anatomy, `requires` lines and effects summaries through `RichText`, source cells, 50-row paging with no footer; sync filter/sort/query state to the URL; add empty state and "Clear filters". Type-implied requirement lines are removed from table cells. The table has no Fit, Excludes or exclusive column and no title or intro text; the rail category counts come from `DATA.wiki.categories`.
+- **Work:** render the filter row (field, Type, Source, result count), sortable table, row anatomy, `Rules.lines` requirement lines and effects summaries through `RichText`, source cells, 50-row paging with no footer; sync filter/sort/query state to the URL; add empty state and "Clear filters". Type-implied requirement lines are removed from table cells. The table has no Fit, Excludes or exclusive column and no title or intro text; the rail category counts come from `DATA.wiki.categories`.
 - **Acceptance:** compare screens with `civics.png`. The page opens on the filter row and the table, with no title, subtitle or footer. Civics shows 399 rows; the Type filter has Standard, Corporate, Hive Mind, Machine Intelligence and Not for players, and shared rows carry both types (Anarchist Ideals and Anarchist Utopia show Standard and Corporate; Alternating Torpor shows Hive Mind; Antiquarian Expertise shows Corporate; Apostle Network shows Machine Intelligence); the Source filter lists Base game, EAC and the other mods that define civics, with no DLC group; sorting by Source or Type works; text filter combines with facets and the result count follows; "Not Gestalt Consciousness" and "Not Corporate" do not appear on Standard rows; no row shows a check, cross, `?`, DLC line or `In build` marker; deep link `#/wiki/civic?type=corporate&source=eac` restores the same view; row click opens the route; no horizontal overflow at 1280×800; helper tests pass.
 - **Screenshots:** civics default, civics with a Type filter on, civics sorted by Source; compare with `civics.png`.
 
@@ -648,7 +655,7 @@ These are recorded so the implementation agents do not have to guess:
 - **No DLC data.** The export carries no DLC names, facets or conditions; the player is assumed to own every DLC.
 - **Top-bar step states.** The planner's step states stay visible while the Encyclopedia is open.
 - **Opening page.** No home page; `#/wiki` opens the last viewed category, Civics at first.
-- **Data ownership.** `generate.py` exports facts (type lists, facets, source mod, summaries, requirement lines, exclusive ids, variants, unlocks, kind facets); `wiki.js` owns presentation only.
+- **Data ownership.** `generate.py` exports facts (type lists, facets, source mod, summaries, exclusive ids, variants, unlocks, kind facets); `rules.js` words the requirement lines; `wiki.js` owns presentation only.
 - **Type derivation.** Positive authority gates only, plus `species_archetype = MACHINE` when no authority gate exists; standard+corporate ORs carry both types; negative gates do not assign a type; non-default country types carry no player type.
 - **Table requirement de-duplication.** Hide requirement lines the Type column already implies; show only distinctive requirements, with an em dash when none remain.
 - **Entry identity.** The title block holds the icon, name, kind and source line and flavor; there are no actions.

@@ -2838,10 +2838,6 @@ class InstalledWikiExportTests(unittest.TestCase):
     def entry(self, entry_id: str) -> dict:
         return self.entries[entry_id]
 
-    def plain_requires(self, entry: dict) -> list[str]:
-        return [re.sub(r"⟦[^|⟧]*\|([^⟧]*)⟧", r"\1", line["text"])
-                for line in entry["requires"]]
-
     def test_the_export_lists_all_fifteen_categories_with_counts_and_icons(self) -> None:
         counts = {category["kind"]: category["count"] for category in self.wiki["categories"]}
         self.assertEqual(counts, {
@@ -2853,21 +2849,12 @@ class InstalledWikiExportTests(unittest.TestCase):
         for category in self.wiki["categories"]:
             self.assertTrue((generate.PLANNER / category["icon"]).is_file(), category["icon"])
 
-    def test_technocracy_exports_its_types_requirements_links_and_job_unlocks(self) -> None:
+    def test_technocracy_exports_its_types_links_and_job_unlocks(self) -> None:
         entry = self.entry("civic_technocracy")
         self.assertEqual(entry["types"], ["standard"])
         self.assertEqual(entry["source"], {"mod": "Ethics and Civics Classic"})
         self.assertEqual(len(entry["exclusive"]), 16)
         self.assertNotIn("civic_technocracy", entry["exclusive"])
-        texts = [line["text"] for line in entry["requires"]]
-        self.assertEqual(self.plain_requires(entry),
-                         ["Not Gestalt Consciousness", "Materialist or Fanatic Materialist"])
-        self.assertIn("⟦ethic_gestalt_consciousness|Not Gestalt Consciousness⟧", texts)
-        self.assertIn("⟦ethic_materialist|Materialist⟧ or ⟦ethic_fanatic_materialist|Fanatic Materialist⟧",
-                      texts)
-        implied = {line["text"]: line.get("implied", False) for line in entry["requires"]}
-        self.assertTrue(implied["⟦ethic_gestalt_consciousness|Not Gestalt Consciousness⟧"])
-        self.assertFalse(implied["⟦ethic_materialist|Materialist⟧ or ⟦ethic_fanatic_materialist|Fanatic Materialist⟧"])
         effects = self.data["entries"]["civic_technocracy"]["effects"]
         self.assertIn("⟦head_researcher|Science Directors⟧", effects)
         self.assertIn("⟦researcher|Researchers⟧", effects)
@@ -2901,23 +2888,13 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertIn("+1 ⟦resource:society_research|Society Research⟧", summary)
         self.assertIn("+1 ⟦resource:engineering_research|Engineering Research⟧", summary)
 
-    def test_glued_requirements_are_split_and_implied_lines_are_marked(self) -> None:
-        for entry_id in ("civic_reanimated_armies", "PrimPlayer_civic_scion_materialist",
-                         "PrimPlayer_civic_scion_spiritualist", "PrimPlayer_civic_heirs_of_the_khan"):
-            entry = self.entry(entry_id)
-            matches = [line for line in entry["requires"]
-                       if self.plain_requires({"requires": [line]}) == ["Not Gestalt Consciousness"]]
-            self.assertEqual(len(matches), 1, entry_id)
-            self.assertTrue(matches[0].get("implied"), entry_id)
-
-    def test_no_requirement_or_summary_line_has_raw_text_or_an_empty_label(self) -> None:
+    def test_no_summary_line_has_raw_text_or_an_empty_label(self) -> None:
         for entry_id, entry in self.entries.items():
-            for field in ("requires", "summary"):
-                for line in entry[field]:
-                    plain = re.sub(r"⟦[^|⟧]*\|([^⟧]*)⟧", r"\1", line["text"])
-                    self.assertFalse(plain.strip().startswith(":"), (entry_id, field, line["text"]))
-                    self.assertNotIn("Value:", plain, (entry_id, field, line["text"]))
-                    self.assertNotIn("$", plain, (entry_id, field, line["text"]))
+            for line in entry["summary"]:
+                plain = re.sub(r"⟦[^|⟧]*\|([^⟧]*)⟧", r"\1", line["text"])
+                self.assertFalse(plain.strip().startswith(":"), (entry_id, line["text"]))
+                self.assertNotIn("Value:", plain, (entry_id, line["text"]))
+                self.assertNotIn("$", plain, (entry_id, line["text"]))
 
     def test_isolationism_is_not_listed_and_inwards_perfection_is_standard(self) -> None:
         self.assertNotIn("PrimPlayer_civic_isolationism", self.entries)
@@ -2939,14 +2916,11 @@ class InstalledWikiExportTests(unittest.TestCase):
                          "PrimPlayer_civic_heirs_of_the_khan"):
             self.assertEqual(self.entry(entry_id)["types"], ["standard", "corporate"], entry_id)
 
-    def test_type_specific_civics_export_their_type_and_requirements(self) -> None:
+    def test_type_specific_civics_export_their_type(self) -> None:
         torpor = self.entry("civic_hive_deep_sleep")
         self.assertEqual(torpor["types"], ["hive"])
-        self.assertIn("A nomadic empire", self.plain_requires(torpor))
         curators = self.entry("civic_corporate_galactic_curators")
         self.assertEqual(curators["types"], ["corporate"])
-        self.assertTrue(curators["requires"])
-        self.assertTrue(all(line.get("implied") for line in curators["requires"]))
         self.assertEqual(self.entry("civic_machine_chosen")["types"], ["machine"])
         self.assertEqual(self.entry("civic_machine_remnants")["types"], [])
 
@@ -2958,7 +2932,6 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertNotIn("dlc", entry)
         self.assertNotIn("dlc", entry["tags"])
         self.assertNotIn("dlc", json.dumps(entry).casefold())
-        self.assertTrue(all("dlc" not in text.casefold() for text in self.plain_requires(entry)))
 
 
 if __name__ == "__main__":

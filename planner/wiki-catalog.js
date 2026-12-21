@@ -44,11 +44,11 @@
   }
 
   // Lines that only restate the Type column are the entry page's to show.
-  const requirementLines = row => (row.wiki.requires || []).filter(line => !line.implied);
+  const requirementLines = row => Rules.lines(row.id).filter(line => !line.implied);
 
   function requiresCell(row) {
     const lines = requirementLines(row);
-    if (!lines.length) return row.wiki.requires?.length ? '<span class="wiki-dim" title="Covered by the Type column">—</span>' : DASH;
+    if (!lines.length) return Rules.lines(row.id).length ? '<span class="wiki-dim" title="Covered by the Type column">—</span>' : DASH;
     const shown = lines.slice(0, 2);
     const full = lines.map(line => plain(line.text)).join('\n');
     const or = ' <span class="wiki-or">or</span> ';

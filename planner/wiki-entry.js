@@ -330,8 +330,8 @@
 
   const section = (id, title, body) => body ? `<section class="section" id="wiki-${id}"><h2>${title}</h2>${body}</section>` : '';
 
-  function requirements(id, w) {
-    const lines = (w.requires || []).map(r => `<li>${RichText.marked(r.text, id)}</li>`).join('');
+  function requirements(id) {
+    const lines = Rules.lines(id).map(r => `<li>${RichText.marked(r.text, id)}</li>`).join('');
     return section('requirements', 'Requirements', lines && `<ul class="req">${lines}</ul>`);
   }
 
@@ -444,7 +444,7 @@
         <header class="entry-title">${e.icon ? `<img src="${escape(e.icon)}" alt="">` : RichText.icon(id, true)}<div><h1>${escape(e.name)}</h1><p class="kind">${escape(kindLine(e, w, kind))}</p></div></header>
         ${flavor ? `<p class="lore">${RichText.flavor(flavor, id)}</p>` : ''}
         ${section('effects', kind === 'resource' || kind === 'concept' ? 'Summary' : 'Effects', effects)}
-        ${requirements(id, w)}
+        ${requirements(id)}
         ${council(id, DATA.entries[id] || {})}
         ${tree && section('tree', 'Tree', tree)}
       </div>
@@ -468,7 +468,7 @@
     const lines = jobKind ? resourceSections(e, [['produces', 'Produces'], ['upkeep', 'Upkeep']], perPops(), true)
       : (w.summary || []).map(s => `<p>${RichText.inline(s.text, id)}</p>`).join('');
     const body = lines || RichText.paragraphs((term(id)?.desc || e.desc || '').split('\n\n')[0], id);
-    const needs = (jobKind ? [] : w.requires || []).slice(0, 4).map(r => `<li>${RichText.marked(r.text, id)}</li>`).join('');
+    const needs = (jobKind ? [] : Rules.lines(id)).slice(0, 4).map(r => `<li>${RichText.marked(r.text, id)}</li>`).join('');
     return `<div class="wiki-tip"><div class="tip-title">${e.icon ? `<img src="${escape(e.icon)}" alt="">` : ''}<b>${escape(e.name)}</b></div>${body}${needs ? `<ul class="req">${needs}</ul>` : ''}</div>`;
   }
 

@@ -41,3 +41,12 @@ test('a job tip shows its base output, not the amounts some empires add', () => 
   assert.match(tip, /Produces, per 100 Pops Unity : \+5 Upkeep/);
   assert.doesNotMatch(tip, /Trade/);
 });
+
+test('the installed data words each requirement of an entry once, with type-implied lines marked', () => {
+  const lines = id => Rules.lines(id).map(line => [RichText.plain(line.text), Boolean(line.implied)]);
+  assert.deepEqual(lines('civic_technocracy'), [
+    ['Not Gestalt Consciousness', true],
+    ['Materialist or Fanatic Materialist', false],
+    ['Does NOT already have an Advanced Government', false],
+  ]);
+});
