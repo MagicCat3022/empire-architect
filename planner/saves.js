@@ -13,7 +13,7 @@
   // A saved id starts with the time it was made, as eight base 36 digits of milliseconds.
   const savedAt = build => parseInt(build.savedId.slice(0, 8), 36);
 
-  // Builds saved before ids existed receive one on load.
+  // A saved build without an id receives one on load.
   function ensureIds(list) {
     const used = idsOf(list);
     for (const b of list) {

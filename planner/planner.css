@@ -98,7 +98,7 @@ input::placeholder { color: var(--muted); }
   line-height: inherit;
 }
 .link:hover, .empty-slot:hover { background: none; color: var(--text); text-decoration: underline; text-underline-offset: .18em; }
-.good, .is-good { color: var(--good); }
+.good { color: var(--good); }
 .bad, .is-bad { color: var(--danger); }
 .warn, .is-warn { color: var(--warn); }
 .row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
@@ -659,8 +659,6 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 .ledger-subtotal { color: var(--text); font-weight: 600; }
 .ledger-total { border-top: 1px solid var(--border-strong); color: var(--gold-bright); font-weight: 600; }
 .ledger-total > strong { color: var(--gold-bright); }
-.local-effect { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .75rem; align-items: baseline; }
-.local-effect > b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ledger-condition { grid-column: 1 / -1; min-width: 0; }
 .ledger-condition > summary { color: var(--gold-bright); font-size: .86rem; }
 .ledger-condition .conditions { font-size: .86rem; }

@@ -24,7 +24,7 @@ import shutil
 import sys
 import tempfile
 import threading
-from typing import Collection, Iterable, Iterator
+from typing import Collection, Iterable
 
 PLANNER = Path(__file__).resolve().parent
 sys.path.insert(0, str(PLANNER.parent / "tools/wiki_generator"))
@@ -782,8 +782,6 @@ class _Export:
         so it hears only about the parts the planner models."""
         if always or self.source is not None:
             self.notes.append(text)
-
-    # Each step below fills one part of the design.
 
     def run(self) -> str:
         self.check_picks()

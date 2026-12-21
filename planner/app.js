@@ -16,7 +16,7 @@
   const jobAliases = Economy.aliases();
   const baseJob = id => jobAliases.get(id)?.job || (entries[id]?.kind === 'variant' ? entries[id].base : id);
   const catalog = Object.values(entries).filter(e=>!jobAliases.has(e.id) && !e.glossaryOnly).sort((a,b) => a.name.localeCompare(b.name));
-  // Event and NPC choices remain searchable in the encyclopedia.
+  // Event and NPC choices are searchable in the encyclopedia.
   const creationOptions = catalog.filter(e => {
     if (!['authority','origin','civic'].includes(e.kind)) return false;
     for (const [key,,block] of e.script) {
@@ -548,7 +548,6 @@
     else current[id] = k === 'job' ? 100 : 1;
   }
 
-  // Smart Stellaris-style Ethics Wheel selection: upgrades tier, swaps opposing axis, handles Gestalt
   function pickWheelEthic(b, id) {
     if (b.ethics.includes(id)) {
       b.ethics = b.ethics.filter(x => x !== id);
@@ -1119,7 +1118,6 @@
     const remaining = limits.ethics - check.points;
     const isGestalt = selectedSet.has(GESTALT_ID);
 
-    // Build SVG orbit rings, spokes, and golden active rays
     const cx = 174, cy = 174, rInner = 86, rOuter = 136;
     const polar = (angleDeg, radius) => {
       const rad = (angleDeg - 90) * Math.PI / 180;
@@ -1154,7 +1152,6 @@
       }
     }
 
-    // Center Gestalt Consciousness node
     if (entries[GESTALT_ID]) {
       const sel = isGestalt;
       const dimmed = !sel && build.ethics.length > 0 && !isGestalt;
@@ -1924,7 +1921,7 @@
     if (pageRows) watchRows($('stage-body').querySelector('.more-rows'));
   }
 
-  // The civic that was just picked or removed from the list, and the height its row had under the pointer.
+  // The civic the last pick or removal changed, and the height its row had under the pointer.
   let picked = null, shownIds = [];
 
   // The rows in the order they had. Rows the change brings in follow the row that precedes them in the new order.
@@ -2156,7 +2153,6 @@
     }).join(''));
   }
 
-  // Each authority with its variants folded beneath it, ordered by ascension path. A search
   // Each authority with its variants folded beneath it, ordered by ascension path. A search
   // keeps an authority whose variants match and opens its group.
   function authorityGroups(rows, entryRow, q) {
@@ -3443,7 +3439,6 @@
       ${drawer('Calculation notes', list(economy.notes,undefined,effectText), false)}`;
   }
 
-  // Fills the stage head and body; returns nothing.
   function renderCompare() {
     const head = $('stage-head'), body = $('stage-body');
     const other = saved[compareIndex];
@@ -3520,7 +3515,6 @@
     ).join('');
   }
 
-  // Describes what the inspector shows when nothing is picked.
   const inspectorHint = {
     species: 'Select a species type to read about it.',
     origin: 'Select an origin to read what it does.',
@@ -3572,7 +3566,7 @@
     $('inspector').classList.toggle('closable', view === 'compare');
   }
 
-  // Shows an item in the inspector. A click inside the inspector keeps a way back.
+  // A click inside the inspector keeps a way back.
   function select(id, within = false) {
     if (within) { if (id !== inspected) inspectTrail.push(inspected); }
     else inspectTrail = hasDefault() ? [''] : [];
@@ -3959,7 +3953,6 @@
     go('review');
   });
 
-  // Close modal when clicking backdrop
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
   // A click on the summary records the player's choice; a group opened by a search or by the

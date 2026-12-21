@@ -191,5 +191,5 @@ globalThis.Finder = function ({entries, relations}, {reach, modifiers, condition
     return counts;
   }
 
-  return {subjects, facts, search, touched, canonical};
+  return {subjects, facts, search, touched};
 };

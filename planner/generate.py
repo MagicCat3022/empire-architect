@@ -1388,7 +1388,7 @@ class Entries:
         def target(key: str) -> str | None:
             if key in self.link_targets:
                 return self.link_targets[key]
-            kind, _, stem = key.partition(":")
+            _, _, stem = key.partition(":")
             database = database_label(key) if stem else None
             for candidate in (self.loc_ids.get(key), key, f"concept:{key.removeprefix('concept_')}",
                               f"concept:{key.removeprefix('concept_').lower()}" if key.startswith("concept_") else None,
