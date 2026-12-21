@@ -123,6 +123,14 @@
     ETHIC_AXIS.set(s.normal, s.axis);
     ETHIC_AXIS.set(s.fanatic, s.axis);
   }
+  // A wheel node shows the cost the game script gives the ethic; unknown data falls back to 1 point.
+  const ethicCost = id => {
+    const row = entries[id]?.script?.find(r => r[0] === 'cost');
+    const value = Number(row?.[2]);
+    return Number.isFinite(value) && value > 0 ? value : 1;
+  };
+  const ethicArt = id => entries[id]?.icon ? iconImg(id, true)
+    : `<span class="ethic-node-fallback" aria-hidden="true">${escape(String(entries[id]?.name || pretty(id)).split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase())}</span>`;
 
 
   const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false, disabled:[], design:''});
@@ -581,13 +589,12 @@
       b.ethics = b.ethics.filter(x => x !== id);
       return;
     }
-    if (id === GESTALT_ID) {
-      b.ethics = [GESTALT_ID];
-      return;
-    }
+    if (entries[id]?.kind !== 'ethic') return;
     const axis = ETHIC_AXIS.get(id);
-    b.ethics = b.ethics.filter(x => x !== GESTALT_ID && (!axis || ETHIC_AXIS.get(x) !== axis));
-    b.ethics.push(id);
+    const held = axis ? b.ethics.find(x => ETHIC_AXIS.get(x) === axis) : null;
+    const next = [...b.ethics.filter(x => x !== held), id];
+    if (next.reduce((sum, x) => sum + ethicCost(x), 0) > limits.ethics) return;
+    b.ethics = next;
   }
 
   const STEPS = [
@@ -898,23 +905,28 @@
 
   function renderNav() {
     const remaining = limits.ethics - check.points;
+    const needed = Math.max(0, (limits.minEthics ?? 0) - check.points);
+    const morePoints = `${needed} more point${needed === 1 ? '' : 's'}`;
     const conflicts = check.errors.length;
-    const tick = (ok, text) => `<img class="condition-mark" src="icons/text_icons/trigger_${ok ? 'yes' : 'no'}.png" alt=""><span>${escape(text)}</span>`;
+    const tick = (ok, text, title = '') => `<img class="condition-mark" src="icons/text_icons/trigger_${ok ? 'yes' : 'no'}.png" alt=""><span${title ? ` title="${escape(title)}"` : ''}>${escape(text)}</span>`;
     const count = text => `<span>${escape(text)}</span>`;
     // A step with no picks yet is not an error: it shows an empty circle until something is picked.
     const idle = text => `<span class="nav-dot" aria-hidden="true"></span><span>${escape(text)}</span>`;
     const state = {
       species: tick(true, speciesName(build)),
-      origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : tick(false, 'Not picked'),
-      // The game refuses to start an empire with unspent ethic points.
-      ethics: remaining < 0 ? tick(false, `${plural(-remaining, 'point')} over`) : remaining > 0 ? tick(false, `${plural(remaining, 'point')} left`)
+      origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : idle('Not picked'),
+      // The game requires minEthics points; more points up to the maximum are optional.
+      ethics: remaining < 0 ? tick(false, `${plural(-remaining, 'point')} over`)
+        : check.ethicsTodo ? idle(`Spend ${plural(needed, 'point')}`)
+        : needed > 0 ? tick(false, `Spend ${morePoints}`, check.ethicsText || '')
         : build.authority ? tick(true, 'Done') : count('No authority'),
       civics: check.slotsFull ? tick(false, slotText(check))
         : check.civicPoints === check.civicLimit ? tick(true, slotText(check))
         : count(slotText(check)),
-      review: conflicts ? tick(false, `${conflicts} conflict${conflicts === 1 ? '' : 's'}`)
-        : remaining > 0 ? tick(false, 'Ethics unfinished')
-        : check.unknown.length ? `${mark(null)}<span>${check.unknown.length} to check in game</span>` : tick(true, 'No conflicts')
+      review: !conflicts && check.ethicsTodo ? idle('Not finished')
+        : conflicts ? tick(false, conflicts === 1 && needed > 0 && check.ethicsText ? check.ethicsText : `${conflicts} conflict${conflicts === 1 ? '' : 's'}`, check.ethicsText || '')
+        : check.unknown.length ? `${mark(null)}<span>${plural(check.unknown.length, 'requirement')} to verify</span>`
+        : tick(true, 'No conflicts')
     };
     for (const b of $('nav').querySelectorAll('button')) {
       b.setAttribute('aria-current', b.dataset.value === view ? 'page' : 'false');
@@ -1157,7 +1169,7 @@
     switch (view) {
       case 'species': return stageTitle('Species type', 'Choose a species type, or keep Automatic to leave it open.') + firstRunHint();
       case 'origin': return stageTitle('Origin', 'Choose how your empire begins.') + filterRow();
-      case 'ethics': return stageTitle('Ethics &amp; authority', `Spend all ${limits.ethics} ethic points on the wheel. Then choose an authority.`);
+      case 'ethics': return stageTitle('Ethics &amp; authority', `Spend ${(limits.minEthics ?? 0) < limits.ethics ? `${limits.minEthics ?? 0} to ${limits.ethics}` : limits.ethics} ethic points on the wheel. Then choose an authority.`);
       case 'civics': return stageTitle('Civics', `Choose up to ${plural(check.civicLimit, 'civic')}.`, `<span class="slot-counter ${check.slotsFull ? 'is-over' : ''}">${slotText(check)}</span>`) + filterRow();
       case 'review': return stageTitle('Review', 'What your picks add up to.');
       case 'planet': return stageTitle('Planet', 'Test your empire on one planet.')
@@ -1177,8 +1189,14 @@
 
   function wheelHTML() {
     const selectedSet = new Set(build.ethics);
-    const remaining = limits.ethics - check.points;
+    const maxEthics = limits.ethics;
+    const minEthics = limits.minEthics ?? 0;
+    const remaining = maxEthics - check.points;
+    const needed = Math.max(0, minEthics - check.points);
+    const rangeText = minEthics < maxEthics ? `${minEthics} to ${maxEthics}` : `${maxEthics}`;
     const isGestalt = selectedSet.has(GESTALT_ID);
+    const heldOn = axis => axis ? build.ethics.find(e => ETHIC_AXIS.get(e) === axis) : null;
+    const itemName = id => entries[id]?.name || pretty(id);
 
     const cx = 174, cy = 174, rInner = 86, rOuter = 136;
     const polar = (angleDeg, radius) => {
@@ -1200,28 +1218,39 @@
         if (!entries[id]) continue;
         const [x, y] = polar(s.angle, radius);
         const sel = selectedSet.has(id);
-        const cost = tier === 'fanatic' ? 2 : 1;
-        const dimmed = !sel && (isGestalt || (remaining < cost && !build.ethics.some(e => ETHIC_AXIS.get(e) === s.axis)));
+        const cost = ethicCost(id);
+        const held = heldOn(s.axis);
+        const extra = cost - (held && !sel ? ethicCost(held) : 0);
+        const canPick = sel || check.points + extra <= maxEthics;
+        const note = `${itemName(id)} — ${plural(cost, 'ethic point')}`;
+        const unavailable = `Unavailable: would put you over ${maxEthics} points`;
         if (sel) {
           activeRays.push(`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(232,198,120,0.55)" stroke-width="2" stroke-linecap="round"/>`);
         }
-        nodes.push(`<button class="ethic-node ${tier==='fanatic'?'is-fanatic':''} ${sel?'is-selected':''} ${dimmed?'is-dimmed':''}"
+        nodes.push(`<button class="ethic-node ${tier==='fanatic'?'is-fanatic':''} ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
           style="left:${(x/348*100).toFixed(2)}%;top:${(y/348*100).toFixed(2)}%"
           data-action="wheel-ethic" data-value="${id}"
-          aria-label="${name(id)} — ${cost} ethic point${cost>1?'s':''}" aria-pressed="${sel}">
-          ${iconImg(id, true)}
+          title="${escape(canPick ? note : `${note}. ${unavailable}`)}"
+          aria-label="${escape(canPick ? note : `${note}. ${unavailable}`)}"
+          aria-pressed="${sel}"${canPick ? '' : ' aria-disabled="true"'}>
+          ${ethicArt(id)}
         </button>`);
       }
     }
 
     if (entries[GESTALT_ID]) {
       const sel = isGestalt;
-      const dimmed = !sel && build.ethics.length > 0 && !isGestalt;
-      nodes.push(`<button class="ethic-node is-gestalt ${sel?'is-selected':''} ${dimmed?'is-dimmed':''}"
+      const cost = ethicCost(GESTALT_ID);
+      const canPick = sel || check.points + cost <= maxEthics;
+      const note = `${itemName(GESTALT_ID)} — ${plural(cost, 'ethic point')}. Can share the wheel with a 1-point ethic`;
+      const unavailable = `Unavailable: would put you over ${maxEthics} points`;
+      nodes.push(`<button class="ethic-node is-gestalt ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
         style="left:50%;top:50%"
         data-action="wheel-ethic" data-value="${GESTALT_ID}"
-        aria-label="${name(GESTALT_ID)}" aria-pressed="${sel}">
-        ${iconImg(GESTALT_ID, true)}
+        title="${escape(canPick ? note : `${note}. ${unavailable}`)}"
+        aria-label="${escape(canPick ? note : `${note}. ${unavailable}`)}"
+        aria-pressed="${sel}"${canPick ? '' : ' aria-disabled="true"'}>
+        ${ethicArt(GESTALT_ID)}
       </button>`);
     }
 
@@ -1240,13 +1269,19 @@
     }).join('');
 
 
+    const legend = `Inner ring: 1 point. Outer ring: Fanatic, 2 points.${entries[GESTALT_ID] ? ` Centre: Gestalt Consciousness, ${ethicCost(GESTALT_ID)} points.` : ''} Pick one ethic per axis;${entries[GESTALT_ID] ? ' a Gestalt empire can add one 1-point ethic.' : ''} Spend ${rangeText} points in all.`;
+    const advice = remaining < 0
+      ? `${plural(-remaining, 'point')} over the ${maxEthics}-point limit. Remove an ethic or replace a fanatic ethic with its normal version.`
+      : needed > 0 ? (check.ethicsText || `Spend ${plural(needed, 'point')} more on the wheel.`) : '';
+
     return `
-      <div class="wheel-card">
+      <p class="wheel-legend">${escape(legend)}</p>
+      <div class="wheel-card ethics-step">
         <div class="wheel-header">
           <h3>Ethics</h3>
           <div class="wheel-points">
-            ${ethicPips(check.points, limits.ethics)}
-            <span>${plural(Math.abs(remaining), 'point')} ${remaining >= 0 ? 'left' : 'over'}</span>
+            ${ethicPips(check.points, maxEthics)}
+            <span>${check.points} of ${maxEthics} point${maxEthics === 1 ? '' : 's'}</span>
             ${build.ethics.length ? button('clear-ethics', 'Reset', '', 'link') : ''}
           </div>
         </div>
@@ -1265,8 +1300,9 @@
           ${nodes.join('')}
         </div>
       </div>
+      ${advice ? `<p class="wheel-advice" role="status">${escape(advice)}</p>` : ''}
 
-      <div class="authority-section">
+      <div class="authority-section ethics-authority">
         <div class="row">
           <h3>Authority</h3>
         </div>
