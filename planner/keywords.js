@@ -213,20 +213,6 @@
           from += label.length - rest[1].length;
           label = rest[1];
         }
-        // "Science Directors Jobs" names the job, followed by the word for it.
-        const work = !id && / +Jobs?$/.exec(label);
-        if (work) {
-          const head = label.slice(0, work.index);
-          const tail = /(?:^|[.:!?]\s+|^- )$/.test(text.slice(0, from)) ? /^\S+ +(.+)$/.exec(head)?.[1] : undefined;
-          for (const name of [head, tail]) {
-            const job = name && exact(name, context);
-            if (!/^(?:job|variant)$/.test(entries[job]?.kind)) continue;
-            from += head.length - name.length;
-            label = name;
-            id = job;
-            break;
-          }
-        }
         const phrase = (phrases.get(normalize(label).split(/\s+/)[0]) || [])
           .map(pattern => pattern.exec(text.slice(from))?.[0])
           .find(match => match && match.length > label.length);
