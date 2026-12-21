@@ -137,7 +137,25 @@
       return `${escape(entry.name)} (${ROMAN[+entry.tier] || entry.tier})`;
     return name(id);
   }
-  const iconImg = (id, eager=false) => entries[id]?.icon ? `<img ${eager?'':'loading="lazy" '}src="${escape(entries[id].icon)}" alt="">` : '<span class="symbol" aria-hidden="true">◇</span>';
+  // An entry the game has no picture for shows a line drawing of its kind.
+  const GLYPHS = {
+    job: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/>',
+    building: '<path d="M4 20V8l6-3v15"/><path d="M10 20v-9l10 3v6"/><path d="M3 20h18M13 16h3"/>',
+    government: '<path d="M3 9l9-5 9 5z"/><path d="M5.5 9v9M9.5 9v9M14.5 9v9M18.5 9v9M3 20.5h18"/>',
+    decision: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',
+    tradition: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>',
+    technology: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>',
+    civic: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',
+    ethic: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4.5 4.5-4.5 4.5L7.5 12z"/>',
+    origin: '<circle cx="12" cy="12" r="5.5"/><ellipse cx="12" cy="12" rx="10" ry="3.8" transform="rotate(-25 12 12)"/>',
+    other: '<circle cx="12" cy="12" r="5"/>'
+  };
+  const GLYPH_KIND = {variant: 'job', tradition_variant: 'tradition', authority: 'government', authority_variant: 'government', policy: 'decision', edict: 'decision'};
+  const glyph = id => {
+    const kind = entries[id]?.kind;
+    return `<svg class="kind-glyph" viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[GLYPH_KIND[kind] || kind] || GLYPHS.other}</svg>`;
+  };
+  const iconImg = (id, eager=false) => entries[id]?.icon ? `<img ${eager?'':'loading="lazy" '}src="${escape(entries[id].icon)}" alt="">` : glyph(id);
   const socket = (id, cls='', eager=false) => `<span class="icon-socket ${cls}">${iconImg(id, eager)}</span>`;
   const number = new Intl.NumberFormat('en', {maximumFractionDigits:4, signDisplay:'exceptZero'}).format;
   const plainNumber = new Intl.NumberFormat('en', {maximumFractionDigits:4}).format;
@@ -343,7 +361,7 @@
   function notify(text) {
     clearTimeout(timer);
     $('notice').textContent = text;
-    timer = setTimeout(() => $('notice').textContent = '', 3500);
+    timer = setTimeout(() => $('notice').textContent = '', 2600);
   }
 
   const storageKey = 'eac.planner.1';
@@ -577,7 +595,7 @@
     {id:'civics', label:'Civics'}, {id:'review', label:'Review'}
   ];
   const VIEWS = [...STEPS.map(s => s.id), 'planet', 'compare', 'wiki'];
-  const PLANET_TABS = [['job','Jobs'], ['building','Buildings'], ['technology','Technologies'], ['tradition','Traditions'], ['effects','Job effects']];
+  const PLANET_TABS = [['job','Jobs'], ['building','Buildings'], ['technology','Technologies'], ['tradition','Traditions'], ['effects','Civic effects on jobs']];
   const stepOf = {origin:'origin', ethic:'ethics', authority:'ethics', civic:'civics'};
   const uiKey = 'eac.planner.ui';
   let view = 'species', tab = 'job', wikiKind = '', originSort = 'game', hintDismissed = false;
@@ -729,7 +747,7 @@
     return node.items.flatMap(unknownLeaves);
   }
 
-  function reportBody({errors, unknown, issues}) {
+  function reportBody({errors, unknown, issues, ethicsText}) {
     const groups = new Map(), gameChecks = new Map();
     for (const text of errors) addToGroup(groups, text, issues, false);
     for (const text of unknown) {
@@ -740,7 +758,7 @@
         for (const leaf of leaves) gameChecks.get(issue.id).add(leaf);
       } else addToGroup(groups, text, issues, true);
     }
-    const rows = map => [...map].map(([id,nodes]) => `<div>${id ? ref(id) : '<b class="report-owner">Other</b>'}${conditionRows([...nodes],id)}</div>`).join('');
+    const rows = map => [...map].map(([id,nodes]) => `<div>${id ? ref(id) : `<b class="report-owner">${[...nodes].some(node => node.text === ethicsText) ? 'Ethic points' : 'Other'}</b>`}${conditionRows([...nodes],id)}</div>`).join('');
     const count = [...gameChecks.values()].reduce((n,s) => n + s.size, 0);
     const note = count ? `<div class="in-game-checks"><p>Empire Architect cannot tell which DLC you own or which species type you have. Confirm these in the game.</p>${rows(gameChecks)}</div>` : '';
     return rows(groups) + note;
@@ -758,18 +776,22 @@
 
   function report(result) {
     const {errors, unknown} = result;
-    if (!errors.length && !unknown.length) return '';
+    const todo = result.ethicsTodo ? `<p class="report-todo"><span class="nav-dot" aria-hidden="true"></span> To do: spend ${plural(result.ethicsTodo, 'ethic point')}.</p>` : '';
+    if (!errors.length && !unknown.length) return todo;
     const summary = errors.length ? `${errors.length} conflict${errors.length===1?'':'s'}` : `${plural(unknown.length, 'requirement')} the app cannot verify`;
-    return `<details class="report-box ${errors.length?'is-bad':'is-warn'}" ${errors.length?'open':''}><summary>${summary}</summary>${reportBody(result)}</details>`;
+    return todo + `<details class="report-box ${errors.length?'is-bad':'is-warn'}" ${errors.length?'open':''}><summary>${summary}</summary>${reportBody(result)}</details>`;
   }
 
   // One-line verdict for the Compare table; the requirement trees stay folded.
+  // Ethic points still needed before the game accepts the empire.
+  const ethicShortfall = result => Math.max(0, (limits.minEthics ?? 0) - result.points);
+
   function verdict(result) {
     const {errors, unknown} = result;
-    const unspent = limits.ethics - result.points;
-    if (!errors.length && !unknown.length && unspent <= 0) return `<span class="verdict">${mark(true)} Valid</span>`;
+    const short = ethicShortfall(result);
+    if (!errors.length && !unknown.length && !short) return `<span class="verdict">${mark(true)} Valid</span>`;
     const badges = [];
-    if (unspent > 0) badges.push(`<span class="verdict is-bad">${mark(false)} ${plural(unspent, 'ethic point')} left</span>`);
+    if (short) badges.push(`<span class="verdict is-bad">${mark(false)} ${plural(short, 'more ethic point')} needed</span>`);
     if (errors.length) badges.push(`<span class="verdict is-bad">${mark(false)} ${errors.length} conflict${errors.length===1?'':'s'}</span>`);
     if (unknown.length) badges.push(`<span class="verdict is-warn">${mark(null)} ${plural(unknown.length, 'requirement')} to verify</span>`);
     return `<div class="verdicts">${badges.join('')}</div><details class="report-box"><summary>Details</summary>${reportBody(result)}</details>`;
@@ -808,7 +830,7 @@
     }
     // Outside the Planet page only an Off civic or origin gets the control, so the way back is always beside the tag.
     const power = (view === 'planet' || disabled) && (k === 'origin' || k === 'civic')
-      ? `<button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="${!disabled}" title="Turn ${escape(entries[id].name)} ${disabled?'on':'off'} for this planet">${view !== 'planet' ? 'Off on this planet' : disabled ? 'Off' : 'On'}</button>` : '';
+      ? `<button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="${!disabled}" aria-label="${escape(entries[id].name)} on this planet" title="Turn ${escape(entries[id].name)} ${disabled?'on':'off'} for this planet">${view !== 'planet' ? 'Off on this planet' : '<span class="switch" aria-hidden="true"></span>Counts on this planet'}</button>` : '';
     return `<div class="slot-card ${disabled?'is-disabled':''}">
       ${button('jump', `${socket(display, k === 'ethic' || k === 'civic' ? 'is-round' : '', true)}<span>${name(display)}</span>`, id, 'slot-name')}
       ${qty}${power}
@@ -879,6 +901,8 @@
     const conflicts = check.errors.length;
     const tick = (ok, text) => `<img class="condition-mark" src="icons/text_icons/trigger_${ok ? 'yes' : 'no'}.png" alt=""><span>${escape(text)}</span>`;
     const count = text => `<span>${escape(text)}</span>`;
+    // A step with no picks yet is not an error: it shows an empty circle until something is picked.
+    const idle = text => `<span class="nav-dot" aria-hidden="true"></span><span>${escape(text)}</span>`;
     const state = {
       species: tick(true, speciesName(build)),
       origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : tick(false, 'Not picked'),
@@ -910,23 +934,33 @@
   }
 
   function speciesPicker() {
-    const known = new Set(check.errors);
+    const known = new Set([...check.errors, check.ethicsText]);
+    // The reason a type conflicts is said once above the grid, not under every tile.
+    const reasons = new Map();
     const option = (id, label) => {
       const chosen = build.species === id;
       const result = id && !chosen ? speciesCandidate(id) : null;
       const note = result?.blocking.find(text => !known.has(text)) || '';
+      if (note) reasons.set(note, (reasons.get(note) || 0) + 1);
       return `<button class="choice ${chosen ? 'is-chosen' : ''} ${note ? 'is-conflict' : ''} ${inspected === `species:${id}` ? 'current' : ''}"
-        data-action="pick-species" data-value="${escape(id)}" aria-pressed="${chosen}">
-        <b>${escape(label)}</b>${note ? `<small>${escape(note)}</small>` : ''}</button>`;
+        data-action="pick-species" data-value="${escape(id)}" aria-pressed="${chosen}"${note ? ` aria-label="${escape(`${label}. ${note}`)}" title="${escape(note)}"` : ''}>
+        <b>${escape(label)}</b></button>`;
     };
     const groups = new Map();
     for (const c of DATA.speciesClasses || []) {
       if (!groups.has(c.archetype)) groups.set(c.archetype, []);
       groups.get(c.archetype).push(c);
     }
-    return `<div class="choice-grid">${option('', 'Automatic')}</div>
-      ${[...groups].map(([archetype, list]) => `<h3 class="choice-title">${archetypeName(archetype)}</h3>
-        <div class="choice-grid">${list.map(c => option(c.id, c.name)).join('')}</div>`).join('')}`;
+    // A group whose only type has the group's own name (Lithoid, Machine) needs no heading.
+    const alone = [...groups].filter(([archetype, list]) => list.length === 1 && list[0].name.toLowerCase() === archetypeName(archetype).toLowerCase());
+    const headed = [...groups].filter(([archetype]) => !alone.some(([other]) => other === archetype));
+    const first = option('', 'Automatic') + alone.map(([, [c]]) => option(c.id, c.name)).join('');
+    const grids = headed.map(([archetype, list]) => `<h3 class="choice-title">${archetypeName(archetype)}</h3>
+        <div class="choice-grid">${list.map(c => option(c.id, c.name)).join('')}</div>`).join('');
+    const blocked = [...reasons.values()].reduce((sum, n) => sum + n, 0);
+    const note = reasons.size ? `<div class="choice-note" role="note"><b>${blocked} of ${DATA.speciesClasses.length} types conflict with your picks</b>${
+      [...reasons.keys()].map(text => `<p>${escape(text)}</p>`).join('')}</div>` : '';
+    return `${note}<div class="choice-grid">${first}</div>${grids}`;
   }
 
   const speciesGroup = {
@@ -974,23 +1008,23 @@
     if (view === 'origin' || view === 'civics') {
       const noun = view === 'civics' ? 'Civics' : 'Origins';
       const options = [
-        ['fit', 'Allowed now', `${noun} your current picks allow.`],
-        ['possible', 'Still possible', `${noun} you can still unlock by adding picks, without removing any.`],
-        ['all', 'All', `Every ${view === 'civics' ? 'civic' : 'origin'}, including ones your picks rule out.`],
+        ['fit', 'Available', `${noun} your current picks allow.`],
+        ['possible', 'Reachable', `${noun} you can still unlock by adding picks, without removing any.`],
+        ['all', 'Everything', `Every ${view === 'civics' ? 'civic' : 'origin'}, including ones your picks rule out.`],
       ];
-      if (view === 'civics' && build.civics.length) options.push(['shared', 'Overlap', 'Civics that affect a job or resource your civics affect.']);
+      if (view === 'civics' && build.civics.length) options.push(['shared', 'Overlap', 'Civics that change the same job or resource as yours.']);
       if (view === 'origin') fieldsHtml.push(selectField('origin-sort', 'Order', [['game', 'Game order'], ['name', 'Name']], originSort));
       fieldsHtml.push(pills('show', 'Show', options, shows[view]));
     } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
-      fieldsHtml.push(pills('show', 'Show', [['fit', 'Allowed', `${labels[kind]} this empire can use.`], ['all', 'All', `Every ${kind}.`]], shows.planet));
+      fieldsHtml.push(pills('show', 'Show', [['fit', 'Available', `${labels[kind]} this empire can use.`], ['all', 'Everything', `Every ${kind}.`]], shows.planet));
     }
     if (view === 'wiki') fieldsHtml.push(selectField('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels).filter(([k]) => k !== 'authority_variant' && k !== 'tradition_variant')], wikiKind));
     if (kind === 'tradition' && (view === 'wiki' || view === 'planet')) {
       fieldsHtml.push(pills('show', 'Show', [['fit', 'Open to me', 'Trees this empire can adopt.'], ['all', 'All trees', 'Every tradition tree, including ones this empire cannot adopt.']], shows[view] === 'fit' ? 'fit' : 'all'));
     }
     if (view === 'wiki' && wikiKind === 'government') {
-      fieldsHtml.push(pills('show', 'Show', [['all', 'All', 'Every government.'], ['ascension', 'Ascension', 'Governments an ascension path unlocks.'],
-        ['fit', 'Allowed now', 'Governments your current picks allow.']], shows.wiki));
+      fieldsHtml.push(pills('show', 'Show', [['all', 'Everything', 'Every government.'], ['ascension', 'Ascension', 'Governments an ascension path unlocks.'],
+        ['fit', 'Available', 'Governments your current picks allow.']], shows.wiki));
     }
     const row = `<div class="filter-row">${fieldsHtml.join('')}</div>`;
     return row + (view === 'civics' ? '<div id="finder" class="finder"></div>' : '');
@@ -1116,6 +1150,9 @@
     </div>`;
   }
 
+  // While one tradition tree is open the list controls are out of the way; the back link returns to the trees.
+  const treeOpen = () => ((view === 'wiki' && wikiKind === 'tradition') || (view === 'planet' && tab === 'tradition')) && !query && !!Traditions.tree(traditionTree);
+
   function stageHead() {
     switch (view) {
       case 'species': return stageTitle('Species type', 'Choose a species type, or keep Automatic to leave it open.') + firstRunHint();
@@ -1125,7 +1162,7 @@
       case 'review': return stageTitle('Review', 'What your picks add up to.');
       case 'planet': return stageTitle('Planet', 'Test your empire on one planet.')
         + `<div class="planet-controls">${planetSettings()}${presetControl()}</div>` + planetTabs()
-        + (tab === 'effects' ? '' : filterRow());
+        + (tab === 'effects' || treeOpen() ? '' : filterRow());
       case 'compare': return stageTitle('Compare', '') ;
       case 'wiki': return stageTitle('Encyclopedia', 'Look up any civic, ethic, tech, building or job.') + (treeOpen() ? '' : filterRow());
     }
@@ -1190,7 +1227,7 @@
 
     const authorities = creationOptions.filter(e => e.kind === 'authority');
     // Errors the build already has are not the candidate's fault.
-    const known = new Set(check.errors);
+    const known = new Set([...check.errors, check.ethicsText]);
     const authTiles = authorities.map(a => {
       const sel = build.authority === a.id;
       const reason = sel ? '' : candidate(a.id).blocking.find(text => !known.has(text)) || '';
@@ -1413,7 +1450,10 @@
 
   function jobEffectsHTML() {
     const rows = jobEffectRows();
-    if (!rows.length) return `<div class="empty-state">
+    if (!rows.length) return valid.civics.length ? `<div class="empty-state">
+      <p>Your civics change no jobs. Add jobs on the Jobs tab to see how they respond.</p>
+      ${button('planet-tab', 'Open Jobs', 'job', 'primary')}
+    </div>` : `<div class="empty-state">
       <p>Choose a civic or add jobs to your planet.</p>
       ${button('go', 'Choose civics', 'civics', 'primary')}
     </div>`;
@@ -1537,6 +1577,19 @@
       <small>This page counts them. The Planet page and Compare leave them out.</small></div>`;
   }
 
+  // The checks the nav and the sidebar show, in the stage: conflicts, ethic points, requirements the app cannot verify.
+  function reviewStatus() {
+    const short = ethicShortfall(check);
+    const lines = [];
+    if (short && check.ethicsTodo) lines.push(`<p class="review-line is-note"><span class="review-dot" aria-hidden="true"></span> <span>To do: spend ${plural(short, 'ethic point')}.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
+    else if (short) lines.push(`<p class="review-line">${mark(false)} <span>${plural(short, 'more ethic point')} needed.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
+    if (!build.authority) lines.push(`<p class="review-line${ethicsSeen ? '' : ' is-note'}">${ethicsSeen ? mark(false) : '<span class="review-dot" aria-hidden="true"></span>'} <span>No authority picked.</span> ${button('go', 'Choose an authority', 'ethics', 'link')}</p>`);
+    const detail = report({...check, errors: check.errors.filter(text => text !== check.ethicsText)});
+    if (!check.errors.length && !lines.length && !detail) lines.push(`<p class="review-line">${mark(true)} <span>No conflicts. Every requirement checks out.</span></p>`);
+    else if (!check.errors.length && !short && build.authority) lines.unshift(`<p class="review-line">${mark(true)} <span>No conflicts.</span></p>`);
+    return `<section class="review-status" aria-label="Checks">${lines.join('')}${detail}</section>`;
+  }
+
   function summaryHTML() {
     const picks = pickList();
     if (!picks.length) return `<div class="summary-view">${governmentSummaryHTML()}${ascensionSummaryHTML()}<div class="empty-state">
@@ -1559,6 +1612,7 @@
     </div>`;
     }).join('');
     return `<div class="summary-view">
+      ${reviewStatus()}
       ${offNotice()}
       ${governmentSummaryHTML()}
       <h3>Empire modifiers</h3>
@@ -1688,7 +1742,7 @@
     const fromTree = Rules.requirements(e, valid).flatMap(s => s.granted ? [] : s.tree.items);
     const reason = find(fromTree, false);
     if (reason) return reason;
-    const known = new Set(check.errors);
+    const known = new Set([...check.errors, check.ethicsText]);
     return result.blocking.find(text => !known.has(text)) || result.blocking[0] || '';
   }
 
@@ -1847,7 +1901,7 @@
       rows.sort((a, b) => factScore(found.get(b.id)) - factScore(found.get(a.id)));
     }
     // Errors the build already has are not the candidate's fault.
-    const known = new Set(check.errors);
+    const known = new Set([...check.errors, check.ethicsText]);
     const blockers = result => result.blocking.filter(text => !known.has(text));
     const available = e => !active.has(e.id) && !blockers(candidate(e.id)).length;
     const pinned = kind === 'civic';
@@ -1884,7 +1938,7 @@
         rows = rows.filter(e => governmentFits(e, ascensionResults));
       }
     }
-    if (view === 'wiki' && !inspectTrail.length && !rows.some(e => e.id === inspected)) inspected = rows[0]?.id || '';
+    wikiEmpty = !rows.length;
     if (kind === 'government') {
       $('stage-body').innerHTML = governmentListHTML(rows, Governments.forAscension(valid), duplicateNotes);
       return;
@@ -2044,7 +2098,7 @@
   function treeCard({category, open, found}) {
     const ids = Traditions.ids(category);
     const mine = view === 'planet' ? ids.filter(id => selected(build, 'tradition').includes(id)).length : 0;
-    const note = open === false ? 'Not open to your empire' : open === null ? 'Check in game'
+    const note = open === false ? 'Not open to your empire' : open === null ? 'Requirements not verified'
       : mine ? `${mine} of ${ids.length} adopted` : '';
     const hits = found.slice(0, 4);
     return `<div class="tree-card ${open === false ? 'is-closed' : ''}">
@@ -2127,7 +2181,7 @@
       ${button('tree-back', '← All tradition trees', '', 'link back-link')}
       <div class="tree-title"><span class="icon-socket is-hero"><img src="${escape(category.icon)}" alt=""></span>
         <div><h3>${escape(category.name)}</h3><p>${escape(Traditions.description(category, valid))}</p></div></div>
-      ${tree?.items.length ? `<details class="requirements"><summary>${mark(open)}Open to</summary>${conditionRows(tree.items, category.id)}</details>` : ''}
+      ${tree?.items.length ? `<details class="requirements"><summary>${mark(open)}Requirements</summary>${conditionRows(tree.items, category.id)}</details>` : ''}
       ${treeBonus(category, category.adopt, 'Adoption effect', pickable)}
       <div class="tree-board" style="--tile-h:${TREE_TILE}rem;--tile-gap:${TREE_GAP}rem;--rows:${rows}">
         <svg class="tree-links" viewBox="0 0 6 ${height}" preserveAspectRatio="none" aria-hidden="true">${paths.map(d => `<path d="${d}"/>`).join('')}</svg>
@@ -2146,8 +2200,9 @@
     if (q) traditionTree = '';
     const category = Traditions.tree(traditionTree);
     if (!category) traditionTree = '';
-    if (category) { $('stage-body').innerHTML = treeView(category); return; }
+    if (category) { wikiEmpty = false; $('stage-body').innerHTML = treeView(category); return; }
     const cards = treeCards(q);
+    wikiEmpty = !cards.length;
     $('stage-body').innerHTML = cards.length ? `<div class="tree-grid">${cards.map(treeCard).join('')}</div>`
       : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
   }
@@ -3328,6 +3383,8 @@
   const contextOf = anchor => anchor?.closest('[data-context]')?.dataset.context.split(' ').filter(id => entries[id]) || [];
 
   function tooltip(id, anchor) {
+    // The inspector already shows the entry it is open on.
+    if (id === inspected) return '';
     const e = entries[jobAliases.get(id)?.variant || id];
     if (!e) return '';
     const chain = [...contextOf(anchor), e.id];
@@ -3462,6 +3519,10 @@
   function projectionHTML() {
     const presets = [12, 60, 120];
     const expanded = $('inspector').querySelector('.projection')?.open;
+    if (!Object.keys(build.jobs).length && !Object.keys(build.buildings).length) return `
+      <h2>Colony balance</h2>
+      <p class="inspector-hint">Pick a preset or add jobs or buildings to see what this planet makes each month.</p>
+      ${drawer('Calculation notes', list(economy.notes,undefined,effectText), false)}`;
     return `
       <h2>Colony balance</h2>
       ${balance(economy.net)}
@@ -3487,12 +3548,18 @@
 
   function renderCompare() {
     const head = $('stage-head'), body = $('stage-body');
-    const other = saved[compareIndex];
-    head.innerHTML = stageTitle('Compare', other ? '' : 'Compare your draft with a saved empire.');
+    // A saved copy identical to the open draft has nothing to compare.
+    const choices = saved.map((b, i) => [b, i]).filter(([b]) => !(b.savedId === build.savedId && sameBuild(b, build)));
+    const chosen = choices.find(([, i]) => i === compareIndex) || choices[0];
+    const other = chosen?.[0];
+    if (chosen) compareIndex = chosen[1];
+    head.innerHTML = stageTitle('Compare', '');
     if (!other) {
-      body.innerHTML = `<div class="empty-state">
-        <p>Save this empire from the Empire menu, then compare it with another.</p>
-        ${button('save', 'Save empire', '', 'primary')}
+      body.innerHTML = `<div class="compare-empty">
+        <h3>Nothing to compare yet</h3>
+        <p>${saved.length ? 'Your saved empires match the open one. Change this empire or save another to compare them.'
+          : 'Save this empire from the Empire menu, then change it or save another to see them side by side.'}</p>
+        ${saved.length ? '' : button('save', 'Save empire', '', 'primary')}
       </div>`;
       return;
     }
@@ -3510,11 +3577,12 @@
     const resources = [...new Set([...Object.keys(net), ...Object.keys(economy.net)])];
     // A job shows the variant the build works, as the sidebar does.
     function picks(b, k, result) {
-      return selected(b, k).map(id => `${['job','building'].includes(k) ? `${b[fields[k]][id]} × ` : ''}${ref(k === 'job' ? Economy.rowFor(result, id)?.variant || id : id)}${offTag(b, id, true)}`).join(', ') || '—';
+      const shown = id => { const row = Economy.rowFor(result, id); return row?.variant || row?.id || id; };
+      return selected(b, k).map(id => `${['job','building'].includes(k) ? `${b[fields[k]][id]} × ` : ''}${ref(k === 'job' ? shown(id) : id)}${offTag(b, id, true)}`).join(', ') || '—';
     }
     const anyOff = [build, other].some(b => [b.origin, ...b.civics].some(id => b.disabled.includes(id)));
     const when = b => new Date(Saves.savedAt(b)).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'medium'});
-    const againstOptions = saved.map((b, i) => [String(i), saved.some(o => o !== b && o.name === b.name) ? `${b.name} · ${when(b)}` : b.name]);
+    const againstOptions = choices.map(([b, i]) => [String(i), saved.some(o => o !== b && o.name === b.name) ? `${b.name} · ${when(b)}` : b.name]);
     head.innerHTML = stageTitle('Compare', '') + `<div class="filter-row">${selectField('against', 'With', againstOptions, String(compareIndex))}</div>`;
     body.innerHTML = `
       <div class="compare-view">
@@ -3711,7 +3779,7 @@
     creation = {...valid, technologies:[], buildings:{}, traditions:[]};
     possible.clear();
     if (!build.civics.length && shows.civics === 'shared') shows.civics = 'all';
-    check = Rules.check(creation, true);
+    check = deferEthics(Rules.check(creation, true));
     const unavailableError = `Remove unavailable entries: ${missing.join(', ')}`;
     if (missing.length) check.errors.push(unavailableError);
     shared = matches(build.civics);
@@ -3722,7 +3790,7 @@
     }
     if (view === 'planet' || view === 'compare') {
       economy = Economy.calculate(valid);
-      planetCheck = Rules.check(valid, true);
+      planetCheck = deferEthics(Rules.check(valid, true));
       if (missing.length) planetCheck.errors.push(unavailableError);
     }
     renderNav();
@@ -3732,8 +3800,18 @@
     renderInspector();
   }
 
+  // Unspent ethic points are a to-do, not a conflict, until the player has opened the Ethics step or picked an ethic.
+  let ethicsSeen = view === 'ethics';
+  function deferEthics(result) {
+    if (!result.ethicsNeeded || ethicsSeen || build.ethics.length) return result;
+    result.errors = result.errors.filter(text => text !== result.ethicsText);
+    result.ethicsTodo = result.ethicsNeeded;
+    return result;
+  }
+
   function go(next, options = {}) {
     view = next;
+    if (next === 'ethics') ethicsSeen = true;
     if (options.tab) tab = options.tab;
     if (options.kind !== undefined) wikiKind = options.kind;
     traditionTree = options.tree || '';
@@ -3776,7 +3854,8 @@
       <h3>Saved in this browser</h3>` +
       (saved.length ? saved.map((b, i) => `<div class="saved-card">
         <div class="row"><h3>${escape(b.name)}</h3><small>${b.savedId === build.savedId ? 'Open now. ' : ''}${plural(b.ethics.length, 'ethic')}, ${plural(b.civics.length, 'civic')}</small></div>
-        <small>${[b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(id => ref(id) + offTag(b, id, true))].filter(Boolean).join(', ') || 'Blank draft'}</small>
+        ${(parts => parts.length ? `<div class="saved-parts">${parts.map(part => `<span>${part}</span>`).join('')}</div>` : '<small>Blank draft</small>')(
+          [b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(id => ref(id) + offTag(b, id, true))].filter(Boolean))}
         <div class="saved-actions">
           ${button('load', 'Open', i, 'primary')}
           ${button('against', 'Compare', i)}

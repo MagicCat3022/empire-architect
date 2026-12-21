@@ -238,6 +238,9 @@
     const lockDelay = 600, crossingDelay = 320, intentDelay = 350;
     const stack = [];
     let pending, timer;
+    // Where the last mouse click landed. The page redraws under a click, which makes the browser report the
+    // pointer entering the new element; a tip stays away until the pointer actually moves.
+    let clicked = null;
 
     function cancel() {
       clearTimeout(timer);
@@ -258,6 +261,7 @@
       clearTimeout(layer.lockTimer);
       layer.locked = true;
       layer.tip.classList.add('is-locked');
+      if (layer.tip.querySelector(selector)) layer.tip.setAttribute('role', 'dialog');
       layer.tip.querySelector('.tip-lock title').textContent = 'Locked';
     }
 
@@ -317,7 +321,7 @@
         <rect x="4" y="11" width="16" height="11" rx="2"/>
         <path d="M7 11V7a5 5 0 0 1 10 0"/><path class="bolt" d="M17 7v4"/>
       </svg>`);
-      tip.setAttribute('role', tip.querySelector(selector) ? 'dialog' : 'tooltip');
+      tip.setAttribute('role', 'tooltip');
       tip.setAttribute('aria-labelledby', title.id);
       (anchor.closest('dialog') || document.body).append(tip);
       const layer = {anchor, tip};
@@ -337,6 +341,10 @@
       if (event.pointerType === 'touch') return;
       const target = event.target, keyboard = event.type === 'focusin';
       if (keyboard && !target.matches(':focus-visible')) return;
+      if (clicked && !keyboard) {
+        if (Math.hypot(event.clientX - clicked.x, event.clientY - clicked.y) < 4) return;
+        clicked = null;
+      }
       const owner = target.closest('.game-tip');
       let depth = owner ? stack.findIndex(layer => layer.tip === owner) + 1 : 0;
       if (depth) lock(stack[depth-1]);
@@ -390,6 +398,7 @@
     });
     // The document's click handler opens the full entry from the original button.
     window.addEventListener('click', event => {
+      clicked = event.detail ? {x: event.clientX, y: event.clientY} : null;
       if (!event.target.closest('.game-tip') || event.target.closest(selector)) hide();
     });
     document.addEventListener('scroll', event => {
