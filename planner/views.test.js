@@ -118,3 +118,64 @@ test('organic default build works a different variant set', () => {
   assert.deepEqual(politician.activeFrom, ['civic_technocracy']);
   assert.equal(bases.some(entry => entry.base === 'bureaucrat'), false);
 });
+
+const fresh = {
+  name: 'New Empire',
+  species: '',
+  ethics: [],
+  authority: '',
+  origin: '',
+  civics: [],
+  jobs: {},
+  buildings: {},
+  technologies: [],
+  traditions: [],
+  months: 12,
+  climate: 'wet',
+  resort: false,
+  disabled: [],
+};
+
+// Unspent ethic points stay a neutral to-do, and a missing authority a neutral note, until the
+// Ethics step has been opened.
+test('a new empire shows unspent ethic points and a missing authority as neutral notes', () => {
+  const raw = Rules.check(fresh, true);
+  const check = Views.deferEthics(raw, {seen: false, ethicsCount: 0});
+  assert.equal(check.ethicsTodo, 3);
+  assert.deepEqual(check.errors, []);
+  assert.equal(raw.ethicsTodo, undefined);
+  assert.deepEqual(raw.errors, [raw.ethicsText]);
+  assert.deepEqual(Views.ethicsTone(check, {seen: false}), {points: 'note', authority: 'note'});
+});
+
+test('opening the Ethics step turns unspent ethic points and a missing authority red', () => {
+  const raw = Rules.check(fresh, true);
+  const check = Views.deferEthics(raw, {seen: true, ethicsCount: 0});
+  assert.equal(check.ethicsTodo, undefined);
+  assert.deepEqual(check.errors, [raw.ethicsText]);
+  assert.deepEqual(Views.ethicsTone(check, {seen: true}), {points: 'bad', authority: 'bad'});
+});
+
+test('a picked ethic keeps unspent ethic points red before the Ethics step is opened', () => {
+  const raw = Rules.check({...fresh, ethics: ['ethic_authoritarian']}, true);
+  const check = Views.deferEthics(raw, {seen: false, ethicsCount: 1});
+  assert.equal(check.ethicsTodo, undefined);
+  assert.deepEqual(check.errors, [raw.ethicsText]);
+  assert.deepEqual(Views.ethicsTone(check, {seen: false}), {points: 'bad', authority: 'note'});
+});
+
+// Compare hides the saved entry the draft is saved to when it still matches the draft. Copies
+// with another id or changed content stay in the list.
+test('Compare hides a saved copy that matches the current empire', () => {
+  const current = {...fresh, name: 'Syn', savedId: 'id-current'};
+  const saved = [
+    {...current},
+    {...current, name: 'Syn changed'},
+    {...current, savedId: 'id-copy'},
+    {...fresh, name: 'Other', savedId: 'id-other'},
+  ];
+  const rows = Views.compareRows(current, saved);
+  assert.deepEqual(rows.map(([build]) => build.name), ['Syn changed', 'Syn', 'Other']);
+  assert.deepEqual(rows.map(([, index]) => index), [1, 2, 3]);
+  assert.equal(saved.length, 4);
+});

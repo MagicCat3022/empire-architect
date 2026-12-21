@@ -908,6 +908,7 @@
     const needed = Math.max(0, (limits.minEthics ?? 0) - check.points);
     const morePoints = `${needed} more point${needed === 1 ? '' : 's'}`;
     const conflicts = check.errors.length;
+    const tone = Views.ethicsTone(check, {seen: ethicsSeen});
     const tick = (ok, text, title = '') => `<img class="condition-mark" src="icons/text_icons/trigger_${ok ? 'yes' : 'no'}.png" alt=""><span${title ? ` title="${escape(title)}"` : ''}>${escape(text)}</span>`;
     const count = text => `<span>${escape(text)}</span>`;
     // A step with no picks yet is not an error: it shows an empty circle until something is picked.
@@ -917,13 +918,13 @@
       origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : idle('Not picked'),
       // The game requires minEthics points; more points up to the maximum are optional.
       ethics: remaining < 0 ? tick(false, `${plural(-remaining, 'point')} over`)
-        : check.ethicsTodo ? idle(`Spend ${plural(needed, 'point')}`)
+        : tone.points === 'note' ? idle(`Spend ${plural(needed, 'point')}`)
         : needed > 0 ? tick(false, `Spend ${morePoints}`, check.ethicsText || '')
         : build.authority ? tick(true, 'Done') : count('No authority'),
       civics: check.slotsFull ? tick(false, slotText(check))
         : check.civicPoints === check.civicLimit ? tick(true, slotText(check))
         : count(slotText(check)),
-      review: !conflicts && check.ethicsTodo ? idle('Not finished')
+      review: !conflicts && tone.points === 'note' ? idle('Not finished')
         : conflicts ? tick(false, conflicts === 1 && needed > 0 && check.ethicsText ? check.ethicsText : `${conflicts} conflict${conflicts === 1 ? '' : 's'}`, check.ethicsText || '')
         : check.unknown.length ? `${mark(null)}<span>${plural(check.unknown.length, 'requirement')} to verify</span>`
         : tick(true, 'No conflicts')
@@ -1616,10 +1617,11 @@
   // The checks the nav and the sidebar show, in the stage: conflicts, ethic points, requirements the app cannot verify.
   function reviewStatus() {
     const short = ethicShortfall(check);
+    const tone = Views.ethicsTone(check, {seen: ethicsSeen});
     const lines = [];
-    if (short && check.ethicsTodo) lines.push(`<p class="review-line is-note"><span class="review-dot" aria-hidden="true"></span> <span>To do: spend ${plural(short, 'ethic point')}.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
+    if (short && tone.points === 'note') lines.push(`<p class="review-line is-note"><span class="review-dot" aria-hidden="true"></span> <span>To do: spend ${plural(short, 'ethic point')}.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
     else if (short) lines.push(`<p class="review-line">${mark(false)} <span>${plural(short, 'more ethic point')} needed.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
-    if (!build.authority) lines.push(`<p class="review-line${ethicsSeen ? '' : ' is-note'}">${ethicsSeen ? mark(false) : '<span class="review-dot" aria-hidden="true"></span>'} <span>No authority picked.</span> ${button('go', 'Choose an authority', 'ethics', 'link')}</p>`);
+    if (!build.authority) lines.push(`<p class="review-line${tone.authority === 'bad' ? '' : ' is-note'}">${tone.authority === 'bad' ? mark(false) : '<span class="review-dot" aria-hidden="true"></span>'} <span>No authority picked.</span> ${button('go', 'Choose an authority', 'ethics', 'link')}</p>`);
     const detail = report({...check, errors: check.errors.filter(text => text !== check.ethicsText)});
     if (!check.errors.length && !lines.length && !detail) lines.push(`<p class="review-line">${mark(true)} <span>No conflicts. Every requirement checks out.</span></p>`);
     else if (!check.errors.length && !short && build.authority) lines.unshift(`<p class="review-line">${mark(true)} <span>No conflicts.</span></p>`);
@@ -3584,8 +3586,7 @@
 
   function renderCompare() {
     const head = $('stage-head'), body = $('stage-body');
-    // A saved copy identical to the open draft has nothing to compare.
-    const choices = saved.map((b, i) => [b, i]).filter(([b]) => !(b.savedId === build.savedId && sameBuild(b, build)));
+    const choices = Views.compareRows(build, saved);
     const chosen = choices.find(([, i]) => i === compareIndex) || choices[0];
     const other = chosen?.[0];
     if (chosen) compareIndex = chosen[1];
@@ -3815,7 +3816,7 @@
     creation = {...valid, technologies:[], buildings:{}, traditions:[]};
     possible.clear();
     if (!build.civics.length && shows.civics === 'shared') shows.civics = 'all';
-    check = deferEthics(Rules.check(creation, true));
+    check = Views.deferEthics(Rules.check(creation, true), {seen: ethicsSeen, ethicsCount: build.ethics.length});
     const unavailableError = `Remove unavailable entries: ${missing.join(', ')}`;
     if (missing.length) check.errors.push(unavailableError);
     shared = matches(build.civics);
@@ -3826,7 +3827,7 @@
     }
     if (view === 'planet' || view === 'compare') {
       economy = Economy.calculate(valid);
-      planetCheck = deferEthics(Rules.check(valid, true));
+      planetCheck = Views.deferEthics(Rules.check(valid, true), {seen: ethicsSeen, ethicsCount: build.ethics.length});
       if (missing.length) planetCheck.errors.push(unavailableError);
     }
     renderNav();
@@ -3836,14 +3837,7 @@
     renderInspector();
   }
 
-  // Unspent ethic points are a to-do, not a conflict, until the player has opened the Ethics step or picked an ethic.
   let ethicsSeen = view === 'ethics';
-  function deferEthics(result) {
-    if (!result.ethicsNeeded || ethicsSeen || build.ethics.length) return result;
-    result.errors = result.errors.filter(text => text !== result.ethicsText);
-    result.ethicsTodo = result.ethicsNeeded;
-    return result;
-  }
 
   function go(next, options = {}) {
     view = next;

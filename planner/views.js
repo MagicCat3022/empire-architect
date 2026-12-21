@@ -172,5 +172,30 @@
     return {pairs};
   }
 
-  globalThis.Views = {unlocks, sharedEffects};
+  // Unspent ethic points are a neutral to-do until the player opens the Ethics step or picks an ethic.
+  function deferEthics(result, {seen = false, ethicsCount = 0} = {}) {
+    if (!result.ethicsNeeded || seen || ethicsCount) return result;
+    return {
+      ...result,
+      errors: result.errors.filter(text => text !== result.ethicsText),
+      ethicsTodo: result.ethicsNeeded,
+    };
+  }
+
+  // Tones for the unspent ethic points and the missing authority: note is neutral, bad is red.
+  function ethicsTone(check, {seen = false} = {}) {
+    return {
+      points: check.ethicsTodo ? 'note' : check.ethicsNeeded ? 'bad' : '',
+      authority: seen ? 'bad' : 'note',
+    };
+  }
+
+  // Saved copies Compare can show, with their indexes in the saved list. The entry the draft is
+  // saved to and has not changed is the draft itself.
+  function compareRows(current, saved) {
+    return saved.map((build, index) => [build, index])
+      .filter(([build]) => !(build.savedId === current.savedId && JSON.stringify(build) === JSON.stringify(current)));
+  }
+
+  globalThis.Views = {unlocks, sharedEffects, deferEthics, ethicsTone, compareRows};
 })();
