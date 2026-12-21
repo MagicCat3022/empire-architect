@@ -221,6 +221,7 @@ h3 {
 
 .notice.error { border-color: #7a403b; background: #1a1112; }
 .notice.warn { border-color: #6e5b33; background: #19160f; }
+.notice.warn .actions { margin-top: 0; }
 
 .notice p { color: var(--text-soft); }
 

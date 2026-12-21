@@ -48,8 +48,8 @@ function render(status) {
     building: 'Empire Architect is reading your game and active mods. Empire Architect opens when the build is done.',
     failed: 'The game data could not be built. You can retry, or open the log to see what happened.',
     missing: status.gameRoot
-      ? 'Empire Architect cannot find the Stellaris user folder. Choose the folder that holds dlc_load.json.'
-      : 'Empire Architect cannot find Stellaris. Choose the folder that holds stellaris.exe and the common folder.',
+      ? 'Empire Architect cannot find the Stellaris user folder, so choose the folder that holds dlc_load.json.'
+      : 'Empire Architect cannot find Stellaris, so choose the folder that holds stellaris.exe and the common folder.',
   }[status.state] ?? '';
 
   $('steps').hidden = !building;
@@ -84,13 +84,6 @@ function render(status) {
     const error = status.error ?? 'The build failed without a message.';
     $('error-message').textContent = friendlyError(error);
     $('error').textContent = error;
-  }
-
-  if (missing) {
-    $('missing-title').textContent = missingTitle;
-    $('missing-message').textContent = status.gameRoot
-      ? `The app looked in ${status.expectedUserDir}. Choose the folder that holds dlc_load.json and the mod folder. The Stellaris launcher writes dlc_load.json when it starts the game.`
-      : 'Choose the folder that holds stellaris.exe and the common folder.';
   }
 
   $('game').textContent = status.gameRoot ?? 'Not found';
