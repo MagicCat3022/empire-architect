@@ -777,7 +777,7 @@
       return `${not}${phrase}: ${inner}`;
     }
     if (key === 'always' && issue.playable) return `${not}playable at empire creation`;
-    if (key === 'always') return invert ? 'never' : 'always';
+    if (key === 'always') return invert ? 'not available in the game' : 'always';
     if (cmp) {
       const flipped = invert ? (flipCmp[cmp] || cmp) : cmp;
       return `${comparisonName(key)} ${cmpSymbol(flipped)} ${arg(value)}`;

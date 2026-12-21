@@ -120,9 +120,10 @@
 
   const fileVersion = 1;
 
-  // A build file keeps the saved id so Save updates the saved empire it came from in this browser.
+  // A build file leaves out the saved id: an old file opened later must not overwrite the
+  // newer saved empire it came from.
   function toFile(build) {
-    return JSON.stringify({version: fileVersion, build}, null, 2);
+    return JSON.stringify({version: fileVersion, build: withoutId(build)}, null, 2);
   }
 
   // Returns a clean build from the text of a build file, or null when the file does not hold one.
@@ -130,9 +131,7 @@
     try {
       const data = JSON.parse(text);
       if (kind(data) !== 'object' || data.version !== fileVersion) return null;
-      const build = shape(data.build, template);
-      if (build && typeof data.build.savedId === 'string' && data.build.savedId) build.savedId = data.build.savedId;
-      return build;
+      return shape(data.build, template);
     } catch { return null; }
   }
 

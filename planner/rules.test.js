@@ -831,9 +831,9 @@ test('a playable block with always no reads as unavailable at empire creation', 
   assert.deepEqual(texts(playable.tree), ['not playable at empire creation']);
 });
 
-test('an always condition outside playable reads as never', () => {
+test('an always condition outside playable reads as not available', () => {
   const tree = Rules.conditions([eq('always', 'no'), eq('always', 'yes')], build, '', { section: 'potential' });
-  assert.deepEqual(texts(tree), ['never', 'always']);
+  assert.deepEqual(texts(tree), ['not available in the game', 'always']);
 });
 
 test('a hidden civic that requires itself says it is granted by the game', () => {

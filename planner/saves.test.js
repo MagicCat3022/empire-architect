@@ -40,18 +40,6 @@ test('save as copy adds an entry and leaves the original', () => {
   assert.equal(draft.savedId, saved[0].savedId);
 });
 
-test('saving a build loaded from a file updates the saved empire it came from', () => {
-  const saved = [{...blank(), name:'Mine', civics:['civic_a']}];
-  Saves.ensureIds(saved);
-  const draft = Saves.fromFile(Saves.toFile(saved[0]), blank());
-  draft.civics = ['civic_b'];
-  const {outcome} = Saves.save(saved, draft);
-  assert.equal(outcome, 'updated');
-  assert.equal(saved.length, 1);
-  assert.deepEqual(saved[0].civics, ['civic_b']);
-  assert.equal(draft.savedId, saved[0].savedId);
-});
-
 test('saving a build with the same name and content as a saved empire updates it', () => {
   const saved = [{...blank(), name:'Mine', ethics:['a']}];
   Saves.ensureIds(saved);
@@ -134,10 +122,22 @@ test('a share link leaves out the game design', () => {
   assert.equal(Saves.decode(Saves.encode(build), template).design, '');
 });
 
-test('a build file restores the build with its game design and saved id', () => {
+test('a build file restores the build with its game design', () => {
   const template = {...blank(), design:''};
-  const build = {...template, name:'Zażółć ☆', civics:['b'], jobs:{miner:300}, design:'"Zażółć ☆"=\n{\n\tkey="x"\n}', savedId:'x1'};
-  assert.deepEqual(Saves.fromFile(Saves.toFile(build), template), build);
+  const build = {...template, name:'Zażółć ☆', civics:['b'], jobs:{miner:300}, design:'"Zażółć ☆"=\n{\n\tkey="x"\n}'};
+  assert.deepEqual(Saves.fromFile(Saves.toFile({...build, savedId:'x1'}), template), build);
+});
+
+test('saving an old build file keeps the newer saved empire it came from', () => {
+  const saved = [];
+  const draft = {...blank(), name:'Mine', civics:['old']};
+  Saves.save(saved, draft);
+  const file = Saves.toFile(draft);
+  draft.civics = ['new'];
+  Saves.save(saved, draft);
+  Saves.save(saved, Saves.fromFile(file, blank()));
+  assert.equal(saved.length, 2);
+  assert.ok(saved.some(b => b.name === 'Mine' && b.civics[0] === 'new'));
 });
 
 test('a build file of another version or with broken data loads as null', () => {
