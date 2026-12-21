@@ -432,30 +432,28 @@
   const PLANET_TABS = [['job','Jobs'], ['building','Buildings'], ['technology','Technologies'], ['tradition','Traditions'], ['effects','Civic effects on jobs']];
   const stepOf = {origin:'origin', ethic:'ethics', authority:'ethics', civic:'civics'};
   const uiKey = 'eac.planner.ui';
-  let view = 'species', tab = 'job', wikiKind = '', originSort = 'game', hintDismissed = false;
+  let view = 'species', tab = 'job', originSort = 'game', hintDismissed = false;
   try {
     const ui = JSON.parse(localStorage.getItem(uiKey));
     if (VIEWS.includes(ui?.view)) view = ui.view;
     if (ui?.originSort === 'name') originSort = 'name';
     if (PLANET_TABS.some(([id]) => id === ui?.tab)) tab = ui.tab;
-    if (ui?.wikiKind === '' || labels[ui?.wikiKind]) wikiKind = ui.wikiKind;
     hintDismissed = ui?.hintDismissed === true;
   } catch { /* A missing or unreadable record starts on Species. */ }
   function saveUi() {
-    try { localStorage.setItem(uiKey, JSON.stringify({view, tab, wikiKind, originSort, hintDismissed})); }
+    try { localStorage.setItem(uiKey, JSON.stringify({view, tab, originSort, hintDismissed})); }
     catch { /* The build's own save reports storage problems. */ }
   }
 
   let query = '', limit = 50, compareIndex = 0;
   let finderKeys = [];
-  const openGroups = new Set();
   const finderEffects = new Set(['jobs', 'boost', 'via', 'change']);
   let finderEffectsOpen = false;
   let inspected = '', inspectTrail = [];
   // Job tooltips show base output and upkeep instead of the values with the build applied.
   let baseOutput = false;
   let check, planetCheck, shared, economy, valid, creation, effectRows;
-  const shows = {origin:'all', civics:'all', planet:'fit', wiki:'all'};
+  const shows = {origin:'all', civics:'all', planet:'fit'};
   let pendingPreset = '';
   const checks = new Map(), possible = new Map(), search = new Map(), usable = new Map();
 
@@ -819,7 +817,7 @@
     return `<div class="stage-title"><h2 tabindex="-1">${title}</h2>${aside}</div>${hint ? `<p class="stage-hint">${hint}</p>` : ''}`;
   }
 
-  const listKind = () => view === 'origin' ? 'origin' : view === 'civics' ? 'civic' : view === 'planet' ? tab : view === 'wiki' ? wikiKind : '';
+  const listKind = () => view === 'origin' ? 'origin' : view === 'civics' ? 'civic' : tab;
 
   function selectField(id, label, options, value) {
     return `<label class="field"><span>${label}</span><select id="${id}">${options.map(([v, text]) =>
@@ -834,7 +832,7 @@
 
   function filterRow() {
     const kind = listKind();
-    const noun = view === 'wiki' ? 'entries' : (labels[kind] || 'entries').toLowerCase();
+    const noun = labels[kind].toLowerCase();
     const fieldsHtml = [`<div class="search-bar">
       <svg class="search-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
       <input type="search" id="query" aria-label="Search ${noun}" placeholder="Search ${noun}" value="${escape(query)}">
@@ -853,13 +851,8 @@
     } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
       fieldsHtml.push(pills('show', 'Show', [['fit', 'Available', `${labels[kind]} this empire can use.`], ['all', 'Everything', `Every ${kind}.`]], shows.planet));
     }
-    if (view === 'wiki') fieldsHtml.push(selectField('wiki-kind', 'Category', [['', 'All'], ...Object.entries(labels).filter(([k]) => k !== 'authority_variant' && k !== 'tradition_variant')], wikiKind));
-    if (kind === 'tradition' && (view === 'wiki' || view === 'planet')) {
-      fieldsHtml.push(pills('show', 'Show', [['fit', 'Open to me', 'Trees this empire can adopt.'], ['all', 'All trees', 'Every tradition tree, including ones this empire cannot adopt.']], shows[view] === 'fit' ? 'fit' : 'all'));
-    }
-    if (view === 'wiki' && wikiKind === 'government') {
-      fieldsHtml.push(pills('show', 'Show', [['all', 'Everything', 'Every government.'], ['ascension', 'Ascension', 'Governments an ascension path unlocks.'],
-        ['fit', 'Available', 'Governments your current picks allow.']], shows.wiki));
+    if (kind === 'tradition') {
+      fieldsHtml.push(pills('show', 'Show', [['fit', 'Open to me', 'Trees this empire can adopt.'], ['all', 'All trees', 'Every tradition tree, including ones this empire cannot adopt.']], shows.planet));
     }
     const row = `<div class="filter-row">${fieldsHtml.join('')}</div>`;
     return row + (view === 'civics' ? '<div id="finder" class="finder"></div>' : '');
@@ -986,7 +979,7 @@
   }
 
   // While one tradition tree is open the list controls are out of the way; the back link returns to the trees.
-  const treeOpen = () => ((view === 'wiki' && wikiKind === 'tradition') || (view === 'planet' && tab === 'tradition')) && !query && !!Traditions.tree(traditionTree);
+  const treeOpen = () => tab === 'tradition' && !query && !!Traditions.tree(traditionTree);
 
   function stageHead() {
     switch (view) {
@@ -999,7 +992,6 @@
         + `<div class="planet-controls">${planetSettings()}${presetControl()}</div>` + planetTabs()
         + (tab === 'effects' || treeOpen() ? '' : filterRow());
       case 'compare': return stageTitle('Compare', '') ;
-      case 'wiki': return stageTitle('Encyclopedia', 'Look up any civic, ethic, tech, building or job.') + (treeOpen() ? '' : filterRow());
     }
   }
 
@@ -1600,33 +1592,11 @@
     return result.blocking.find(text => !known.has(text)) || result.blocking[0] || '';
   }
 
-  const authorityLabels = {
-    is_democratic_authority: 'Democracy',
-    is_oligarchic_authority: 'Oligarchic',
-    is_dictatorial_authority: 'Dictatorial',
-    is_imperial_authority: 'Imperial',
-    is_megacorp: 'Corporate',
-    is_hive_empire: 'Hive Mind',
-    is_machine_empire: 'Machine Intelligence',
-  };
-
   // All ascension flags absent unless an ascension is active.
   function governmentFlags(active = null) {
     const flags = {};
     for (const e of Governments.list()) if (e.ascension) flags[e.ascension.flag] = e.ascension.flag === active;
     return flags;
-  }
-
-  function governmentAuthority(e) {
-    for (const [key, op, value] of e.possible || []) {
-      if (op === '=' && value === 'yes' && authorityLabels[key]) return authorityLabels[key];
-    }
-    return '';
-  }
-
-  function governmentFits(e, ascensionResults) {
-    if (Rules.test(e.possible || [], valid, governmentFlags(null)) === true) return true;
-    return ascensionResults.some(r => r.id === e.id || (r.id === null && r.ties.includes(e.id)));
   }
 
   function governmentTitles(e) {
@@ -1690,59 +1660,18 @@
       ${advancedDrawer(e, governmentWeight(e, b))}`;
   }
 
-  function governmentListHTML(rows, ascensionResults, notes) {
-    const groups = new Map();
-    for (const r of ascensionResults) groups.set(`${r.path}\u0000${r.choice}`, { path: r.path, choice: r.choice, rows: [] });
-    const standard = [];
-    for (const e of rows) {
-      if (e.ascension) {
-        const group = groups.get(`${e.ascension.path}\u0000${e.ascension.choice}`);
-        if (group) group.rows.push(e);
-      } else standard.push(e);
-    }
-    const paths = [];
-    for (const group of groups.values()) {
-      if (!group.rows.length) continue;
-      let path = paths.find(p => p.path === group.path);
-      if (!path) { path = { path: group.path, choices: [] }; paths.push(path); }
-      path.choices.push(group);
-    }
-    let html = '';
-    const rowHtml = e => {
-      const note = [notes.get(e.id), e.ascension ? governmentAuthority(e) : ''].filter(Boolean).join(' · ');
-      return `<div class="entry ${e.id === inspected ? 'current' : ''}">
-        ${button('focus', `${socket(e.id, 'is-lg')}<span class="item-meta"><b>${name(e.id)}</b>${note ? `<small>${escape(note)}</small>` : ''}</span>`, e.id, 'item')}
-      </div>`;
-    };
-    for (const path of paths) {
-      let body = '';
-      for (const group of path.choices) {
-        const sub = group.rows.map(rowHtml).join('');
-        if (sub) body += `<h4>${escape(group.choice)}</h4>${sub}`;
-      }
-      if (body) html += `<section class="wiki-group"><h3>${escape(path.path)}</h3>${body}</section>`;
-    }
-    if (standard.length) {
-      html += `<section class="wiki-group"><h3>Standard governments</h3>${standard.map(rowHtml).join('')}</section>`;
-    }
-    if (!rows.length) html += '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
-    return html;
-  }
-
   function results() {
     const kind = listKind();
     const clear = $('clear-query');
     if (clear) clear.hidden = !query;
     const q = query.trim().toLowerCase().replaceAll('_',' ');
-    if (kind === 'tradition' && (view === 'wiki' || view === 'planet')) return traditionBrowser(q);
+    if (kind === 'tradition') return traditionBrowser(q);
     const mode = shows[view];
     const creating = view === 'origin' || view === 'civics';
     const active = new Set(kind && fields[kind] ? selected(build, kind) : []);
     const options = creating ? creationOptions : catalog;
     if ($('finder')) $('finder').innerHTML = finderHtml(q);
-    // Authority variants list under Authorities, beside the authority each one replaces.
-    const ofKind = e => !kind || e.kind === kind || (kind === 'authority' && e.kind === 'authority_variant');
-    let rows = options.filter(e => ofKind(e) && (!q || searchable(e).includes(q)));
+    let rows = options.filter(e => e.kind === kind && (!q || searchable(e).includes(q)));
     if (view === 'origin' && originSort === 'game') rows.sort((a, b) => a.order - b.order);
     // A planet job shows the name of the variant the build works, so the list sorts by that name.
     if (view === 'planet' && kind === 'job') {
@@ -1784,20 +1713,8 @@
     if (view === 'planet' && (kind === 'job' || kind === 'building')) {
       if (mode !== 'all') rows = rows.filter(e => active.has(e.id) || fits(e));
       ({rows, notes:duplicateNotes} = planetRows(rows, active));
-    } else duplicateNotes = namesakes(rows, view === 'wiki' && !kind);
-    if (view === 'wiki' && kind === 'government') {
-      if (mode === 'ascension') rows = rows.filter(e => e.ascension);
-      if (mode === 'fit') {
-        const ascensionResults = Governments.forAscension(valid);
-        rows = rows.filter(e => governmentFits(e, ascensionResults));
-      }
-    }
-    wikiEmpty = !rows.length;
-    if (kind === 'government') {
-      $('stage-body').innerHTML = governmentListHTML(rows, Governments.forAscension(valid), duplicateNotes);
-      return;
-    }
-    const entryRow = (e, override) => {
+    } else duplicateNotes = namesakes(rows);
+    const entryRow = e => {
       const chosen = active.has(e.id);
       const result = empire.includes(e.kind) && !chosen ? candidate(e.id) : null;
       const conflict = result && blockers(result).length;
@@ -1810,22 +1727,14 @@
       const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
       const duplicateNote = duplicateNotes.get(e.id);
       const swapNote = swap && entries[swap].name !== entries[e.id].name ? duplicateNote || e.name : '';
-      const kindNote = e.kind === 'tradition_variant' ? `Variant of ${entries[e.base].name}`
-        : view === 'wiki' && !kind && !e.name.toLowerCase().endsWith((labels[e.kind] || '').toLowerCase()) ? labels[e.kind] : '';
-      const note = override ?? (swapNote || (matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNote
-        || (e.kind === 'authority_variant' ? `Replaces ${entries[e.base].name}${e.ascension ? ` · ${e.ascension.path} ascension` : ''}` : '')
-        || kindNote));
-      const isRound = e.kind === 'ethic' || e.kind === 'civic';
+      const note = swapNote || (matched ? `Can become ${entries[matched].name}` : jobNote || duplicateNote || '');
+      const isRound = e.kind === 'civic';
       return `<div class="entry ${e.id === inspected ? 'current' : ''} ${chosen?'is-chosen':''} ${conflict?'is-conflict':''}">
         ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}${lines.length > 2 && note === jobNote ? `; and ${lines.length - 2} more` : ''}</small>` : ''}${offTag(build, e.id)}</span>`, e.id, 'item')}
         ${fields[e.kind] ? iconButton('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${entries[display].name}`) : ''}
         ${reason ? `<div class="block-reason">${names(reason,e.id)}</div>` : ''}
       </div>`;
     };
-    if (view === 'wiki' && kind === 'authority') {
-      $('stage-body').innerHTML = authorityGroups(rows, entryRow, q) || '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
-      return;
-    }
     if (view === 'origin') {
       const tile = e => {
         const chosen = active.has(e.id);
@@ -1884,7 +1793,7 @@
   // comes within a screen of view, so scrolling never waits on a button or a full re-render.
   // The list scrolls in its own box on wide screens and with the window on narrow ones; the
   // observer's root is whichever scrolls, so its margin reaches below the visible rows.
-  let pageRows = null, rowObserver = null, wikiEmpty = false;
+  let pageRows = null, rowObserver = null;
   function watchRows(marker) {
     const body = $('stage-body');
     const root = getComputedStyle(body).overflowY === 'visible' ? null : body;
@@ -1908,8 +1817,8 @@
   }
 
   // Tradition trees. The game's traditions screen groups traditions into trees: an adoption effect,
-  // five traditions that unlock one another, and a finishing effect. The Encyclopedia and the
-  // Planet's tradition tab browse them the same way; the Planet tab adds a pick button to each.
+  // five traditions that unlock one another, and a finishing effect. The Planet's tradition tab
+  // browses them and picks from them.
   let traditionTree = '', traditionVariants = 'fit';
   const TREE_TILE = 6.5, TREE_GAP = 1.75;
 
@@ -1951,7 +1860,7 @@
 
   function treeCard({category, open, found}) {
     const ids = Traditions.ids(category);
-    const mine = view === 'planet' ? ids.filter(id => selected(build, 'tradition').includes(id)).length : 0;
+    const mine = ids.filter(id => selected(build, 'tradition').includes(id)).length;
     const note = open === false ? 'Not open to your empire' : open === null ? 'Requirements not verified'
       : mine ? `${mine} of ${ids.length} adopted` : '';
     const hits = found.slice(0, 4);
@@ -1965,13 +1874,13 @@
     </div>`;
   }
 
-  function treeTile(category, member, pickable) {
+  function treeTile(category, member) {
     const id = member.id, shown = shownTradition(id);
     const chosen = selected(build, 'tradition').includes(id);
     return `<div class="tree-slot ${chosen ? 'is-chosen' : ''}" style="grid-column:${member.column + 1} / span 2;grid-row:${member.row + 1}">
       <button class="tree-tile ${shown === inspected || id === inspected ? 'current' : ''}" data-action="focus" data-value="${escape(shown)}">
         ${treeIcon(shown, category)}<b>${name(shown)}</b>${shown !== id ? '<small>Variant for your empire</small>' : ''}</button>
-      ${pickable ? iconButton('toggle', chosen ? '−' : '+', id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${entries[shown].name}`) : ''}</div>`;
+      ${iconButton('toggle', chosen ? '−' : '+', id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${entries[shown].name}`)}</div>`;
   }
 
   // The conditional effects of a tree's bonus lie open, so the page shows what the bonus does.
@@ -1979,13 +1888,13 @@
   const openEffects = html => html.replace(/<details class="(drawer|conditional-group)" ?>(?=<summary>(?!Not met))/g, '<details class="$1" open>');
 
   // The adoption or finishing effect of a tree, with the effects the way a tradition's popup lists them.
-  function treeBonus(category, id, label, pickable) {
+  function treeBonus(category, id, label) {
     const shown = shownTradition(id), e = entries[shown];
     const chosen = selected(build, 'tradition').includes(id);
     return `<section class="tree-bonus ${id === category.finish ? 'is-finish' : ''}" aria-label="${escape(label)}">
       <div class="tree-bonus-head">
         ${button('focus', `${treeIcon(shown, category)}<span class="item-meta"><small>${escape(label)}</small><b>${name(shown)}</b></span>`, shown, `item ${shown === inspected ? 'current' : ''}`)}
-        ${pickable ? iconButton('toggle', chosen ? '−' : '+', id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${e.name}`) : ''}
+        ${iconButton('toggle', chosen ? '−' : '+', id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${e.name}`)}
       </div>
       <div class="tree-bonus-body">${openEffects(description(e, valid))}</div>
     </section>`;
@@ -2010,7 +1919,6 @@
   }
 
   function treeView(category) {
-    const pickable = view === 'planet';
     const {rows} = Traditions.grid(category);
     const height = rows * (TREE_TILE + TREE_GAP) - TREE_GAP;
     const paths = Traditions.paths(category, TREE_TILE, TREE_GAP);
@@ -2022,12 +1930,12 @@
       <div class="tree-title"><span class="icon-socket is-hero"><img src="${escape(category.icon)}" alt=""></span>
         <div><h3>${escape(category.name)}</h3><p>${escape(Traditions.description(category, valid))}</p></div></div>
       ${tree?.items.length ? `<details class="requirements"><summary>${mark(open)}Requirements</summary>${conditionRows(tree.items, category.id)}</details>` : ''}
-      ${treeBonus(category, category.adopt, 'Adoption effect', pickable)}
+      ${treeBonus(category, category.adopt, 'Adoption effect')}
       <div class="tree-board" style="--tile-h:${TREE_TILE}rem;--tile-gap:${TREE_GAP}rem;--rows:${rows}">
         <svg class="tree-links" viewBox="0 0 6 ${height}" preserveAspectRatio="none" aria-hidden="true">${paths.map(d => `<path d="${d}"/>`).join('')}</svg>
-        ${category.members.map(m => treeTile(category, m, pickable)).join('')}
+        ${category.members.map(m => treeTile(category, m)).join('')}
       </div>
-      ${treeBonus(category, category.finish, 'Finishing effect', pickable)}
+      ${treeBonus(category, category.finish, 'Finishing effect')}
       ${variantCount ? `<section class="tree-variants"><div class="tree-variants-head"><h3>Variants (${variantCount})</h3>
         ${pills('tree-variants', 'Show', [['fit', 'Fits my empire', 'Variants that apply to the open build.'], ['all', 'All variants', 'Variants for every kind of empire.']], traditionVariants)}</div>
         ${treeVariantList(category)}</section>` : ''}
@@ -2040,9 +1948,8 @@
     if (q) traditionTree = '';
     const category = Traditions.tree(traditionTree);
     if (!category) traditionTree = '';
-    if (category) { wikiEmpty = false; $('stage-body').innerHTML = treeView(category); return; }
+    if (category) { $('stage-body').innerHTML = treeView(category); return; }
     const cards = treeCards(q);
-    wikiEmpty = !cards.length;
     $('stage-body').innerHTML = cards.length ? `<div class="tree-grid">${cards.map(treeCard).join('')}</div>`
       : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
   }
@@ -2071,28 +1978,6 @@
       const note = variantCondition(v);
       return `<div class="tree-variant-row">${ref(v)}${v === found.active ? ' <small class="tree-applies">Applies to your empire</small>' : ''}${note ? `<small>${escape(note)}</small>` : ''}</div>`;
     }).join(''));
-  }
-
-  // Each authority with its variants folded beneath it, ordered by ascension path. A search
-  // keeps an authority whose variants match and opens its group.
-  function authorityGroups(rows, entryRow, q) {
-    const groups = new Map();
-    for (const e of rows) {
-      const base = e.kind === 'authority_variant' ? e.base : e.id;
-      if (!groups.has(base)) groups.set(base, []);
-      if (e.kind === 'authority_variant') groups.get(base).push(e);
-    }
-    const civicOf = e => e.script.find(([key]) => key === 'trigger')?.[2].find(([key]) => key === 'has_civic')?.[2];
-    const noteOf = e => e.ascension ? `${e.ascension.path} ascension: ${e.ascension.choice}`
-      : civicOf(e) ? `With ${entries[civicOf(e)]?.name || pretty(civicOf(e))}` : 'Other requirements';
-    return [...groups].sort(([a], [b]) => entries[a].name.localeCompare(entries[b].name)).map(([base, variants]) => {
-      variants.sort((a, b) => (a.ascension?.path || '~').localeCompare(b.ascension?.path || '~') || a.name.localeCompare(b.name));
-      const open = q || openGroups.has(base) || variants.some(v => v.id === inspected);
-      const fold = variants.length ? `<details class="drawer variant-group" data-base="${escape(base)}" ${open ? 'open' : ''}>
-        <summary>${escape(entries[base].name)} variants (${variants.length})</summary>
-        <div class="drawer-body">${variants.map(v => entryRow(v, noteOf(v))).join('')}</div></details>` : '';
-      return entryRow(entries[base]) + fold;
-    }).join('');
   }
 
   // A script's file as its mod name and a path relative to the mod root.
@@ -2811,9 +2696,8 @@
     return distinct;
   }
 
-  // A note for each entry whose name and kind another entry in the list shares. The encyclopedia list of all
-  // kinds names the kind too.
-  function namesakes(list, withKind = false) {
+  // A note for each entry whose name and kind another entry in the list shares.
+  function namesakes(list) {
     const groups = new Map(), notes = new Map();
     for (const e of list) {
       if (e.kind === 'authority_variant' || e.kind === 'tradition_variant') continue;
@@ -2831,7 +2715,7 @@
         continue;
       }
       const texts = kind === 'job' || kind === 'building' ? jobLabels(group) : contextLabels(group);
-      group.forEach((e, i) => { if (texts[i]) notes.set(e.id, withKind ? `${texts[i]} ${kind}` : texts[i]); });
+      group.forEach((e, i) => { if (texts[i]) notes.set(e.id, texts[i]); });
     }
     return notes;
   }
@@ -3471,8 +3355,7 @@
     origin: 'Select an origin to read what it does.',
     ethics: 'Select an ethic or authority to read what it does.',
     civics: 'Select a civic to read what it does and what it needs.',
-    compare: 'Select an entry to read about it.',
-    wiki: 'Select an entry to read about it. Search or pick a category to narrow the list.'
+    compare: 'Select an entry to read about it.'
   };
   const hasDefault = () => view === 'planet' || view === 'review';
 
@@ -3488,11 +3371,7 @@
     if (!inspected) {
       if (view === 'planet') return projectionHTML();
       if (view === 'review') return unlocksHTML();
-      const hint = view === 'wiki'
-        ? wikiKind === 'tradition' && traditionTree ? 'Select a tradition to read what it does.'
-          : wikiEmpty ? 'No entries match.' : inspectorHint.wiki
-        : inspectorHint[view];
-      return `<p class="inspector-hint">${hint}</p>`;
+      return `<p class="inspector-hint">${inspectorHint[view]}</p>`;
     }
     if (inspected.startsWith('species:')) return speciesDossier(inspected.slice(8));
     if (inspected.startsWith('#effects:')) {
@@ -3658,9 +3537,8 @@
     view = next;
     ethicsSeen = Views.ethicsSeen(ethicsSeen, next);
     if (options.tab) tab = options.tab;
-    if (options.kind !== undefined) wikiKind = options.kind;
     if (next === 'wiki' && options.kind !== undefined) wikiRoute = {kind: options.kind, id: options.id, params: options.tree ? {tree: options.tree} : ''};
-    traditionTree = options.tree || '';
+    traditionTree = '';
     query = '';
     limit = 50;
     inspected = '';
@@ -3811,16 +3689,10 @@
         $('inspector').scrollTop = 0;
         return;
       case 'inspect': return inspect(id, within);
-      case 'focus': {
-        // A tradition found by searching all entries opens in its tree.
-        const tree = view === 'wiki' && wikiKind !== 'tradition' && /^tradition/.test(entries[id]?.kind) && Traditions.treeOf(id);
-        if (!tree) return inspect(id);
-        go('wiki', {kind: 'tradition', tree: tree.id});
-        return inspect(id);
-      }
+      case 'focus': return inspect(id);
       case 'tree-open': {
         const focus = el.dataset.focus || (within ? inspected : '');
-        const here = (view === 'wiki' && wikiKind === 'tradition') || (view === 'planet' && tab === 'tradition');
+        const here = view === 'planet' && tab === 'tradition';
         if (here) {
           traditionTree = id;
           query = '';
@@ -4001,15 +3873,6 @@
 
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
-  // A click on the summary records the player's choice; a group opened by a search or by the
-  // inspected entry stays out of the set.
-  document.addEventListener('click', ({target}) => {
-    const group = target.closest('.variant-group > summary')?.parentElement;
-    if (!group) return;
-    if (group.open) openGroups.delete(group.dataset.base);
-    else openGroups.add(group.dataset.base);
-  }, true);
-
   document.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target.id === 'design-name') {
       exportDesign();
@@ -4057,9 +3920,7 @@
       query = t.value;
       limit = 50;
       $('stage-body').scrollTop = 0;
-      if (view === 'wiki') inspected = '';
       results();
-      if (view === 'wiki') { renderInspector(); renderLayout(); }
     }
   });
 
@@ -4093,19 +3954,6 @@
       renderStage();
       $('stage-body').scrollTop = 0;
       $('origin-sort').focus({preventScroll: true});
-      return;
-    }
-    if (t.id === 'wiki-kind') {
-      wikiKind = t.value;
-      traditionTree = '';
-      inspected = '';
-      inspectTrail = [];
-      limit = 50;
-      saveUi();
-      renderStage();
-      $('stage-body').scrollTop = 0;
-      renderInspector();
-      $('wiki-kind').focus({preventScroll: true});
       return;
     }
     if (t.id === 'name') {

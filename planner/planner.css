@@ -537,9 +537,6 @@ select:hover { background-color: var(--row-hover); }
 #origin-sort { width: 8.6rem; }
 .origin-hero { display: block; width: 100%; height: auto; aspect-ratio: 220 / 115; object-fit: cover; border: 1px solid var(--frame); }
 .results-list > .wide { width: calc(100% - var(--gutter) * 2); margin: 1rem var(--gutter); }
-.wiki-group > h3 { padding: .9rem var(--gutter) .15rem; font-size: 1.1rem; }
-.wiki-group > h4 { padding: .25rem var(--gutter) .1rem; color: var(--text-2); font-size: .95rem; }
-
 /* Inspector and validation */
 .inspector-panel, .modal-body, .empty-state {
   display: flex;
@@ -768,8 +765,6 @@ details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
 .conditional-group > summary small { color: var(--text-3); }
 .conditional-unmet { padding-left: .8rem; }
 .conditional-effect > small { color: var(--text-3); }
-.variant-group { margin: 0 0 .4rem 3.2rem; }
-.variant-group > summary { font-size: .9rem; color: var(--text-2); }
 .finder { display: grid; gap: .35rem; }
 .finder:empty { display: none; }
 .finder-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
