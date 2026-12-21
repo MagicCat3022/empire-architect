@@ -79,7 +79,8 @@ body[data-view="wiki"] :is(#workspace, .mobile-bar) { display: none; }
 .wiki-row .term-highlight { color: inherit; font-weight: 600; }
 .wiki-req, .wiki-secondary { color: var(--text-2); }
 .wiki-req button.term { color: inherit; text-decoration: none; }
-.wiki-req .term-glue { white-space: normal; }
+/* A term and its punctuation may part where a narrow column leaves no room. */
+.wiki-row .term-glue { white-space: normal; }
 .wiki-req button.term:is(:hover, :focus-visible) { color: var(--cyan); text-decoration: underline; }
 .wiki-or { margin: 0 .1em; color: var(--text-3); }
 .wiki-dim { color: var(--text-3); }
