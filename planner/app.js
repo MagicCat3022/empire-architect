@@ -1334,7 +1334,7 @@
       function walk(script) {
         for (const [k,,v] of script) {
           text.push(k, modifierName(k));
-          if (Array.isArray(v)) walk(v); else text.push(v, entries[v]?.name);
+          if (Array.isArray(v)) walk(v); else text.push(v, entries[v]?.glossaryOnly ? '' : entries[v]?.name);
         }
       }
       walk(e.script);
