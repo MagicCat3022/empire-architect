@@ -3290,6 +3290,17 @@ def _block_field(value, field: str):
     return None
 
 
+# Condition keys whose value is an id that rules.js shows by its localised name.
+GAME_NAME_KEYS = frozenset((
+    "is_planet_class", "ideal_planet_class", "is_preferred_planet_class", "preferred_planet_class", "has_climate",
+    "has_relic", "has_megastructure", "is_megastructure_type", "has_covenant", "has_menace_perk", "has_crisis_level",
+    "is_active_resolution", "has_ascension_perk", "has_active_tenet", "has_designation", "has_edict",
+    "is_pop_category", "has_forbidden_jobs", "has_available_jobs", "is_ship_size", "has_deficit",
+    "can_research_technology", "colony_type", "has_country_type", "has_communications", "is_at_war_with",
+    "has_overlord_agreement", "has_leader_trait", "is_councilor_type",
+))
+
+
 def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier_names: dict,
                       catalog: LocalizationCatalog) -> dict:
     """Resolve game names for ids that rules.js displays directly."""
@@ -3298,6 +3309,7 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
         "federationPerks", "leaderClasses", "graphicalCultures", "starbaseBuildings", "policyFlags",
         "failTexts", "modifiers", "purgeTypes", "militaryServiceTypes", "livingStandards", "situationTypes",
         "agreementPresets", "situationApproaches", "shipCategories", "zones", "districts", "deposits",
+        "gameNames",
     )}
     block_keys = set()
 
@@ -3309,6 +3321,8 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
                 continue
             key, value = row[0], row[2]
             if isinstance(key, str):
+                if key in GAME_NAME_KEYS and isinstance(value, str):
+                    refs["gameNames"].add(value)
                 if isinstance(value, (list, tuple)):
                     block_keys.add(key.lower())
                 if key == "has_trait" and isinstance(value, str):
@@ -3396,7 +3410,7 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
         "federationPerks", "leaderClasses", "graphicalCultures", "starbaseBuildings", "policyFlags",
         "failTexts", "modifiers", "purgeTypes", "militaryServiceTypes", "livingStandards", "situationTypes",
         "agreementPresets", "situationApproaches", "shipCategories", "zones", "districts", "deposits",
-        "triggerTooltips", "scriptedTriggers",
+        "triggerTooltips", "scriptedTriggers", "gameNames",
     )}
     for key in sorted(refs["traits"]):
         if not any(char in key for char in "$[]"):
@@ -3486,6 +3500,12 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
             text = _planner_loc_name(catalog, key)
             if text:
                 names[kind][key] = text
+    for key in sorted(refs["gameNames"]):
+        if any(char in key for char in "$[]@:"):
+            continue
+        text = _planner_loc_name(catalog, key)
+        if text:
+            names["gameNames"][key] = text
     for kind in ("purgeTypes", "militaryServiceTypes", "livingStandards", "situationTypes"):
         for key in sorted(refs[kind]):
             if any(char in key for char in "$[]"):

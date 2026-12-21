@@ -2950,6 +2950,9 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertEqual(self.entry("civic_machine_chosen")["types"], ["machine"])
         self.assertEqual(self.entry("civic_machine_remnants")["types"], [])
 
+    def test_planet_classes_named_in_conditions_export_their_game_names(self) -> None:
+        self.assertEqual(self.data["names"]["gameNames"]["pc_city"], "Ecumenopolis")
+
     def test_anglers_has_no_dlc_requirement_field_or_tag(self) -> None:
         entry = self.entry("civic_anglers")
         self.assertNotIn("dlc", entry)
