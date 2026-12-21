@@ -28,6 +28,11 @@ wiki/.obsidian/workspace*.json
 wiki/.trash/
 .cocoindex_code/
 
+# Browser tests
+node_modules/
+test-results/
+playwright-report/
+
 # OS files
 .DS_Store
 Thumbs.db

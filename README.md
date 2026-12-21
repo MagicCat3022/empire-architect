@@ -56,6 +56,19 @@ Run the tests from the repo root:
 - JavaScript: `node --test planner/*.test.js`
 - Python: `cd planner && python -X utf8 -m unittest test_generate test_designs`
 
+### Browser tests
+
+The browser tests drive the planner in headless Microsoft Edge at 1920×1080. Each test gets a fresh browser context. The runner starts `planner/serve.py` on a free local port, so it does not touch port 8765 or your browser storage.
+
+Install `@playwright/test` once, then run the suite:
+
+```
+npm install
+npm run test:e2e
+```
+
+The tests need the generated `planner/data.js`. If it is missing, the run stops and names the generate command.
+
 Build the desktop app and its installer with the steps in [`desktop/README.md`](desktop/README.md).
 
 ## Privacy
