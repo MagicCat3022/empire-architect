@@ -10,6 +10,21 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
+/// A log larger than this is moved aside to `<name>.1` when the app starts a new one.
+const MAX_LOG_BYTES: u64 = 1_000_000;
+
+/// Moves a full log aside, keeping one previous file.
+pub fn rotate_log(path: &Path) {
+    if !fs::metadata(path).is_ok_and(|data| data.len() > MAX_LOG_BYTES) {
+        return;
+    }
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".1");
+    let backup = path.with_file_name(name);
+    let _ = fs::remove_file(&backup);
+    let _ = fs::rename(path, &backup);
+}
+
 pub struct Progress {
     /// "read", "icons" or "write".
     pub phase: &'static str,
@@ -86,6 +101,7 @@ impl Core {
     /// Starts the core with `log` for its messages. The core exits when its standard input
     /// closes, which happens when the app quits or crashes.
     fn start(&self, args: &[&OsStr], log: &Path, pipe_stdout: bool) -> io::Result<Child> {
+        rotate_log(log);
         let log = File::create(log)?;
         let stdout = if pipe_stdout {
             Stdio::piped()
@@ -144,6 +160,13 @@ impl Core {
             thread::sleep(Duration::from_millis(50));
         };
         if status.success() {
+            for name in ["data.js", "glossary.js", "scripts.js"] {
+                if fs::metadata(out.join(name)).map_or(true, |data| data.len() == 0) {
+                    return Err(format!(
+                        "The planner core stopped without writing {name}. Open the log for details."
+                    ));
+                }
+            }
             return Ok(progress(out, started));
         }
         let messages = tail(log);

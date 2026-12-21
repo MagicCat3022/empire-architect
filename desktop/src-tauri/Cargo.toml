@@ -1,7 +1,9 @@
 [package]
-name = "stellaris-empire-planner"
-version = "0.1.0"
-description = "Plans Stellaris empires from the installed game and the active mod playset."
+name = "empire-architect"
+version = "1.0.0"
+description = "Build planner for Stellaris"
+authors = ["MagicCat"]
+license = "MIT"
 edition = "2024"
 publish = false
 
@@ -23,6 +25,7 @@ time = { version = "0.3", features = ["formatting"] }
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 winreg = "0.56"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory"] }
 
 [dev-dependencies]
 tempfile = "3"

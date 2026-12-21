@@ -2,27 +2,95 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Stellaris Empire Planner</title>
+  <meta name="color-scheme" content="dark">
+  <title>Empire Architect</title>
   <link rel="stylesheet" href="progress.css">
   <script defer src="progress.js"></script>
 </head>
 <body>
-<main>
-  <h1>Stellaris Empire Planner</h1>
-  <p id="message"></p>
-  <progress id="bar" max="1"></progress>
-  <p id="phase"></p>
-  <pre id="error" hidden></pre>
-  <div id="actions">
-    <button id="retry" type="button" hidden>Try again</button>
-    <button id="choose-game" type="button">Choose the Stellaris folder…</button>
-    <button id="choose-user" type="button">Choose the user folder…</button>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-crest" aria-hidden="true">
+      <svg viewBox="0 0 52 52" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="26" cy="26" r="15" opacity="0.65"/>
+        <ellipse cx="26" cy="26" rx="24" ry="7.5" transform="rotate(-32 26 26)" opacity="0.8"/>
+        <path fill="currentColor" stroke="none" d="M26 3l3.6 18.2L41 26l-11.4 4.8L26 49l-3.6-18.2L11 26l11.4-4.8z"/>
+      </svg>
+    </span>
+    <div>
+      <h1 class="brand-title">Empire Architect</h1>
+      <p class="brand-tagline">Build planner for Stellaris</p>
+    </div>
   </div>
-  <dl>
-    <dt>Stellaris folder</dt><dd id="game"></dd>
-    <dt>User folder</dt><dd id="user"></dd>
-    <dt>Playset</dt><dd id="mods"></dd>
-  </dl>
+</header>
+<main>
+  <section class="panel" aria-labelledby="title">
+    <p id="eyebrow" class="eyebrow">First run</p>
+    <h2 id="title">Building your planner data</h2>
+    <p id="message" class="lead"></p>
+
+    <ol id="steps" class="steps" aria-label="Build steps">
+      <li data-step="read">
+        <span class="step-index">1</span>
+        <span class="step-text"><b>Read the game and playset</b><small>Stellaris, your user folder and the active mods</small></span>
+      </li>
+      <li data-step="icons">
+        <span class="step-index">2</span>
+        <span class="step-text"><b>Convert the icons</b><small>Portraits, buildings, traits and other art</small></span>
+      </li>
+      <li data-step="write">
+        <span class="step-index">3</span>
+        <span class="step-text"><b>Write the planner data</b><small>Prepare the data the planner opens</small></span>
+      </li>
+    </ol>
+
+    <div id="progress-wrap" class="progress-wrap">
+      <div id="bar-track" class="bar-track" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="bar" class="bar-fill"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="phase"></span>
+        <span id="elapsed" class="time"></span>
+      </div>
+    </div>
+
+    <div id="error-panel" class="notice error" role="alert" hidden>
+      <h3>What happened</h3>
+      <p id="error-message"></p>
+      <pre id="error" tabindex="0"></pre>
+      <div class="actions">
+        <button id="retry" class="primary" type="button">Retry</button>
+        <button id="open-log" type="button">Open log</button>
+        <button id="copy-log" type="button">Copy log</button>
+        <span id="copy-status" class="status-text" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="missing-panel" class="notice warn" role="alert" hidden>
+      <h3 id="missing-title">Stellaris was not found</h3>
+      <p id="missing-message"></p>
+      <div class="actions">
+        <button id="missing-game" class="primary" type="button">Choose the Stellaris folder…</button>
+        <button id="missing-user" type="button">Choose the user folder…</button>
+      </div>
+    </div>
+
+    <div id="folder-actions" class="actions secondary">
+      <button id="choose-game" type="button">Choose the Stellaris folder…</button>
+      <button id="choose-user" type="button">Choose the user folder…</button>
+    </div>
+
+    <dl class="facts">
+      <dt>Stellaris folder</dt><dd id="game"></dd>
+      <dt>User folder</dt><dd id="user"></dd>
+      <dt>Playset</dt><dd id="mods"></dd>
+    </dl>
+  </section>
+  <footer class="footer">
+    <span>© 2026 MagicCat</span>
+    <span>MIT License</span>
+    <span>Build planner for Stellaris</span>
+  </footer>
 </main>
 </body>
 </html>

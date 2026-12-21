@@ -13,6 +13,17 @@ use tauri::http::{Request, Response, StatusCode};
 /// The generator's output files besides icons/.
 const GENERATED: [&str; 3] = ["/data.js", "/glossary.js", "/scripts.js"];
 
+const NOT_FOUND_HTML: &str = include_str!("../../ui/not-found.html");
+const NOT_FOUND_CSS: &str = include_str!("../../ui/not-found.css");
+
+fn not_found() -> Response<Vec<u8>> {
+    answer(
+        StatusCode::NOT_FOUND,
+        "text/html; charset=utf-8",
+        NOT_FOUND_HTML.as_bytes().to_vec(),
+    )
+}
+
 fn content_type(file: &Path) -> &'static str {
     match file.extension().and_then(|extension| extension.to_str()) {
         Some("html") => "text/html; charset=utf-8",
@@ -55,7 +66,7 @@ fn file(root: &Path, path: &str) -> Response<Vec<u8>> {
         .all(|component| matches!(component, Component::Normal(_)));
     match inside.then(|| fs::read(root.join(relative))) {
         Some(Ok(body)) => answer(StatusCode::OK, content_type(relative), body),
-        _ => answer(StatusCode::NOT_FOUND, "text/plain", b"Not found".to_vec()),
+        _ => not_found(),
     }
 }
 
@@ -134,11 +145,18 @@ pub fn handle(shared: &Shared, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
         return api(shared, &request);
     }
     let path = if path == "/" { "/index.html" } else { path };
+    if path == "/not-found.css" {
+        return answer(
+            StatusCode::OK,
+            "text/css; charset=utf-8",
+            NOT_FOUND_CSS.as_bytes().to_vec(),
+        );
+    }
     if GENERATED.contains(&path) || path.starts_with("/icons/") {
         let served = shared.lock().served.clone();
         return match served {
             Some(build) => file(&shared.builds.join(build), path),
-            None => answer(StatusCode::NOT_FOUND, "text/plain", b"Not found".to_vec()),
+            None => not_found(),
         };
     }
     if path == "/index.html" {

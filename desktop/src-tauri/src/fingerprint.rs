@@ -208,4 +208,16 @@ mod tests {
         .unwrap();
         assert_ne!(playset.hash(), before);
     }
+
+    #[test]
+    fn the_fingerprint_changes_when_the_game_updates() {
+        let playset = playset();
+        let before = playset.hash();
+        fs::write(
+            playset.game_root.join("launcher-settings.json"),
+            r#"{"rawVersion": "v4.7.0"}"#,
+        )
+        .unwrap();
+        assert_ne!(playset.hash(), before);
+    }
 }

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <title>About Empire Architect</title>
+  <link rel="stylesheet" href="about.css">
+  <script defer src="about.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-crest" aria-hidden="true">
+      <svg viewBox="0 0 52 52" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="26" cy="26" r="15" opacity="0.65"/>
+        <ellipse cx="26" cy="26" rx="24" ry="7.5" transform="rotate(-32 26 26)" opacity="0.8"/>
+        <path fill="currentColor" stroke="none" d="M26 3l3.6 18.2L41 26l-11.4 4.8L26 49l-3.6-18.2L11 26l11.4-4.8z"/>
+      </svg>
+    </span>
+    <div>
+      <h1 class="brand-title">Empire Architect</h1>
+      <p class="brand-tagline">Build planner for Stellaris</p>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="panel" aria-labelledby="heading">
+    <div class="hero">
+      <span class="crest" aria-hidden="true">
+        <svg viewBox="0 0 52 52" width="54" height="54" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="26" cy="26" r="15" opacity="0.65"/>
+          <ellipse cx="26" cy="26" rx="24" ry="7.5" transform="rotate(-32 26 26)" opacity="0.8"/>
+          <path fill="currentColor" stroke="none" d="M26 3l3.6 18.2L41 26l-11.4 4.8L26 49l-3.6-18.2L11 26l11.4-4.8z"/>
+        </svg>
+      </span>
+      <div>
+        <h2 id="heading">Empire Architect</h2>
+        <p id="version" class="version">Version 1.0.0</p>
+      </div>
+    </div>
+
+    <dl class="facts">
+      <dt>Data build time</dt><dd id="built">Loading…</dd>
+      <dt>Game version</dt><dd id="game-version">Loading…</dd>
+      <dt>Playset</dt><dd id="playset">Loading…</dd>
+      <dt>Stellaris folder</dt><dd id="game-root">Loading…</dd>
+      <dt>User folder</dt><dd id="user-dir">Loading…</dd>
+      <dt>Data folder</dt><dd id="data-dir">Loading…</dd>
+      <dt>License</dt><dd>MIT License · © 2026 MagicCat</dd>
+    </dl>
+
+    <p class="disclaimer">Not affiliated with or endorsed by Paradox Interactive. Stellaris is a trademark of Paradox Interactive AB.</p>
+
+    <div class="actions">
+      <button id="close" class="primary" type="button">Close</button>
+    </div>
+  </section>
+</main>
+</body>
+</html>

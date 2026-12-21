@@ -1,16 +1,21 @@
-# Stellaris Empire Planner desktop app
+# Empire Architect desktop app
 
-The desktop app runs the planner without Python, Node or a shell. It finds the Stellaris installation and the active playset, builds the planner data into its own folder, and opens the planner in a window. It reads and writes the game's saved empire designs for the planner's "Import from game" and "Export to game".
+Empire Architect is a build planner for Stellaris. The desktop app runs the planner without Python, Node or a shell. It finds the Stellaris installation and the active playset, builds the planner data into its own folder, and opens the planner in a window. It reads and writes the game's saved empire designs for the planner's "Import from game" and "Export to game".
 
 The app is Tauri 2 with the generator frozen by PyInstaller as a sidecar program, the "planner core". Tauri shows the planner in WebView2, the Edge web engine that Windows 11 includes.
 
+Empire Architect is free software under the MIT License; see `../LICENSE`. It is not affiliated with or endorsed by Paradox Interactive. Stellaris is a trademark of Paradox Interactive AB.
+
 ## Use
 
-- `Stellaris Empire Planner_0.1.0_x64-setup.exe` installs the app for the current user into `%LOCALAPPDATA%\Stellaris Empire Planner`, without administrator rights. On a PC without WebView2, the installer downloads it from Microsoft.
-- On the first start the app builds the planner data. A progress page shows the phase, the icon count, the time and the playset. The planner opens when the build is done.
-- On each later start the app opens the planner at once. When the game, the playset or a mod changed since the last build, the app rebuilds in the background, shows the progress in the taskbar and the title bar, and offers a reload at the end.
-- The **Planner** menu holds **Rebuild the data from the playset**, **Choose the Stellaris folder…**, **Choose the Stellaris user folder…**, **Open the data folder**, **About** and **Exit**. The **View** menu holds **Reload** and **Full screen** (F11).
-- The app keeps the planner data, `settings.json`, `app.log`, `generator.log` and `server.log` in `%LOCALAPPDATA%\local.stellaris-empire-planner`. Drafts and saved empires live in the WebView2 profile in the same folder, under `EBWebView`, apart from the browser version's drafts. Build files move empires between the two. The uninstaller deletes the folder when the user ticks **Delete the application data**.
+- `Empire Architect_1.0.0_x64-setup.exe` installs the app for the current user into `%LOCALAPPDATA%\Empire Architect`, without administrator rights, with Start Menu and desktop shortcuts and an **Apps & Features** entry. On a PC without WebView2, the installer downloads it from Microsoft. The installer has no license page.
+- On the first start the app builds the planner data. A progress page shows the current step, a progress bar, the elapsed time and the playset. The planner opens when the build is done.
+- On each later start the app opens the planner at once. When the game, the playset or a mod changed since the last build, the app rebuilds in the background, shows the progress in the taskbar and the title bar, and offers a reload at the end. The app window remembers its size and position in `window.json`.
+- The **Planner** menu holds **Rebuild the data from the playset**, **Choose the Stellaris folder…**, **Choose the Stellaris user folder…**, **Open the data folder**, **About** (F1) and **Exit**. The **View** menu holds **Reload** and **Full screen** (F11).
+- **About** shows the app version, the data build time, the game version, the playset and the folders. It also names the MIT License and the Paradox Interactive disclaimer.
+- The app keeps the planner data, `settings.json`, `window.json`, `app.log`, `generator.log` and `server.log` in `%LOCALAPPDATA%\local.empire-architect`. Drafts and saved empires live in the WebView2 profile in the same folder, under `EBWebView`, apart from the browser version's drafts. Build files move empires between the two. A log over 1 MB moves to `<name>.1` when a new log starts. The uninstaller removes the app, shortcuts and **Apps & Features** entry; the checkbox **Delete the application data** also removes the data folder.
+- A failed build shows the error screen with **Retry**, **Open log** and **Copy log**. A missing game folder or user folder shows the folder screen with both folder buttons. A read-only data folder shows the error screen and keeps logs in `%TEMP%\Empire Architect`.
+- The installer header and sidebar bitmaps are `src-tauri/icons/installer-header.bmp` and `installer-sidebar.bmp`, in the planner's dark and gold style, built from the crest icon. The exe file version, product name, description, company, copyright and the uninstaller entry come from `tauri.conf.json` and `Cargo.toml`.
 
 ## Build
 
@@ -32,13 +37,13 @@ cargo test             # unit tests for the folder detection and the playset fin
 - `core/build.py` freezes the core into `desktop/build/core/planner-core`. It copies `index.html` and the planner's scripts, styles and images into `desktop/build/planner`, without tests and generated data. Tauri copies both folders on every build, `cargo test` included, so the script has to run once after a checkout. `cargo tauri build` runs it again through `beforeBuildCommand`.
 - The first `cargo tauri build` downloads NSIS into `%LOCALAPPDATA%\tauri`.
 - `cargo tauri icon icons/app-icon.svg`, run in `src-tauri`, remakes the app icons from the planner's crest. The app keeps the five icons that `tauri.conf.json` lists.
-- `python desktop/tools/sandbox_check.py`, run under `flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock`, installs the built installer in Windows Sandbox, a Windows without Python or Node, and starts it there. It turns off Smart App Control inside the sandbox, since Smart App Control blocks the unsigned build.
+- `python desktop/tools/sandbox_check.py`, run under `flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock`, installs the built installer in Windows Sandbox, a Windows without Python or Node, and checks it on a hidden desktop. It turns off Smart App Control inside the sandbox, since Smart App Control blocks the unsigned build. `--scenario` selects `main` (installer pages, first run, About, window memory, second run, uninstall), `upgrade` (upgrade from 1.0.0-pre to 1.0.0), `crash`, `missing`, `readonly` or `update`. Screenshots and logs go to `C:/Users/Magic/AppData/Local/Temp/eac-desktop-release` by default; `--evidence` changes the folder.
 
 ## How it works
 
 - **Folders.** `src-tauri/src/locate.rs` finds the game in this order: `STELLARIS_GAME_ROOT`, the Steam folders from the registry (`HKCU\Software\Valve\Steam\SteamPath`, `HKLM\SOFTWARE\WOW6432Node\Valve\Steam\InstallPath`) and the default Steam folders, each with every library in `steamapps/libraryfolders.vdf` and the `installdir` from `appmanifest_281990.acf`, and then GOG Galaxy's `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\*` keys. The user folder is `Documents\Paradox Interactive\Stellaris`, from the Windows Documents known folder, so a OneDrive Documents folder works. On Linux the app looks in `~/.steam/steam`, `~/.local/share/Steam` and the Flatpak Steam folder, and uses `~/.local/share/Paradox Interactive/Stellaris`. On macOS it looks in `~/Library/Application Support/Steam` and uses `~/Documents/Paradox Interactive/Stellaris`. The Linux and macOS paths are untested.
-- **Core.** `core/planner_core.py generate` runs `planner/generate.py` with its output folder set to a new build folder. `core/planner_core.py serve` runs the `planner/serve.py` server on a free localhost port with only the `api/` routes. PyInstaller bundles both with `eac_wiki`, Pillow and the Python runtime. `src-tauri/src/sidecar.rs` starts the core without a console window and writes its messages to `generator.log` and `server.log`. The core exits when the app closes its standard input, so a crash of the app leaves no core running.
-- **Page.** The app serves the planner on its own `planner` scheme, which WebView2 reaches at `http://planner.localhost/`. Code and styles come from the app's `planner` resource folder; `data.js`, `glossary.js`, `scripts.js` and `icons/` come from the build folder. The page keeps one build folder until it reloads, so a background build never mixes two data sets. The progress page in `ui/` is the Tauri frontend. It reads the build status through the `status` command and the `status` event, and asks for a new build or a folder through the `retry` and `choose` commands.
+- **Core.** `core/planner_core.py generate` runs `planner/generate.py` with its output folder set to a new build folder. `core/planner_core.py serve` runs the `planner/serve.py` server on a free localhost port with only the `api/` routes. PyInstaller bundles both with `eac_wiki`, Pillow and the Python runtime. `src-tauri/src/sidecar.rs` starts the core with `CREATE_NO_WINDOW` and writes its messages to `generator.log` and `server.log`. The core exits when the app closes its standard input, so a crash of the app leaves no core running. A successful generator run must leave `data.js`, `glossary.js` and `scripts.js`, otherwise the build fails with the error screen.
+- **Page.** The app serves the planner on its own `planner` scheme, which WebView2 reaches at `http://planner.localhost/`. Code and styles come from the app's `planner` resource folder; `data.js`, `glossary.js`, `scripts.js` and `icons/` come from the build folder. The page keeps one build folder until it reloads, so a background build never mixes two data sets. A missing address or data file returns `not-found.html` with the app's dark and gold style. The progress page in `ui/` is the Tauri frontend. It reads the build status through the `status` command and the `status` event, and asks for a new build, a folder, the log or the clipboard through the `retry`, `choose`, `open_log` and `copy_log` commands. The About window in `ui/about.html` reads `about_info` and closes through `close_about`.
 - **Rebuilds.** `src-tauri/src/fingerprint.rs` hashes the core executable, the game folder and its `launcher-settings.json`, the user folder, `dlc_load.json`, each enabled mod descriptor, and the path, size and modified time of every file in every playset mod. A start whose hash differs from the last build's rebuilds. The app hashed the 11,964 mod files of the playset below in less than 0.34 s. The app does not watch files while it runs: a playset change during a session needs a restart or **Rebuild**.
 - **Import and export.** The page's `fetch('api/…')` calls reach `http://planner.localhost/api/…`. The app forwards them to the core server, which reads and writes `user_empire_designs_v3.4.txt` with `planner/designs.py`. The page and `planner/app.js` stay the same in the browser and in the app. Tauri commands would need a Rust port of `designs.py`, 1,200 lines that parse and write Clausewitz designs, or a call into Python per request anyway.
 
@@ -55,17 +60,20 @@ The PC has a Ryzen 7 9800X3D (8 cores, 16 threads), 32 GB RAM and Windows 11. Th
 
 | Measure | Tauri | Electron |
 |---|---|---|
-| NSIS installer | 13.8 MB | 134.0 MB |
-| Installed size | 42.8 MB: app 6.8 MB, core 35.4 MB, planner code 0.5 MB | 411 MB |
-| First start, no data, to the planner | 31.4 s wall, 31.2 s app, of which the build takes 30.4 s | 29.1 s, of which the build takes 27.9 s |
-| Later start, to the planner | 0.91 to 1.12 s wall, 0.67 to 0.88 s app | 0.68 to 0.71 s |
-| Start after a playset change | 0.93 s wall to the planner with the old data, then a 30.0 s background rebuild | 0.74 s, then a 30.7 s background rebuild * |
+| NSIS installer | 13.9 MB for 1.0.0 (13,884,682 bytes, 13.24 MiB); 14.1 MB for 0.1.0 | 134.0 MB |
+| Installed size | 42.9 MB (40.9 MiB): app, core and planner code | 411 MB |
+| First start, no data, to the planner | 31.4 s wall, 31.2 s app, of which the build takes 30.4 s. In Windows Sandbox 50.2 s wall, build 48.5 s, 3,311 icons | 29.1 s, of which the build takes 27.9 s |
+| Later start, to the planner | 0.91 to 1.12 s wall, 0.67 to 0.88 s app; 1.07 s in Windows Sandbox | 0.68 to 0.71 s |
+| Start after a playset or game change | 0.93 s wall to the planner with the old data, then a 30.0 s background rebuild; the Sandbox update check rebuilt in 50.7 s after changing `launcher-settings.json` | 0.74 s, then a 30.7 s background rebuild * |
 | First import or export call, which starts the core server | 0.16 s; the next call 0.02 s | 0.21 s * |
-| Windows Sandbox | Silent install 2 s. The planner shows 53.7 s after the first start, with a 51.8 s build over the mapped game and mod folders | Silent install 12 s. The planner shows 54.9 s after the first start, with a 48.4 s build |
-| Release build | `cargo tauri build`: 2 min 37 s the first time, the core freeze included | `npm run dist`: 3 min |
+| Windows Sandbox | Silent install 1 s. The planner shows 50.2 s after the first start, with a 48.5 s build over the mapped game and mod folders; 1.07 s on the second start | Silent install 12 s. The planner shows 54.9 s after the first start, with a 48.4 s build |
+| Upgrade in Windows Sandbox | 1.0.0-pre to 1.0.0 silent install 1 s; marker file, `current.json` and `EBWebView` profile kept; background rebuild 50.8 s | Not measured |
+| Release build | `cargo tauri build`: 2 min 37 s the first time, the core freeze included; 1 min 21 s for a later 1.0.0 rebuild with the core freeze | `npm run dist`: 3 min |
 | Core freeze with PyInstaller | 10.7 s with the virtual environment in place | 26 s |
 
 In the import and export check, the packaged app listed the 19 designs of a copied user folder, opened the first one, and exported it back as a 20th design with a `.bak` copy of the file. After each run the app left no core process behind. Windows Sandbox had no Python or Node on PATH and no Python folders. The silent install there needed no download, since the sandbox has WebView2.
+
+The 1.0.0 desktop checks ran in Windows Sandbox on a hidden desktop with the scenario script. Evidence is in `C:/Users/Magic/AppData/Local/Temp/eac-desktop-release`. The main run captured the installer pages, progress page, planner and About window; verified the exe version 1.0.0, file description, company, copyright, Start Menu and desktop shortcuts, Apps & Features entry (publisher MagicCat, version 1.0.0, icon, size); closed and reopened the window at the same 1180x760 position; rotated `app.log` to `app.log.1`; and uninstalled the app while keeping the data folder. Separate scenarios covered the 1.0.0-pre upgrade, a crashing planner core (error screen with Retry, Open log and Copy log), a missing user folder, a read-only data folder (error screen with fallback WebView2 profile and logs in `%TEMP%\Empire Architect`) and a game launcher update (background rebuild to `v4.7.0`). No sandbox window reached the user's desktop.
 
 ## Options
 
@@ -94,7 +102,7 @@ The owner chose (c), Tauri with the PyInstaller core. The app in this folder is 
 
 Builds for the owner and testers stay unsigned. A public release is signed with Azure Trusted Signing.
 
-- Tauri signs with the command in `bundle.windows.signCommand` in `tauri.conf.json`. For Azure Trusted Signing, `cargo install trusted-signing-cli` installs the tool, and the command reads `trusted-signing-cli -e <endpoint> -a <account> -c <certificate profile> -d "Stellaris Empire Planner" %1`. The tool takes `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` and `AZURE_TENANT_ID` from an app registration that holds the Trusted Signing Certificate Profile Signer role.
+- Tauri signs with the command in `bundle.windows.signCommand` in `tauri.conf.json`. For Azure Trusted Signing, `cargo install trusted-signing-cli` installs the tool, and the command reads `trusted-signing-cli -e <endpoint> -a <account> -c <certificate profile> -d "Empire Architect" %1`. The tool takes `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` and `AZURE_TENANT_ID` from an app registration that holds the Trusted Signing Certificate Profile Signer role.
 - With a sign command set, the NSIS bundler signs the app exe, the installer, the uninstaller, and every unsigned `.exe` and `.dll` among the resources, which covers `planner-core.exe`. It skips `.pyd` modules. `core/build.py` has to sign Pillow's `.pyd` modules with the same tool before the bundle step.
 - Update files for the Tauri updater carry a signature of their own, made with a separate key. The auto-update item below covers it.
 
@@ -107,3 +115,6 @@ Builds for the owner and testers stay unsigned. A public release is signed with 
 - **Other stores.** The app does not find the Microsoft Store or PC Game Pass edition of Stellaris. **Choose the Stellaris folder…** covers it.
 - **Zipped mods.** The generator rejects a playset mod that uses `archive=` instead of `path=`. The app shows the generator's message.
 - **File watching.** The app checks for playset changes only at start. Watching `dlc_load.json` and the mod folders would rebuild after a change in a running session.
+- **About menu click in the sandbox.** The hidden-desktop checker opens About with the F1 accelerator because the native menu cannot be clicked from its non-interactive desktop. The menu item and F1 both call the same window. The About window shares the app menu bar.
+- **Not-found page.** The styled not-found page is served for unknown planner paths and missing data files; the script covers it by code review only, not by a screenshot.
+- **Read-only data folder profile.** When the data folder is read-only, WebView2 uses `%TEMP%\Empire Architect\WebView2` for that run, so drafts made in that state are temporary. Logs go to `%TEMP%\Empire Architect`.

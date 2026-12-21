@@ -2,10 +2,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accelerators;
+mod clipboard;
 mod fingerprint;
 mod locate;
 mod serve;
 mod sidecar;
+mod window_state;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -16,16 +18,17 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::window::{Color, ProgressBarState, ProgressBarStatus};
-use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder, Wry};
+use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
-const TITLE: &str = "Stellaris Empire Planner";
+const TITLE: &str = "Empire Architect";
 const WINDOW: &str = "main";
+const ABOUT: &str = "about";
 /// The first build has no earlier run to estimate from. These come from an 8-mod playset.
 const FIRST_ESTIMATE: Estimate = Estimate {
     seconds: 35.0,
@@ -105,9 +108,13 @@ pub struct Shared {
     pub planner: PathBuf,
     pub core: Core,
     app_version: String,
+    /// The folder that holds the logs. It is the data folder unless that folder is read-only.
+    log_dir: PathBuf,
     /// Identifies the generator, so a new app build or core build makes the old data out of date.
     generator_version: LazyLock<String, Box<dyn FnOnce() -> String + Send>>,
     started: Instant,
+    window_state: Mutex<window_state::WindowState>,
+    window_saved: Mutex<Instant>,
     inner: Mutex<Inner>,
 }
 
@@ -116,15 +123,62 @@ impl Shared {
         self.inner.lock().unwrap()
     }
 
+    pub fn log_path(&self, name: &str) -> PathBuf {
+        self.log_dir.join(name)
+    }
+
     pub fn log(&self, message: &str) {
-        if let Ok(mut file) = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(self.data.join("app.log"))
-        {
+        let path = self.log_path("app.log");
+        sidecar::rotate_log(&path);
+        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
             let _ = writeln!(file, "{} {message}", now());
         }
     }
+}
+
+/// Probes a folder by writing a small file. Returns the reason it cannot be written.
+fn writable_error(folder: &Path) -> Option<String> {
+    if let Err(error) = fs::create_dir_all(folder) {
+        return Some(error.to_string());
+    }
+    let probe = folder.join(format!(".write-test-{}", std::process::id()));
+    let result = fs::write(&probe, b"ok").map_err(|error| error.to_string());
+    let _ = fs::remove_file(&probe);
+    result.err()
+}
+
+fn ensure_data_folders(shared: &Shared) -> Result<(), String> {
+    for folder in [&shared.data, &shared.builds] {
+        if let Some(reason) = writable_error(folder) {
+            return Err(format!(
+                "The app cannot write to its data folder. {}\n\n{reason}\n\nCheck the folder permissions, then click Retry.",
+                folder.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn read_log_tail(path: &Path, lines: usize) -> Option<String> {
+    let text = fs::read_to_string(path).ok()?;
+    let tail: Vec<&str> = text.lines().collect();
+    let start = tail.len().saturating_sub(lines);
+    Some(tail[start..].join("\n"))
+}
+
+fn log_text(shared: &Shared) -> String {
+    let mut parts = Vec::new();
+    for (title, name) in [
+        ("Application log", "app.log"),
+        ("Generator log", "generator.log"),
+    ] {
+        if let Some(text) = read_log_tail(&shared.log_path(name), 250)
+            && !text.trim().is_empty()
+        {
+            parts.push(format!("== {title}\n{text}"));
+        }
+    }
+    parts.join("\n\n")
 }
 
 fn now() -> String {
@@ -273,6 +327,7 @@ fn build(
     background: bool,
 ) -> Result<Current, String> {
     let shared = app.state::<Shared>();
+    ensure_data_folders(&shared)?;
     let window = app.get_webview_window(WINDOW);
     let print = fingerprint::fingerprint(&shared.generator_version, game_root, user_dir);
     shared.log(&format!(
@@ -357,7 +412,12 @@ fn rebuild(app: &AppHandle) {
     };
     let (Some(game_root), Some(user_dir)) = (locations.game_root.clone(), locations.user_dir)
     else {
-        set_status(app, |status| status.state = "missing");
+        set_status(app, |status| {
+            *status = Status {
+                state: "missing",
+                ..Status::default()
+            }
+        });
         if background {
             let missing = if locations.game_root.is_some() {
                 "The app cannot find the Stellaris user folder."
@@ -372,6 +432,17 @@ fn rebuild(app: &AppHandle) {
         }
         return;
     };
+    if let Err(error) = ensure_data_folders(&shared) {
+        shared.lock().rebuilding = false;
+        set_status(app, |status| {
+            *status = Status {
+                state: "failed",
+                error: Some(error),
+                ..Status::default()
+            }
+        });
+        return;
+    }
     set_status(app, |status| {
         *status = Status {
             state: "building",
@@ -496,57 +567,87 @@ fn pick_folder(app: &AppHandle, game: bool) {
     rebuild(app);
 }
 
-fn about(app: &AppHandle) {
-    let shared = app.state::<Shared>();
-    let (locations, current) = {
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AboutInfo {
+    version: String,
+    license: &'static str,
+    built_at: Option<String>,
+    build_seconds: Option<f64>,
+    game_version: Option<String>,
+    mods: Vec<String>,
+    game_root: Option<PathBuf>,
+    user_dir: Option<PathBuf>,
+    data_dir: PathBuf,
+}
+
+fn open_about(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(ABOUT) {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        return;
+    }
+    let navigation = app.clone();
+    let built = WebviewWindowBuilder::new(app, ABOUT, WebviewUrl::App("about.html".into()))
+        .title(format!("About {TITLE}"))
+        .inner_size(600.0, 680.0)
+        .min_inner_size(480.0, 520.0)
+        .center()
+        .background_color(Color(14, 17, 22, 255))
+        .on_navigation(move |url| {
+            let allowed = is_app_page(url);
+            if !allowed {
+                open_external(&navigation, url);
+            }
+            allowed
+        })
+        .build();
+    if let Err(error) = built {
+        let shared = app.state::<Shared>();
+        shared.log(&format!("The About window failed: {error}"));
+    }
+}
+
+#[tauri::command]
+fn about_info(shared: tauri::State<'_, Shared>) -> AboutInfo {
+    let (current, locations) = {
         let inner = shared.lock();
-        (inner.locations.clone(), inner.current.clone())
+        (inner.current.clone(), inner.locations.clone())
     };
-    let game = match (&locations.game_root, locations.game_source) {
-        (Some(root), Some(source)) => format!("{} (found by {source})", root.display()),
-        _ => "not found".to_owned(),
-    };
-    let user = locations.user_dir.map_or_else(
-        || {
-            format!(
-                "not found, expected {}",
-                locations.expected_user_dir.display()
-            )
-        },
-        |folder| folder.display().to_string(),
-    );
-    let data = current.map_or_else(
-        || "not built yet".to_owned(),
-        |current| {
-            let built = current
-                .built_at
-                .get(..16)
-                .unwrap_or(&current.built_at)
-                .replace('T', " ");
-            format!(
-                "Stellaris {} with {} mods, built {built} UTC in {} s",
-                current.game_version,
-                current.mods.len(),
-                current.seconds.round()
-            )
-        },
-    );
-    let text = format!(
-        "{TITLE} {}\n\nStellaris folder: {game}\nUser folder: {user}\nData: {data}\nData folder: {}",
-        shared.app_version,
-        shared.data.display()
-    );
-    message(app, MessageDialogKind::Info, "About", text).blocking_show();
+    AboutInfo {
+        version: shared.app_version.clone(),
+        license: "MIT",
+        built_at: current.as_ref().map(|current| current.built_at.clone()),
+        build_seconds: current.as_ref().map(|current| current.seconds),
+        game_version: current.as_ref().map(|current| current.game_version.clone()),
+        mods: current
+            .as_ref()
+            .map(|current| current.mods.clone())
+            .unwrap_or_default(),
+        game_root: locations.game_root,
+        user_dir: locations.user_dir,
+        data_dir: shared.data.clone(),
+    }
+}
+
+#[tauri::command]
+fn close_about(app: AppHandle) {
+    if let Some(window) = app.get_webview_window(ABOUT) {
+        let _ = window.close();
+    }
 }
 
 fn menu(app: &tauri::App) -> tauri::Result<Menu<Wry>> {
+    let about_item = MenuItemBuilder::with_id("about", "About")
+        .accelerator("F1")
+        .build(app)?;
     let planner = SubmenuBuilder::new(app, "Planner")
         .text("rebuild", "Rebuild the data from the playset")
         .text("choose-game", "Choose the Stellaris folder…")
         .text("choose-user", "Choose the Stellaris user folder…")
         .text("open-data", "Open the data folder")
         .separator()
-        .text("about", "About")
+        .item(&about_item)
         .quit()
         .build()?;
     let view = SubmenuBuilder::new(app, "View")
@@ -574,10 +675,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 .opener()
                 .open_path(app.state::<Shared>().data.to_string_lossy(), None::<&str>);
         }
-        "about" => {
-            let app = app.clone();
-            thread::spawn(move || about(&app));
-        }
+        "about" => open_about(app),
         "reload" => {
             if let Some(window) = window {
                 let _ = window.reload();
@@ -609,10 +707,63 @@ fn choose(app: AppHandle, kind: String) {
     thread::spawn(move || pick_folder(&app, kind == "game"));
 }
 
+#[tauri::command]
+fn open_log(app: AppHandle, shared: tauri::State<'_, Shared>) -> Result<(), String> {
+    let generator = shared.log_path("generator.log");
+    let path = if generator.is_file() {
+        generator
+    } else {
+        shared.log_path("app.log")
+    };
+    app.opener()
+        .open_path(path.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|error| format!("The log cannot be opened: {error}"))
+}
+
+#[tauri::command]
+fn copy_log(shared: tauri::State<'_, Shared>) -> Result<(), String> {
+    let text = log_text(&shared);
+    if text.trim().is_empty() {
+        return Err("No log has been written yet.".to_owned());
+    }
+    clipboard::set_text(&text)
+}
+
+fn remember_window(app: &AppHandle, force: bool) {
+    let Some(window) = app.get_webview_window(WINDOW) else {
+        return;
+    };
+    let shared = app.state::<Shared>();
+    let mut state = shared.window_state.lock().unwrap();
+    *state = window_state::capture(&window, *state);
+    let mut saved = shared.window_saved.lock().unwrap();
+    if force || saved.elapsed() >= Duration::from_millis(300) {
+        window_state::save(&shared.data, &state);
+        *saved = Instant::now();
+    }
+}
+
 fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::error::Error>> {
     let data = app.path().app_local_data_dir()?;
     let builds = data.join("builds");
-    fs::create_dir_all(&builds)?;
+    let mut data_error = None;
+    for folder in [&data, &builds] {
+        if let Some(reason) = writable_error(folder) {
+            data_error = Some(format!(
+                "The app cannot write to its data folder. {}\n\n{reason}\n\nCheck the folder permissions, then click Retry.",
+                folder.display()
+            ));
+            break;
+        }
+    }
+    let writable = data_error.is_none();
+    let log_dir = if writable {
+        data.clone()
+    } else {
+        std::env::temp_dir().join("Empire Architect")
+    };
+    let _ = fs::create_dir_all(&log_dir);
+    let fallback_profile = (!writable).then(|| log_dir.join("WebView2"));
     let (planner, command, core_exe): (PathBuf, Vec<OsString>, Option<PathBuf>) = if tauri::is_dev()
     {
         // A development run uses the repo's planner folder and runs the core from source.
@@ -638,7 +789,8 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     };
     // A build without its data.js cannot be served.
     let current = read_json::<Current>(&data.join("current.json"))
-        .filter(|current| builds.join(&current.build).join("data.js").exists());
+        .filter(|current| writable && builds.join(&current.build).join("data.js").exists());
+    let saved_window = window_state::load(&data, app.handle());
     let locations = find_locations(app.handle(), &data);
     let app_version = app.package_info().version.to_string();
     let version = app_version.clone();
@@ -650,20 +802,31 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         ),
         None => format!("{version} dev"),
     };
+    let initial_status = match &data_error {
+        Some(error) => Status {
+            state: "failed",
+            error: Some(error.clone()),
+            ..Status::default()
+        },
+        None => Status::default(),
+    };
     let shared = Shared {
         data,
         builds,
         planner,
         core: Core::new(command),
         app_version,
+        log_dir,
         generator_version: LazyLock::new(Box::new(generator_version)),
         started,
+        window_state: Mutex::new(saved_window.unwrap_or_default()),
+        window_saved: Mutex::new(Instant::now()),
         inner: Mutex::new(Inner {
             locations: locations.clone(),
             current: current.clone(),
             served: current.as_ref().map(|current| current.build.clone()),
             rebuilding: false,
-            status: Status::default(),
+            status: initial_status,
         }),
     };
     let shown = |folder: &Option<PathBuf>| {
@@ -681,6 +844,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     ));
     app.manage(shared);
     app.set_menu(menu(app)?)?;
+    set_status(app.handle(), |_| {});
 
     let url = if current.is_some() {
         WebviewUrl::CustomProtocol(planner_url())
@@ -689,10 +853,12 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     };
     let navigation = app.handle().clone();
     let popups = app.handle().clone();
-    let window = WebviewWindowBuilder::new(app, WINDOW, url)
+    let mut builder = WebviewWindowBuilder::new(app, WINDOW, url)
         .title(TITLE)
         .inner_size(1440.0, 900.0)
         .min_inner_size(800.0, 600.0)
+        .center()
+        .visible(false)
         .background_color(Color(14, 17, 22, 255))
         .on_navigation(move |url| {
             let allowed = is_app_page(url);
@@ -713,13 +879,29 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
                     shared.started.elapsed().as_millis()
                 ));
             }
-        })
-        .build()?;
+        });
+    if let Some(profile) = fallback_profile {
+        builder = builder.data_directory(profile);
+    }
+    let window = builder.build()?;
+    window_state::apply(&window, saved_window);
+    let _ = window.show();
     accelerators::install(&window, app.handle().clone())?;
+    let events = app.handle().clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) => remember_window(&events, false),
+        WindowEvent::Focused(false) | WindowEvent::CloseRequested { .. } => {
+            remember_window(&events, true);
+        }
+        _ => {}
+    });
 
     let app = app.handle().clone();
     thread::spawn(move || {
         let shared = app.state::<Shared>();
+        if !writable {
+            return;
+        }
         remove_old_builds(&shared);
         let Some(current) = current else {
             return rebuild(&app);
@@ -754,7 +936,15 @@ fn main() {
                 responder.respond(serve::handle(&app.state::<Shared>(), request))
             });
         })
-        .invoke_handler(tauri::generate_handler![status, retry, choose])
+        .invoke_handler(tauri::generate_handler![
+            status,
+            retry,
+            choose,
+            open_log,
+            copy_log,
+            about_info,
+            close_about
+        ])
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .setup(move |app| start(app, started))
         .run(tauri::generate_context!())

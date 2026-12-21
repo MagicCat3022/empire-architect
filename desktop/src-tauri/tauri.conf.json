@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Stellaris Empire Planner",
-  "version": "0.1.0",
-  "identifier": "local.stellaris-empire-planner",
+  "productName": "Empire Architect",
+  "version": "1.0.0",
+  "identifier": "local.empire-architect",
   "build": {
     "frontendDist": "../ui",
     "beforeBuildCommand": "python core/build.py"
@@ -16,6 +16,11 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "publisher": "MagicCat",
+    "copyright": "© 2026 MagicCat",
+    "license": "MIT",
+    "shortDescription": "Build planner for Stellaris",
+    "longDescription": "Build planner for Stellaris. Plan species, origin, ethics, authority, civics and planets from your installed game and active mod playset.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "resources": {
       "../build/core/planner-core/": "core/",
@@ -27,7 +32,13 @@
         "silent": true
       },
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "languages": ["English"],
+        "headerImage": "icons/installer-header.bmp",
+        "sidebarImage": "icons/installer-sidebar.bmp",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "uninstallerHeaderImage": "icons/installer-header.bmp"
       }
     }
   }

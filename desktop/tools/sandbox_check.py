@@ -1,13 +1,21 @@
-"""Installs the packaged app in Windows Sandbox, a clean Windows without Python or Node, and starts it.
+"""Installs the packaged app in Windows Sandbox, a clean Windows without Python or Node, and checks it.
 
-Usage: flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock python desktop/tools/sandbox_check.py
+Usage:
+  flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock python desktop/tools/sandbox_check.py
+  flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock python desktop/tools/sandbox_check.py --scenario crash
 
-The sandbox maps the Stellaris folder, the Workshop mods and the local mods read-only at their host
-paths, so the copied playset descriptors resolve. Inside, boot.ps1 logs the WebView2 runtime, runs the
-NSIS installer silently, starts the installed app and waits for the planner. The sandbox has no
-network, so the installer cannot download WebView2. The lab out folder receives boot.log, app.log,
-generator.log and screenshots. The sandbox starts on a hidden desktop through the Stellaris lab's
-launcher, so no window reaches the user's screen.
+Scenarios:
+  main      installer pages, first run, About, window memory, second run, uninstall
+  upgrade   installs the 1.0.0-pre build, seeds user data, installs 1.0.0 over it
+  crash     replaces the planner core with a crashing program and checks the error screen
+  missing   starts without a Stellaris user folder and checks the missing-folder screen
+  readonly  makes the data folder read-only and checks the error screen
+  update    changes the game launcher version and checks the background rebuild
+
+The sandbox maps the Stellaris folder, the Workshop mods and the local mods read-only at their
+host paths, so the copied playset descriptors resolve. It starts on a hidden desktop through the
+Stellaris lab's launcher, so no window reaches the user's screen. Screenshots and logs are copied
+to the evidence folder.
 """
 
 from __future__ import annotations
@@ -25,6 +33,7 @@ import run_sandbox as lab  # noqa: E402
 
 LAB = Path(r"C:\Users\Magic\AppData\Local\eac-desktop-lab")
 INSTALLERS = REPO / "desktop" / "src-tauri" / "target" / "release" / "bundle" / "nsis"
+EVIDENCE = Path(r"C:\Users\Magic\AppData\Local\Temp\eac-desktop-release")
 USER_DIR = Path(r"C:\Users\Magic\Documents\Paradox Interactive\Stellaris")
 READ_ONLY = [
     lab.DEFAULT_GAME_DIR,
@@ -32,80 +41,427 @@ READ_ONLY = [
     USER_DIR / "mod",
 ]
 
-BOOT = r"""
+INTRO = r"""
 $out = 'C:\lab\out'
 New-Item -ItemType Directory -Force $out | Out-Null
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+Add-Type @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public class Win {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int w, int h, bool repaint);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr lParam);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder sb, int max);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern IntPtr GetSubMenu(IntPtr hMenu, int nPos);
+  [DllImport("user32.dll")] public static extern int GetMenuItemCount(IntPtr hMenu);
+  [DllImport("user32.dll")] public static extern uint GetMenuItemID(IntPtr hMenu, int nPos);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetMenuString(IntPtr hMenu, uint uID, StringBuilder sb, int max, uint flags);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hWnd);
+  public static bool ClickButton(IntPtr parent, string label) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(parent, delegate(IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h) || !IsWindowEnabled(h)) return true;
+      var sb = new StringBuilder(128);
+      GetWindowText(h, sb, 128);
+      if (sb.ToString().Replace("&", "").ToLowerInvariant().Contains(label.ToLowerInvariant())) {
+        found = h;
+        return false;
+      }
+      return true;
+    }, IntPtr.Zero);
+    if (found == IntPtr.Zero) return false;
+    return PostMessage(found, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+  }
+  public static bool ClickMenu(IntPtr window, string label) {
+    IntPtr menu = GetMenu(window);
+    if (menu == IntPtr.Zero) return false;
+    int subs = GetMenuItemCount(menu);
+    for (int i = 0; i < subs; i++) {
+      IntPtr sub = GetSubMenu(menu, i);
+      if (sub == IntPtr.Zero) continue;
+      int items = GetMenuItemCount(sub);
+      for (int j = 0; j < items; j++) {
+        uint id = GetMenuItemID(sub, j);
+        var sb = new StringBuilder(128);
+        GetMenuString(sub, id, sb, 128, 0x0400);
+        if (sb.ToString().Replace("&", "").ToLowerInvariant().Contains(label.ToLowerInvariant())) {
+          PostMessage(window, 0x0111, (IntPtr)id, IntPtr.Zero);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  public static void PressF1(IntPtr window) {
+    PostMessage(window, 0x0100, (IntPtr)0x70, IntPtr.Zero);
+    PostMessage(window, 0x0101, (IntPtr)0x70, IntPtr.Zero);
+  }
+}
+"@
 function Log($text) { "$(Get-Date -Format o) $text" | Add-Content "$out\boot.log" }
 function Shot($name) {
-  Add-Type -AssemblyName System.Drawing, System.Windows.Forms
   $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
   [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
   $bitmap.Save("$out\$name")
 }
-Log "Windows $([Environment]::OSVersion.VersionString)"
-foreach ($tool in 'python', 'python3', 'py', 'node', 'npm') {
-  $found = Get-Command $tool -ErrorAction SilentlyContinue
-  Log "$tool on PATH: $(if ($found) { $found.Source } else { 'no' })"
+function Focus($proc) {
+  try { (New-Object -ComObject WScript.Shell).AppActivate($proc.Id) | Out-Null } catch {}
+  Start-Sleep -Milliseconds 400
 }
-Log "Python install folders: $(@(Get-ChildItem "$env:LOCALAPPDATA\Programs\Python", 'C:\Program Files\Python*' -ErrorAction SilentlyContinue).Count)"
-$webview = 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
-foreach ($hive in 'HKLM:', 'HKCU:') {
-  Log "WebView2 runtime in $($hive): $((Get-ItemProperty "$hive\$webview" -ErrorAction SilentlyContinue).pv)"
+function WaitWindow($proc, $seconds) {
+  for ($i = 0; $i -lt $seconds * 2; $i++) {
+    $proc.Refresh()
+    if ($proc.MainWindowHandle -ne 0) { return }
+    Start-Sleep -Milliseconds 500
+  }
 }
-Log "WebView2 folders: $((Get-ChildItem 'C:\Program Files (x86)\Microsoft\EdgeWebView\Application' -ErrorAction SilentlyContinue).Name -join ', ')"
-$policy = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
-Log "Smart App Control state (0 off, 1 on, 2 evaluation): $((Get-ItemProperty $policy -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState)"
-# Smart App Control blocks unsigned programs. The sandbox is thrown away, so the check turns it off there.
-Set-ItemProperty $policy VerifiedAndReputablePolicyState 0
-$refresh = & "$env:SystemRoot\System32\CiTool.exe" --refresh --json 2>&1
-Log "Smart App Control turned off; CiTool refresh: $($refresh -join ' ')"
+function WaitLog($path, $pattern, $seconds) {
+  for ($i = 0; $i -lt $seconds; $i++) {
+    if ((Test-Path $path) -and (Select-String -Path $path -Pattern $pattern -Quiet -ErrorAction SilentlyContinue)) { return $true }
+    Start-Sleep 1
+  }
+  return $false
+}
+function MatchCount($path, $pattern) {
+  if (-not (Test-Path $path)) { return 0 }
+  return @(Select-String -Path $path -Pattern $pattern -ErrorAction SilentlyContinue).Count
+}
+function WaitCount($path, $pattern, $count, $seconds) {
+  for ($i = 0; $i -lt $seconds; $i++) {
+    if ((MatchCount $path $pattern) -ge $count) { return $true }
+    Start-Sleep 1
+  }
+  return $false
+}
+function CloseApp {
+  Get-Process 'empire-architect' -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+  for ($i = 0; $i -lt 20; $i++) {
+    if (-not (Get-Process 'empire-architect' -ErrorAction SilentlyContinue)) { return }
+    Start-Sleep -Milliseconds 500
+  }
+  Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep 1
+}
 function Blocks {
   Get-WinEvent -LogName 'Microsoft-Windows-CodeIntegrity/Operational' -MaxEvents 200 -ErrorAction SilentlyContinue |
     Where-Object { $_.Id -in 3033, 3034, 3076, 3077, 3089 } | Select-Object -First 6 |
     ForEach-Object { Log "code integrity event $($_.Id): $(($_.Message -split [Environment]::NewLine)[0])" }
 }
+function CopyState {
+  $data = "$env:LOCALAPPDATA\local.empire-architect"
+  foreach ($name in 'app.log', 'generator.log', 'current.json', 'settings.json', 'window.json') {
+    Copy-Item "$data\$name" "$out\$name" -ErrorAction SilentlyContinue
+  }
+  foreach ($name in 'app.log', 'generator.log') {
+    Copy-Item "$env:TEMP\Empire Architect\$name" "$out\fallback-$name" -ErrorAction SilentlyContinue
+  }
+  foreach ($name in 'app.log.1', 'generator.log.1') {
+    Copy-Item "$data\$name" "$out\$name" -ErrorAction SilentlyContinue
+  }
+  $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Empire Architect'
+  if (Test-Path $uninstall) {
+    $key = Get-ItemProperty $uninstall
+    Log "uninstall entry: name=$($key.DisplayName) version=$($key.DisplayVersion) publisher=$($key.Publisher) icon=$($key.DisplayIcon) sizeKB=$($key.EstimatedSize)"
+  } else {
+    Log 'uninstall entry: missing'
+  }
+}
+function Install($name) {
+  $started = Get-Date
+  $setup = Start-Process "$env:TEMP\$name" -ArgumentList '/S' -PassThru
+  $null = $setup.Handle
+  $setup.WaitForExit()
+  Log "$name exit $($setup.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
+}
+function UserFiles($copy) {
+  $user = "$env:USERPROFILE\Documents\Paradox Interactive\Stellaris"
+  New-Item -ItemType Directory -Force "$user\mod" | Out-Null
+  if ($copy) {
+    Copy-Item 'C:\lab\userdir\dlc_load.json', 'C:\lab\userdir\user_empire_designs_v3.4.txt' $user
+    Copy-Item 'C:\lab\userdir\mod\*.mod' "$user\mod"
+  }
+}
 
-$user = "$env:USERPROFILE\Documents\Paradox Interactive\Stellaris"
-New-Item -ItemType Directory -Force "$user\mod" | Out-Null
-Copy-Item 'C:\lab\userdir\dlc_load.json', 'C:\lab\userdir\user_empire_designs_v3.4.txt' $user
-Copy-Item 'C:\lab\userdir\mod\*.mod' "$user\mod"
+$install = "$env:LOCALAPPDATA\Empire Architect"
+$exe = "$install\empire-architect.exe"
+$data = "$env:LOCALAPPDATA\local.empire-architect"
+$appLog = "$data\app.log"
+Log "Windows $([Environment]::OSVersion.VersionString)"
+foreach ($tool in 'python', 'python3', 'py', 'node', 'npm') {
+  $found = Get-Command $tool -ErrorAction SilentlyContinue
+  Log "$tool on PATH: $(if ($found) { $found.Source } else { 'no' })"
+}
+$webview = 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+foreach ($hive in 'HKLM:', 'HKCU:') {
+  Log "WebView2 runtime in $($hive): $((Get-ItemProperty "$hive\$webview" -ErrorAction SilentlyContinue).pv)"
+}
+$policy = 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy'
+Log "Smart App Control state (0 off, 1 on, 2 evaluation): $((Get-ItemProperty $policy -ErrorAction SilentlyContinue).VerifiedAndReputablePolicyState)"
+Set-ItemProperty $policy VerifiedAndReputablePolicyState 0
+$refresh = & "$env:SystemRoot\System32\CiTool.exe" --refresh --json 2>&1
+Log "Smart App Control turned off; CiTool refresh: $($refresh -join ' ')"
+"""
 
+MAIN = r"""
+UserFiles $true
 Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
 $started = Get-Date
-$setup = Start-Process "$env:TEMP\setup.exe" -ArgumentList '/S' -PassThru
-$null = $setup.Handle
-$setup.WaitForExit()
-Log "setup exit $($setup.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
-$install = "$env:LOCALAPPDATA\Stellaris Empire Planner"
-$exe = "$install\stellaris-empire-planner.exe"
+$setup = Start-Process "$env:TEMP\setup.exe" -PassThru
+WaitWindow $setup 20
+Start-Sleep 2
+Shot 'installer-welcome.png'
+Log "welcome click: $([Win]::ClickButton($setup.MainWindowHandle, 'Next'))"
+Start-Sleep 2
+Shot 'installer-folder.png'
+Log "folder click: $([Win]::ClickButton($setup.MainWindowHandle, 'Next'))"
+Start-Sleep 1
+Shot 'installer-installing.png'
+Start-Sleep 7
+Shot 'installer-complete.png'
+$clicked = $false
+for ($i = 0; $i -lt 20 -and -not $clicked; $i++) {
+  $clicked = [Win]::ClickButton($setup.MainWindowHandle, 'Next')
+  if (-not $clicked) { Start-Sleep 1 }
+}
+Log "complete next click: $clicked"
+Start-Sleep 2
+Shot 'installer-finish.png'
+$clicked = $false
+for ($i = 0; $i -lt 20 -and -not $clicked; $i++) {
+  $clicked = [Win]::ClickButton($setup.MainWindowHandle, 'Finish')
+  if (-not $clicked) { Start-Sleep 1 }
+}
+Log "finish click: $clicked"
+Start-Sleep 1
+$setup.Kill()
+$setup.WaitForExit(5000)
+Log "installer closed after $([int]((Get-Date) - $started).TotalSeconds) s"
 for ($i = 0; $i -lt 60 -and -not (Test-Path $exe); $i++) { Start-Sleep 1 }
 Log "installed after $([int]((Get-Date) - $started).TotalSeconds) s: $(Test-Path $exe)"
+Install 'setup.exe'
+Start-Sleep 2
 Log "installed files: $([math]::Round((Get-ChildItem $install -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB, 1)) MB"
-Log "processes: $((Get-Process | Where-Object { $_.Name -match 'setup|stellaris|un_' }).Name -join ', ')"
-Shot 'setup.png'
+$vi = (Get-Item $exe).VersionInfo
+Log "exe version: file=$($vi.FileVersion) product=$($vi.ProductVersion) description=$($vi.FileDescription) company=$($vi.CompanyName) copyright=$($vi.LegalCopyright) productName=$($vi.ProductName)"
+$startLink = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Empire Architect.lnk"
+$deskLink = "$env:USERPROFILE\Desktop\Empire Architect.lnk"
+Log "start menu shortcut: $(Test-Path $startLink); desktop shortcut: $(Test-Path $deskLink)"
+CopyState
+Shot 'installed.png'
 
-$data = "$env:LOCALAPPDATA\local.stellaris-empire-planner"
-try { Start-Process $exe -ErrorAction Stop } catch { Log "start failed: $_" }
+Start-Process $exe
+for ($i = 0; $i -lt 60 -and -not (Get-Process 'empire-architect' -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+Log "app process: $((Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Select-Object -First 1).Id)"
 Start-Sleep 8
 Shot 'progress.png'
-Log "app processes after 8 s: $((Get-Process 'stellaris-empire-planner', 'planner-core', 'msedgewebview2' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+Log "app processes after 8 s: $((Get-Process 'empire-architect', 'planner-core', 'msedgewebview2' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
 Blocks
-for ($i = 0; $i -lt 600; $i++) {
-  if ((Test-Path "$data\app.log") -and (Select-String -Path "$data\app.log" -Pattern 'Planner loaded|Build failed' -Quiet)) { break }
-  if ($i -gt 60 -and -not (Get-Process 'stellaris-empire-planner' -ErrorAction SilentlyContinue)) { Log 'the app is not running'; break }
-  Start-Sleep 1
-}
+WaitLog $appLog 'Planner loaded|Build failed' 600
 Start-Sleep 4
 Shot 'planner.png'
-Copy-Item "$data\app.log", "$data\generator.log", "$data\current.json" $out -ErrorAction SilentlyContinue
+CopyState
+
+$app = Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($app) {
+  $app.Refresh()
+  $hwnd = $app.MainWindowHandle
+  [Win]::MoveWindow($hwnd, 120, 100, 1180, 760, $true) | Out-Null
+  Start-Sleep 1
+  $rect = New-Object Win+RECT
+  [Win]::GetWindowRect($hwnd, [ref]$rect) | Out-Null
+  Log "moved window: $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top)"
+  [Win]::PressF1($app.MainWindowHandle)
+  Log 'about opened with F1'
+  Start-Sleep 3
+  Shot 'about.png'
+  Get-Process 'empire-architect' -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+  Start-Sleep 1
+}
+CloseApp
+Start-Sleep 2
+Copy-Item "$data\window.json" "$out\window.json" -ErrorAction SilentlyContinue
+if (Test-Path $appLog) { Add-Content $appLog ('rotation-test ' + ('x' * 1050000)) }
+$a = Start-Process $exe -PassThru
+Start-Sleep 4
+Shot 'second-run.png'
+WaitLog $appLog 'Planner loaded' 120
+Log "second run planner loads: $(MatchCount $appLog 'Planner loaded'), app log lines $((Get-Content $appLog).Count), rotated=$(Test-Path "$data\app.log.1")"
+$app = Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($app) {
+  $app.Refresh()
+  $rect = New-Object Win+RECT
+  [Win]::GetWindowRect($app.MainWindowHandle, [ref]$rect) | Out-Null
+  Log "restored window: $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top)"
+}
+CloseApp
+Start-Sleep 2
+$uninstall = "$install\uninstall.exe"
+Start-Process $uninstall -ArgumentList '/S' | Out-Null
+for ($i = 0; $i -lt 60 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
+Start-Sleep 2
+Log "after uninstall: exe=$(Test-Path $exe) installDir=$(Test-Path $install) startMenu=$(Test-Path $startLink) desktop=$(Test-Path $deskLink) data=$(Test-Path $data)"
+CopyState
+"""
+
+UPGRADE = r"""
+UserFiles $true
+Copy-Item 'C:\lab\setup-pre.exe' "$env:TEMP\setup-pre.exe"
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup-pre.exe'
+Log "pre install exe: $(Test-Path $exe)"
+$vi = (Get-Item $exe).VersionInfo
+Log "pre exe version: file=$($vi.FileVersion) product=$($vi.ProductVersion)"
+CopyState
+Start-Process $exe
+WaitLog $appLog 'Planner loaded' 600
+Start-Sleep 3
+CloseApp
+Copy-Item "$data\current.json" "$out\pre-current.json" -ErrorAction SilentlyContinue
+Set-Content "$data\keep-me.txt" 'user data kept across upgrade'
+Log "pre user data: marker=$(Test-Path "$data\keep-me.txt") profile=$(Test-Path "$data\EBWebView") current=$(Test-Path "$data\current.json")"
+$preLogs = (Get-Content $appLog -ErrorAction SilentlyContinue).Count
+$preBuilds = MatchCount $appLog 'Built '
+$preHash = (Get-Content "$data\current.json" -Raw | ConvertFrom-Json).hash
+Log "pre builds=$preBuilds hash=$preHash"
+Install 'setup.exe'
+Log "final install exe: $(Test-Path $exe)"
+$vi = (Get-Item $exe).VersionInfo
+Log "final exe version: file=$($vi.FileVersion) product=$($vi.ProductVersion)"
+CopyState
+Log "after upgrade data: marker=$(Test-Path "$data\keep-me.txt") profile=$(Test-Path "$data\EBWebView") current=$(Test-Path "$data\current.json")"
+$postHash = (Get-Content "$data\current.json" -Raw | ConvertFrom-Json).hash
+Log "pre current json kept: $($preHash -eq $postHash)"
+Start-Process $exe
+WaitCount $appLog 'Built ' ($preBuilds + 1) 600
+Start-Sleep 3
+Shot 'upgrade-rebuild.png'
+Log "upgrade builds=$((MatchCount $appLog 'Built ')) marker=$(Test-Path "$data\keep-me.txt")"
+CopyState
+CloseApp
+"""
+
+CRASH = r"""
+UserFiles $true
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup.exe'
+Copy-Item "$env:SystemRoot\System32\whoami.exe" "$install\core\planner-core.exe" -Force
+Start-Process $exe
+Start-Sleep 10
+Shot 'crash-error.png'
+WaitLog $appLog 'Build failed' 30
+Start-Sleep 2
+Shot 'crash-error-ready.png'
+Log "crash app processes: $((Get-Process 'empire-architect', 'planner-core' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+CopyState
+CloseApp
+"""
+
+MISSING = r"""
+UserFiles $false
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup.exe'
+Start-Process $exe
+Start-Sleep 10
+Shot 'missing-user.png'
+CopyState
+Log "missing app processes: $((Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+CloseApp
+"""
+
+READONLY = r"""
+UserFiles $true
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup.exe'
+New-Item -ItemType Directory -Force $data | Out-Null
+$me = "$env:USERDOMAIN\$env:USERNAME"
+icacls $data /inheritance:r /grant:r "*S-1-5-32-544:(OI)(CI)F" /grant:r "*S-1-5-18:(OI)(CI)F" /grant:r "${me}:(OI)(CI)RX" /deny "${me}:(OI)(CI)(W,D)" | Out-Null
+try {
+  Set-Content "$data\probe.txt" 'x' -ErrorAction Stop
+  Log 'readonly write probe: allowed'
+  Remove-Item "$data\probe.txt" -Force -ErrorAction SilentlyContinue
+} catch {
+  Log 'readonly write probe: denied'
+}
+Start-Process $exe
+Start-Sleep 10
+Shot 'readonly-error.png'
+Log "readonly app processes: $((Get-Process 'empire-architect', 'msedgewebview2' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+CopyState
+CloseApp
+"""
+
+UPDATE = r"""
+UserFiles $true
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup.exe'
+$gameSrc = 'C:\Program Files (x86)\Steam\steamapps\common\Stellaris'
+$gameDst = "$env:LOCALAPPDATA\gamecopy"
+New-Item -ItemType Directory -Force $gameDst | Out-Null
+Get-ChildItem -Force $gameSrc | ForEach-Object {
+  $target = Join-Path $gameDst $_.Name
+  if ($_.PSIsContainer) {
+    cmd /c mklink /J "`"$target`"" "`"$($_.FullName)`"" | Out-Null
+  } else {
+    Copy-Item $_.FullName $target -Force
+  }
+}
+Log "game copy launcher: $(Test-Path "$gameDst\launcher-settings.json") common: $(Test-Path "$gameDst\common\pop_jobs") root: $(Get-ChildItem $gameDst | Measure-Object | Select-Object -ExpandProperty Count)"
+$env:STELLARIS_GAME_ROOT = $gameDst
+Start-Process $exe
+WaitLog $appLog 'Planner loaded' 600
+Start-Sleep 3
+CloseApp
+$buildsBefore = MatchCount $appLog 'Built '
+$launcher = Get-Content "$gameDst\launcher-settings.json" -Raw | ConvertFrom-Json
+$launcher.rawVersion = 'v4.7.0'
+$launcher | ConvertTo-Json -Depth 20 | Set-Content "$gameDst\launcher-settings.json" -Encoding UTF8
+Log "game launcher updated to v4.7.0; builds before=$buildsBefore"
+Start-Process $exe
+Start-Sleep 8
+Shot 'update-rebuilding.png'
+WaitCount $appLog 'Built ' ($buildsBefore + 1) 600
+Start-Sleep 3
+Shot 'update-rebuilt.png'
+Log "after update builds=$((MatchCount $appLog 'Built ')) version=$((Get-Content "$data\current.json" -Raw | ConvertFrom-Json).gameVersion)"
+CopyState
+CloseApp
+"""
+
+SCENARIOS = {
+    "main": MAIN,
+    "upgrade": UPGRADE,
+    "crash": CRASH,
+    "missing": MISSING,
+    "readonly": READONLY,
+    "update": UPDATE,
+}
+
+OUTRO = r"""
+CopyState
+Blocks
 Log 'done'
 'done' | Set-Content "$out\DONE"
 Stop-Computer -Force
 """
 
 
-def write_lab() -> Path:
+def find_installer(version: str) -> Path:
+    matches = [p for p in INSTALLERS.glob("*-setup.exe") if f"_{version}_" in p.name]
+    if not matches:
+        raise SystemExit(f"No installer for {version} in {INSTALLERS}")
+    return max(matches, key=lambda path: path.stat().st_mtime)
+
+
+def write_lab(scenario: str) -> Path:
     out = LAB / "out"
     shutil.rmtree(out, ignore_errors=True)
     shutil.rmtree(LAB / "userdir", ignore_errors=True)
@@ -115,8 +471,11 @@ def write_lab() -> Path:
         shutil.copy2(USER_DIR / name, LAB / "userdir" / name)
     for descriptor in (USER_DIR / "mod").glob("*.mod"):
         shutil.copy2(descriptor, LAB / "userdir" / "mod" / descriptor.name)
-    shutil.copy2(next(INSTALLERS.glob("*-setup.exe")), LAB / "setup.exe")
-    (LAB / "boot.ps1").write_text(BOOT, encoding="utf-8-sig")
+    shutil.copy2(find_installer("1.0.0"), LAB / "setup.exe")
+    if scenario == "upgrade":
+        shutil.copy2(find_installer("1.0.0-pre"), LAB / "setup-pre.exe")
+    body = INTRO + SCENARIOS[scenario] + OUTRO
+    (LAB / "boot.ps1").write_text(body, encoding="utf-8-sig")
     folders = [(LAB, r"C:\lab", False)] + [(folder, folder, True) for folder in READ_ONLY]
     mapped = "".join(
         f"<MappedFolder><HostFolder>{host}</HostFolder><SandboxFolder>{inside}</SandboxFolder>"
@@ -136,13 +495,24 @@ def write_lab() -> Path:
     return wsb
 
 
+def copy_evidence(scenario: str, target: Path) -> None:
+    destination = target if scenario == "main" else target / scenario
+    destination.mkdir(parents=True, exist_ok=True)
+    for file in (LAB / "out").iterdir():
+        if file.is_file():
+            shutil.copy2(file, destination / file.name)
+    print(f"evidence copied to {destination}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--timeout", type=float, default=1200, help="Seconds before the host stops the sandbox.")
+    parser.add_argument("--scenario", choices=sorted(SCENARIOS), default="main")
+    parser.add_argument("--timeout", type=float, default=1500, help="Seconds before the host stops the sandbox.")
+    parser.add_argument("--evidence", type=Path, default=EVIDENCE)
     args = parser.parse_args()
     if lab.running_sandbox_processes():
         raise SystemExit("A Windows Sandbox already runs. Windows allows one at a time.")
-    wsb = write_lab()
+    wsb = write_lab(args.scenario)
     baseline = {pid for name, pid in lab.process_snapshot() if name in lab.SERVICE_PROCS}
     monitor = lab.HostMonitor()
     desktop, pid, command = lab.launch_on_hidden_desktop(wsb)
@@ -173,6 +543,7 @@ def main() -> None:
     for name in ("boot.log", "app.log"):
         path = LAB / "out" / name
         print(f"== {name}\n{path.read_text(encoding='utf-8-sig', errors='replace') if path.exists() else 'missing'}")
+    copy_evidence(args.scenario, args.evidence)
     if not (LAB / "out" / "DONE").exists():
         raise SystemExit("The sandbox stopped before boot.ps1 finished.")
 
