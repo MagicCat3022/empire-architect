@@ -170,6 +170,7 @@
   const lineTriggers = {
     has_upgraded_capital: { yes: 'a capital building of tier 2 or higher' },
     has_major_upgraded_capital: { yes: 'a capital building of tier 3 or higher' },
+    has_fully_upgraded_capital: { yes: 'a fully upgraded capital building' },
   };
   const scriptedTriggerLabel = (key, value) => {
     if (typeof value !== 'string') return '';
@@ -1647,7 +1648,7 @@
     'num_buildings', 'num_zones', 'num_districts', 'num_free_districts', 'resource_expenses_compare', 'has_resource',
     'has_monthly_income', 'resource_stockpile_compare', 'resource_stockpile_percent', 'count_deposits',
     'count_owned_pop_amount', 'count_owned_nonprimary_starbase', 'get_tenet_tier', 'scripted_trigger',
-    'is_nomadic', 'is_galactic_community_member', 'is_same_species', 'is_exact_same_species', 'leader_class', 'habitability', 'relative_power',
+    'is_nomadic', 'is_galactic_community_member', 'has_district', 'has_starbase_building', 'is_same_species', 'is_exact_same_species', 'leader_class', 'habitability', 'relative_power',
     'is_background_planet', 'has_migration_access', 'self', 'num_uncleared_blockers', 'num_species',
     'num_starbases', 'num_owned_planets', 'capital_tier', 'num_communications', 'used_naval_capacity_percent']);
   const shown = node => node.key === 'country_type' ? Object.hasOwn(countryTypes, node.value) : shownKeys.has(node.key) || Object.hasOwn(comparisonNames, node.key) ||
@@ -1680,11 +1681,30 @@
     });
   }
 
+  // "Not A, or A and B" says "not A, or B".
+  function absorbed(parts) {
+    const stated = new Set(parts.filter(part => part.node).map(part => literal(part.node, !part.node.invert)));
+    // "A, or A and B" says no more than "A".
+    const alone = new Set(parts.filter(part => part.node).map(part => literal(part.node)));
+    parts = parts.filter(part => part.kind !== 'and' || !part.items.some(item => item.node && alone.has(literal(item.node))));
+    if (!stated.size) return parts;
+    return parts.map(part => {
+      if (part.kind !== 'and') return part;
+      const items = part.items.filter(item => !item.node || !stated.has(literal(item.node)));
+      if (items.length === part.items.length || !items.length) return part;
+      return items.length === 1 ? { ...items[0], exact: part.exact } : { ...part, items };
+    });
+  }
+
+  // A planet has one class, so asking for two at once is never met.
+  const twoClasses = parts => new Set(parts.filter(part => part.node?.key === 'is_planet_class' && !part.node.invert)
+    .map(part => part.node.value)).size > 1;
+
   function joined(op, parts) {
-    if (op === 'and' && parts.some(part => part.kind === 'false')) return NEVER;
+    if (op === 'and' && (parts.some(part => part.kind === 'false') || twoClasses(parts))) return NEVER;
     let exact = parts.every(part => part.exact), special = false;
     if (op === 'or') {
-      parts = parts.filter(part => part.kind !== 'false');
+      parts = absorbed(parts.filter(part => part.kind !== 'false'));
       if (!parts.length) return NEVER;
       if (parts.some(part => part.kind === 'true' && part.exact)) return NEEDED;
       special = parts.some(part => part.kind === 'true' || part.special);
@@ -1736,7 +1756,10 @@
   }
 
   // Game sentences that say why something is blocked, not what it needs.
-  const failure = /^(?:No |Already |We have |Our |Insufficient |There is |Recently |Another |An action under way|The planet is already|This planet (?:was|belongs|is too)|Target (?:does not|is (?:NOT|not|already|one|unpopulated|permanently))|.* is hostile to us)/;
+  const failure = new RegExp('^(?:No |Already |We have |Our |Insufficient |There is |Recently |Another |Fewer than |The Wilderness|' +
+    'An action under way|The Psi-Inoculation|The planet is already|This planet (?:was|belongs|is too|has already|has no)|' +
+    'Target (?:does not|is (?:NOT|not|already|one|unpopulated|permanently))|' +
+    '.* (?:would fry|are not safe|is hostile to us|is already abundant))');
 
   function convertLeaf(node, neg, self) {
     const invert = Boolean(node.invert) !== neg;
@@ -1745,20 +1768,24 @@
       const head = name.startsWith('not ') ? 'Not' : '';
       return { kind: 'leaf', head, name: head ? name.slice(4) : name, exact: true, ids: [] };
     }
-    // A single game sentence cannot be negated, so the conditions behind it are.
-    if (node.inner && neg) return convert(node.inner, neg !== node.negate, self);
+    // A single game sentence cannot be negated, and one of many cases is better listed by what it
+    // needs, so the conditions behind it are converted instead.
+    if (node.inner && (neg || self.structural)) return convert(node.inner, neg !== node.negate, self);
     if (node.items && node.scopeBlock) return convertScope(node, neg, self);
     if (node.items) return convertAny(node, invert, self);
+    if (/^has_\w*flag$/.test(node.key) && DATA.names?.unsetFlags?.includes(node.value)) return invert ? NEEDED : NEVER;
     if (node.key === 'always') {
       if (node.playable) return invert ? { kind: 'leaf', head: '', name: 'not playable at empire creation', exact: true, ids: [] } : NEEDED;
       return invert ? NEVER : NEEDED;
     }
+    // "Unpause the game" is advice about the game, not about the empire.
+    if (/^Unpause /.test(node.text)) return HIDDEN;
     if (!shown(node) || /\bvalue:/.test(node.text) || (neg && (node.key === 'custom_tooltip' || node.key === 'custom_tooltip_fail'))) return HIDDEN;
     const leaf = neg ? flipped(node) : node;
     if ((node.key === 'custom_tooltip' || node.key === 'custom_tooltip_fail') && failure.test(leaf.text)) {
       return { kind: 'leaf', head: '', name: `Unavailable if: ${leaf.text}`, exact: true, ids: [] };
     }
-    let head = '', name = leaf.text.replace(/^is not /, 'not ').replace(/^is /, '');
+    let head = '', name = leaf.text.replace(/^is not /, 'not ').replace(/^is /, '').replace(/^has (?=the .* starbase building$)/, '');
     const colon = name.indexOf(': ');
     if (colon > 0 && (Object.values(valueHeads).some(pair => pair.includes(name.slice(0, colon))))) {
       head = name.slice(0, colon); name = name.slice(colon + 2);
@@ -1775,7 +1802,7 @@
     if (head === undefined) head = node.scopePhrase ? node.scopePhrase.replace(/^the /, '') : unscope(key).replaceAll('_', ' ');
     if (!head) return inner;
     head = head[0].toUpperCase() + head.slice(1);
-    const under = part => ({ kind: 'leaf', head: '', name: `${head}: ${nested(part, self)}`, exact: part.exact, ids: [] });
+    const under = part => ({ kind: 'leaf', head: '', name: `${head}: ${render(part, self)}`, exact: part.exact, ids: [] });
     const whole = under(inner);
     if (inner.kind === 'and') whole.split = inner.items.map(under);
     return whole;
@@ -1789,12 +1816,12 @@
     let thing = blockPhrase(node.key).replace(/^any\s+/i, '').replace(/^Active Situation$/i, 'active situation');
     thing = thing.toLowerCase().replace(/galactic|system within borders/, word => word === 'galactic' ? 'Galactic' : word);
     if (!node.key.startsWith('any_') && node.key !== 'count_country') return HIDDEN;
-    const where = inner.kind === 'true' ? '' : lowerFirst(nested(inner, self));
+    const where = inner.kind === 'true' ? '' : lowerFirst(render(inner, self));
     if (!where && !inner.exact) return HIDDEN;
     if (node.key === 'any_situation' && /^situation: [^:]*$/.test(where)) {
       return { kind: 'leaf', head: invert ? 'No active situation' : 'Active situation', name: where.slice(11), exact: inner.exact, ids: [] };
     }
-    const lead = invert ? `No ${thing}` : withArticle(thing).replace(/^a/, 'A');
+    const lead = invert ? `no ${thing}` : withArticle(thing);
     const link = Object.hasOwn(statements, inner.node?.key) ? 'that is' : 'with';
     return { kind: 'leaf', head: '', name: where ? `${lead} ${link} ${where}` : lead, exact: inner.exact, ids: [] };
   }
@@ -1805,7 +1832,7 @@
       const gate = when ? convert(when, false, self) : null;
       if (gate?.kind === 'false') continue;
       const open = !gate || (gate.kind === 'true' && gate.exact);
-      branches.push({ when: open ? null : gate, then: convert(then, neg, self) });
+      branches.push({ when: open ? null : gate, then: convert(then, neg, self), source: then });
       if (open) break;
     }
     if (!branches.length) return NEEDED;
@@ -1827,7 +1854,10 @@
     }
     // Cases with nothing to meet leave the others as something needed only at times.
     const always = texts.every(Boolean);
-    let cases = branches.filter((branch, i) => texts[i]).map(({ then }) => then.kind === 'and' ? then.items : [then]);
+    // A chain too long to state case by case lists what the cases need.
+    let cases = branches.filter((branch, i) => texts[i])
+      .map(({ source }) => source ? convert(source, neg, { ...self, structural: true }) : NEEDED)
+      .map(then => then.kind === 'and' ? then.items : [then]);
     // What every case needs is needed outright.
     let common = [];
     if (always) {
@@ -1839,7 +1869,7 @@
     const either = joined('or', cases.map(items => joined('and', items)));
     if (either.kind === 'true' || either.kind === 'false') return joined('and', common);
     const lead = always ? 'Depending on the case' : 'In some cases also';
-    return joined('and', [...common, { kind: 'leaf', head: '', name: `${lead}: ${nested(either, self)}`, exact: false, ids: [] }]);
+    return joined('and', [...common, { kind: 'leaf', head: '', name: `${lead}: ${render(either, self)}`, exact: false, ids: [] }]);
   }
 
   const lowerFirst = text => /^(?:Planet|Ideal|Modifier|Without|No|Not|Otherwise|If|A|An) /.test(text) || /^(?:Planet|District|Ship|Zone|Policy|Citizenship|Situation|Slavery|Starbase|Holding|Megastructure|Relic)\b/.test(text)
@@ -1890,28 +1920,6 @@
 
   const plainLength = text => text.replace(/⟦\??([^|⟦⟧]*)(?:\|([^⟦⟧]*))?⟧/g, (all, id, shown) => shown ?? id).length;
 
-  // What the leaves under a node are about, such as "planet type" or "civic".
-  function topics(node, found = new Set()) {
-    if (node.kind !== 'leaf') {
-      for (const item of node.items) topics(item, found);
-    } else if (node.head && node.head !== 'Not') {
-      found.add(node.head.toLowerCase().replace(/^(?:without|no) | other than$/g, ''));
-    } else {
-      for (const id of node.ids) {
-        const kind = DATA.entries[id]?.kind || (String(id).startsWith('trait_') ? 'trait' : '');
-        if (kind) found.add(kind);
-      }
-    }
-    return found;
-  }
-
-  // A part worded into a larger sentence sums itself up when it is long.
-  const nested = (node, self) => {
-    const text = render(node, self);
-    return plainLength(text) > 200 ? render(node, self, true) : text;
-  };
-
-  // `short` sums up long lists and nested alternatives.
   function builtOrBuilding(kind, items) {
     const building = kind === 'or' && items.find(item => item.head === 'Under construction');
     if (!building) return items;
@@ -1922,40 +1930,24 @@
     return items.filter(item => !built.includes(item)).map(item => item === building ? both : item);
   }
 
-  function render(node, self, short = false, alternative = false) {
+  function render(node, self, alternative = false) {
     if (node.kind === 'leaf') {
-      const names = distinct(node.names || [node.name]).map(name => linked(name, node.ids));
-      if (!short || names.length <= 5) return headed(node.head, oneOf(names));
-      const some = names.slice(0, 3);
-      if (negativeHeads.has(node.head)) {
-        return `${node.head === 'Not' ? 'None of' : `${node.head}:`} several, including ${some.join(', ')}`;
-      }
-      return headed(node.head, `one of several, such as ${some.join(', ')}`);
+      const names = distinct(node.names || [node.name]);
+      // A list of most megastructures and their stages says no more than that one is needed.
+      if (names.length > 20 && /^megastructure/i.test(node.head)) return 'a megastructure';
+      return headed(node.head, oneOf(names.map(name => linked(name, node.ids))));
     }
     // "Not A or B" among alternatives could be read as either, so each exclusion stands alone there.
     const items = builtOrBuilding(node.kind, alternative && node.kind === 'and' ? node.items : merged(node));
     const texts = distinct(items.map(item => {
-      const text = render(item, self, short, node.kind === 'or');
-      return item.kind !== 'leaf' && item.kind !== node.kind ? `(${text})` : text;
+      const text = render(item, self, node.kind === 'or' && items.length > 1);
+      return item.kind !== 'leaf' && item.kind !== node.kind && (items.length > 1 || !node.special) ? `(${text})` : text;
     })).filter(Boolean);
-    if (node.special) texts.push('a special case');
     if (node.kind !== 'or') return texts.join(' and ');
-    const full = oneOf(texts);
-    if (!short || plainLength(full) <= 240) return full;
-    const plain = items.filter(item => item.kind === 'leaf').map(item => render(item, self, true));
-    const about = [...topics({ kind: 'or', items: items.filter(item => item.kind !== 'leaf') })];
-    // One condition each alternative needs says more than the sorts of thing involved.
-    const each = items.filter(item => item.kind !== 'leaf').map(item => item.kind === 'and' && item.items.find(part => part.kind === 'leaf'));
-    if (each.length && each.every(Boolean)) {
-      // "Not a syndicate, or a syndicate" would only read as nonsense.
-      const simple = items.filter(item => item.kind === 'leaf');
-      const opposed = part => part.node && simple.some(other => other.node && literal(other.node) === literal(part.node, !part.node.invert));
-      if (each.every(opposed)) return `${plain.join(', ')}, or meeting further conditions`;
-      const firsts = oneOf(distinct([...plain, ...each.map(item => render(item, self, true))]));
-      if (plainLength(firsts) <= 220) return `${firsts}, with further conditions`;
-    }
-    const rest = about.length ? `a matching combination of ${oneOf(about.slice(0, 5))}` : 'certain other conditions';
-    return plain.length && plainLength(plain.join(', ')) <= 200 ? `${plain.join(', ')}, or ${rest}` : rest;
+    const either = oneOf(texts);
+    if (!node.special) return either;
+    const excluding = items.every(item => (item.kind === 'leaf' ? [item] : item.items).every(part => negativeHeads.has(part.head)));
+    return `${either}, ${excluding ? 'except' : 'or'} in special cases`;
   }
 
   const impliedBy = (node, types) => {
@@ -1990,6 +1982,33 @@
     if (!entry?.script) return [];
     let found = linesOf.get(entry);
     if (found) return found;
+    found = linesFor(id, entry);
+    // A job the game blocks as it stands is reached by another job changing into it, on that swap's
+    // condition.
+    if (entry.kind === 'job' && found.some(line => line.text === NOT_AVAILABLE)) {
+      const triggers = swapTriggers(id);
+      const swapped = triggers.length
+        ? linesFor(id, { ...entry, script: [['possible', '=', [['OR', '=', triggers.map(rows => ['AND', '=', rows])]]]] })
+        : [];
+      found = swapped.filter(line => line.text !== NOT_AVAILABLE);
+    }
+    linesOf.set(entry, found);
+    return found;
+  }
+
+  const NOT_AVAILABLE = 'Not available in the game';
+
+  function swapTriggers(id) {
+    const triggers = new Map();
+    for (const variant of Object.values(DATA.entries)) {
+      if (variant.kind !== 'variant' || get(variant.script, 'name') !== id) continue;
+      const rows = get(variant.script, 'trigger') || [['always', '=', 'yes']];
+      triggers.set(JSON.stringify(rows), rows);
+    }
+    return [...triggers.values()];
+  }
+
+  function linesFor(id, entry) {
     const wiki = DATA.wiki?.entries?.[id] || {};
     const excluded = new Set([...wiki.exclusive || [], ...wiki.excludes || []]);
     const types = wiki.types || [];
@@ -2028,16 +2047,14 @@
       }
       groups.push({ implied, part: part.kind === 'leaf' ? { ...part, names: [part.name], ids: [...part.ids] } : part });
     }
-    found = [];
+    const found = [];
     const seen = new Set();
     for (const { part, implied } of groups) {
-      let text = sentence(render(part, self));
-      if (plainLength(text) > 300) text = sentence(render(part, self, true));
+      const text = sentence(render(part, self));
       if (!text || seen.has(text)) continue;
       seen.add(text);
       found.push(implied ? { text, implied } : { text });
     }
-    linesOf.set(entry, found);
     return found;
   }
 

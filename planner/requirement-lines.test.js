@@ -35,7 +35,7 @@ test('a condition on unseen game state is left out without making an alternative
   assert.deepEqual(texts([
     eq('has_country_flag', 'story_done'),
     eq('OR', [eq('has_planet_flag', 'ruined'), eq('is_planet_class', 'pc_desert')]),
-  ]), ['Planet type: Desert World or a special case']);
+  ]), ['Planet type: Desert World, or in special cases']);
 });
 
 test('nothing claims there is no such planet when part of the condition is unseen', () => {
@@ -49,9 +49,9 @@ test('alternatives of one sort share their heading', () => {
     ['Planet type: Desert World or Arid World']);
 });
 
-test('a long list is cut to a few examples', () => {
+test('a long list names every option', () => {
   assert.deepEqual(texts([eq('OR', worlds.map(id => eq('is_planet_class', id)))]), [
-    'Planet type: one of several, such as Distant Precursor World of the 1 Suns, Distant Precursor World of the 2 Suns, Distant Precursor World of the 3 Suns',
+    `Planet type: ${worlds.slice(0, -1).map(id => longWorlds[id]).join(', ')} or ${longWorlds.pc_h}`,
   ]);
 });
 
@@ -64,8 +64,8 @@ test('what every case needs is stated once', () => {
   ]), [
     'Orbital Docks',
     'Planet type: Desert World or Arid World',
-    'Depending on the case: Needs a finished port or a Ring World',
-  ].map(line => line.replace('port or', 'port. or')));
+    'Depending on the case: the capital planet or a Ring World',
+  ]);
 });
 
 test('a name the player can open is a link', () => {
@@ -127,4 +127,40 @@ test('exclusions inside an alternative each say not', () => {
     eq('NOR', [eq('has_technology', 'tech_docks'), eq('has_technology', 'building_x')]),
     eq('is_capital', 'yes'),
   ])]), ['(Not Orbital Docks and not X Works) or the capital planet']);
+});
+
+test('exclusions with one exception in rare cases say so', () => {
+  assert.deepEqual(texts([eq('OR', [
+    eq('has_planet_flag', 'event'),
+    eq('NOR', [eq('is_planet_class', 'pc_desert'), eq('is_planet_class', 'pc_arid')]),
+  ])]), ['Planet type other than: Desert World or Arid World, except in special cases']);
+});
+
+test('an alternative that only rules out the other one adds just its own condition', () => {
+  assert.deepEqual(texts([eq('OR', [
+    eq('is_capital', 'no'),
+    eq('AND', [eq('is_capital', 'yes'), eq('is_ringworld', 'yes')]),
+  ])]), ['Not the capital planet or a Ring World']);
+});
+
+test('a flag nothing sets opens no alternative', () => {
+  DATA.names.unsetFlags = ['never_set'];
+  assert.deepEqual(texts([eq('OR', [eq('has_country_flag', 'never_set'), eq('is_planet_class', 'pc_desert')])]),
+    ['Planet type: Desert World']);
+});
+
+test('a planet asked to be of two classes at once is not offered', () => {
+  assert.deepEqual(texts([eq('OR', [
+    eq('has_technology', 'tech_docks'),
+    eq('AND', [eq('is_planet_class', 'pc_desert'), eq('is_planet_class', 'pc_arid')]),
+  ])]), ['Orbital Docks']);
+});
+
+test('a job reached by a swap shows the condition of the swap', () => {
+  entry('clerk_boss', 'job', 'Clerk Boss', [eq('possible', [eq('always', 'no')])]);
+  entry('clerk--clerk_boss', 'variant', 'Clerk Boss',
+    [eq('trigger', [eq('has_technology', 'tech_docks')]), eq('name', 'clerk_boss')]);
+  entry('umbrella', 'job', 'Umbrella', [eq('possible', [eq('always', 'no')])]);
+  assert.deepEqual(Rules.lines('clerk_boss').map(line => line.text), ['⟦tech_docks|Orbital Docks⟧']);
+  assert.deepEqual(Rules.lines('umbrella'), []);
 });
