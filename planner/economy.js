@@ -171,19 +171,17 @@
     return DATA.speciesClasses?.find(cls => cls.id === build.species)?.archetype === 'MACHINE';
   }
 
-  // common/inline_scripts/jobs/*_add.txt gives gestalt empires drone jobs in place of these
-  // regular economy jobs. For example researchers_add.txt:19-35, clerks_add.txt:23-25,
-  // entertainers_add.txt:14-16 and unity_jobs_add.txt:16-19.
-  const gestaltJobs = {
-    physicist: 'calculator_physicist', biologist: 'calculator_biologist', engineer: 'calculator_engineer',
-    clerk: 'logistics_drone', entertainer: 'logistics_drone', trader: 'logistics_drone',
-    foundry: 'fabricator', artisan: 'artisan_drone', bureaucrat: 'coordinator',
-    miner: 'mining_drone', technician: 'technician_drone', farmer: 'agri_drone',
-    culture_worker: 'culture_worker_gestalt', soldier: 'warrior_drone',
-  };
-  function gestaltJob(id, gestalt) {
-    const target = gestalt && gestaltJobs[id];
+  // The playset's common/inline_scripts/jobs/*_add.txt give hive and machine empires
+  // drone jobs in place of regular economy jobs. generate.py exports that map as DATA.jobSwaps.
+  function gestaltJob(id, type) {
+    const target = DATA.jobSwaps?.[type]?.[id];
     return target && DATA.entries[target]?.kind === 'job' ? target : id;
+  }
+
+  function empireType(build) {
+    if (matches([['is_hive_empire', '=', 'yes']], build) === true) return 'hive';
+    if (matches([['is_machine_empire', '=', 'yes']], build) === true) return 'machine';
+    return 'regular';
   }
 
   function selectEffects(source, ctx) {
@@ -829,11 +827,11 @@
     for (const id of [...build.ethics, build.authority, build.origin, ...build.civics, ...build.traditions, ...build.technologies]) addSource(id, 1);
     for (const [id, count] of Object.entries(build.buildings)) addSource(id, count);
     const grouped = new Map();
-    const gestalt = matches([['is_gestalt', '=', 'yes']], build) === true;
+    const type = empireType(build);
     for (const [id, count] of Object.entries(build.jobs)) {
       const alias = aliases().get(id);
       const base = alias?.job ?? id;
-      const job = gestaltJob(base, gestalt);
+      const job = gestaltJob(base, type);
       if (!grouped.has(job)) grouped.set(job, { count: 0, aliased: {}, resolvedFrom: [] });
       const group = grouped.get(job);
       group.count += count;

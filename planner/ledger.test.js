@@ -106,3 +106,10 @@ test('machine Intelligence uses drone jobs with energy upkeep and no consumer go
     trade: 12, energy: -13, influence: 1,
   });
 });
+
+test('machine Intelligence resolves Astral Researcher to its own drone, not the hive drone', () => {
+  const hive = Economy.calculate({ ...hiveWorld, jobs: { astral_researcher: 100 } });
+  const machine = Economy.calculate({ ...machineGestalt, jobs: { astral_researcher: 100 } });
+  assert.deepEqual(hive.jobs.map(job => job.id), ['astral_drone']);
+  assert.deepEqual(machine.jobs.map(job => job.id), ['astral_unit']);
+});

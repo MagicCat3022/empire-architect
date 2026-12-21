@@ -259,6 +259,113 @@ def ascension_gates(scripts: Scripts) -> dict:
     return gates
 
 
+EMPIRE_TYPES = {
+    "hive": {"is_gestalt": "yes", "is_hive_empire": "yes", "is_machine_empire": "no", "is_regular_empire": "no"},
+    "machine": {"is_gestalt": "yes", "is_hive_empire": "no", "is_machine_empire": "yes", "is_regular_empire": "no"},
+    "regular": {"is_gestalt": "no", "is_hive_empire": "no", "is_machine_empire": "no", "is_regular_empire": "yes"},
+}
+OTHER_EMPIRE_TRIGGERS = ("is_fallen_empire", "is_fallen_empire_spiritualist", "is_tankbound_empire", "is_wilderness_empire")
+
+
+def trigger_state(block: Block, flags: dict[str, str]) -> bool | None:
+    """True, False or None (depends on something else) for an empire-type trigger block."""
+    states: list[bool | None] = []
+    for entry in block.entries:
+        key = (entry.key or "").lower()
+        value = entry.value
+        if key in ("owner", "and") and isinstance(value, Block):
+            states.append(trigger_state(value, flags))
+        elif key in ("or", "nor") and isinstance(value, Block):
+            union = [trigger_state(e.value, flags) for e in value.entries if isinstance(e.value, Block)]
+            state = True if True in union else (False if union and all(s is False for s in union) else None)
+            states.append(state if key == "or" else (None if state is None else not state))
+        elif key == "not" and isinstance(value, Block):
+            state = trigger_state(value, flags)
+            states.append(None if state is None else not state)
+        elif isinstance(value, Scalar):
+            if key in flags:
+                states.append(flags[key] == value.value)
+            elif value.value == "yes" and key in OTHER_EMPIRE_TRIGGERS:
+                states.append(False)
+            elif key == "has_country_flag" and value.value.startswith("fallen_empire"):
+                states.append(False)
+    if False in states:
+        return False
+    return True if states and all(state is True for state in states) else None
+
+
+def job_adds(block: Block) -> list[str]:
+    """The job keys an inline script's triggered block adds, in script order."""
+    found: list[str] = []
+    def walk(node: Block) -> None:
+        for e in node.entries:
+            if e.key in ("triggered_desc", "desc"):
+                continue
+            if isinstance(e.value, Block):
+                walk(e.value)
+            elif e.key and e.key.startswith("job_") and e.key.endswith("_add"):
+                job = e.key[4:-4]
+                if job not in found:
+                    found.append(job)
+    walk(block)
+    return found
+
+
+def job_swaps(scripts: Scripts) -> dict[str, dict[str, str]]:
+    """Regular job -> drone job per empire type, read from the playset's inline job scripts."""
+    swaps: dict[str, dict[str, str]] = {kind: {} for kind in EMPIRE_TYPES}
+    for file in scripts.files.files("common/inline_scripts/jobs"):
+        if not file.relative.endswith("_add.txt"):
+            continue
+        try:
+            doc = parse_text(file.path.read_text(encoding="utf-8-sig"), file.display)
+        except (OSError, ValueError) as exc:
+            scripts.warnings.append(f"Could not read {file.display}: {exc}")
+            continue
+        regular: list[str] = []
+        targets: dict[str, list[str]] = {"hive": [], "machine": []}
+        for entry in doc.entries:
+            if entry.key not in ("triggered_planet_modifier", "triggered_planet_pop_group_modifier"):
+                continue
+            block = entry.value
+            if not isinstance(block, Block):
+                continue
+            potential = block.first("potential") or block.first("trigger")
+            if potential is None or not isinstance(potential.value, Block):
+                continue
+            allowed = {kind: trigger_state(potential.value, flags) is not False
+                       for kind, flags in EMPIRE_TYPES.items()}
+            jobs = job_adds(block)
+            if not jobs:
+                continue
+            if allowed["regular"] and not allowed["hive"] and not allowed["machine"]:
+                for job in jobs:
+                    if job not in regular:
+                        regular.append(job)
+            elif not allowed["regular"]:
+                for kind in ("hive", "machine"):
+                    if allowed[kind]:
+                        for job in jobs:
+                            if job not in targets[kind]:
+                                targets[kind].append(job)
+        if not regular:
+            continue
+        for kind, target in targets.items():
+            if not target:
+                continue
+            if len(target) == 1:
+                pairs = [(job, target[0]) for job in regular]
+            elif len(target) == len(regular):
+                pairs = list(zip(regular, target))
+            else:
+                scripts.warnings.append(
+                    f"{file.display}: {len(regular)} regular jobs do not pair with {len(target)} {kind} jobs")
+                continue
+            for job, drone in pairs:
+                swaps[kind][job] = drone
+    return swaps
+
+
 def triples(block: Block, stat_keys: set[str] | None = None) -> list:
     result = []
     for e in block.entries:
@@ -3623,7 +3730,8 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "playset": [{"name": mod.name, "id": mod.remote_id} for mod in wiki.mods],
         "limits": limits, "entries": entries.entries,
         "triggers": trigger_rows, "relations": links, "startBuildings": starts,
-        "ascensionGates": ascension_gates(scripts), "traditionCategories": tradition_trees,
+        "ascensionGates": ascension_gates(scripts), "jobSwaps": job_swaps(scripts),
+        "traditionCategories": tradition_trees,
         "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "scaleLabels": scale_labels(entries.entries, catalog, scripts),

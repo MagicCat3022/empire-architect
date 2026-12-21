@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -10,7 +11,7 @@ from unittest import mock
 from PIL import Image
 
 import generate
-from eac_wiki.playset import Mod
+from eac_wiki.playset import Mod, PlaysetError, read_playset
 
 
 CHAIN = """
@@ -2711,6 +2712,85 @@ class TriggeredModifierKeyTests(unittest.TestCase):
                 entries.add(item)
             self.assertEqual(seen, [("building", "building_test_radio")])
             self.assertIn("building_test_radio", entries.entries)
+
+
+JOB_SWAPS = """
+triggered_planet_modifier = {
+    potential = {
+        exists = owner
+        owner = { is_regular_empire = yes }
+    }
+    modifier = {
+        job_clerk_add = $AMOUNT$
+        job_physicist_add = $AMOUNT$
+    }
+}
+
+triggered_planet_modifier = {
+    potential = {
+        exists = owner
+        owner = { is_hive_empire = yes }
+    }
+    modifier = {
+        job_hive_clerk_add = $AMOUNT$
+        job_calculator_physicist_add = $AMOUNT$
+    }
+}
+
+triggered_planet_modifier = {
+    potential = {
+        exists = owner
+        owner = { is_machine_empire = yes }
+    }
+    modifier = {
+        job_machine_clerk_add = $AMOUNT$
+        job_calculator_physicist_add = $AMOUNT$
+    }
+}
+"""
+
+
+class JobSwapTests(unittest.TestCase):
+    def test_inline_job_scripts_map_regular_jobs_per_empire_type(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "common/inline_scripts/jobs/test_add.txt"
+            path.parent.mkdir(parents=True)
+            path.write_text(JOB_SWAPS, encoding="utf-8")
+            swaps = generate.job_swaps(generate.Scripts(game))
+        self.assertEqual(swaps, {
+            "hive": {"clerk": "hive_clerk", "physicist": "calculator_physicist"},
+            "machine": {"clerk": "machine_clerk", "physicist": "calculator_physicist"},
+            "regular": {},
+        })
+
+    def test_a_mod_inline_job_script_replaces_the_game_script(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game, mod = Path(folder) / "game", Path(folder) / "mod"
+            for root, clerk in ((game, "game_clerk"), (mod, "mod_clerk")):
+                path = root / "common/inline_scripts/jobs/test_add.txt"
+                path.parent.mkdir(parents=True)
+                path.write_text(JOB_SWAPS.replace("hive_clerk", clerk), encoding="utf-8")
+            scripts = generate.Scripts(game, [Mod("Test Mod", "", mod / "test.mod", mod)])
+            swaps = generate.job_swaps(scripts)
+        self.assertEqual(swaps["hive"], {"clerk": "mod_clerk", "physicist": "calculator_physicist"})
+
+
+GAME_ROOT = Path(os.environ.get(
+    "STELLARIS_GAME_ROOT", "C:/Program Files (x86)/Steam/steamapps/common/Stellaris"))
+
+
+class InstalledPlaysetJobSwapTests(unittest.TestCase):
+    def test_the_installed_playset_maps_the_clerk_to_the_logistics_drone(self) -> None:
+        if not (GAME_ROOT / "common/inline_scripts/jobs/clerks_add.txt").is_file():
+            self.skipTest("Stellaris is not installed at the default path")
+        try:
+            mods = read_playset()
+        except PlaysetError as exc:
+            self.skipTest(str(exc))
+        swaps = generate.job_swaps(generate.Scripts(GAME_ROOT, mods))
+        self.assertEqual(swaps["hive"]["clerk"], "logistics_drone")
+        self.assertEqual(swaps["machine"]["clerk"], "logistics_drone")
 
 
 if __name__ == "__main__":
