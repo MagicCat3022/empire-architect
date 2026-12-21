@@ -96,6 +96,11 @@ test('a capitalised run that only contains a name stays plain',()=>{
   assert.deepEqual(linked('The Embassy Buildings employ Corporate Labor Heroes.'), []);
 });
 
+test('a job name followed by the word Jobs links the job alone',()=>{
+  assert.deepEqual(linked('Adds Labor Heroes Jobs.'), ['Labor Heroes→labour_hero']);
+  assert.deepEqual(linked('It employs Corporate Labor Heroes Jobs.'), []);
+});
+
 test('the first word of a sentence may stand outside the name',()=>{
   assert.deepEqual(linked('Replaces Labor Heroes. Adds Capital Buildings'), ['Labor Heroes→labour_hero']);
 });
