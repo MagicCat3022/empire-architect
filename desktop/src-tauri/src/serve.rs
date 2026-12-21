@@ -34,6 +34,7 @@ fn content_type(file: &Path) -> &'static str {
         Some("svg") => "image/svg+xml",
         Some("webp") => "image/webp",
         Some("png") => "image/png",
+        Some("ttf") => "font/ttf",
         Some("json") => "application/json",
         _ => "application/octet-stream",
     }

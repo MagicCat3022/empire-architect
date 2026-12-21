@@ -31,12 +31,12 @@ def run(*args: str | Path) -> None:
 
 
 def stage_planner() -> None:
-    """Copies index.html and the planner's scripts, styles and images, without tests and generated data."""
+    """Copies index.html and the planner's scripts, styles, images and title font, without tests and generated data."""
     target = BUILD / "planner"
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
     for file in (REPO / "planner").iterdir():
-        code = file.name == "index.html" or file.suffix in {".css", ".js", ".svg"}
+        code = file.name in {"index.html", "OFL-Orbitron.txt"} or file.suffix in {".css", ".js", ".svg", ".ttf"}
         if file.is_file() and code and not file.name.endswith(".test.js") and file.name not in GENERATED:
             shutil.copy2(file, target / file.name)
 
