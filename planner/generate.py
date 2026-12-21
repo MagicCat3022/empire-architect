@@ -46,41 +46,6 @@ SCRIPT_ONLY_KEYS = frozenset({
     "owned_planets_only", "condition_string", "picture",
 })
 
-def direct_civic_tests(block: Block, inline_entries: set[int]) -> set[str]:
-    """Positive civics that a job's own condition names without inline scripts or scripted triggers."""
-    found: set[str] = set()
-
-    def walk(rows, neg: bool = False, civic_scope: bool = False) -> None:
-        for entry in rows.entries:
-            if id(entry) in inline_entries:
-                continue
-            key = (entry.key or "").lower()
-            if key in ("not", "nor", "nand"):
-                if isinstance(entry.value, Block):
-                    walk(entry.value, not neg, civic_scope)
-            elif key in ("or", "and"):
-                if isinstance(entry.value, Block):
-                    walk(entry.value, neg, civic_scope)
-            elif key in ("has_civic", "has_valid_civic", "has_corporate_civic"):
-                if not neg and entry.operator != "!=" and isinstance(entry.value, Scalar):
-                    if entry.value.value.startswith("civic_"):
-                        found.add(entry.value.value)
-                elif isinstance(entry.value, Block):
-                    walk(entry.value, neg, True)
-            elif key in ("civics", "civic"):
-                if isinstance(entry.value, Block):
-                    walk(entry.value, neg, True)
-            elif civic_scope and key in ("", "value") and isinstance(entry.value, Scalar):
-                if (not neg and entry.operator != "!="
-                        and entry.value.value.startswith("civic_")):
-                    found.add(entry.value.value)
-            elif isinstance(entry.value, Block):
-                walk(entry.value, neg, civic_scope)
-
-    walk(block)
-    return found
-
-
 def split_scripts(entries: dict) -> dict:
     """Trims each entry's script in place and returns every full script by entry id."""
     scripts = {}
@@ -469,8 +434,6 @@ class Scripts:
         self.files = GameFiles(game, mods)
         self.warnings = []
         self.missing_hooks = set()
-        self.inline_entries: set[int] = set()
-        self._inline_entries: list[Entry] = []
         self.globals = {}
         for doc in self.documents("scripted_variables"):
             for name, value in variables(doc).items():
@@ -572,13 +535,6 @@ class Scripts:
         self.expand(doc, local, (*stack, name))
         return doc
 
-    def mark_inline(self, block: Block) -> None:
-        for entry in block.entries:
-            self.inline_entries.add(id(entry))
-            self._inline_entries.append(entry)
-            if isinstance(entry.value, Block):
-                self.mark_inline(entry.value)
-
     def expand(self, block: Block, local: dict, stack: tuple = ()) -> None:
         # Splice from the end so each include keeps its position among repeated keys.
         for i in range(len(block.entries) - 1, -1, -1):
@@ -587,7 +543,6 @@ class Scripts:
                 try:
                     included = self.inline(e, local, stack)
                     if included is not None:
-                        self.mark_inline(included)
                         block.entries[i:i + 1] = included.entries
                 except (OSError, ValueError) as exc:
                     self.warnings.append(f"{block.source}:{e.line}: {exc}")
@@ -5009,23 +4964,11 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
                for item in groups[kind].values() for branch in support_branches(item))
     relations, warnings = infer_relationships(extraction, catalog, support, wiki.manual_path)
     linker = EntityLinker(catalog, extraction.civics, extraction.jobs, extraction.variants.values())
-    job_own_civics = {
-        job_id: direct_civic_tests(job.block, scripts.inline_entries)
-        for job_id, job in extraction.jobs.items()
-    }
     links = []
     for relation in relations:
         if relation.civic_id not in extraction.civics or relation.target_id not in entries.entries:
             warnings.append(f"Unknown relationship: {relation.civic_id} → {relation.target_id}")
             continue
-        if relation.relation in ("modifies-output", "gates", "changes-weight", "converts"):
-            if relation.target_kind == "job_variant":
-                variant = extraction.variants.get(relation.target_id)
-                job_id = variant.base_job if variant else relation.target_id
-            else:
-                job_id = relation.target_id
-            if relation.civic_id not in job_own_civics.get(job_id, ()):
-                continue
         link = relationship(relation, extraction, linker, entries)
         if relation.via_kind == "policy":
             link["via"] = f"policy_{relation.via_id}"

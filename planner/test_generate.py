@@ -3071,12 +3071,13 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertNotIn("dlc", entry["tags"])
         self.assertNotIn("dlc", json.dumps(entry).casefold())
 
-    def test_civil_education_lists_only_jobs_whose_own_condition_names_it(self) -> None:
-        jobs = set(self.entry("civic_civil_education")["unlocks"]["jobs"])
-        self.assertIn("educator", jobs)
-        self.assertIn("enforcer", jobs)
-        for false_job in ("slave_overseer", "stasis_warden", "telepath", "telepath_drone"):
-            self.assertNotIn(false_job, jobs)
+    def test_a_civic_keeps_the_job_effects_it_reaches_through_triggers_and_inline_scripts(self) -> None:
+        effects = {(row["civic"], row["job"]): row["effects"] for row in self.data["relations"]
+                   if row["relation"] == "modifies-output" and row["effects"]}
+        for job in ("physicist", "biologist", "engineer"):
+            self.assertIn(["produces", "unity", "1"], effects["civic_technocracy", job])
+        self.assertIn(["produces", "physics_research", "1"], effects["civic_technocracy", "politician"])
+        self.assertIn(["produces", "unity", "2.5"], effects["civic_civil_education", "slave_overseer"])
 
     def test_tradition_unlock_requires_the_whole_requirement_set(self) -> None:
         self.assertNotIn("tr_virtuality_3",
