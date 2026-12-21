@@ -16,6 +16,7 @@
   right: var(--gutter, 1rem);
   z-index: 30;
   display: grid;
+  width: max-content;
   min-width: 14.5rem;
   padding: .3rem;
   background: var(--surface, #171d25);
@@ -150,6 +151,12 @@
   box-shadow: 0 .6rem 1.8rem #000a;
   color: var(--text, #efeadc);
   font: 13px/1.4 var(--font-body, 'Segoe UI', Tahoma, sans-serif);
+}
+html.has-update-banner .stage-foot {
+  padding-right: calc(var(--gutter, 1rem) + max(0px, 23rem + 1.15rem - var(--right, 0px) + .8rem));
+}
+@media (max-width: 960px) {
+  html.has-update-banner .stage-foot { padding-right: calc(var(--gutter, 1rem) + 23rem + 1.15rem + .8rem); }
 }
 `;
 
@@ -410,6 +417,7 @@
       installButton.disabled = false;
       installButton.textContent = 'Update and restart';
       banner.hidden = false;
+      document.documentElement.classList.add('has-update-banner');
     }
 
     whatButton.addEventListener('click', () => {
@@ -417,7 +425,10 @@
       notes.hidden = !open;
       whatButton.setAttribute('aria-expanded', String(open));
     });
-    closeButton.addEventListener('click', () => { banner.hidden = true; });
+    closeButton.addEventListener('click', () => {
+      banner.hidden = true;
+      document.documentElement.classList.remove('has-update-banner');
+    });
     installButton.addEventListener('click', async () => {
       if (!current || installing) return;
       installing = true;
