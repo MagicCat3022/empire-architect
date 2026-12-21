@@ -2012,22 +2012,8 @@
   function treeView(category) {
     const pickable = view === 'planet';
     const {rows} = Traditions.grid(category);
-    const pitch = TREE_TILE + TREE_GAP, height = rows * pitch - TREE_GAP;
-    const at = new Map(category.members.map(m => [m.id, m]));
-    const links = Traditions.links(category);
-    const paths = links.map(({from, to}) => {
-      const a = at.get(from), b = at.get(to);
-      if (a.row === b.row) {
-        // Tiles hide the line except across the gap between them.
-        return `M${a.column + 1} ${a.row * pitch + TREE_TILE / 2}H${b.column + 1}`;
-      }
-      // Parents of one row bend at different heights, so a child with two parents reads as two lines.
-      const siblings = [...new Set(links.filter(l => at.get(l.from).row === a.row).map(l => l.from))]
-        .sort((x, y) => at.get(x).column - at.get(y).column);
-      const top = a.row * pitch + TREE_TILE, bottom = b.row * pitch;
-      const bend = top + (bottom - top) * (siblings.indexOf(from) + 1) / (siblings.length + 1);
-      return `M${a.column + 1} ${top}V${bend}H${b.column + 1}V${bottom}`;
-    });
+    const height = rows * (TREE_TILE + TREE_GAP) - TREE_GAP;
+    const paths = Traditions.paths(category, TREE_TILE, TREE_GAP);
     const open = Traditions.available(category, valid);
     const tree = category.potential.length ? Rules.conditions(category.potential, valid, '', {scope: 'the empire', rootScope: 'the empire'}) : null;
     const variantCount = Traditions.ids(category).reduce((n, id) => n + (entries[id].swaps?.length || 0), 0);

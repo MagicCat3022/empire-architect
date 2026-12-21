@@ -31,6 +31,17 @@ test('a tree lists its adoption tradition, five traditions and finisher with the
   assert.deepEqual(Traditions.grid(tree), {columns: 5, rows: 2});
 });
 
+test('a connector runs straight along a row and bends between rows, one height per parent', () => {
+  const tree = {members: [
+    {id: 'a', column: 0, row: 0, requires: []},
+    {id: 'b', column: 4, row: 0, requires: []},
+    {id: 'c', column: 2, row: 0, requires: ['a']},
+    {id: 'd', column: 2, row: 1, requires: ['a', 'b']},
+  ]};
+  // Tiles 2 high and 3 apart: row 1 starts at 5, and the two parents of d bend at thirds of the gap.
+  assert.deepEqual(Traditions.paths(tree, 2, 3), ['M1 1H3', 'M1 2V3H3V5', 'M5 2V4H3V5']);
+});
+
 test('a tradition with two prerequisites links to both parents', () => {
   const tree = Traditions.tree('tradition_gigabulwark');
   const to = 'tr_gigabulwark_grand_fortifications';

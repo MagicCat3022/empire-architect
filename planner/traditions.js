@@ -67,12 +67,33 @@
     return {columns: 5, rows: 1 + Math.max(...category.members.map(m => m.row))};
   }
 
+  // The connector lines of a tree board as SVG paths. The board is 6 columns wide, and a tradition
+  // in column c is centred on c + 1. Rows are `tile` high and `gap` apart.
+  function paths(category, tile, gap) {
+    const pitch = tile + gap;
+    const at = new Map(category.members.map(m => [m.id, m]));
+    const all = links(category);
+    return all.map(({from, to}) => {
+      const a = at.get(from), b = at.get(to);
+      if (a.row === b.row) {
+        // Tiles hide the line except across the gap between them.
+        return `M${a.column + 1} ${a.row * pitch + tile / 2}H${b.column + 1}`;
+      }
+      // Parents of one row bend at different heights, so a child with two parents reads as two lines.
+      const siblings = [...new Set(all.filter(l => at.get(l.from).row === a.row).map(l => l.from))]
+        .sort((x, y) => at.get(x).column - at.get(y).column);
+      const top = a.row * pitch + tile, bottom = b.row * pitch;
+      const bend = top + (bottom - top) * (siblings.indexOf(from) + 1) / (siblings.length + 1);
+      return `M${a.column + 1} ${top}V${bend}H${b.column + 1}V${bottom}`;
+    });
+  }
+
   globalThis.Traditions = {
     trees: visible,
     tree: id => categories().find(category => category.id === id),
     // The tree a tradition or one of its swaps belongs to.
     treeOf: id => index().get(DATA.entries[id]?.base || id),
     available: (category, build) => holds(category.potential, build),
-    description, variants, ids, links, grid,
+    description, variants, ids, links, grid, paths,
   };
 })();
