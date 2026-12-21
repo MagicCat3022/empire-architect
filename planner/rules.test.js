@@ -71,6 +71,10 @@ globalThis.DATA = {
     ethic_authoritarian: ethic('Authoritarian', 'col', '1'),
     ethic_fanatic_authoritarian: ethic('Fanatic Authoritarian', 'col', '2'),
     ethic_materialist: ethic('Materialist', 'spi', '1'),
+    ethic_fanatic_materialist: ethic('Fanatic Materialist', 'spi', '2'),
+    ethic_absolute_materialist: ethic('Absolute Materialist', 'spi', '5'),
+    ethic_xenophile: ethic('Xenophile', 'xen', '1'),
+    ethic_fanatic_xenophile: ethic('Fanatic Xenophile', 'xen', '2'),
     auth_corporate: entry('authority', 'Corporate'),
     auth_hive_mind: entry('authority', 'Hive Mind'),
     auth_machine_intelligence: entry('authority', 'Machine Intelligence',
@@ -187,6 +191,64 @@ test('Gestalt leaves one of the five ethic points free', () => {
   assert.deepEqual(atLimit.errors, []);
   const over = Rules.check({ ...build, ethics: [...ethics, 'ethic_authoritarian'] });
   assert.match(over.errors.join(' '), /6.*5/);
+});
+
+test('three to five ethic points are valid and fewer are incomplete', () => {
+  const before = DATA.limits.minEthics;
+  DATA.limits.minEthics = 3;
+  try {
+    const three = Rules.check({ ...build, ethics: ['ethic_fanatic_authoritarian', 'ethic_materialist'] });
+    assert.equal(three.points, 3);
+    assert.deepEqual(three.errors, []);
+    assert.equal(three.ethicsNeeded, 0);
+    assert.equal(three.ethicsText, '');
+    const four = Rules.check({ ...build, ethics: ['ethic_gestalt_consciousness'] });
+    assert.equal(four.points, 4);
+    assert.deepEqual(four.errors, []);
+    const five = Rules.check({ ...build, ethics: ['ethic_gestalt_consciousness', 'ethic_materialist'] });
+    assert.equal(five.points, 5);
+    assert.deepEqual(five.errors, []);
+    const two = Rules.check({ ...build, ethics: ['ethic_fanatic_authoritarian'] });
+    assert.equal(two.points, 2);
+    assert.equal(two.ethicsNeeded, 1);
+    assert.equal(two.ethicsText, 'Spend 1 more ethic point on Materialist, Xenophile.');
+    assert.deepEqual(two.errors, [two.ethicsText]);
+    assert.deepEqual(two.blocking, [two.ethicsText]);
+  } finally {
+    if (before === undefined) delete DATA.limits.minEthics;
+    else DATA.limits.minEthics = before;
+  }
+});
+
+test('an incomplete ethics build names the ethics that fit the remaining points', () => {
+  const before = DATA.limits.minEthics;
+  DATA.limits.minEthics = 3;
+  try {
+    const one = Rules.check({ ...build, ethics: ['ethic_authoritarian'] });
+    assert.equal(one.ethicsNeeded, 2);
+    assert.equal(one.ethicsText, 'Spend 2 more ethic points on Fanatic Materialist, Fanatic Xenophile.');
+    assert.doesNotMatch(one.ethicsText, /Gestalt|Absolute/);
+    const two = Rules.check({ ...build, ethics: ['ethic_authoritarian', 'ethic_materialist'] });
+    assert.equal(two.ethicsNeeded, 1);
+    assert.equal(two.ethicsText, 'Spend 1 more ethic point on Fanatic Authoritarian, Fanatic Materialist, Xenophile.');
+    assert.doesNotMatch(two.ethicsText, /Gestalt|Absolute/);
+  } finally {
+    if (before === undefined) delete DATA.limits.minEthics;
+    else DATA.limits.minEthics = before;
+  }
+});
+
+test('ethic choices respect wheel costs and same-axis replacement', () => {
+  const sorted = ids => [...ids].sort();
+  assert.deepEqual(sorted(Rules.ethicChoices([])), sorted([
+    'ethic_gestalt_consciousness', 'ethic_authoritarian', 'ethic_fanatic_authoritarian',
+    'ethic_materialist', 'ethic_fanatic_materialist', 'ethic_xenophile', 'ethic_fanatic_xenophile',
+  ]));
+  assert.deepEqual(sorted(Rules.ethicChoices(['ethic_gestalt_consciousness'])), sorted([
+    'ethic_authoritarian', 'ethic_materialist', 'ethic_xenophile',
+  ]));
+  const nearlyFull = ['ethic_xenophile', 'ethic_fanatic_authoritarian', 'ethic_materialist'];
+  assert.deepEqual(sorted(Rules.ethicChoices(nearlyFull)), sorted(['ethic_fanatic_materialist', 'ethic_fanatic_xenophile']));
 });
 
 test('two tiers of the same ethic conflict even within the budget', () => {

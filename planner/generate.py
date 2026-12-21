@@ -84,6 +84,7 @@ FOLDERS = {
 }
 DEFINES = {
     "ETHOS_MAX_POINTS": "ethics",
+    "MIN_ETHIC_POINTS": "minEthics",
     "GOVERNMENT_CIVIC_POINTS_BASE": "civics",
     "POP_BULK_UNIT_SIZE": "popUnit",
     "MIN_ECONOMIC_MODIFIER_MULT": "minEconomicMult",

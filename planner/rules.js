@@ -109,7 +109,7 @@
     awakened_fallen_empire: 'an Awakened Fallen Empire',
     awakened_marauders: 'the Awakened Marauders',
     exiled: 'an exiled empire',
-    ...(DATA.names?.countryTypes || {}),
+    ...(typeof DATA === 'undefined' ? {} : DATA.names?.countryTypes || {}),
     vol: 'a Vol empire',
   };
   const traitName = id => mapName('traits', id) || name(id.replace(/^trait_/, '').replace(/^leader_trait_/, ''));
@@ -1068,6 +1068,37 @@
     else if (!(count <= min)) unresolved.add(`${entry.name}: check the conditional building limit.`);
   }
 
+  const ethicCost = (id, entry = DATA.entries[id]) => Number(get(entry?.script || [], 'cost')) || 0;
+  const ethicAxis = entry => get(entry?.script || [], 'category');
+
+  // Ethics that can be picked next without going over the limit. A pick replaces any ethic on its axis.
+  function ethicOptions(ethics = []) {
+    const max = DATA.limits.ethics;
+    const current = ethics.reduce((sum, id) => sum + ethicCost(id), 0);
+    const chosen = new Set(ethics);
+    const axes = new Map();
+    for (const id of ethics) {
+      const axis = ethicAxis(DATA.entries[id]);
+      if (axis) axes.set(axis, id);
+    }
+    const options = [];
+    for (const entry of Object.values(DATA.entries)) {
+      if (entry.kind !== 'ethic' || chosen.has(entry.id)) continue;
+      const cost = ethicCost(entry.id, entry);
+      // Absolute ethics cost the whole budget and have no wheel node.
+      if (cost <= 0 || cost >= max) continue;
+      const axis = ethicAxis(entry);
+      const held = axis ? axes.get(axis) : null;
+      const gain = cost - (held ? ethicCost(held) : 0);
+      if (gain > 0 && current + gain <= max) options.push({ id: entry.id, gain });
+    }
+    return options;
+  }
+
+  function ethicChoices(ethics = []) {
+    return ethicOptions(ethics).map(option => option.id);
+  }
+
   function check(build, detailed = false) {
     const issues = detailed ? new Map() : null;
     const errors = new Set(), unresolved = new Set(), axes = new Map(), seen = new Set();
@@ -1141,11 +1172,24 @@
     for (const id of build.traditions) validate(id, 'tradition');
     for (const id in build.buildings) if (build.buildings[id] > 0) validate(id, 'building', build.buildings[id]);
     const civicLimit = DATA.limits.civics + Math.max(0, Math.trunc(bonus));
-    if (points > DATA.limits.ethics) errors.add(`Ethics cost ${points} points. The limit is ${DATA.limits.ethics}.`);
+    const ethicsLimit = DATA.limits.ethics;
+    if (points > ethicsLimit) errors.add(`Ethics cost ${points} points. The limit is ${ethicsLimit}.`);
+    let ethicsNeeded = 0, ethicsText = '';
+    const minEthics = DATA.limits.minEthics ?? 0;
+    if (points < minEthics) {
+      ethicsNeeded = minEthics - points;
+      const names = ethicOptions(build.ethics).filter(option => option.gain === ethicsNeeded)
+        .map(option => DATA.entries[option.id]?.name || option.id);
+      const shown = names.slice(0, 6);
+      const more = names.length - shown.length;
+      const where = shown.length ? `${shown.join(', ')}${more ? ` and ${more} more` : ''}` : 'the ethics wheel';
+      ethicsText = `Spend ${ethicsNeeded} more ethic point${ethicsNeeded === 1 ? '' : 's'} on ${where}.`;
+      errors.add(ethicsText);
+    }
     const blocking = [...errors];
     const slotsFull = civicPoints > civicLimit;
     if (slotsFull) errors.add(`Civics cost ${civicPoints} points. The limit is ${civicLimit}.`);
-    return { errors: [...errors], blocking, slotsFull, unknown: [...unresolved], points, civicPoints, civicLimit, issues };
+    return { errors: [...errors], blocking, slotsFull, unknown: [...unresolved], points, civicPoints, civicLimit, ethicsNeeded, ethicsText, issues };
   }
 
   // Requirement trees. Every node has `holds`, the truth of the expression
@@ -1483,6 +1527,6 @@
       typesOf = DATA.speciesClasses;
       return types;
     },
-    check, conditions, requirements, test: (script, build, flags) => group({ build, flags }, script).ok,
+    check, ethicChoices, conditions, requirements, test: (script, build, flags) => group({ build, flags }, script).ok,
   };
 })();

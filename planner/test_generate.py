@@ -39,6 +39,24 @@ def negated(condition: list) -> list:
     return ["NOT", "=", [["AND", "=", [condition]]]]
 
 
+class EthicsPointLimitTests(unittest.TestCase):
+    def test_game_defines_export_the_minimum_ethic_points(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "common/defines").mkdir(parents=True)
+            (root / "common/scripted_variables").mkdir(parents=True)
+            (root / "common/defines/00_defines.txt").write_text(
+                "NSpecies = {\n MIN_ETHIC_POINTS = 3\n}\n"
+                "NGovernance = {\n ETHOS_MAX_POINTS = 5\n GOVERNMENT_CIVIC_POINTS_BASE = 3\n}\n"
+                "NPop = {\n POP_BULK_UNIT_SIZE = 100\n}\n"
+                "NEconomy = {\n MIN_ECONOMIC_MODIFIER_MULT = -0.9\n}\n",
+                encoding="utf-8",
+            )
+            limits = generate.Scripts(root).limits()
+        self.assertEqual(limits["ethics"], 5)
+        self.assertEqual(limits["minEthics"], 3)
+
+
 class ScriptSplitTests(unittest.TestCase):
     def test_a_drawer_only_row_keeps_only_its_entry_links(self) -> None:
         full = [

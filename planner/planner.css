@@ -1141,3 +1141,21 @@ button.wide:not(.btn-danger), .menu-btn {
 .tree-note { color: var(--muted); }
 .tree-facts p { color: var(--text-soft); font-size: .95rem; }
 .tree-variant-row { display: grid; gap: .1rem; padding: .25rem 0; }
+
+/* Ethics step: ring legend, point advice, labelled fallback nodes and a wheel that fits the step. */
+.wheel-legend { margin: .15rem var(--gutter) 0; max-width: none; color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.wheel-advice { margin: .35rem var(--gutter) 0; padding: .3rem .55rem; border-left: 2px solid var(--gold); background: #3a2f174d; color: var(--gold-bright); font-size: .85rem; line-height: 1.35; }
+.wheel-stage > .ethics-step { flex: 1 1 0; min-height: 0; }
+.ethics-step .ethic-node.is-unavailable { cursor: not-allowed; }
+.ethics-step .ethic-node.is-unavailable,
+.ethics-step .ethic-node.is-unavailable:hover,
+.ethics-step .ethic-node.is-unavailable:focus-visible { filter: brightness(.65) saturate(.6); }
+.ethics-step .ethic-node.is-unavailable:hover { scale: 1; border-color: var(--border-strong); background: var(--space); box-shadow: 0 0 0 2px var(--void); }
+.ethic-node-fallback { color: var(--gold-bright); font-size: clamp(9px, 1.8cqw, 15px); font-weight: 700; line-height: 1; letter-spacing: -.02em; pointer-events: none; }
+.ethics-step .ethic-node.is-gestalt .ethic-node-fallback { font-size: clamp(10px, 2.4cqw, 20px); }
+@container (max-width: 37rem) {
+  .ethics-authority .authority-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 30rem) {
+  .ethics-authority .authority-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
