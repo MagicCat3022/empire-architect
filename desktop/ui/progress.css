@@ -72,6 +72,14 @@ main {
   padding: clamp(1.5rem, 5vh, 3rem) 1.25rem 2rem;
 }
 
+main > .app-update {
+  position: static;
+  width: auto;
+  margin: 0 0 1.25rem;
+  right: auto;
+  bottom: auto;
+}
+
 .panel {
   padding: clamp(1.25rem, 3.5vw, 2.25rem);
   border: 1px solid var(--hairline);

@@ -98,7 +98,9 @@
         <div class="app-update-track"><div class="app-update-fill"></div></div>
         <span class="app-update-status" role="status" aria-live="polite"></span>
       </div>`;
-    document.body.append(banner);
+    const page = document.getElementById('progress-wrap')?.closest('main');
+    if (page) page.prepend(banner);
+    else document.body.append(banner);
     const title = $('.app-update-title');
     const notes = $('.app-update-notes');
     const notesTitle = notes.querySelector('h3');
