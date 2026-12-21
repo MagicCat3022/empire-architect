@@ -90,7 +90,7 @@ The shell does not show the Planner stage head, the shared Inspector or the Plan
 
 ### Home
 
-- Hero: eyebrow (`Codex · Stellaris 4.6.2`), heading "Encyclopedia", one-paragraph explainer, and three stats (entries, categories, mods in playset).
+- Hero: eyebrow (`Codex`), heading "Encyclopedia", one-line subtitle with the version, mod count and entry count (`Stellaris v4.6.2 and 8 mods · 4,796 entries`), and a one-paragraph explainer. There is no separate stat block; the space goes to the category tiles.
 - Three sections of category tiles:
   - **Empire:** Civics (399), Origins (76), Ethics (33), Authorities (9), Governments (221), Traditions (36).
   - **World:** Jobs (435), Buildings (684), Technologies (1,041), Policies (68), Decisions (232), Edicts (229).
@@ -115,10 +115,10 @@ Every table uses the same row anatomy: icon, name, one-line flavor under the nam
 
 | Category | Columns beyond the name cell | Default group / sections | Facets |
 | --- | --- | --- | --- |
-| Civics | Effects, Requirements, Exclusive with, Type, Source | Standard, Hive, Machine, Corporate | Type, Source, DLC, Selectable, Fits, In build |
-| Origins | Effects, Requirements, Type, Source | Standard, Hive, Machine, Corporate | Type, Source, DLC, Fits |
+| Civics | Effects, Requirements, Exclusive with, Type, Source | By type (Standard, Corporate, Hive Mind, Machine Intelligence); shared entries carry both | Type, Source, DLC, Selectable, Fits, In build |
+| Origins | Effects, Requirements, Type, Source | By type (Standard, Corporate, Hive Mind, Machine Intelligence) | Type, Source, DLC, Fits |
 | Ethics | Effects, Requirements, Axis, Opposite, Source | Civic, Gestalt | Axis, Cost (1 or 2), Fits |
-| Authorities | Effects, Requirements, Type, Source | Standard, Hive, Machine, Corporate | Type, Fits |
+| Authorities | Effects, Requirements, Type, Source | Standard, Corporate, Hive Mind, Machine Intelligence | Type, Fits |
 | Governments | Authority, Civics, Effects, Variants, Source | By authority type | Type, Fits |
 | Traditions | Tree, Tier, Effects, Requirements, Source | Tree view by default, with a tier table toggle | Tree, Tier, Fits |
 | Jobs | Stratum, Produces, Upkeep, Requirements, Source | By stratum | Stratum, Source, Fits |
@@ -139,11 +139,24 @@ Effects cells show up to two effect lines with inline game icons and signed valu
 - amber: DLC or data the build cannot confirm;
 - muted/unknown: the game script does not settle it.
 
-Chips collapse groups as the game reads them: "Materialist or Fanatic Materialist", "not Gestalt Consciousness", "not Dictatorial, Imperial". A hover or focus tooltip holds the full condition text. Mutually exclusive civics collapse into one derived chip, "Exclusive with none of the 16 civics listed below", and the Exclusive with cell shows up to two linked names with icons plus `+N`; "1 civic" when only one.
+Chips collapse groups as the game reads them: "Materialist or Fanatic Materialist", "not Dictatorial, Imperial", "Spiritualist or Fanatic Spiritualist". A hover or focus tooltip holds the full condition text.
+
+Requirements that only restate the Type column are hidden in category tables. For a row without Hive Mind or Machine Intelligence, "not Gestalt Consciousness" is hidden. For a row without Corporate, "not Corporate" is hidden. Positive "Corporate" or "Corporate Sovereign" is hidden when every type of the row is Corporate; "Hive Mind" is hidden when every type is Hive Mind; "Machine Intelligence" is hidden when every type is Machine Intelligence. An "or" chip is hidden only when every option is type-implied, so "Direct Democracy or Corporate" stays on a Standard/Corporate row. If nothing distinctive remains, the cell shows a muted dash with the tooltip "Covered by the type column". Entry pages keep the full requirement list.
+
+The Exclusive with cell shows the conflicting names, without icons, when one or two entries conflict. When three or more conflict, the cell shows the count ("16 civics") and the full name list sits in a hover and focus tooltip. A dash means no conflict. The entry page shows the full icon grid.
 
 The Source cell shows the mod name (`Base game` or the mod that defines the entry, with duplicate definitions resolved in favor of the playset order) and the DLC names the entry needs in a second line when present.
 
-The Type column shows the game group for the kind: Standard, Hive, Machine, Corporate (civics, origins, authorities); or the kind-specific facet from the table above. Gestalt and megacorp are therefore visible in every Civics row and filterable as Type facets.
+The Type column shows the government types a civic, origin or authority allows: Standard, Corporate, Hive Mind or Machine Intelligence; other kinds use the kind-specific facet from the table above. A row can carry two types, and shared types show as two pills, such as "Standard" and "Corporate" on Anarchist Ideals. Gestalt and megacorp are therefore visible in every Civics row and filterable as Type facets.
+
+Type comes from the positive authority gates among `potential`, `possible`, `playable` and `allow`. Negative gates never assign a type:
+- `auth_corporate` assigns Corporate, `auth_hive_mind` assigns Hive Mind, `auth_machine_intelligence` assigns Machine Intelligence, and the other authorities assign Standard.
+- A positive `OR` that lists both a standard authority and `auth_corporate` assigns both types. Four civics are shared this way: Anarchist Ideals (`Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3990`, authority block at lines 4003-4008) and Anarchist Utopia (`EaC_civics.txt:3928`, authority block at lines 3950-3955), Feudal Society (`EaC_civics.txt:2120`, authority block at lines 2127-2132) and Heirs of the Khan (`EaC_origins.txt:1034`, authority block at lines 1066-1072).
+- A positive `species_archetype = MACHINE` with no positive authority gate assigns Machine Intelligence. This covers Marine Machines and the individual-machine vanilla civics.
+- Non-default positive `country_type` gates (primitive, fallen_empire, awakened_fallen_empire, enclave, caravaneer_*) make an entry unselectable and give it no player type; its Type cell shows a dash.
+- An entry with no positive authority or archetype gate and no non-default country type defaults to Standard.
+
+Checked against the scripts: Alternating Torpor is Hive Mind, because its `potential` requires `authority = { value = auth_hive_mind }` (`vanilla:common/governments/civics/02_gestalt_civics.txt:1446`, potential block at lines 1454-1458). Anarchist Ideals and Anarchist Utopia are not Corporate-only; they allow Direct Democratic and Corporate authorities, so they carry both Standard and Corporate. Antiquarian Expertise requires `auth_corporate` and is Corporate. Apostle Network requires `auth_machine_intelligence` and is Machine Intelligence. The full EAC files are in the workshop copy `.../281990/1100284147/common/governments/civics/`; `EaC_origins.txt` sits beside `EaC_civics.txt`.
 
 Sorting: Name (A–Z, default), Type, Source, and kind-specific numeric columns such as Points, Tier, Cost, Time and Weight. Effects, Requirements and Exclusive with are not sorted by default; requirements can be sorted by "fits first". A column heading toggles ascending and descending and exposes `aria-sort`.
 
@@ -153,7 +166,7 @@ Filtering runs in this order: build fit (cached), facets, then text. The "Fits m
 
 An entry page has a hero, a main column and an infobox.
 
-**Hero.** Large icon medal, eyebrow (`Civic · Standard`), name, one-line flavor text, source line, and status chips (`Fits Organic default`, `In build · 3 of 3 slots`, or the reason it does not fit). Breadcrumbs sit above the hero in the top strip.
+**Hero.** Large icon medal, eyebrow (`Civic · Standard`, sentence case), name, flavor text, and status chips (`Fits your empire`, `In your build`). The hero holds no action buttons. Breadcrumbs sit above the hero in the top strip. All entry actions live in the infobox.
 
 **Main column sections:**
 
@@ -169,7 +182,7 @@ An entry page has a hero, a main column and an infobox.
    - Concepts and resources it names.
 7. **Source.** Small mono footer: `Source: Ethics and Civics Classic:common/governments/civics/EaC_civics.txt:3555 · Stellaris v4.6.2 · Entry ID civic_technocracy · Icon from icons/...`. A "View script" button opens the existing script drawer with the full entry script when the drawer is available.
 
-**Infobox.** Sticky on the right, tile header, gold keyline. Top: icon, eyebrow (`CIVIC · STANDARD`), name, source. Body as label/value rows:
+**Infobox.** Sticky on the right, tile header, gold keyline. The header strip reads "At a glance"; it does not repeat the hero's icon, kind or title. Body as label/value rows, with labels in sentence case:
 - **Fits:** green check and "Fits Organic default", or a cross and the first unmet requirement;
 - **In build:** "Chosen · 3 of 3 slots" or "Not chosen";
 - **Requires:** up to two requirement chips with state;
@@ -179,7 +192,7 @@ An entry page has a hero, a main column and an infobox.
 - **Game:** Stellaris version;
 - **Entry ID:** monospace, copyable.
 
-Actions: a gold primary `Add to build` or `Remove from build` button, a square copy-deep-link button, and a secondary `Test on planet` button. The infobox footnote repeats "Requirement checks use Organic default. Open build". The infobox uses `<dl>` for the rows.
+Actions: a gold primary `Add to build` or `Remove from build` button, a square copy-deep-link button, and a secondary `Test on planet` button. The infobox is the only place the entry actions appear. The infobox footnote repeats "Requirement checks use Organic default. Open build". The infobox uses `<dl>` for the rows.
 
 Kind-specific infobox rows replace the civic rows where they apply: technology (Area, Tier, Research cost, Weight, Prerequisites, Unlocks), species trait (Category, Points, Excludes, Requires), building (Category, Cost, Build time, Upkeep, Produces), job (Stratum, Produces, Upkeep), tradition (Tree, Tier, Adoption, Finisher), origin (Type, Starting bonuses), policy (Group, Options), decision/edict (Category, Cost, Duration), tradition tree (Traditions, Adoption, Finisher), concept/resource (Group, Related).
 
@@ -261,8 +274,8 @@ DATA.wiki = {
   },
   entries: {
     [entryId]: {
-      type,                 // display group for the Type column and filter
-      tags,                 // normalized facet values: 'standard', 'hive', 'machine', 'corporate', 'base', 'eac', ...
+      types,                // ordered list: ['standard'], ['corporate'], ['hive'], ['machine'], or mixed e.g. ['standard', 'corporate']
+      tags,                 // normalized facet values: the types above plus 'base', 'eac', ... for filters
       source: { mod, dlc: [names] },
       summary,              // up to 3 { text, tone? } effect lines chosen from effects/modifierTips/triggeredDescs/desc
       exclusive,            // entry ids that cannot be selected with this entry
@@ -278,7 +291,7 @@ DATA.wiki = {
 Rules for the export:
 
 - **Category descriptors** drive both the home tiles and sidebar. They replace hardcoded counts and include glossary-backed categories (Species traits, Resources, Concepts) using the same selection rules the mockups used: no `glossaryOnly` entries, no variant kinds, trait terms from `GLOSSARY` by icon family, resources by glossary kind, concepts as the remaining glossary terms.
-- **`type`** comes from the Python trigger walk over `potential`/`possible`: positive `authority`/`country_type`/`ethics` gates separate Standard, Hive, Machine and Corporate. Every entry of a kind gets a type, defaulting to Standard. `tags` carries every facet value a filter can use.
+- **`types`** comes from positive authority gates in `potential`, `possible`, `playable` and `allow`, using the derivation in "Category pages": `auth_corporate` gives `corporate`, `auth_hive_mind` gives `hive`, `auth_machine_intelligence` gives `machine`, and the other authorities give `standard`; a positive `OR` across standard and corporate yields both `standard` and `corporate`; `species_archetype = MACHINE` without an authority gate yields `machine`; non-default country types yield an empty list; no positive gate defaults to `standard`. Negative authority gates do not assign a type. Every entry uses the same order: `standard`, `corporate`, `hive`, `machine`. `tags` carries every facet value a filter or cell can use, including each type.
 - **`source.dlc`** lists DLC names found in positive positions of `potential`, `possible`, `playable`, `allow`, `trigger`, `prerequisites` and any scripted triggers those reach. `source.mod` is the defining mod name from the existing `source` field (`Base game` for vanilla). The Source cell shows both; the DLC filter uses the same list.
 - **`summary`** is the first up to three effect lines the entry page would show, chosen once in Python: `effects` first, then `triggeredDescs`, then `modifierTips`, then the first sentence of `desc`. Each line keeps the `⟦token⟧` markup so `richtext.js` renders the same icons and numbers as the entry page.
 - **`exclusive`** is symmetric: for every civic, collect negative `has_civic` / `civics` gates in its requirement trees (following scripted triggers) and emit the conflicting entry ids. The wiki sorts by name and removes the entry itself.
@@ -318,8 +331,9 @@ The mockup palette extends `planner/planner.css` without redefining its root tok
 - **Gold:** `--gold #d2b36c`, bright `--gold-bright #ead49a`, used for keylines, active filters, section rules, the medal rim and primary buttons. Gold is an accent; most of the page stays dark slate.
 - **Text:** warm ivory `--text #efeadc`, soft `#cfcdc3`, muted `#98a3b1`.
 - **States:** good `#7fdc74`, danger `#f0867c`, warn `#e6b676`, unknown muted grey.
-- **Fonts:** the planner's body stack (`Segoe UI`) with `Consolas` for IDs and sources; headings use weight and letter-spacing, not a new display face. Eyebrows are uppercase with wide tracking.
-- **Game styling:** the wiki header strip uses the game's tile texture (`icons/tiles/tile_header_bg.png`), category tiles use the same header texture, icon medallions use dark circular sockets with a gold double rim, and panels use thin 1px borders with a 2px gold left keyline on the active nav item and selected rows. The table header is dark and letter-spaced rather than a plain grid header.
+- **Fonts:** the planner's body stack (`Segoe UI`) with `Consolas` for IDs and sources; headings use weight and normal letter-spacing, not a new display face. Labels use sentence case: the eyebrow ("Codex", "Category · Empire", "Civic · Standard"), sidebar group names, filter labels, table headers, the "In your build" badge and Type pills ("Standard", "Corporate", "Hive Mind", "Machine Intelligence"). No tracked all-caps labels.
+- **Section headings:** the game's heading style. Every section heading ("Effects", "Council position", "Requirements", "Exclusive with", "Related"; also the home group headings "Empire", "World", "Reference") is gold, normal case, with a thin gold rule that fades to the right. Entry section headings carry a small gold diamond before the text.
+- **Game styling:** the wiki header strip uses the game's tile texture (`icons/tiles/tile_header_bg.png`), category tiles use the same header texture, icon medallions use dark circular sockets with a gold double rim, and panels use thin 1px borders with a 2px gold left keyline on the active nav item and selected rows. The table header is a dark strip with gold sentence-case labels rather than a plain grid header.
 - **Density:** 1920×1080 shows nine Civics rows plus the footer without scrolling. Row hover lifts the background one step; the selected or in-build row gets a gold left edge.
 - **No template look:** no drop-shadow cards floating on white, no rounded pill overload, no gradient text, no emoji, no purple. Gold lines, dark slate, game icons and the tile texture carry the look.
 - **Accessibility:** focus rings use the ice color, chips are real buttons with `aria-pressed`, sortable headers are buttons with `aria-sort`, icons in text are decorative (`alt=""`) and every icon-only control has an `aria-label`. Reduced motion turns off tile lift and row transitions.
@@ -340,22 +354,22 @@ Each slice owns its files, so slices after the shell contract can run in paralle
 ### Slice 1 — Data export
 
 - **Owns:** `planner/generate.py`, `planner/test_generate.py`.
-- **Work:** emit `DATA.wiki.categories`, `DATA.wiki.kinds` and per-entry `DATA.wiki.entries` as specified above: type groups, tags, source mod and DLC list, summary lines, symmetric exclusive ids, variants, unlocks/related ids and kind facets (axis, points, stratum, area, tier, tree, category, group, cost, time, weight, prerequisites, excludes, requires, opposite, authority, options). Keep existing entry fields unchanged.
-- **Acceptance:** regeneration succeeds; `test_generate.py` asserts the category list, an entry for every visible entry in the 15 categories, the current playset counts (Civics 399 visible / 328 selectable, Origins 76, Technologies 1,041, Species traits 155, Resources 35, Concepts 934), sample values for Technocracy (type Standard, source EAC, exclusive count 16, councilor Senior Science Director), a Hive civic (type Hive), a Corporate civic (type Corporate), and a DLC-gated entry (e.g. a Machine Age civic lists The Machine Age in source.dlc); generation time and `data.js` size are recorded.
+- **Work:** emit `DATA.wiki.categories`, `DATA.wiki.kinds` and per-entry `DATA.wiki.entries` as specified above: `types` lists, tags, source mod and DLC list, summary lines, symmetric exclusive ids, variants, unlocks/related ids and kind facets (axis, points, stratum, area, tier, tree, category, group, cost, time, weight, prerequisites, excludes, requires, opposite, authority, options). Keep existing entry fields unchanged.
+- **Acceptance:** regeneration succeeds; `test_generate.py` asserts the category list, an entry for every visible entry in the 15 categories, the current playset counts (Civics 399 visible / 328 selectable, Origins 76, Technologies 1,041, Species traits 155, Resources 35, Concepts 934), and these samples: Technocracy (`types: ['standard']`, source EAC, exclusive count 16, councilor Senior Science Director); Anarchist Ideals and Anarchist Utopia (`types: ['standard', 'corporate']`); Feudal Society and Heirs of the Khan (same two types); Alternating Torpor (`types: ['hive']`); Antiquarian Expertise (`types: ['corporate']`); Apostle Network (`types: ['machine']`); a non-default-country entry (empty list); a DLC-gated entry (e.g. a Machine Age civic lists the DLC name in `source.dlc`). Generation time and `data.js` size are recorded.
 - **Screenshot:** none.
 
 ### Slice 2 — Home and category tables
 
 - **Owns:** `planner/wiki-catalog.js`, `planner/wiki.css` (home, tiles, banner, filters, table), `planner/wiki.test.js` for table state helpers.
-- **Work:** render the home hero, stats and 15 category tiles from `DATA.wiki.categories`; render category banners, filter chips, sortable table, row anatomy, requirement chips through `Rules.requirements`, effects summaries through `RichText`, exclusive cells, source cells, 50-row paging and footer; wire fit/selectable/in-build counts using `Rules` and `Possible`; sync filter/sort/query state to the URL; add empty state and "Clear filters".
-- **Acceptance:** compare screens with `home.png` and `civics.png`. Home shows 15 tiles in three groups with live counts. Civics shows 399 selectable-filtered rows with 328 selectable and 44 fitting the Organic default reference build; "Fits my empire" leaves 44; Type=Corporate narrows the list; sorting by Source or Type works; text filter combines with facets; deep link `#/wiki/civic?type=corporate&fit=1` restores the same view; row click opens the route; no horizontal overflow at 1280×800; helper tests pass.
+- **Work:** render the home hero, subtitle and 15 category tiles from `DATA.wiki.categories`; render category banners, filter chips, sortable table, row anatomy, requirement chips through `Rules.requirements`, effects summaries through `RichText`, exclusive cells, source cells, 50-row paging and footer; wire fit/selectable/in-build counts using `Rules` and `Possible`; sync filter/sort/query state to the URL; add empty state and "Clear filters". Type-implied requirements are removed from table cells; Exclusive with shows names for one or two conflicts and a count with the names in a hover/focus tooltip for three or more.
+- **Acceptance:** compare screens with `home.png` and `civics.png`. Home shows 15 tiles in three groups with live counts and a one-line subtitle in place of the stat block. Civics shows 399 selectable-filtered rows with 328 selectable and 44 fitting the Organic default reference build; "Fits my empire" leaves 44; Type filters include Standard, Corporate, Hive Mind and Machine Intelligence, and shared rows carry both types (Anarchist Ideals and Anarchist Utopia show Standard and Corporate; Alternating Torpor shows Hive Mind; Antiquarian Expertise shows Corporate; Apostle Network shows Machine Intelligence); sorting by Source or Type works; text filter combines with facets; "not Gestalt Consciousness" and "not Corporate" do not appear on Standard rows; Exclusive with shows names for one or two conflicts and "16 civics" with the full name list in the tooltip for Technocracy's peers (hover/focus); deep link `#/wiki/civic?type=corporate&fit=1` restores the same view; row click opens the route; no horizontal overflow at 1280×800; helper tests pass.
 - **Screenshots:** home, civics default, civics fit filter on, civics sorted by type; compare with `home.png` and `civics.png`.
 
 ### Slice 3 — Entry pages and infobox
 
 - **Owns:** `planner/wiki-entry.js`, `planner/wiki-entry.css`, `planner/wiki-entry.test.js`.
 - **Work:** render hero, sticky infobox, effects panel (modifier rows, inline effect lines, triggered effects, modifier tips), council panel, requirements panel, exclusive-with grid, variants section, related chips, source footer; add civic layout first, then the kind configs for origin, ethic, authority, government, tradition, job, building, technology, policy, decision, edict, species trait, resource, concept and tradition tree; wire Add/Remove/Test on planet, copy deep link and View script through the `api`; install glossary hover for terms.
-- **Acceptance:** Technocracy entry matches `entry-technocracy.png` at 1920×1080; hero, infobox rows and actions match; top view reaches Effects, Council, Requirements; scroll reaches Exclusive with (16 civics), Related jobs and buildings, and the source footer; Remove from build/Add to build updates the infobox and the build card, and requirement chips flip state on a build edit; a non-fitting entry (e.g. a Hive civic under Organic default) shows red requirement chips and the first unmet requirement in the infobox; a DLC-gated entry shows the amber DLC chip; deep link `#/wiki/civic/civic_technocracy/requirements` opens scrolled to Requirements; related chips open entries; 1280×800 keeps the infobox readable; tests pass.
+- **Acceptance:** Technocracy entry matches `entry-technocracy.png` at 1920×1080; hero, "At a glance" infobox rows and the single action set in the infobox match; the hero has no duplicate action buttons and the infobox does not repeat the hero icon, kind or title; top view reaches Effects, Council, Requirements; scroll reaches Exclusive with (16 civics), Related jobs and buildings, and the source footer; Remove from build/Add to build updates the infobox and the build card, and requirement chips flip state on a build edit; a non-fitting entry (e.g. a Hive civic under Organic default) shows red requirement chips and the first unmet requirement in the infobox; a DLC-gated entry shows the amber DLC chip; deep link `#/wiki/civic/civic_technocracy/requirements` opens scrolled to Requirements; related chips open entries; 1280×800 keeps the infobox readable; tests pass.
 - **Screenshots:** entry top (compare `entry-technocracy.png`), entry scrolled (council, exclusive, related), non-fitting entry, in-build state after Add.
 
 ### Slice 4 — Search
@@ -402,7 +416,9 @@ Slice 0 (shell contract + `RichText`) and Slice 1 (data export) start together b
 - Home tiles show live counts for all 15 categories.
 - Civics table shows icon, name, flavor, effects summary, requirement chips, exclusive-with, type and source; sorts and filters work and are in the URL.
 - "Fits my empire" matches requirement checks against the open build; counts agree between the banner, filters and rows.
-- Entry pages show an infobox, effects, requirements, exclusive-with, variants when present, related entries and the source footer.
+- Entry pages show an "At a glance" infobox, effects, requirements, exclusive-with, variants when present, related entries and the source footer. Actions appear once, in the infobox.
+- Every image on the three pages resolves (`naturalWidth > 0`), and the screenshot check fails on a broken icon path.
+- Labels use sentence case, and section headings are gold, normal case, with a rule.
 - Requirements and counts change after the build is edited in the Planner.
 - Every icon, chip and related entry links to the right entry; breadcrumbs, back and forward behave.
 - Search handles prefixes, aliases and one- or two-character typos and opens results from the keyboard.
@@ -417,6 +433,10 @@ These are recorded so the implementation agents do not have to guess:
 - **Script split.** The Encyclopedia is its own script family (`wiki.js` plus four view modules and `richtext.js`), not new code in `app.js`. `app.js` keeps only the mount branch and legacy removal.
 - **Routes.** Hash routes under `#/wiki`; `#build=` remains the shared-build prefix.
 - **Fit definition.** "Fits my empire" means every requirement section passes and the entry is selectable. "Can add" from `Possible.canTake` is used for the Add action, not for the fit filter.
-- **Data ownership.** `generate.py` exports facts (types, facets, source mod/DLC, summaries, exclusive ids, variants, unlocks, kind facets); `wiki.js` owns presentation and build-state evaluation.
+- **Data ownership.** `generate.py` exports facts (type lists, facets, source mod/DLC, summaries, exclusive ids, variants, unlocks, kind facets); `wiki.js` owns presentation and build-state evaluation.
+- **Type derivation.** Positive authority gates only, plus `species_archetype = MACHINE` when no authority gate exists; standard+corporate ORs carry both types; negative gates do not assign a type; non-default country types carry no player type.
+- **Table requirement de-duplication.** Hide requirement chips the Type column already implies; show only distinctive requirements, with an em dash when none remain.
+- **Actions and identity.** The hero holds the identity and status; the infobox holds the one set of actions and does not repeat the hero icon, kind or title.
+- **Label case.** Sentence case everywhere; section headings use the game's gold heading style with a rule.
 - **Traditions.** The tree view is the default for the Traditions category; the table view is a toggle.
 - **The wiki copy is not the source of truth.** Text and icons come from the generated game data; the wiki is the layout reference.
