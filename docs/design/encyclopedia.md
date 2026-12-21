@@ -405,7 +405,7 @@ Hierarchy comes from size, weight and position first, then from colour. Colour m
 
 ### Colour roles
 
-Five colours carry meaning. Surfaces and greys carry none. Contrast ratios are measured on the ground `#0d1311`. The build checks are gone, so each colour is listed with the roles it still has; a colour with no role on a page does not appear on it.
+Five colours carry meaning across the whole app. Surfaces and greys carry none. Contrast ratios are measured on the ground `#0d1311`. The table gives the roles on Encyclopedia pages; [Planner states](#planner-states) adds the roles only the builder has. A colour with no role on a page does not appear on it.
 
 | Role | Value | Game source | Used for | Never used for |
 | --- | --- | --- | --- | --- |
@@ -415,18 +415,35 @@ Five colours carry meaning. Surfaces and greys carry none. Contrast ratios are m
 | Red | `#fc5646` | `R` negative | Costs in effect and council lines (`-1`) | Requirements, errors in the app chrome |
 | Lore | `#c3b091` | `L` lore | Flavor text on entry pages | Anything mechanical |
 
-Roles removed with the build checks: amber for the chosen row, `In build` and the primary button; green for `Fits` and met requirements; red for unmet requirements; muted grey with a `?` for unverified ones.
+The Encyclopedia has no build state, so it has no chosen row, met or unmet requirement or unverified mark.
+
+#### Planner states
+
+The Planner, Compare, Planet and Review views read the open build. Their states take these roles:
+
+| State | Colour and mark | Why |
+| --- | --- | --- |
+| Chosen for the build (civic, origin, ethic, authority, tradition, filled point) | Amber name and amber outline on the selected row | Amber names the thing; the chosen option has an amber outline in the game |
+| Current step, pressed filter or preset, switch that is on | Amber text or knob on the selected row | The same as the current rail item and the active filter |
+| Primary action (`Next`, `Install`) | Amber text and outline on a flat button | The game marks the chosen option with an amber outline |
+| Inspected entry title (panel and tooltip) | Amber | It is the title of an entry |
+| Inspected row | Row hover surface with a frame-coloured bar | It is not chosen, so it takes no amber; red numbers stay above 4.5:1 |
+| Conflict or limit the build breaks | Red mark, count or pip | Red means bad for the empire: a cost or a broken rule |
+| Rule the build passes, gain | Green | Green means good for the empire |
+| Unavailable or conflicting option | Muted grey name, dimmed icon, the reason in muted grey | It is not a broken rule until the player takes it |
+| Unverified requirement, caution | Muted `?` mark or muted grey rule, standard text | No colour claims an answer the app does not have |
+| Delete | Red label | Red means a loss |
 
 Text greys: standard `#eef2ee` (16.6:1), secondary `#c6c6c6` (game `t`), muted `#93a09a` (6.9:1, lightened from the game's `g` grey so small text passes 4.5:1). Muted grey carries column headers, the Source column, the dash for an empty Requires cell, the `Related` notes and the rail's group headings.
 
 Surfaces, from the game's panels: ground `#0d1311`, rail `#0a0f0d`, row `#141d1a`, row hover `#1b2924`, selected `#21322b`, frame `#2e5745`, hairline `#1a2621`. There is no second accent hue and no gradient. A signed number always carries its sign (`+1`, `-1`), so colour never carries a meaning alone, because colour-only state fails some players ([Usertack](#references)).
 
-The top bar keeps the planner's chrome, step states included. The mockups do not restyle it and leave the state lines out. See "Open decisions" for whether the rest of the app follows.
+The top bar, menus, dialogs, tooltips, the desktop app pages and the update banner use the same surfaces and text colours. The mockups do not restyle the top bar and leave its state lines out. Shared values are the custom properties in `planner/planner.css`: `--ground`, `--rail-bg`, `--row`, `--row-hover`, `--row-selected`, `--frame`, `--hairline`, `--text`, `--text-2`, `--text-3`, `--disabled`, `--lore`, `--amber`, `--cyan`, `--good`, `--bad`, `--font-body`, `--font-title` and `--font-mono`.
 
 ### Type
 
 - **Body and UI:** the planner's `Segoe UI` stack.
-- **Entry titles:** Orbitron, 500 weight, 34px, tracking +0.02em. It appears only in the entry name; category pages have no title. The game sets its own titles in the same face. Orbitron is licensed under the SIL OFL (`assets/fonts/OFL-Orbitron.txt`); the app must bundle it.
+- **Page titles:** Orbitron, 500 weight, tracking +0.02em, only for the title of a page: the Planner stage headings and the Encyclopedia entry name (34px). Category pages have no title. The game sets its own titles in the same face. Orbitron is licensed under the SIL OFL; the app bundles `planner/Orbitron.ttf` and `planner/OFL-Orbitron.txt`.
 - **Scale:** 13px floor (rail counts, notes), 14px column headers and filters, 15px table cells, 16–17px reading text and row names, 19.5px section headings, 34px entry title. Row names and game keywords are 600 weight; everything else is 400.
 - **Section headings:** plain text, sentence case, no rule, no ornament, no colour.
 - **Numbers:** tabular figures. Left-align text columns; right-align counts ([Material Design](#references), [data.europa.eu](#references)).
@@ -491,7 +508,7 @@ Do not use any of these in the Encyclopedia:
 
 The research found these problems in the first design. Each changes a presentation rule above, not the routes, data or slices.
 
-- **Palette.** The Encyclopedia uses the game's colours instead of the planner's slate and gold (the product goal changes from "dark and gold theme" to "the game's palette; the top bar stays as it is"). The top bar's gold underline and the Encyclopedia's amber differ slightly. See "Open decisions".
+- **Palette.** The whole app uses the game's colours (the product goal is "the game's palette").
 - **Home.** Dropped. The first revision used a tile grid, the second a list that duplicated the left rail, and the list with its intro text left most of the page empty. The Encyclopedia opens on the last category (see Opening page).
 - **Category row anatomy.** The row drops the one-line flavor, the status badges and the fit column. Flavor sits on the entry page and in the row tooltip. The name column holds only the icon and name. The Excludes column is gone.
 - **Requirement and type chips.** Requirements are plain text lines. Type and source are plain text. The Type column still lists two types when an entry has two.
@@ -501,9 +518,7 @@ The research found these problems in the first design. Each changes a presentati
 
 ### Open decisions for this section
 
-- **App-wide palette.** The mockups keep the planner's top bar. If the Encyclopedia ships in the game's palette, the Planner and Compare views and the top bar read as a different product next to it. Decide whether to move the whole app to the game's palette, or to scope the Encyclopedia's palette to its own workspace.
 - **Top bar step states.** The mockups hide the state lines under the step names while the Encyclopedia is open. Shipping this needs a small change in the top bar render; the alternative is to leave the states visible and accept that the page shows build state in its chrome.
-- **Orbitron bundling.** The app must ship `Orbitron.ttf` (39 KB, SIL OFL) for entry titles, in `planner/` and the desktop shell.
 - **Type column colour.** Four types are plain text. If testing shows players miss Hive Mind and Machine Intelligence rows, add an icon for each type before adding colour.
 
 ### References
