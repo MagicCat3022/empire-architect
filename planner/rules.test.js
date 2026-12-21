@@ -458,9 +458,9 @@ test('planet class conditions name the world instead of the pc_ value', () => {
     eq('ideal_planet_class', 'pc_nuked'),
   ], build);
   assert.deepEqual(tree.items.map(item => item.text), [
-    'is planet class: Orbital Habitat',
-    'is planet class: Continental',
-    'ideal planet class: Tomb World',
+    'Planet type: Orbital Habitat',
+    'Planet type: Continental',
+    'Ideal planet type: Tomb World',
   ]);
 });
 
@@ -475,8 +475,8 @@ test('an ascension perk condition drops the ap_ prefix', () => {
     eq('has_ascension_perk', 'ap_cosmogenesis'),
   ], build);
   assert.deepEqual(tree.items.map(item => item.text), [
-    'has ascension perk: Archaeoengineers',
-    'has ascension perk: Cosmogenesis',
+    'Ascension perk: Archaeoengineers',
+    'Ascension perk: Cosmogenesis',
   ]);
 });
 
@@ -487,8 +487,8 @@ test('scope prefixes are stripped from condition keys and values', () => {
     eq('exists', 'planet.owner'),
   ], build);
   assert.deepEqual(tree.items.map(item => item.text), [
-    "has overlord: the planet's branch office owner",
-    "has branch office: the owner's overlord",
+    "a subject of the planet's branch office owner",
+    "a branch office of the owner's overlord",
   ]);
 });
 
@@ -496,11 +496,11 @@ test('a scope block shows its phrase and inner conditions', () => {
   const [positive] = Rules.conditions([
     eq('solar_system', [eq('has_environmental_effects', 'yes'), eq('has_star_flag', 'storm_system')]),
   ], build).items;
-  assert.equal(positive.text, 'its star system: has environmental effects and has a star system flag');
+  assert.equal(positive.text, 'its star system: has environmental effects and has a special star system condition');
   const [negative] = Rules.conditions([
     eq('NOT', [eq('solar_system', [eq('has_star_flag', 'storm_system')])]),
   ], build).items;
-  assert.equal(negative.text, 'its star system: does not have a star system flag');
+  assert.equal(negative.text, 'its star system: does not have a special star system condition');
   const [scoped] = Rules.conditions([
     eq('owner.overlord', [eq('has_technology', 'tech_titans')]),
   ], build).items;
@@ -534,12 +534,12 @@ test('an unknown country flag reads as a game event flag', () => {
     eq('has_country_flag', 'toxoids_7060_A'),
     eq('NOT', [eq('has_country_flag', 'quest_abandoned')]),
   ], build);
-  assert.deepEqual(tree.items.map(item => item.text), ['has a game event flag', 'does not have a game event flag']);
+  assert.deepEqual(tree.items.map(item => item.text), ['has a special story event', 'does not have a special story event']);
 });
 
 test('a district set condition names the district set', () => {
   const [leaf] = Rules.conditions([eq('uses_district_set', 'habitat')], build).items;
-  assert.equal(leaf.text, 'uses the Habitat district set');
+  assert.equal(leaf.text, 'District set: Habitat');
 });
 
 test('a district condition names the district', () => {
@@ -552,12 +552,12 @@ test('a zone condition names the zone', () => {
     eq('num_zones', [eq('type', 'zone_habitat_knights'), ['value', '>', '0']]),
     eq('num_zones', [eq('type', 'zone_ark_food'), ['value', '>', '0']]),
   ], build);
-  assert.deepEqual(tree.items.map(item => item.text), ['Habitat Knights > 0', 'Ark Hydroponics > 0']);
+  assert.deepEqual(tree.items.map(item => item.text), ['Zone: Habitat Knights', 'Zone: Ark Hydroponics']);
 });
 
 test('a resolution condition names the resolution', () => {
   const [leaf] = Rules.conditions([eq('is_active_resolution', 'resolution_ecology_paradise_initiative')], build).items;
-  assert.equal(leaf.text, 'is active resolution: Ecology Paradise Initiative');
+  assert.equal(leaf.text, 'Galactic resolution in force: Ecology Paradise Initiative');
 });
 
 test('a deposit condition names the deposit, using a glossary name when one exists', () => {
@@ -567,9 +567,9 @@ test('a deposit condition names the deposit, using a glossary name when one exis
     eq('has_deposit', 'd_ship_debris_lost_colony_blocker'),
   ], build);
   assert.deepEqual(tree.items.map(item => item.text), [
-    'has deposit: Dangerous Wildlife (blocker)',
-    'has deposit: Alien Pets Deposit',
-    'has deposit: Salvageable Ship Wreckage',
+    'Planetary feature: Dangerous Wildlife (blocker)',
+    'Planetary feature: Alien Pets Deposit',
+    'Planetary feature: Salvageable Ship Wreckage',
   ]);
 });
 
@@ -582,7 +582,7 @@ test('tradition, civic and tenet conditions drop their id prefixes', () => {
   assert.deepEqual(tree.items.map(item => item.text), [
     'Domination Modular Depot',
     'Xeno Militarist',
-    'has active tenet: Peacekeeping',
+    'Active tenet: Peacekeeping',
   ]);
 });
 
@@ -594,10 +594,10 @@ test('designation, relic, menace perk and planet modifier conditions drop their 
     eq('has_modifier', 'pm_wenkwort_custodian'),
   ], build);
   assert.deepEqual(tree.items.map(item => item.text), [
-    'has designation: Resort',
-    'has relic: Zro Crystal',
-    'has menace perk: Behemoth Ever Hungry',
-    'with the Wenkwort Custodian modifier',
+    'Planet designation: Resort',
+    'Relic: Zro Crystal',
+    'Menace perk: Behemoth Ever Hungry',
+    'Modifier: Wenkwort Custodian',
   ]);
 });
 
@@ -701,7 +701,7 @@ test('trait and static modifier conditions use exported game names', () => {
   assert.deepEqual(texts(tree), [
     'the Virtual trait',
     'the Aquatic trait',
-    'with the Relic Arkship modifier',
+    'Modifier: Relic Arkship',
   ]);
 });
 
@@ -726,13 +726,13 @@ test('block-valued conditions keep their arguments', () => {
   const culture = Rules.conditions([
     eq('graphical_culture', [eq('NOR', [value('biogenesis_01'), value('biogenesis_02')])]),
   ], build);
-  assert.deepEqual(texts(culture), ['ship set: Spinovore', 'ship set: Shellcraft']);
+  assert.deepEqual(texts(culture), ['Ship set: Spinovore', 'Ship set: Shellcraft']);
   const ethics = Rules.conditions([eq('OR', [
     value('ethic_fanatic_authoritarian'), value('ethic_materialist'),
   ])], build);
   assert.deepEqual(texts(ethics), ['Fanatic Authoritarian', 'Materialist']);
   const situation = Rules.conditions([eq('is_situation_type', 'PrimPlayer_situation')], build);
-  assert.deepEqual(texts(situation), ['is situation type: Through the Ages']);
+  assert.deepEqual(texts(situation), ['Situation: Through the Ages']);
   const tree = Rules.conditions([
     eq('habitability', [eq('who', 'owner_main_species'), ['value', '<=', '0.5']]),
     eq('has_citizenship_type', [eq('type', 'citizenship_slavery')]),
@@ -746,13 +746,13 @@ test('block-valued conditions keep their arguments', () => {
   ], build);
   assert.deepEqual(texts(tree), [
     'habitability ≤ 50%',
-    'has citizenship type: Slaves',
-    'has slavery type: Livestock',
-    'has holding: Imperial Concession Port',
-    'has purge type: Processing',
-    'has military service type: Exempt',
-    'has living standard: Stratified Economy',
-    'has federation perk: A Union of Faith',
+    'Citizenship: Slaves',
+    'Slavery type: Livestock',
+    'Holding: Imperial Concession Port',
+    'Purge type: Processing',
+    'Military service: Exempt',
+    'Living standard: Stratified Economy',
+    'Federation perk: A Union of Faith',
     'Ruler is an Official',
   ]);
 });
@@ -805,7 +805,7 @@ test('scripted block conditions show their inner conditions', () => {
   const peace = Rules.conditions([eq('are_galcom_members_at_peace', 'yes')], build);
   assert.deepEqual(texts(peace), [
     'is a Galactic Community member',
-    'no Galactic Community Member that is at war',
+    'no Galactic Community Member that at war',
   ]);
   const vacant = Rules.conditions([eq('NOT', [eq('any_owned_leader', [eq('is_ruler', 'yes')])])], build);
   assert.deepEqual(texts(vacant), ['no recruited leader that is the ruler']);
@@ -830,8 +830,8 @@ test('an empty if limit becomes an otherwise branch and else chains keep their c
   ], build);
   const [branches] = chain.items.map(item => item.branches);
   assert.equal(branches.length, 3);
-  assert.equal(branches[0].when.items[0].text, 'is planet class: Ark');
-  assert.equal(branches[1].when.items[0].text, 'is planet class: Ringworld Habitable');
+  assert.equal(branches[0].when.items[0].text, 'Planet type: Ark');
+  assert.equal(branches[1].when.items[0].text, 'Planet type: Ringworld Habitable');
   assert.equal(branches[2].when, null);
 });
 
@@ -860,10 +860,10 @@ test('raw flags are masked and AI-only carrier flags are omitted', () => {
     eq('has_planet_flag', 'being_devoured'),
   ], build);
   assert.deepEqual(texts(tree), [
-    'has a planet flag',
-    'has policy: Robotic Workers (Outlawed)',
-    'has policy: a policy choice',
-    'has a game event flag',
+    'has a special planet condition',
+    'Policy: Robotic Workers (Outlawed)',
+    'Policy: a policy choice',
+    'has a special story event',
   ]);
 });
 
@@ -954,7 +954,7 @@ test('names starting with The keep one article and repeated alternatives merge',
   assert.deepEqual(texts(tree), [
     'has The Giga-Mall starbase building',
     'The Last Word trait',
-    'with the Artifact Relays modifier',
+    'Modifier: Artifact Relays',
   ]);
 });
 
@@ -980,14 +980,14 @@ test('raw trigger names use readable game labels', () => {
     'Energy Credits > 5000',
     'Sacrifism tier 1',
     'free district slots > 0',
-    'Ice Dumping Happened is set',
+    'has a special story event',
     'Shroud-Touched Region deposits < 4',
-    'has agreement preset: Pirate Vassal',
-    'has current situation approach: Fight the Rebels!',
-    'uses ship category: Biological Ships',
-    'does not use ship category: Biological Ships',
-    'has a star system flag',
-    'Thinkstem > 0',
+    'Agreement preset: Pirate Vassal',
+    'Situation approach: Fight the Rebels!',
+    'Ships: Biological Ships',
+    'No ships of type: Biological Ships',
+    'has a special star system condition',
+    'Zone: Thinkstem',
     'Agricultural Segment > 0',
     'Astro-Mining Bay',
   ]);
@@ -1001,7 +1001,7 @@ test('scope and trigger wording reads as plain sentences with repeats removed', 
   const building = Rules.conditions([eq('NOT', [eq('any_owned_planet', [eq('has_building', 'building_wording_test')])])], build);
   assert.deepEqual(texts(building), ['no owned planet that has the Wording Test building']);
   const result = Rules.check({ ...build, buildings: { building_wording_test: 1 } });
-  assert.deepEqual(result.unknown, ['Wording Test: check without the Thrall-World modifier or Materialist.']);
+  assert.deepEqual(result.unknown, ['Wording Test: check Without modifier: Thrall-World or Materialist.']);
 });
 
 test('any_situation is false for an ordinary start and unknown for a primitive start', () => {

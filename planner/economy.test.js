@@ -138,7 +138,7 @@ test('a disabled civic or origin is excluded from the calculation and the build 
 test('an unknown planet class skips volcanic mining output and explains the omission', () => {
   const { jobs } = calculate({ jobs: { miner: 100 } });
   assert.deepEqual(jobs[0].net, { minerals: 4 });
-  assert.match(jobs[0].notes.join(' '), /Skipped .*alloys output: is planet class: Volcanic/i);
+  assert.match(jobs[0].notes.join(' '), /Skipped .*alloys output: Planet type: Volcanic/i);
 });
 
 test('politicians boost other jobs in proportion to their workforce even when added last', () => {
@@ -343,7 +343,7 @@ entry('job', 'conditional_label', 'Conditional Label', eq('category', 'specialis
 test('condition notes use readable Rules labels', () => {
   const { jobs } = calculate({ jobs: { conditional_label: 100 } });
   const notes = jobs.find(job => job.id === 'conditional_label').notes.join(' ');
-  assert.match(notes, /any country that has a game event flag and has migration access with the owner/);
+  assert.match(notes, /any country that has a special story event and has migration access with the owner/);
   assert.doesNotMatch(notes, /has migration access = PREV|ethic_fanatic_authoritarian_nation@PREV|has country flag =/);
 });
 
@@ -380,14 +380,14 @@ test('conditional resource blocks with an unknown trigger stay in the ledger wit
   const minerals = produces.produces.stats.find(stat => stat.key === 'minerals');
   assert.deepEqual([minerals.total, minerals.lines], [
     0,
-    [{ status: null, condition: 'is planet class: Volcanic', value: 4 }],
+    [{ status: null, condition: 'Planet type: Volcanic', value: 4 }],
   ]);
   const upkeep = Economy.ledger(jobs.find(row => row.id === 'conditional_upkeep'), options);
   assert.equal(upkeep.hasOutput, true);
   const energy = upkeep.upkeep.stats.find(stat => stat.key === 'energy');
   assert.deepEqual([energy.total, energy.lines], [
     0,
-    [{ status: null, condition: 'is planet class: Volcanic', value: -1 }],
+    [{ status: null, condition: 'Planet type: Volcanic', value: -1 }],
   ]);
 });
 

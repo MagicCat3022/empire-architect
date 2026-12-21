@@ -36,7 +36,7 @@ test('Sacred Noble totals Amenities +800 and Stability +2 from met sources', () 
   assert.equal(stability.total, 2);
   const metStability = stability.lines.filter(line => line.status === true).map(line => line.value);
   assert.deepEqual(metStability, [0.5, 0.5, 1]);
-  const penal = stability.lines.find(line => line.condition === 'has designation: Penal');
+  const penal = stability.lines.find(line => line.condition === 'Planet designation: Penal Colony');
   assert.equal(penal.status, null);
   assert.equal(penal.value, 1);
 });
