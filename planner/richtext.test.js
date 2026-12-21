@@ -1,0 +1,26 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('./keywords.js');
+require('./richtext.js');
+
+const {inline} = RichText.init({entries: {
+  'resource:unity': {id: 'resource:unity', name: 'Unity', kind: 'resource', icon: 'icons/resources/unity.webp'},
+}});
+
+test('a linked resource token shows its game icon', () => {
+  assert.match(inline('Researchers produce ⟦resource:unity|Unity⟧'),
+    /data-value="resource:unity"><img class="resource-icon" alt="" src="icons\/resources\/unity\.webp">Unity<\/button>/);
+});
+
+test('a signed number is green for a gain and red for a cost', () => {
+  assert.match(inline('+2 Research Alternatives'), /<b class="good">\+2<\/b>/);
+  assert.match(inline('-1 Research Alternatives'), /<b class="bad">-1<\/b>/);
+});
+
+test('a rise in an upkeep reads as a cost', () => {
+  assert.match(inline('+0.1 Pop upkeep'), /<b class="bad">\+0\.1<\/b>/);
+});
+
+test('plain text keeps a token\'s label and drops its markup', () => {
+  assert.equal(RichText.plain('Produces ⟦resource:unity|Unity⟧ near ⟦?Capital Buildings⟧'), 'Produces Unity near Capital Buildings');
+});
