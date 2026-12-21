@@ -23,16 +23,40 @@
     }
   }
 
-  // Updates the saved entry the draft came from, or adds the draft. The draft
-  // always ends up linked to the entry it was saved to.
+  // A copy that shares a name with an entry already in the list gets the next number.
+  function uniqueName(list, name) {
+    if (!list.some(b => b.name === name)) return name;
+    let n = 2;
+    while (list.some(b => b.name === `${name} (${n})`)) n++;
+    return `${name} (${n})`;
+  }
+
+  const withoutId = ({savedId, ...rest}) => rest;
+  const canonical = value => JSON.stringify(value, (key, val) =>
+    val && typeof val === 'object' && !Array.isArray(val)
+      ? Object.fromEntries(Object.keys(val).sort().map(k => [k, val[k]]))
+      : val);
+
+  // A build without a saved id still matches the saved empire it was copied from by name and
+  // contents.
+  function matches(build, saved) {
+    return canonical(withoutId(build)) === canonical(withoutId(saved));
+  }
+
+  // Updates the saved entry the draft came from, or adds the draft. The draft always ends up
+  // linked to the entry it was saved to.
   function save(list, build, asCopy = false) {
-    const index = asCopy || !build.savedId ? -1 : list.findIndex(b => b.savedId === build.savedId);
-    if (index >= 0) {
-      list[index] = structuredClone(build);
-      return {outcome: 'updated', index};
+    if (!asCopy) {
+      let index = build.savedId ? list.findIndex(b => b.savedId === build.savedId) : -1;
+      if (index < 0) index = list.findIndex(b => matches(build, b));
+      if (index >= 0) {
+        build.savedId = list[index].savedId;
+        list[index] = structuredClone(build);
+        return {outcome: 'updated', index};
+      }
     }
     const fromSaved = asCopy && list.some(b => b.savedId === build.savedId);
-    if (fromSaved) build.name = `${build.name} copy`;
+    build.name = uniqueName(list, build.name);
     build.savedId = makeId(idsOf(list));
     list.unshift(structuredClone(build));
     return {outcome: fromSaved ? 'copied' : 'added', index: 0};
@@ -40,9 +64,18 @@
 
   function duplicate(list, index) {
     const entry = structuredClone(list[index]);
-    entry.name = `${entry.name} copy`;
+    entry.name = uniqueName(list, entry.name);
     entry.savedId = makeId(idsOf(list));
     list.unshift(entry);
+  }
+
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const pad = n => String(n).padStart(2, '0');
+  const dated = when => `${when.getDate()} ${months[when.getMonth()]} ${when.getFullYear()}, ${pad(when.getHours())}:${pad(when.getMinutes())}`;
+
+  // A draft kept aside while another build opens is labelled as an earlier draft with its date.
+  function keepDraft(list, build, when = new Date()) {
+    return save(list, {...structuredClone(build), name: `${build.name} (earlier draft, ${dated(when)})`, savedId: ''});
   }
 
   const kind = value => Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value;
@@ -87,16 +120,19 @@
 
   const fileVersion = 1;
 
+  // A build file keeps the saved id so Save updates the saved empire it came from in this browser.
   function toFile(build) {
-    const {savedId, ...rest} = build;
-    return JSON.stringify({version: fileVersion, build: rest}, null, 2);
+    return JSON.stringify({version: fileVersion, build}, null, 2);
   }
 
   // Returns a clean build from the text of a build file, or null when the file does not hold one.
   function fromFile(text, template) {
     try {
       const data = JSON.parse(text);
-      return kind(data) === 'object' && data.version === fileVersion ? shape(data.build, template) : null;
+      if (kind(data) !== 'object' || data.version !== fileVersion) return null;
+      const build = shape(data.build, template);
+      if (build && typeof data.build.savedId === 'string' && data.build.savedId) build.savedId = data.build.savedId;
+      return build;
     } catch { return null; }
   }
 
@@ -129,5 +165,5 @@
     return lines.join('\n');
   }
 
-  globalThis.Saves = {ensureIds, save, duplicate, savedAt, shape, isLink, encode, decode, toFile, fromFile, fileName, prune, summary};
+  globalThis.Saves = {ensureIds, save, duplicate, keepDraft, savedAt, shape, isLink, encode, decode, toFile, fromFile, fileName, prune, summary};
 })();

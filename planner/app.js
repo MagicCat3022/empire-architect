@@ -402,9 +402,10 @@
   // Returns the notice that names the opened build.
   function openDraft(next) {
     const kept = unsavedDraft();
-    if (kept) Saves.save(saved, {...structuredClone(build), savedId:''});
+    if (kept) Saves.keepDraft(saved, build);
     normalize(next);
     build = next;
+    ethicsSeen = Views.ethicsSeen(ethicsSeen, '', true);
     persist();
     return kept ? `Opened "${build.name}". Your earlier draft is in Load.` : `Opened "${build.name}".`;
   }
@@ -480,15 +481,16 @@
     if (!data) return;
     const missing = unavailable(build);
     if (missing.length) return sheet(`<h2>Export to game</h2><p>Remove the unavailable entries first: ${missing.map(name).join(', ')}.</p>`, true);
+    const {conflicts} = Views.tally(check);
     const warnings = [
-      check.errors.length && `This build has ${plural(check.errors.length, 'conflict')}. Fix ${check.errors.length === 1 ? 'it' : 'them'} here or in the game's empire designer.`,
+      conflicts.length && `This build has ${plural(conflicts.length, 'conflict')}. Fix ${conflicts.length === 1 ? 'it' : 'them'} here or in the game's empire designer.`,
       !build.design && 'This build did not come from a game design, so the design gets the game\'s default names, portrait, flag and ruler.',
     ].filter(Boolean);
     sheet(`<h2>Export to game</h2>
       <label class="field">Design name <input id="design-name" maxlength="80" value="${escape(build.name)}"></label>
-      <p>Adds the open build as a new design at the end of the game's design file. It keeps a backup copy of the file and leaves existing designs unchanged. A name the file already holds gets a number.</p>
+      <p>Adds this build as a new design at the end of the game's design file. It keeps a backup copy and leaves existing designs unchanged.</p>
       ${warnings.map(text => `<p class="is-warn">${escape(text)}</p>`).join('')}
-      <details class="drawer"><summary>Show details</summary><div class="drawer-body"><p>Designs file: <code>${escape(data.file)}</code></p><p>The backup copy sits in the same folder with the date and time in its name.</p></div></details>
+      <details class="drawer"><summary>Show details</summary><div class="drawer-body"><p>Designs file: <code>${escape(data.file)}</code></p><p>The backup copy sits in the same folder with the date and time in its name. A name the file already holds gets a number.</p></div></details>
       <div class="saved-actions">${button('game-export', 'Add to game', '', 'primary')}${dialog.open ? '' : button('confirm-no', 'Cancel')}</div>`, true);
     $('design-name').focus();
   }
@@ -754,7 +756,7 @@
     return node.items.flatMap(unknownLeaves);
   }
 
-  function reportBody({errors, unknown, issues, ethicsText}) {
+  function reportBody({errors, unknown, issues}) {
     const groups = new Map(), gameChecks = new Map();
     for (const text of errors) addToGroup(groups, text, issues, false);
     for (const text of unknown) {
@@ -765,7 +767,7 @@
         for (const leaf of leaves) gameChecks.get(issue.id).add(leaf);
       } else addToGroup(groups, text, issues, true);
     }
-    const rows = map => [...map].map(([id,nodes]) => `<div>${id ? ref(id) : `<b class="report-owner">${[...nodes].some(node => node.text === ethicsText) ? 'Ethic points' : 'Other'}</b>`}${conditionRows([...nodes],id)}</div>`).join('');
+    const rows = map => [...map].map(([id,nodes]) => `<div>${id ? ref(id) : '<b class="report-owner">Empire-wide</b>'}${conditionRows([...nodes],id)}</div>`).join('');
     const count = [...gameChecks.values()].reduce((n,s) => n + s.size, 0);
     const note = count ? `<div class="in-game-checks"><p>Empire Architect cannot tell which DLC you own or which species type you have. Confirm these in the game.</p>${rows(gameChecks)}</div>` : '';
     return rows(groups) + note;
@@ -782,26 +784,22 @@
   }
 
   function report(result) {
-    const {errors, unknown} = result;
+    const {conflicts, unknown} = Views.tally(result);
     const todo = result.ethicsTodo ? `<p class="report-todo"><span class="nav-dot" aria-hidden="true"></span> To do: spend ${plural(result.ethicsTodo, 'ethic point')}.</p>` : '';
-    if (!errors.length && !unknown.length) return todo;
-    const summary = errors.length ? `${errors.length} conflict${errors.length===1?'':'s'}` : `${plural(unknown.length, 'requirement')} the app cannot verify`;
-    return todo + `<details class="report-box ${errors.length?'is-bad':'is-warn'}" ${errors.length?'open':''}><summary>${summary}</summary>${reportBody(result)}</details>`;
+    if (!conflicts.length && !unknown.length) return todo;
+    const summary = conflicts.length ? `${conflicts.length} conflict${conflicts.length===1?'':'s'}` : `${plural(unknown.length, 'requirement')} the app cannot verify`;
+    return todo + `<details class="report-box ${conflicts.length?'is-bad':'is-warn'}" ${conflicts.length?'open':''}><summary>${summary}</summary>${reportBody({...result, errors: conflicts})}</details>`;
   }
 
   // One-line verdict for the Compare table; the requirement trees stay folded.
-  // Ethic points still needed before the game accepts the empire.
-  const ethicShortfall = result => Math.max(0, (limits.minEthics ?? 0) - result.points);
-
   function verdict(result) {
-    const {errors, unknown} = result;
-    const short = ethicShortfall(result);
-    if (!errors.length && !unknown.length && !short) return `<span class="verdict">${mark(true)} Valid</span>`;
+    const {conflicts, unknown, short} = Views.tally(result);
+    if (!conflicts.length && !unknown.length && !short) return `<span class="verdict">${mark(true)} Valid</span>`;
     const badges = [];
     if (short) badges.push(`<span class="verdict is-bad">${mark(false)} ${plural(short, 'more ethic point')} needed</span>`);
-    if (errors.length) badges.push(`<span class="verdict is-bad">${mark(false)} ${errors.length} conflict${errors.length===1?'':'s'}</span>`);
+    if (conflicts.length) badges.push(`<span class="verdict is-bad">${mark(false)} ${conflicts.length} conflict${conflicts.length===1?'':'s'}</span>`);
     if (unknown.length) badges.push(`<span class="verdict is-warn">${mark(null)} ${plural(unknown.length, 'requirement')} to verify</span>`);
-    return `<div class="verdicts">${badges.join('')}</div><details class="report-box"><summary>Details</summary>${reportBody(result)}</details>`;
+    return `<div class="verdicts">${badges.join('')}</div><details class="report-box"><summary>Details</summary>${reportBody({...result, errors: conflicts})}</details>`;
   }
 
   function planetSettings() {
@@ -905,9 +903,8 @@
 
   function renderNav() {
     const remaining = limits.ethics - check.points;
-    const needed = Math.max(0, (limits.minEthics ?? 0) - check.points);
+    const {conflicts, short: needed} = Views.tally(check);
     const morePoints = `${needed} more point${needed === 1 ? '' : 's'}`;
-    const conflicts = check.errors.length;
     const tone = Views.ethicsTone(check, {seen: ethicsSeen});
     const tick = (ok, text, title = '') => `<img class="condition-mark" src="icons/text_icons/trigger_${ok ? 'yes' : 'no'}.png" alt=""><span${title ? ` title="${escape(title)}"` : ''}>${escape(text)}</span>`;
     const count = text => `<span>${escape(text)}</span>`;
@@ -924,8 +921,9 @@
       civics: check.slotsFull ? tick(false, slotText(check))
         : check.civicPoints === check.civicLimit ? tick(true, slotText(check))
         : count(slotText(check)),
-      review: !conflicts && tone.points === 'note' ? idle('Not finished')
-        : conflicts ? tick(false, conflicts === 1 && needed > 0 && check.ethicsText ? check.ethicsText : `${conflicts} conflict${conflicts === 1 ? '' : 's'}`, check.ethicsText || '')
+      review: conflicts.length ? tick(false, `${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}`)
+        : needed > 0 && tone.points === 'note' ? idle('Not finished')
+        : needed > 0 ? tick(false, `Spend ${morePoints}`, check.ethicsText || '')
         : check.unknown.length ? `${mark(null)}<span>${plural(check.unknown.length, 'requirement')} to verify</span>`
         : tick(true, 'No conflicts')
     };
@@ -949,12 +947,12 @@
   function speciesPicker() {
     const known = new Set([...check.errors, check.ethicsText]);
     // The reason a type conflicts is said once above the grid, not under every tile.
-    const reasons = new Map();
+    const blocked = [];
     const option = (id, label) => {
       const chosen = build.species === id;
       const result = id && !chosen ? speciesCandidate(id) : null;
       const note = result?.blocking.find(text => !known.has(text)) || '';
-      if (note) reasons.set(note, (reasons.get(note) || 0) + 1);
+      if (note) blocked.push(note);
       return `<button class="choice ${chosen ? 'is-chosen' : ''} ${note ? 'is-conflict' : ''} ${inspected === `species:${id}` ? 'current' : ''}"
         data-action="pick-species" data-value="${escape(id)}" aria-pressed="${chosen}"${note ? ` aria-label="${escape(`${label}. ${note}`)}" title="${escape(note)}"` : ''}>
         <b>${escape(label)}</b></button>`;
@@ -970,10 +968,10 @@
     const first = option('', 'Automatic') + alone.map(([, [c]]) => option(c.id, c.name)).join('');
     const grids = headed.map(([archetype, list]) => `<h3 class="choice-title">${archetypeName(archetype)}</h3>
         <div class="choice-grid">${list.map(c => option(c.id, c.name)).join('')}</div>`).join('');
-    const blocked = [...reasons.values()].reduce((sum, n) => sum + n, 0);
-    const note = reasons.size ? `<div class="choice-note" role="note"><b>${blocked} of ${DATA.speciesClasses.length} types conflict with your picks</b>${
-      [...reasons.keys()].map(text => `<p>${escape(text)}</p>`).join('')}</div>` : '';
-    return `${note}<div class="choice-grid">${first}</div>${grids}`;
+    const {unavailable, causes} = Views.speciesConflicts(blocked);
+    const summary = unavailable ? `<div class="choice-note" role="note"><b>${unavailable} species ${unavailable === 1 ? 'is' : 'are'} unavailable.</b>${
+      causes.map(text => `<p>${escape(text)}</p>`).join('')}</div>` : '';
+    return `${summary}<div class="choice-grid">${first}</div>${grids}`;
   }
 
   const speciesGroup = {
@@ -994,7 +992,7 @@
   }
 
   function stageTitle(title, hint, aside = '') {
-    return `<div class="stage-title"><h2>${title}</h2>${aside}</div>${hint ? `<p class="stage-hint">${hint}</p>` : ''}`;
+    return `<div class="stage-title"><h2 tabindex="-1">${title}</h2>${aside}</div>${hint ? `<p class="stage-hint">${hint}</p>` : ''}`;
   }
 
   const listKind = () => view === 'origin' ? 'origin' : view === 'civics' ? 'civic' : view === 'planet' ? tab : view === 'wiki' ? wikiKind : '';
@@ -1616,15 +1614,15 @@
 
   // The checks the nav and the sidebar show, in the stage: conflicts, ethic points, requirements the app cannot verify.
   function reviewStatus() {
-    const short = ethicShortfall(check);
+    const {conflicts, short} = Views.tally(check);
     const tone = Views.ethicsTone(check, {seen: ethicsSeen});
     const lines = [];
     if (short && tone.points === 'note') lines.push(`<p class="review-line is-note"><span class="review-dot" aria-hidden="true"></span> <span>To do: spend ${plural(short, 'ethic point')}.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
     else if (short) lines.push(`<p class="review-line">${mark(false)} <span>${plural(short, 'more ethic point')} needed.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
     if (!build.authority) lines.push(`<p class="review-line${tone.authority === 'bad' ? '' : ' is-note'}">${tone.authority === 'bad' ? mark(false) : '<span class="review-dot" aria-hidden="true"></span>'} <span>No authority picked.</span> ${button('go', 'Choose an authority', 'ethics', 'link')}</p>`);
-    const detail = report({...check, errors: check.errors.filter(text => text !== check.ethicsText)});
-    if (!check.errors.length && !lines.length && !detail) lines.push(`<p class="review-line">${mark(true)} <span>No conflicts. Every requirement checks out.</span></p>`);
-    else if (!check.errors.length && !short && build.authority) lines.unshift(`<p class="review-line">${mark(true)} <span>No conflicts.</span></p>`);
+    const detail = report({...check, ethicsTodo: 0});
+    if (!conflicts.length && !lines.length && !detail) lines.push(`<p class="review-line">${mark(true)} <span>No conflicts. Every requirement checks out.</span></p>`);
+    else if (!conflicts.length && !short && build.authority) lines.unshift(`<p class="review-line">${mark(true)} <span>No conflicts.</span></p>`);
     return `<section class="review-status" aria-label="Checks">${lines.join('')}${detail}</section>`;
   }
 
@@ -3837,11 +3835,11 @@
     renderInspector();
   }
 
-  let ethicsSeen = view === 'ethics';
+  let ethicsSeen = Views.ethicsSeen(false, view);
 
   function go(next, options = {}) {
     view = next;
-    if (next === 'ethics') ethicsSeen = true;
+    ethicsSeen = Views.ethicsSeen(ethicsSeen, next);
     if (options.tab) tab = options.tab;
     if (options.kind !== undefined) wikiKind = options.kind;
     traditionTree = options.tree || '';
@@ -3854,6 +3852,7 @@
     render();
     $('stage-body').scrollTop = 0;
     $('inspector').scrollTop = 0;
+    $('stage-head').querySelector('h2')?.focus({preventScroll: true});
     if (matchMedia('(max-width: 960px)').matches) window.scrollTo(0, 0);
   }
 
@@ -4155,6 +4154,7 @@
         const next = action === 'load' ? structuredClone(saved[id]) : blank();
         return discardable(() => {
           build = next;
+          ethicsSeen = Views.ethicsSeen(ethicsSeen, '', true);
           dialog.close(); persist(); go(action === 'load' ? 'review' : 'species');
         });
       }

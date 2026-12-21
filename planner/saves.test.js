@@ -33,9 +33,62 @@ test('save as copy adds an entry and leaves the original', () => {
   draft.civics = ['civic_a'];
   assert.equal(Saves.save(saved, draft, true).outcome, 'copied');
   assert.equal(saved.length, 2);
+  assert.equal(saved[0].name, 'Mine (2)');
+  assert.equal(saved[1].name, 'Mine');
   assert.deepEqual(saved[1].civics, []);
   assert.notEqual(saved[0].savedId, saved[1].savedId);
   assert.equal(draft.savedId, saved[0].savedId);
+});
+
+test('saving a build loaded from a file updates the saved empire it came from', () => {
+  const saved = [{...blank(), name:'Mine', civics:['civic_a']}];
+  Saves.ensureIds(saved);
+  const draft = Saves.fromFile(Saves.toFile(saved[0]), blank());
+  draft.civics = ['civic_b'];
+  const {outcome} = Saves.save(saved, draft);
+  assert.equal(outcome, 'updated');
+  assert.equal(saved.length, 1);
+  assert.deepEqual(saved[0].civics, ['civic_b']);
+  assert.equal(draft.savedId, saved[0].savedId);
+});
+
+test('saving a build with the same name and content as a saved empire updates it', () => {
+  const saved = [{...blank(), name:'Mine', ethics:['a']}];
+  Saves.ensureIds(saved);
+  const draft = Saves.decode(Saves.encode(saved[0]), blank());
+  assert.equal(draft.savedId, undefined);
+  assert.equal(Saves.save(saved, draft).outcome, 'updated');
+  assert.equal(saved.length, 1);
+  assert.equal(draft.savedId, saved[0].savedId);
+});
+
+test('saving a new build under a taken name adds a numbered copy', () => {
+  const saved = [{...blank(), name:'Mine', ethics:['a']}];
+  Saves.ensureIds(saved);
+  const first = {...blank(), name:'Mine', ethics:['b']};
+  assert.equal(Saves.save(saved, first).outcome, 'added');
+  assert.equal(saved[0].name, 'Mine (2)');
+  const second = {...blank(), name:'Mine', ethics:['c']};
+  Saves.save(saved, second);
+  assert.deepEqual(saved.map(b => b.name), ['Mine (3)', 'Mine (2)', 'Mine']);
+});
+
+test('duplicating a saved empire numbers the new copy', () => {
+  const saved = [{...blank(), name:'Mine'}];
+  Saves.ensureIds(saved);
+  Saves.duplicate(saved, 0);
+  assert.deepEqual(saved.map(b => b.name), ['Mine (2)', 'Mine']);
+});
+
+test('a kept earlier draft is labelled with its date', () => {
+  const saved = [{...blank(), name:'Megacorp', ethics:['a']}];
+  Saves.ensureIds(saved);
+  const draft = {...blank(), name:'Megacorp', ethics:['a', 'b']};
+  Saves.keepDraft(saved, draft, new Date(2026, 11, 21, 14, 5));
+  assert.equal(saved.length, 2);
+  assert.equal(saved[0].name, 'Megacorp (earlier draft, 21 Dec 2026, 14:05)');
+  assert.equal(saved[1].name, 'Megacorp');
+  assert.equal(draft.name, 'Megacorp');
 });
 
 test('saves without ids get unique ids', () => {
@@ -81,11 +134,10 @@ test('a share link leaves out the game design', () => {
   assert.equal(Saves.decode(Saves.encode(build), template).design, '');
 });
 
-test('a build file restores the build with its game design', () => {
+test('a build file restores the build with its game design and saved id', () => {
   const template = {...blank(), design:''};
   const build = {...template, name:'Zażółć ☆', civics:['b'], jobs:{miner:300}, design:'"Zażółć ☆"=\n{\n\tkey="x"\n}', savedId:'x1'};
-  const {savedId, ...expected} = build;
-  assert.deepEqual(Saves.fromFile(Saves.toFile(build), template), expected);
+  assert.deepEqual(Saves.fromFile(Saves.toFile(build), template), build);
 });
 
 test('a build file of another version or with broken data loads as null', () => {

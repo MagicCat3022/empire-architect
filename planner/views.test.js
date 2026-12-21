@@ -164,6 +164,43 @@ test('a picked ethic keeps unspent ethic points red before the Ethics step is op
   assert.deepEqual(Views.ethicsTone(check, {seen: false}), {points: 'bad', authority: 'note'});
 });
 
+// One tally counts conflicts, unverifiable requirements and the ethic shortfall that the
+// nav, sidebar, Review and Compare share. The ethic shortfall is not a conflict.
+test('a tally keeps the ethic shortfall out of the conflict count', () => {
+  const raw = Rules.check(organic, true);
+  const {conflicts, unknown, short} = Views.tally(raw);
+  assert.deepEqual(conflicts, ['Agrarian Idyll requires Pacifist or Fanatic Pacifist.']);
+  assert.deepEqual(unknown, ['Agrarian Idyll requires not a volcanic homeworld.', 'Civil Education requires the BioGenesis DLC.']);
+  assert.equal(short, 1);
+});
+
+// Replacing the draft clears the Ethics red state so a blank New or Load draft starts neutral.
+test('a new draft clears the Ethics red state of the earlier draft', () => {
+  assert.equal(Views.ethicsSeen(false, 'review'), false);
+  const seen = Views.ethicsSeen(false, 'ethics');
+  assert.equal(seen, true);
+  const replaced = Views.ethicsSeen(seen, '', true);
+  assert.equal(replaced, false);
+  const check = Views.deferEthics(Rules.check(fresh, true), {seen: replaced, ethicsCount: 0});
+  assert.equal(check.ethicsTodo, 3);
+  assert.deepEqual(check.errors, []);
+  assert.deepEqual(Views.ethicsTone(check, {seen: replaced}), {points: 'note', authority: 'note'});
+});
+
+// Blockers that name the same requirement differ only by the species they rule out.
+test('species conflicts with one cause collapse into one cause and a count', () => {
+  const result = Views.speciesConflicts([
+    'Machine Spirit requires a Machine species, which conflicts with Lithoid.',
+    'Machine Spirit requires a Machine species, which conflicts with Humanoid.',
+    'Corporate Thinktank requires a Necroid species, which conflicts with Humanoid.',
+  ]);
+  assert.equal(result.unavailable, 3);
+  assert.deepEqual(result.causes, [
+    'Machine Spirit requires a Machine species.',
+    'Corporate Thinktank requires a Necroid species.',
+  ]);
+});
+
 // Compare hides the saved entry the draft is saved to when it still matches the draft. Copies
 // with another id or changed content stay in the list.
 test('Compare hides a saved copy that matches the current empire', () => {

@@ -172,6 +172,29 @@
     return {pairs};
   }
 
+  // The conflict count every view uses. Unspent ethic points have their own note, so they are not
+  // conflicts; requirements the app cannot verify count separately.
+  function tally(result) {
+    return {
+      conflicts: result.errors.filter(text => text !== result.ethicsText),
+      unknown: result.unknown,
+      short: Math.max(0, (DATA.limits.minEthics ?? 0) - result.points),
+    };
+  }
+
+  // Whether unspent ethic points read as red errors. Opening the Ethics step turns them red;
+  // replacing the draft starts them over as a neutral to-do.
+  function ethicsSeen(seen, view, replaced = false) {
+    return !replaced && (seen || view === 'ethics');
+  }
+
+  // Species choices blocked by one requirement share a cause, so the picker states the
+  // requirement once and counts the species it rules out.
+  function speciesConflicts(notes) {
+    const causes = new Set(notes.map(note => note.replace(/, which conflicts with .*\.$/, '.')));
+    return {unavailable: notes.length, causes: [...causes]};
+  }
+
   // Unspent ethic points are a neutral to-do until the player opens the Ethics step or picks an ethic.
   function deferEthics(result, {seen = false, ethicsCount = 0} = {}) {
     if (!result.ethicsNeeded || seen || ethicsCount) return result;
@@ -197,5 +220,5 @@
       .filter(([build]) => !(build.savedId === current.savedId && JSON.stringify(build) === JSON.stringify(current)));
   }
 
-  globalThis.Views = {unlocks, sharedEffects, deferEthics, ethicsTone, compareRows};
+  globalThis.Views = {unlocks, sharedEffects, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};
 })();
