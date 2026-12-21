@@ -4,7 +4,7 @@
 
 Empire Architect plans a Stellaris empire through species, origin, ethics and authority, civics and review. You then open Planet, Compare and the Encyclopedia. The app builds its data from your own game and active playset, so the choices match your mods. It imports the game's saved empire designs and exports builds back to the game's designs file.
 
-![Empire Architect on the Planet view with a Hive empire](docs/screenshot.png)
+![Empire Architect on the Ethics & authority step with a Machine empire](docs/screenshot.png)
 
 ## Install on Windows
 
