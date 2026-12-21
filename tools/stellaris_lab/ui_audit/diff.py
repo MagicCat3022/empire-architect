@@ -56,10 +56,6 @@ def normalize_label(text: str) -> str:
     return " ".join(tokens(text))
 
 
-def normalize_text(text: str) -> str:
-    return " ".join(tokens(text, plural_tolerant=False))
-
-
 def popup_words(text: str) -> list[str]:
     return [word for word in tokens(text, plural_tolerant=True) if len(word) >= 2]
 
@@ -306,7 +302,7 @@ def app_surfaces(entry: dict) -> dict[str, dict]:
 
 
 def compare_pair(
-    left: str, right: str, data: dict[str, dict | None], threshold: float, use_game: bool,
+    left: str, right: str, data: dict[str, dict | None], threshold: float,
     localisation: list[Path] = (),
 ) -> dict:
     pair_name = f"{left}_vs_{right}"
@@ -323,11 +319,9 @@ def compare_pair(
 
     if "app" in pairing and "game" in pairing:
         expected_source_mode = "game"
-        expected_dataset = game
         other = "game"
     else:
         expected_source_mode = "game-or-checklist"
-        expected_dataset = game
         other = "checklist"
 
     all_ids = sorted(set(checklist) | set(app) | set(game))
@@ -360,19 +354,16 @@ def compare_pair(
 
         use_game_for_entry = False
         expected_underlines: list[dict] = []
-        expected_tooltip = ""
         expected_name = ""
         if other == "game":
             if game_entry_usable(game_rec):
-                g_name, g_kind, g_underlines, g_text = game_entry(game_rec)
+                g_name, g_kind, g_underlines, _ = game_entry(game_rec)
                 expected_underlines = g_underlines
-                expected_tooltip = g_text
                 expected_name = g_name
                 use_game_for_entry = True
                 kind = g_kind or kind
             elif expected_source_mode != "game" and check_entry:
                 expected_underlines = check_underlines
-                expected_tooltip = check_entry.get("tooltipText", "")
                 expected_name = check_name
             else:
                 reason = (game_rec or {}).get("status", "missing from game.json")
@@ -391,7 +382,6 @@ def compare_pair(
         else:
             if check_entry:
                 expected_underlines = check_underlines
-                expected_tooltip = check_entry.get("tooltipText", "")
                 expected_name = check_name
             else:
                 continue
@@ -557,7 +547,7 @@ def compare_pair(
         derivation_misses = []
         if check_entry and (game_entry_usable(game_rec) or other == "game"):
             if game_entry_usable(game_rec):
-                g_name, g_kind, g_underlines, g_text = game_entry(game_rec)
+                g_name, g_kind, g_underlines, _ = game_entry(game_rec)
                 for game_link in g_underlines:
                     if not any(labels_match(game_link["text"], check_link["text"]) for check_link in check_underlines):
                         derivation_misses.append({
@@ -665,7 +655,7 @@ def compare_derivation(checklist: dict, game: dict, pair_name: str) -> dict:
                 counts["entriesWithoutGameCapture"] += 1
             continue
         check_name, check_kind, check_underlines = checklist_entry(check_entry)
-        g_name, g_kind, g_underlines, g_text = game_entry(game_rec)
+        g_name, g_kind, g_underlines, _ = game_entry(game_rec)
         misses = []
         for game_link in g_underlines:
             if not any(labels_match(game_link["text"], check_link["text"]) for check_link in check_underlines):
@@ -868,7 +858,7 @@ def main() -> int:
             if name == "game":
                 raise SystemExit(f"{args.dir / 'game.json'} does not exist yet")
             raise SystemExit(f"{args.dir / (name + '.json')} does not exist")
-    report = compare_pair(args.left, args.right, data, args.threshold, use_game=True, localisation=args.localisation)
+    report = compare_pair(args.left, args.right, data, args.threshold, localisation=args.localisation)
     prefix = args.out or args.dir / "reports" / report["pair"]
     prefix.parent.mkdir(parents=True, exist_ok=True)
     json_path = prefix.with_suffix(".json")

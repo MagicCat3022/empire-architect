@@ -745,11 +745,11 @@ class Capture:
             "underlines": underlines,
             "status": "captured",
         })
-        self.ocr_record(entry_id, record)
+        self.ocr_record(record)
         check_title(record)
         return record
 
-    def ocr_record(self, entry_id, record):
+    def ocr_record(self, record):
         """Fill ocrText, underline texts and popup OCR from the saved images. Links merged from a
         capture at a smaller UI scale (merge_scaled.py) read their text from that capture's
         tooltip image; text at a smaller UI scale gets a larger OCR scale."""
@@ -1028,7 +1028,7 @@ def main():
             cap.runlog["runs"].pop()
             for entry_id, record in cap.game.items():
                 if record.get("tooltipPng"):
-                    cap.ocr_record(entry_id, record)
+                    cap.ocr_record(record)
                     check_title(record)
             cap.save()
             print(json.dumps(coverage(cap.game, entries)))

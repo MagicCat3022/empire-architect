@@ -10,66 +10,12 @@ Measured on Stellaris 4.6.2 with UI Overhaul Dynamic at 1920x1059 (2026-12-20):
 
 import numpy as np
 
-DIFF_THRESHOLD = 15
 TEXT_MIN = 70
 UNDERLINE_MARGIN = 8
 
 
 def as_array(image):
     return np.asarray(image.convert("RGB")).astype(np.int16)
-
-
-def _longest_run(mask, around=None):
-    """Return (start, end) of the run of True values containing `around`, else the longest run."""
-    runs = []
-    start = None
-    for i, value in enumerate(mask):
-        if value and start is None:
-            start = i
-        elif not value and start is not None:
-            runs.append((start, i - 1))
-            start = None
-    if start is not None:
-        runs.append((start, len(mask) - 1))
-    if not runs:
-        return None
-    if around is not None:
-        for run in runs:
-            if run[0] <= around <= run[1]:
-                return run
-    return max(runs, key=lambda run: run[1] - run[0])
-
-
-def find_panel(shot, reference, region=None, min_size=40):
-    """Find the box (x, y, w, h) of the panel that `shot` adds to `reference`.
-
-    region (x, y, w, h) limits the search, for a nested popup inside a known area.
-    Returns None when no panel stands out.
-    """
-    a = as_array(shot)
-    b = as_array(reference)
-    ox, oy = 0, 0
-    if region:
-        x, y, w, h = region
-        a = a[y:y + h, x:x + w]
-        b = b[y:y + h, x:x + w]
-        ox, oy = x, y
-    changed = np.abs(a - b).max(axis=2) > DIFF_THRESHOLD
-    rows = changed.sum(axis=1)
-    if rows.max() < min_size:
-        return None
-    row_run = _longest_run(rows > 0.4 * rows.max(), around=int(rows.argmax()))
-    cols = changed[row_run[0]:row_run[1] + 1].sum(axis=0)
-    col_run = _longest_run(cols > 0.4 * cols.max(), around=int(cols.argmax()))
-    rows = changed[:, col_run[0]:col_run[1] + 1].sum(axis=1)
-    row_run = _longest_run(rows > 0.25 * (col_run[1] - col_run[0] + 1), around=int(rows.argmax()))
-    if row_run is None:
-        return None
-    w = col_run[1] - col_run[0] + 1
-    h = row_run[1] - row_run[0] + 1
-    if w < min_size or h < min_size:
-        return None
-    return (ox + col_run[0], oy + row_run[0], w, h)
 
 
 def _teal(a):
@@ -82,7 +28,7 @@ def _vertical_lines(mask, min_length, max_gap=30):
     False. Runs split by up to max_gap rows count as one: a frame line loses its colour where
     it crosses a bright icon under the panel.
     """
-    height, width = mask.shape
+    _, width = mask.shape
     lines = []
     for x in range(width):
         col = mask[:, x]

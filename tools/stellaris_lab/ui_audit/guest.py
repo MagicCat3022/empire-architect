@@ -37,18 +37,6 @@ class Guest:
             return None
         return int(lines[0][4:]), lines[1:-1]
 
-    def wait_ready(self, timeout=900, alive=None):
-        """Wait for the guest's "seq 0 / ready" line; alive() returning False aborts the wait."""
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            result = self._read_result()
-            if result and result[1] and result[1][0].startswith("ready"):
-                return result[1][0]
-            if alive is not None and not alive():
-                raise GuestError("the sandbox run ended before the capture loop was ready")
-            time.sleep(0.5)
-        raise GuestError(f"the capture loop was not ready after {timeout} s")
-
     def run(self, lines, timeout=60):
         """Send one batch and return its result lines. Raises GuestError on a command error."""
         self.seq += 1

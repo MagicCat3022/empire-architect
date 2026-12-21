@@ -115,10 +115,6 @@ def load_playset_entries(game_root: Path, mod_roots) -> dict[str, dict]:
     return entries
 
 
-def script_rows(block) -> list:
-    return block or []
-
-
 def bare_values(block) -> list[str]:
     values = []
     for row in block or []:
@@ -128,14 +124,6 @@ def bare_values(block) -> list[str]:
         if not key and not op and isinstance(value, str):
             values.append(value)
     return values
-
-
-def scalar_children(block, key: str) -> list[str]:
-    out = []
-    for row in block or []:
-        if isinstance(row, list) and len(row) >= 3 and row[0] == key and isinstance(row[2], str):
-            out.append(row[2])
-    return out
 
 
 def walk_custom_tooltips(block, out: list[str]) -> None:
@@ -149,7 +137,7 @@ def walk_custom_tooltips(block, out: list[str]) -> None:
             walk_custom_tooltips(value, out)
 
 
-def script_keys_for(entry: dict, full_script: list, out_warnings: list[str]) -> list[str]:
+def script_keys_for(entry: dict, full_script: list) -> list[str]:
     """The localisation keys whose text the game puts in a civic or ethic tooltip."""
     ident = entry["id"]
     kind = entry["kind"]
@@ -359,11 +347,6 @@ class Predictor:
         text = self._render(raw, (key,), links)
         plain, ordered = self._finish(text, links)
         return plain, ordered
-
-    def render_plain_value(self, raw: str) -> str:
-        links: list[dict] = []
-        text = self._render(raw, (), links)
-        return self._finish(text, links)[0]
 
     def _render(self, raw: str, stack: tuple[str, ...], links: list[dict]) -> str:
         text = raw.replace("\\n", "\n")
@@ -589,7 +572,7 @@ class Predictor:
         return plain, nested
 
     def _database_popup(self, target: str) -> tuple[str, list[str]]:
-        kind, _, rest = target.partition(":")
+        _, _, rest = target.partition(":")
         parts = [part for part in rest.split(":") if part]
         obj = parts[-1] if parts else rest
         name_key = database_label(target)
@@ -640,7 +623,7 @@ def main() -> int:
     entries: dict[str, dict] = {}
     for entry in sorted(data_entries.values(), key=lambda e: e["id"]):
         ident = entry["id"]
-        keys = script_keys_for(entry, entry["script"], warnings)
+        keys = script_keys_for(entry, entry["script"])
         parts: list[str] = []
         underlines: list[dict] = []
         seen_underlines: set[tuple[str, str]] = set()

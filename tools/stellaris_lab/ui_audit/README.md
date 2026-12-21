@@ -26,6 +26,12 @@ override the default paths. `--user-dir`, `--dlc-load` and repeatable `--mod-pat
 select the playset; the entry count changes with it. The summary prints entry, underline and
 warning counts.
 
+Run the checklist tests with:
+
+```
+python -X utf8 -m unittest discover -s tools/stellaris_lab/ui_audit
+```
+
 ## extract_app.js
 
 With the planner app served at `http://localhost:8765/`, run in an omp eval cell:
