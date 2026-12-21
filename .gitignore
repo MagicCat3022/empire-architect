@@ -1,5 +1,34 @@
+# Generated planner files
+planner/data.js
+planner/data.js.tmp
+planner/glossary.js
+planner/glossary.js.tmp
+planner/scripts.js
+planner/scripts.js.tmp
+planner/icons/
+data.js
+data.js.tmp
+glossary.js
+glossary.js.tmp
+scripts.js
+scripts.js.tmp
+icons/
 __pycache__/
+*.pyc
+
+# Desktop build output
+desktop/build/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+target/
+
+# Caches and editor state
 wiki/.cache/
 wiki/.obsidian/workspace*.json
 wiki/.trash/
-/.cocoindex_code/
+.cocoindex_code/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,2 +1,5 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Auto detect text files and store and check them out with LF line endings
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
