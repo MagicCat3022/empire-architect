@@ -121,3 +121,10 @@ test('a building that counts while under construction is named once', () => {
   assert.deepEqual(texts([eq('OR', [eq('has_building', 'building_x'), eq('has_building_construction', 'building_x')])]),
     ['X Works, built or under construction']);
 });
+
+test('exclusions inside an alternative each say not', () => {
+  assert.deepEqual(texts([eq('OR', [
+    eq('NOR', [eq('has_technology', 'tech_docks'), eq('has_technology', 'building_x')]),
+    eq('is_capital', 'yes'),
+  ])]), ['(Not Orbital Docks and not X Works) or the capital planet']);
+});

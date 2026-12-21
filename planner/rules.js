@@ -1736,7 +1736,7 @@
   }
 
   // Game sentences that say why something is blocked, not what it needs.
-  const failure = /^(?:No |Already |We have |Our |Insufficient |There is |Recently |Another |An action under way|The planet is already|This planet (?:was|belongs)|Target (?:does not|is (?:NOT|not|already|one|unpopulated|permanently))|.* is hostile to us)/;
+  const failure = /^(?:No |Already |We have |Our |Insufficient |There is |Recently |Another |An action under way|The planet is already|This planet (?:was|belongs|is too)|Target (?:does not|is (?:NOT|not|already|one|unpopulated|permanently))|.* is hostile to us)/;
 
   function convertLeaf(node, neg, self) {
     const invert = Boolean(node.invert) !== neg;
@@ -1863,7 +1863,7 @@
     return `${name.slice(0, at)}⟦${target}|${entry.name.replaceAll('|', '/')}⟧${name.slice(at + entry.name.length)}`;
   }
 
-  const distinct = names => [...new Map(names.filter(name => !/^PLACEHOLDER\b/.test(name)).map(name => [name.toLowerCase().replace(/[\u200b-\u200d\ufeff]/g, '').replace(/^(?:a|an|the) /, ''), name])).values()];
+  const distinct = names => [...new Map(names.filter(name => !/^PLACEHOLDER\b/.test(name)).map(name => [name.replace(/⟦[^|⟦⟧]*\|([^⟦⟧]*)⟧/g, '$1').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g, '').replace(/^(?:a|an|the) /, ''), name])).values()];
   const oneOf = names => names.length > 2 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names.join(' or ');
   const headed = (head, text) => !head ? text : head === 'Not' ? `not ${text}` : `${head}: ${text}`;
 
@@ -1922,7 +1922,7 @@
     return items.filter(item => !built.includes(item)).map(item => item === building ? both : item);
   }
 
-  function render(node, self, short = false) {
+  function render(node, self, short = false, alternative = false) {
     if (node.kind === 'leaf') {
       const names = distinct(node.names || [node.name]).map(name => linked(name, node.ids));
       if (!short || names.length <= 5) return headed(node.head, oneOf(names));
@@ -1932,9 +1932,10 @@
       }
       return headed(node.head, `one of several, such as ${some.join(', ')}`);
     }
-    const items = builtOrBuilding(node.kind, merged(node));
+    // "Not A or B" among alternatives could be read as either, so each exclusion stands alone there.
+    const items = builtOrBuilding(node.kind, alternative && node.kind === 'and' ? node.items : merged(node));
     const texts = distinct(items.map(item => {
-      const text = render(item, self, short);
+      const text = render(item, self, short, node.kind === 'or');
       return item.kind !== 'leaf' && item.kind !== node.kind ? `(${text})` : text;
     })).filter(Boolean);
     if (node.special) texts.push('a special case');
