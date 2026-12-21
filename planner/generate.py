@@ -686,11 +686,13 @@ class Icons:
         self.pool = ThreadPoolExecutor()
         self.saves: dict[Path, tuple[str, Future]] = {}
         self.unresolved_pictures: list[str] = []
+        self.icon_directories: dict[str, dict[str, Path]] = {}
         for file in files.files("interface", "*.gfx", recursive=True):
             text = file.path.read_text(encoding="utf-8-sig", errors="replace")
             self.sprites.update(re.findall(
                 r'\bname\s*=\s*"(GFX_\w+)"\s*texturefile\s*=\s*"([^"]+)"', text, re.I
             ))
+        self.sprites_lower = {name.lower(): texture for name, texture in self.sprites.items()}
         (PLANNER / "icons").mkdir(exist_ok=True)
         # The empire header shows the Ethics and Civics Classic capital art, or a vanilla city without that mod.
         capital = files.find("gfx/event_pictures/new_babylon.dds") or files.find("gfx/event_pictures/city_planet.dds")
@@ -698,6 +700,25 @@ class Icons:
             image.convert("RGB").save(PLANNER / "icons/capital.webp", quality=92)
         for icon in ("trigger_yes", "trigger_no"):
             self.convert(f"gfx/interface/icons/text_icons/{icon}.dds", png=True)
+
+    def icon_path(self, relative: str) -> Path | None:
+        file = self.files.find(relative)
+        if file:
+            return file.path
+        directory, _, name = relative.rpartition("/")
+        if not directory or not name:
+            return None
+        entries = self.icon_directories.get(directory.lower())
+        if entries is None:
+            entries = {}
+            for layer in reversed(self.files.layers):
+                folder = layer.root / directory
+                if folder.is_dir():
+                    for path in folder.iterdir():
+                        if path.is_file():
+                            entries.setdefault(path.name.lower(), path)
+            self.icon_directories[directory.lower()] = entries
+        return entries.get(name.lower())
 
     # Interface marks stay lossless PNG; catalog icons use lossy WebP to cut downloads.
     @cache
@@ -707,10 +728,9 @@ class Icons:
         source = Path(relative.removeprefix("gfx/interface/"))
         if source.anchor or ".." in source.parts:
             return ""
-        file = self.files.find(relative)
-        if not file:
+        path = self.icon_path(relative)
+        if not path:
             return ""
-        path = file.path
         output = (source if source.parts[0] == "icons" else Path("icons") / source).with_suffix(".png" if png else ".webp")
         options = {} if png else {"quality": 90, "method": 4}
         destination = PLANNER / output
@@ -772,22 +792,38 @@ class Icons:
             if future.exception():
                 self.warnings.append(f"Cannot convert {relative}: {future.exception()}")
 
+    def sprite_texture(self, name: str) -> str:
+        if not name:
+            return ""
+        return self.sprites.get(name) or self.sprites_lower.get(name.lower(), "")
+
     def concept(self, key: str, block: Block | None = None) -> str:
         if block:
             bank = block.first_block("databank")
             sprite = block.first_scalar("icon") or block.first_scalar("texture") or ""
             if not sprite and bank:
                 sprite = bank.first_scalar("icon", "")
-            icon = self.convert(self.sprites.get(sprite, sprite))
+            icon = self.convert(self.sprite_texture(sprite) or sprite)
             if icon:
                 return icon
         stem = key.removeprefix("concept_")
+        slug = stem.lower()
         folder = {"pop": "pop_categories", "trait": "traits", "leader": "traits",
                   "auth": ICON_FOLDERS["authority"], "civic": ICON_FOLDERS["civic"],
-                  "district": "districts", "sm": "modules"}.get(stem.partition("_")[0], "concepts")
-        return (self.convert(f"gfx/interface/icons/{folder}/{key}.dds")
-                or self.convert(self.sprites.get(f"GFX_{stem}", ""))
-                or self.convert(self.sprites.get(f"GFX_text_{stem}", "")))
+                  "district": "districts", "sm": "modules"}.get(slug.partition("_")[0], "concepts")
+        candidates = (
+            f"gfx/interface/icons/{folder}/{key}.dds",
+            f"gfx/interface/icons/{folder}/{slug}.dds",
+            f"gfx/interface/icons/{folder}/concept_{slug}.dds",
+            f"gfx/interface/icons/resources/{slug}.dds",
+        )
+        for relative in dict.fromkeys(candidates):
+            if icon := self.convert(relative):
+                return icon
+        for sprite in (f"GFX_{slug}_icon", f"GFX_{slug}", f"GFX_text_{slug}"):
+            if icon := self.convert(self.sprite_texture(sprite)):
+                return icon
+        return ""
 
     def tradition_category(self, category: str) -> str:
         """The art of a tradition tree: its category sprite, or the tree icon named after it."""
@@ -3958,70 +3994,233 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
 def wiki_collect_conflicts(visible: dict, triggers: dict, is_dlc_trigger) -> dict[str, list[str]]:
     conflicts: dict[str, set[str]] = {entry_id: set() for entry_id in visible}
 
-    for entry_id, entry in visible.items():
-        if entry.get("lock"):
-            continue
-        found: set[str] = set()
+    def negate(values: set[bool]) -> set[bool]:
+        return {not value for value in values}
 
-        def walk(rows, field: str | None = None, neg: bool = False, seen: tuple[str, ...] = ()) -> None:
-            if not isinstance(rows, list):
-                return
-            for row in rows:
-                if not isinstance(row, (list, tuple)) or len(row) < 3:
-                    continue
-                key, _, value = row[0], row[1], row[2]
-                if not isinstance(key, str):
-                    continue
-                if key in ("text", "fail_text", "triggered_desc", "optimize_memory"):
-                    continue
-                if key == "NOT":
-                    walk(value, field, not neg, seen)
-                elif key == "NOR":
-                    walk(value, field, not neg, seen)
-                elif key == "OR":
-                    walk(value, field, neg, seen)
-                elif key == "AND":
-                    if not neg:
-                        walk(value, field, neg, seen)
-                elif key in ("NAND",):
-                    continue
-                elif key in ("civics", "civic"):
-                    if isinstance(value, str):
-                        if neg:
-                            found.add(value)
-                    else:
-                        walk(value, "civic", neg, seen)
-                elif key in ("has_civic", "has_valid_civic"):
-                    if isinstance(value, str):
-                        if neg:
-                            found.add(value)
-                    else:
-                        walk(value, "civic", neg, seen)
-                elif key == "value" and field == "civic" and isinstance(value, str):
-                    if neg:
-                        found.add(value)
-                elif key in ("species_archetype", "country_type", "is_country_type", "authority", "ethics"):
-                    if isinstance(value, list):
-                        walk(value, field, neg, seen)
-                elif key in triggers and key not in seen:
-                    if is_dlc_trigger(key):
-                        continue
-                    if isinstance(value, str):
-                        walk(triggers[key], field, neg ^ (value in ("no", "false")), (*seen, key))
-                    elif isinstance(value, list):
-                        walk(triggers[key], field, neg, (*seen, key))
-                elif isinstance(value, list):
-                    walk(value, field, neg, seen)
+    def combine_and(parts: list[set[bool]]) -> set[bool]:
+        can_true = all(True in values for values in parts)
+        can_false = any(False in values for values in parts)
+        return ({True} if can_true else set()) | ({False} if can_false else set())
 
-        for section in ("potential", "possible", "playable", "allow", "trigger", "prerequisites"):
-            for row in entry.get("script", []):
-                if row[0] == section and isinstance(row[2], list):
-                    walk(row[2])
-        for target in found:
-            if target == entry_id or target not in visible or visible[target].get("lock"):
+    def combine_or(parts: list[set[bool]]) -> set[bool]:
+        if not parts:
+            return {False}
+        can_true = any(True in values for values in parts)
+        can_false = all(False in values for values in parts)
+        return ({True} if can_true else set()) | ({False} if can_false else set())
+
+    def atom(value, scope: str | None, candidate: str) -> set[bool]:
+        if not isinstance(value, str):
+            return {True, False}
+        if scope == "civic" or value.startswith("civic_"):
+            return {True} if value == candidate else {True, False}
+        if scope == "origin" or value.startswith("origin_"):
+            return {True} if value == candidate else {True, False}
+        if scope == "ethic" or value.startswith("ethic_"):
+            return {True} if value == candidate else {True, False}
+        return {True, False}
+
+    META = {"text", "fail_text", "triggered_desc", "optimize_memory"}
+
+    def meta(row) -> bool:
+        if not isinstance(row, (list, tuple)) or len(row) < 3:
+            return False
+        key, _, value = row[0], row[1], row[2]
+        key = key.lower() if isinstance(key, str) else key
+        return key in META or (key in ("", None) and value == "optimize_memory")
+
+    def keyword(row) -> str:
+        return row[0].lower() if isinstance(row, (list, tuple)) and row and isinstance(row[0], str) else ""
+
+    def meaningful(rows) -> list:
+        return [item for item in rows if not meta(item)] if isinstance(rows, list) else []
+
+    def branch_parts(block: list) -> tuple[list, list]:
+        limit_rows, body_rows = [], []
+        for item in block:
+            if (isinstance(item, (list, tuple)) and len(item) >= 3 and keyword(item) == "limit"
+                    and isinstance(item[2], list) and not body_rows and not limit_rows):
+                limit_rows = item[2]
+            else:
+                body_rows.append(item)
+        return limit_rows, body_rows
+
+    def group_values(rows, candidate: str, scope: str | None, seen: tuple[str, ...]) -> list[set[bool]]:
+        values = []
+        if not isinstance(rows, list):
+            return values
+        i = 0
+        while i < len(rows):
+            row = rows[i]
+            if (isinstance(row, (list, tuple)) and len(row) >= 3
+                    and keyword(row) == "if" and isinstance(row[2], list)):
+                branches = []
+                limit_rows, body_rows = branch_parts(row[2])
+                branches.append((limit_rows, body_rows))
+                i += 1
+                while (i < len(rows) and isinstance(rows[i], (list, tuple)) and len(rows[i]) >= 3
+                       and keyword(rows[i]) == "else_if" and isinstance(rows[i][2], list)):
+                    limit_rows, body_rows = branch_parts(rows[i][2])
+                    branches.append((limit_rows, body_rows))
+                    i += 1
+                has_else = False
+                else_rows = []
+                if (i < len(rows) and isinstance(rows[i], (list, tuple)) and len(rows[i]) >= 3
+                        and keyword(rows[i]) == "else" and isinstance(rows[i][2], list)):
+                    has_else = True
+                    else_rows = rows[i][2]
+                    i += 1
+                previous_false = {True}
+                alternatives = []
+                for limit_rows, body_rows in branches:
+                    limit_value = rows_values(limit_rows, candidate, scope, seen) if limit_rows else {True}
+                    body_value = rows_values(body_rows, candidate, scope, seen) if body_rows else {True}
+                    alternatives.append(combine_and([previous_false, limit_value, body_value]))
+                    previous_false = combine_and([previous_false, negate(limit_value)])
+                if has_else:
+                    else_value = rows_values(else_rows, candidate, scope, seen) if else_rows else {True}
+                    alternatives.append(combine_and([previous_false, else_value]))
+                else:
+                    alternatives.append(previous_false)
+                values.append(combine_or(alternatives))
                 continue
-            conflicts[entry_id].add(target)
-            conflicts.setdefault(target, set()).add(entry_id)
+            values.append(row_values(row, candidate, scope, seen))
+            i += 1
+        return values
+
+    def rows_values(rows, candidate: str, scope: str | None, seen: tuple[str, ...]) -> set[bool]:
+        return combine_and(group_values(rows, candidate, scope, seen))
+
+    def row_values(row, candidate: str, scope: str | None, seen: tuple[str, ...]) -> set[bool]:
+        if not isinstance(row, (list, tuple)) or len(row) < 3:
+            return {True}
+        key, op, value = row[0], row[1], row[2]
+        if not isinstance(key, str) or meta(row):
+            return {True}
+        lower = key.lower()
+        if lower in ("if", "else_if", "else"):
+            return {True, False}
+        if lower == "limit":
+            return rows_values(value, candidate, scope, seen) if isinstance(value, list) else {True}
+        if lower in ("not", "nor"):
+            return negate(combine_or(group_values(meaningful(value), candidate, scope, seen))) if isinstance(value, list) else {True}
+        if lower == "and":
+            return rows_values(meaningful(value), candidate, scope, seen) if isinstance(value, list) else {True}
+        if lower == "or":
+            return combine_or(group_values(meaningful(value), candidate, scope, seen)) if isinstance(value, list) else {True}
+        if lower == "nand":
+            return negate(rows_values(meaningful(value), candidate, scope, seen)) if isinstance(value, list) else {True}
+        if lower in ("pop_ethic_amount", "pop_change_ethic"):
+            return {True, False}
+        if lower in ("civics", "civic"):
+            if isinstance(value, str):
+                result = atom(value, "civic", candidate)
+                return negate(result) if op == "!=" else result
+            if isinstance(value, list):
+                return rows_values(value, candidate, "civic", seen)
+        if lower in ("has_civic", "has_valid_civic", "has_corporate_civic"):
+            if isinstance(value, str):
+                result = atom(value, "civic", candidate)
+                return negate(result) if op == "!=" else result
+            if isinstance(value, list):
+                return rows_values(value, candidate, "civic", seen)
+        if lower == "origin":
+            if isinstance(value, str):
+                result = atom(value, "origin", candidate)
+                return negate(result) if op == "!=" else result
+            if isinstance(value, list):
+                return rows_values(value, candidate, "origin", seen)
+        if lower == "has_origin":
+            if isinstance(value, str):
+                result = atom(value, "origin", candidate)
+                return negate(result) if op == "!=" else result
+            if isinstance(value, list):
+                return rows_values(value, candidate, "origin", seen)
+        if lower in ("ethics", "ethic"):
+            if isinstance(value, str):
+                result = atom(value, "ethic", candidate)
+                return negate(result) if op == "!=" else result
+            if isinstance(value, list):
+                return rows_values(value, candidate, "ethic", seen)
+        if lower == "has_ethic":
+            if isinstance(value, str):
+                result = atom(value, "ethic", candidate)
+                return negate(result) if op == "!=" else result
+            if isinstance(value, list):
+                return rows_values(value, candidate, "ethic", seen)
+        if scope and lower in ("", "value"):
+            return atom(value, scope, candidate)
+        if key in triggers and key not in seen and not is_dlc_trigger(key):
+            if isinstance(value, str) and value in ("yes", "no", "true", "false"):
+                result = rows_values(triggers[key], candidate, scope, (*seen, key))
+                return negate(result) if value in ("no", "false") else result
+            if isinstance(value, list):
+                return rows_values(value, candidate, scope, (*seen, key))
+        if isinstance(value, list):
+            return rows_values(value, candidate, None, seen)
+        if lower == "always":
+            return {True} if value == "yes" else {False} if value == "no" else {True, False}
+        return {True, False}
+
+    def collect(rows, scope: str | None, seen: tuple[str, ...], found: set[str]) -> None:
+        if not isinstance(rows, list):
+            return
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) < 3:
+                continue
+            key, _, value = row[0], row[1], row[2]
+            if not isinstance(key, str) or meta(row):
+                continue
+            lower = key.lower()
+            if lower in ("pop_ethic_amount", "pop_change_ethic"):
+                continue
+            if lower in ("civics", "civic", "has_civic", "has_valid_civic", "has_corporate_civic"):
+                if isinstance(value, str):
+                    found.add(value)
+                else:
+                    collect(value, "civic", seen, found)
+            elif lower in ("origin", "has_origin"):
+                if isinstance(value, str):
+                    found.add(value)
+                else:
+                    collect(value, "origin", seen, found)
+            elif lower in ("ethics", "ethic", "has_ethic"):
+                if isinstance(value, str):
+                    found.add(value)
+                else:
+                    collect(value, "ethic", seen, found)
+            elif scope and lower in ("", "value"):
+                if isinstance(value, str):
+                    found.add(value)
+            elif key in triggers and key not in seen and not is_dlc_trigger(key):
+                if isinstance(value, str) and value in ("yes", "no", "true", "false"):
+                    collect(triggers[key], scope, (*seen, key), found)
+                elif isinstance(value, list):
+                    collect(value, scope, (*seen, key), found)
+            elif isinstance(value, list):
+                inner_scope = scope if lower in ("not", "nor", "and", "or", "nand") else None
+                collect(value, inner_scope, seen, found)
+
+    for entry_id, entry in visible.items():
+        script = entry.get("script", [])
+        conditions = []
+        candidates: set[str] = set()
+        for section in ("potential", "possible", "playable", "allow", "trigger", "prerequisites"):
+            for row in script:
+                if row[0] != section or not isinstance(row[2], list):
+                    continue
+                conditions.append(row[2])
+                collect(row[2], None, (), candidates)
+        if not conditions or not candidates:
+            continue
+        for target in candidates:
+            if target == entry_id or target not in visible:
+                continue
+            for rows in conditions:
+                if True not in rows_values(rows, target, None, ()):
+                    conflicts[entry_id].add(target)
+                    conflicts.setdefault(target, set()).add(entry_id)
+                    break
     return {entry_id: sorted(values) for entry_id, values in conflicts.items()}
 
 
@@ -4530,6 +4729,7 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
                 "resources": "Resources", "menu_ui": "Interface", "diplomacy": "Diplomacy",
                 "traditions": "Traditions", "origins": "Origins", "ethics": "Ethics",
                 "technologies": "Technologies", "decisions": "Decisions", "system": "Systems",
+                "planetview": "Concepts",
             }.get(folder, _humanize_wiki(folder))
         return "Concepts"
 

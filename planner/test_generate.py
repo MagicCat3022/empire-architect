@@ -603,15 +603,177 @@ class TooltipWarningTests(unittest.TestCase):
 class ConflictTests(unittest.TestCase):
     def test_a_conditional_conjunction_does_not_exclude_civics(self) -> None:
         conditional = {"script": [["potential", "=", [
-            ["NOT", "=", [["AND", "=", [["civics", "=", [["value", "=", "civic_b"]]]]]]]
+            ["NOT", "=", [["AND", "=", [["civics", "=", [["value", "=", "civic_b"]]],
+                                      ["civics", "=", [["value", "=", "civic_c"]]]]]]]
         ]]]}
         direct_exclusion = {"script": [["potential", "=", [
             ["NOT", "=", [["has_valid_civic", "=", "civic_d"]]]
         ]]]}
-        visible = {"civic_a": conditional, "civic_b": {}, "civic_c": direct_exclusion, "civic_d": {}}
+        visible = {"civic_a": conditional, "civic_b": {}, "civic_c": {},
+                   "civic_c2": direct_exclusion, "civic_d": {"lock": "Locked"}}
         conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
         self.assertEqual(conflicts["civic_a"], [])
-        self.assertEqual(conflicts["civic_c"], ["civic_d"])
+        self.assertEqual(conflicts["civic_c2"], ["civic_d"])
+        self.assertEqual(conflicts["civic_d"], ["civic_c2"])
+
+    def test_nested_triggers_and_origins_exclude_unconditionally_in_both_directions(self) -> None:
+        visible = {
+            "civic_a": {"script": [["possible", "=", [
+                ["NOT", "=", [["owner", "=", [["is_bad_origin_trigger", "=", "yes"]]]]]
+            ]]]},
+            "origin_b": {"script": []},
+            "civic_c": {"script": [["possible", "=", [
+                ["NOT", "=", [["has_civic", "=", "civic_a"]]]
+            ]]]},
+        }
+        triggers = {"is_bad_origin_trigger": [
+            ["origin", "=", [["value", "=", "origin_b"]]]
+        ]}
+        conflicts = generate.wiki_collect_conflicts(visible, triggers, lambda name: False)
+        self.assertIn("origin_b", conflicts["civic_a"])
+        self.assertIn("civic_a", conflicts["civic_c"])
+        self.assertEqual(conflicts["civic_a"], ["civic_c", "origin_b"])
+
+    def test_a_locked_civic_still_excludes_what_its_script_rules_out(self) -> None:
+        visible = {
+            "civic_locked": {"lock": "Locked", "script": [["possible", "=", [
+                ["civics", "=", [["nor", "=", [["value", "=", "civic_b"]]]]]
+            ]]]},
+            "civic_b": {"script": []},
+        }
+        conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
+        self.assertEqual(conflicts["civic_locked"], ["civic_b"])
+        self.assertEqual(conflicts["civic_b"], ["civic_locked"])
+
+    def test_ethics_are_excluded_unconditionally_in_both_directions(self) -> None:
+        visible = {
+            "civic_a": {"script": [["potential", "=", [
+                ["ethics", "=", [["NOT", "=", [["value", "=", "ethic_b"]]]]]
+            ]]]},
+            "ethic_b": {"script": []},
+        }
+        conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
+        self.assertEqual(conflicts["civic_a"], ["ethic_b"])
+        self.assertEqual(conflicts["ethic_b"], ["civic_a"])
+
+    def test_a_negated_branch_in_an_alternative_does_not_exclude(self) -> None:
+        visible = {
+            "civic_a": {"script": [["possible", "=", [
+                ["OR", "=", [
+                    ["NOT", "=", [["has_civic", "=", "civic_b"]]],
+                    ["has_civic", "=", "civic_c"],
+                ]]
+            ]]]},
+            "civic_b": {"script": []},
+            "civic_c": {"script": []},
+        }
+        conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
+        self.assertEqual(conflicts["civic_a"], [])
+        self.assertEqual(conflicts["civic_b"], [])
+        self.assertEqual(conflicts["civic_c"], [])
+
+    def test_an_if_limit_false_does_not_exclude_when_else_allows(self) -> None:
+        visible = {
+            "civic_a": {"script": [["possible", "=", [
+                ["if", "=", [
+                    ["limit", "=", [["NOT", "=", [["has_civic", "=", "civic_b"]]]]],
+                    ["always", "=", "no"],
+                ]],
+                ["else", "=", [["always", "=", "yes"]]],
+            ]]]},
+            "civic_b": {"script": []},
+        }
+        conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
+        self.assertEqual(conflicts["civic_a"], [])
+        self.assertEqual(conflicts["civic_b"], [])
+
+    def test_an_unknown_condition_does_not_exclude_a_civic(self) -> None:
+        visible = {
+            "civic_a": {"script": [["potential", "=", [
+                ["NOT", "=", [
+                    ["has_country_flag", "=", "unknown_flag"],
+                    ["NOT", "=", [["has_civic", "=", "civic_b"]]],
+                ]]
+            ]]]},
+            "civic_b": {"script": []},
+        }
+        conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
+        self.assertEqual(conflicts["civic_a"], [])
+        self.assertEqual(conflicts["civic_b"], [])
+
+    def test_a_tooltip_text_row_in_a_negated_group_is_not_a_condition(self) -> None:
+        visible = {
+            "civic_a": {"script": [["possible", "=", [
+                ["civics", "=", [["NOR", "=", [
+                    ["text", "=", "tip"],
+                    ["value", "=", "civic_b"],
+                ]]]],
+                ["civics", "=", [["OR", "=", [["has_civic", "=", "civic_c"]]]]],
+            ]]]},
+            "civic_b": {"script": []},
+            "civic_c": {"script": []},
+        }
+        conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
+        self.assertIn("civic_b", conflicts["civic_a"])
+        self.assertNotIn("civic_c", conflicts["civic_a"])
+
+    def test_a_pop_ethic_condition_does_not_exclude_a_country_ethic(self) -> None:
+        visible = {
+            "decision_a": {"script": [["allow", "=", [
+                ["ethics", "=", [["OR", "=", [
+                    ["value", "=", "ethic_materialist"],
+                    ["value", "=", "ethic_spiritualist"],
+                ]]]],
+                ["custom_tooltip", "=", [["pop_ethic_amount", "=", [
+                    ["ethic", "!=", "ethic_materialist"],
+                    ["amount", ">", "0"],
+                ]]]],
+            ]]]},
+            "ethic_materialist": {"script": []},
+            "ethic_spiritualist": {"script": []},
+        }
+        conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
+        self.assertEqual(conflicts["decision_a"], [])
+        self.assertEqual(conflicts["ethic_materialist"], [])
+        self.assertEqual(conflicts["ethic_spiritualist"], [])
+
+
+class ConceptIconTests(unittest.TestCase):
+    def test_concepts_resolve_sprite_resource_and_case_folded_icon_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            game, planner = Path(temp) / "game", Path(temp) / "planner"
+            def art(relative: str) -> None:
+                path = game / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGBA", (8, 8), (40, 80, 160, 255)).save(path, format="PNG")
+            art("gfx/event_pictures/city_planet.dds")
+            for name in ("trigger_yes", "trigger_no"):
+                art(f"gfx/interface/icons/text_icons/{name}.dds")
+            art("gfx/interface/planetview/pop_assembly.dds")
+            art("gfx/interface/icons/resources/diplomatic_weight.dds")
+            art("gfx/interface/icons/concepts/Concept_Factions.dds")
+            sprites = game / "interface/planet_view.gfx"
+            sprites.parent.mkdir(parents=True)
+            sprites.write_text(
+                'spriteTypes = {\n'
+                ' spriteType = { name = "GFX_pop_assembly_icon" '
+                'texturefile = "gfx/interface/planetview/pop_assembly.dds" }\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            planner.mkdir()
+            scripts = generate.Scripts(game)
+            with mock.patch.object(generate, "PLANNER", planner):
+                icons = generate.Icons(scripts.files, [])
+                try:
+                    self.assertEqual(icons.concept("POP_ASSEMBLY"),
+                                     "icons/planetview/pop_assembly.webp")
+                    self.assertEqual(icons.concept("concept_diplomatic_weight"),
+                                     "icons/resources/diplomatic_weight.webp")
+                    self.assertEqual(icons.concept("Factions"),
+                                     "icons/concepts/concept_factions.webp")
+                finally:
+                    icons.finish()
 
 
 MISSING_MODIFIER_LOCALISATION = """l_english:
@@ -2982,7 +3144,9 @@ class InstalledWikiExportTests(unittest.TestCase):
         entry = self.entry("civic_technocracy")
         self.assertEqual(entry["types"], ["standard"])
         self.assertEqual(entry["source"], {"mod": "Ethics and Civics Classic"})
-        self.assertEqual(len(entry["exclusive"]), 16)
+        self.assertEqual(len(entry["exclusive"]), 18)
+        self.assertIn("ethic_gestalt_consciousness", entry["exclusive"])
+        self.assertIn("civic_military_dictatorship_corporate", entry["exclusive"])
         self.assertNotIn("civic_technocracy", entry["exclusive"])
         effects = self.data["entries"]["civic_technocracy"]["effects"]
         self.assertIn("⟦head_researcher|Science Directors⟧", effects)
