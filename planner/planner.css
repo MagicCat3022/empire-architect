@@ -821,8 +821,8 @@ tbody tr:hover { background: var(--surface-2); }
 .compare-view table:has(th:nth-child(3):last-child) { text-align: left; }
 .compare-view table:has(th:nth-child(3):last-child) th:first-child { width: 24%; }
 .compare-view td { vertical-align: top; }
-.stage-body:has(> .compare-empty) { display: flex; }
-.compare-empty { display: grid; justify-items: center; gap: .6rem; width: min(32rem, 100% - 2 * var(--gutter-page)); margin: auto; padding-bottom: 4rem; text-align: center; }
+.stage-panel:has(.compare-empty) .stage-title { justify-content: center; }
+.compare-empty { display: grid; justify-items: center; gap: .6rem; width: min(32rem, 100% - 2 * var(--gutter-page)); margin: 2.5rem auto 0; text-align: center; }
 .compare-empty p { margin-bottom: .3rem; }
 .empty-state { margin: auto; align-items: center; max-width: 30rem; text-align: center; }
 .stage-body > p.empty-state { padding: 2rem var(--gutter); max-width: none; }
@@ -1144,7 +1144,6 @@ button.wide:not(.btn-danger), .menu-btn {
 
 /* Ethics step: ring legend, point advice, labelled fallback nodes and a wheel that fits the step. */
 .wheel-legend { margin: .15rem var(--gutter) 0; max-width: none; color: var(--muted); font-size: .8rem; line-height: 1.35; }
-.wheel-advice { margin: .35rem var(--gutter) 0; padding: .3rem .55rem; border-left: 2px solid var(--gold); background: #3a2f174d; color: var(--gold-bright); font-size: .85rem; line-height: 1.35; }
 .wheel-stage > .ethics-step { flex: 1 1 0; min-height: 0; }
 .ethics-step .ethic-node.is-unavailable { cursor: not-allowed; }
 .ethics-step .ethic-node.is-unavailable,

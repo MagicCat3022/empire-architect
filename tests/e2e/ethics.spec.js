@@ -23,3 +23,11 @@ test('the left panel does not list unspent ethic points as a to-do', async ({ pa
   await expect(page.locator('#build')).toContainText('Ethics');
   await expect(page.locator('#build')).not.toContainText('To do');
 });
+
+test('the Ethics step states the points to spend only in the counter', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'ethics');
+  await expect(page.locator('.wheel-points')).toContainText('0 of 5 points');
+  await expect(page.locator('#stage-head')).not.toContainText('Spend');
+  await expect(page.locator('#stage-body')).not.toContainText('Spend');
+});

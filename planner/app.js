@@ -1167,7 +1167,7 @@
     switch (view) {
       case 'species': return stageTitle('Species type', 'Choose a species type, or keep Automatic to leave it open.') + firstRunHint();
       case 'origin': return stageTitle('Origin', 'Choose how your empire begins.') + filterRow();
-      case 'ethics': return stageTitle('Ethics &amp; authority', `Spend ${(limits.minEthics ?? 0) < limits.ethics ? `${limits.minEthics ?? 0} to ${limits.ethics}` : limits.ethics} ethic points on the wheel. Then choose an authority.`);
+      case 'ethics': return stageTitle('Ethics &amp; authority', 'Pick your ethics, then an authority.');
       case 'civics': return stageTitle('Civics', `Choose up to ${plural(check.civicLimit, 'civic')}.`, `<span class="slot-counter ${check.slotsFull ? 'is-over' : ''}">${slotText(check)}</span>`) + filterRow();
       case 'review': return stageTitle('Review', 'What your picks add up to.');
       case 'planet': return stageTitle('Planet', 'Test your empire on one planet.')
@@ -1189,8 +1189,6 @@
     const selectedSet = new Set(build.ethics);
     const maxEthics = limits.ethics;
     const minEthics = limits.minEthics ?? 0;
-    const remaining = maxEthics - check.points;
-    const needed = Math.max(0, minEthics - check.points);
     const rangeText = minEthics < maxEthics ? `${minEthics} to ${maxEthics}` : `${maxEthics}`;
     const isGestalt = selectedSet.has(GESTALT_ID);
     const heldOn = axis => axis ? build.ethics.find(e => ETHIC_AXIS.get(e) === axis) : null;
@@ -1267,17 +1265,14 @@
     }).join('');
 
 
-    const legend = `Inner ring: 1 point. Outer ring: Fanatic, 2 points.${entries[GESTALT_ID] ? ` Centre: Gestalt Consciousness, ${ethicCost(GESTALT_ID)} points.` : ''} Pick one ethic per axis;${entries[GESTALT_ID] ? ' a Gestalt empire can add one 1-point ethic.' : ''} Spend ${rangeText} points in all.`;
-    const advice = remaining < 0
-      ? `${plural(-remaining, 'point')} over the ${maxEthics}-point limit. Remove an ethic or replace a fanatic ethic with its normal version.`
-      : needed > 0 ? (check.ethicsText || `Spend ${plural(needed, 'point')} more on the wheel.`) : '';
+    const legend = `Inner ring 1 point, outer ring (Fanatic) 2 points${entries[GESTALT_ID] ? `, centre ${ethicCost(GESTALT_ID)} points` : ''}.`;
 
     return `
       <p class="wheel-legend">${escape(legend)}</p>
       <div class="wheel-card ethics-step">
         <div class="wheel-header">
           <h3>Ethics</h3>
-          <div class="wheel-points">
+          <div class="wheel-points" title="${escape(`Spend ${rangeText} points`)}">
             ${ethicPips(check.points, maxEthics)}
             <span>${check.points} of ${maxEthics} point${maxEthics === 1 ? '' : 's'}</span>
             ${build.ethics.length ? button('clear-ethics', 'Reset', '', 'link') : ''}
@@ -1298,7 +1293,6 @@
           ${nodes.join('')}
         </div>
       </div>
-      ${advice ? `<p class="wheel-advice" role="status">${escape(advice)}</p>` : ''}
 
       <div class="authority-section ethics-authority">
         <div class="row">

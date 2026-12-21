@@ -67,7 +67,7 @@ test('Next from Species to Review leaves the page unscrolled and the top bar at 
   }
 });
 
-test('Compare with nothing to compare centres a readable message in the stage', async ({ page }) => {
+test('Compare with nothing to compare centres its heading and a readable message in one column', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'compare');
 
@@ -79,4 +79,6 @@ test('Compare with nothing to compare centres a readable message in the stage', 
   expect(box.width).toBeGreaterThan(400);
   expect(heading.height).toBeLessThan(40);
   expect(Math.abs((box.x + box.width / 2) - (stage.x + stage.width / 2))).toBeLessThan(20);
+  const title = await page.locator('#stage-head h2').boundingBox();
+  expect(Math.abs((title.x + title.width / 2) - (box.x + box.width / 2))).toBeLessThan(20);
 });
