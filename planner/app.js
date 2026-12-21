@@ -2,7 +2,16 @@
   'use strict';
   const $ = id => document.getElementById(id);
   if (!globalThis.DATA) {
-    $('stage-body').innerHTML = '<div class="empty-state"><h2>Catalog not generated</h2><p>Run <code>python planner/generate.py</code> from the mod folder, then reload this page.</p></div>';
+    for (const selector of ['#nav', '#build', '#inspector', '.menu-wrap', '.mobile-bar']) {
+      const el = document.querySelector(selector);
+      if (el) el.style.display = 'none';
+    }
+    $('workspace').style.gridTemplateColumns = 'minmax(0, 1fr)';
+    $('stage-body').innerHTML = `<div class="empty-state" style="width:100%;max-width:36rem;padding:1.5rem 1rem">
+      <h2>The game data has not been built yet</h2>
+      <p>Open Empire Architect from the Start menu, or ask whoever runs this page to rebuild the game data.</p>
+      <button onclick="location.reload()">Try again</button>
+    </div>`;
     return;
   }
 
@@ -393,10 +402,10 @@
       status = response.status;
       data = await response.json().catch(() => null);
       if (response.ok && data) return data;
-    } catch { /* The sheet below reports a server that does not answer. */ }
-    const reason = data?.error || (status ? 'This server has no game designs.' : 'The planner server does not answer.');
-    // A JSON error comes from a designs API, so starting serve.py would not help.
-    const hint = data?.error ? '' : '<p>Start the planner with <code>python planner/serve.py</code> and open it from the address that command prints.</p>';
+    } catch { /* The sheet below reports the failure. */ }
+    const reason = data?.error || (status ? 'Empire Architect could not reach the game\'s design file.' : 'Empire Architect could not reach its data service.');
+    // A JSON error comes from the designs API, so the app reached the service.
+    const hint = data?.error ? '' : '<p>Reload the page or reopen Empire Architect, then try again.</p>';
     sheet(`<h2>${title}</h2><p>${escape(reason)}</p>${hint}`, true);
     return null;
   }
@@ -413,11 +422,13 @@
     if (!data) return;
     const row = d => [d.species && designPick('species', d.species), d.origin && designPick('origin', d.origin),
       d.authority && designPick('authority', d.authority), ...d.civics.map(id => designPick('civic', id))].filter(Boolean).join(', ');
-    sheet(`<h2>Import from game</h2><p>Designs in <code>${escape(data.file)}</code></p>` + (data.designs.length ? data.designs.map(d => `<div class="saved-card">
+    sheet(`<h2>Import from game</h2>
+      <p>Choose a design to open as the draft.</p>` + (data.designs.length ? data.designs.map(d => `<div class="saved-card">
         <div class="row"><h3>${escape(d.name)}</h3><small>${plural(d.ethics.length, 'ethic')}, ${plural(d.civics.length, 'civic')}</small></div>
         <small>${row(d)}</small>
-        <div class="saved-actions">${button('game-open', 'Open', d.name, 'primary')}</div>
-      </div>`).join('') : '<p>The file holds no designs.</p>'), true);
+        <div class="saved-actions">${button('game-open', 'Open as draft', d.name, 'primary')}</div>
+      </div>`).join('') : '<p>The file holds no designs.</p>') +
+      `<details class="drawer"><summary>Show details</summary><div class="drawer-body"><p>Designs file: <code>${escape(data.file)}</code></p></div></details>`, true);
   }
 
   // Opens a game design as the draft, without the picks the playset lacks.
@@ -425,7 +436,7 @@
     const data = await designsApi('Import from game', `api/design?name=${encodeURIComponent(designName)}`);
     if (!data) return;
     const shaped = Saves.shape(data.build, blank());
-    if (!shaped) return sheet(`<h2>Import from game</h2><p>The planner cannot read the design "${escape(designName)}".</p>`, true);
+    if (!shaped) return sheet(`<h2>Import from game</h2><p>Empire Architect cannot read the design "${escape(designName)}".</p>`, true);
     const {build: next, dropped} = Saves.prune(shaped, inPlayset);
     const opened = openDraft(next);
     go('review');
@@ -433,7 +444,7 @@
       dialog.close();
       return notify(opened);
     }
-    sheet(`<h2>${escape(opened)}</h2><p>The playset lacks these parts of the design, so the planner left them out:</p>
+    sheet(`<h2>${escape(opened)}</h2><p>The playset lacks these parts of the design, so Empire Architect left them out:</p>
       <ul>${dropped.map(({kind, id}) => `<li>${pickKinds[kind]}: <code>${escape(id)}</code></li>`).join('')}</ul>
       <div class="saved-actions">${button('close-modal', 'Done', '', 'primary')}</div>`);
   }
@@ -443,17 +454,16 @@
     if (!data) return;
     const missing = unavailable(build);
     if (missing.length) return sheet(`<h2>Export to game</h2><p>Remove the unavailable entries first: ${missing.map(name).join(', ')}.</p>`, true);
-    const unspent = limits.ethics - check.points;
     const warnings = [
-      check.errors.length && `The planner finds ${plural(check.errors.length, 'conflict')} in this build. Fix them here or in the game's empire designer.`,
-      unspent > 0 && `The game refuses to start an empire with unspent ethic points, and this build has ${plural(unspent, 'point')} left.`,
+      check.errors.length && `This build has ${plural(check.errors.length, 'conflict')}. Fix ${check.errors.length === 1 ? 'it' : 'them'} here or in the game's empire designer.`,
       !build.design && 'This build did not come from a game design, so the design gets the game\'s default names, portrait, flag and ruler.',
     ].filter(Boolean);
     sheet(`<h2>Export to game</h2>
       <label class="field">Design name <input id="design-name" maxlength="80" value="${escape(build.name)}"></label>
-      <p>The planner adds the open build as a new design at the end of <code>${escape(data.file)}</code>. Before it writes, it copies that file to <code>${escape(data.file)}.planner-&lt;date&gt;-&lt;time&gt;.bak</code> in the same folder. It changes no design already in the file. A name the file already holds gets a number.</p>
+      <p>Adds the open build as a new design at the end of the game's design file. It keeps a backup copy of the file and leaves existing designs unchanged. A name the file already holds gets a number.</p>
       ${warnings.map(text => `<p class="is-warn">${escape(text)}</p>`).join('')}
-      <div class="saved-actions">${button('game-export', 'Export', '', 'primary')}${button('confirm-no', 'Cancel')}</div>`, true);
+      <details class="drawer"><summary>Show details</summary><div class="drawer-body"><p>Designs file: <code>${escape(data.file)}</code></p><p>The backup copy sits in the same folder with the date and time in its name.</p></div></details>
+      <div class="saved-actions">${button('game-export', 'Add to game', '', 'primary')}${dialog.open ? '' : button('confirm-no', 'Cancel')}</div>`, true);
     $('design-name').focus();
   }
 
@@ -473,9 +483,9 @@
     control.disabled = false;
     if (!data) return;
     sheet(`<h2>Exported "${escape(data.name)}"</h2>
-      <p>The design is the last one in <code>${escape(data.file)}</code>.</p>
-      ${data.backup ? `<p>The file as it was before is in <code>${escape(data.backup)}</code>.</p>` : ''}
+      <p>The new design is the last one in the game's design file.</p>
       ${data.notes.length ? `<p>Notes on the design:</p><ul>${data.notes.map(note => `<li>${escape(note)}</li>`).join('')}</ul>` : ''}
+      <details class="drawer"><summary>Show details</summary><div class="drawer-body"><p>Designs file: <code>${escape(data.file)}</code></p>${data.backup ? `<p>Backup file: <code>${escape(data.backup)}</code></p>` : ''}</div></details>
       <div class="saved-actions">${button('close-modal', 'Done', '', 'primary')}</div>`);
   }
 
@@ -490,7 +500,7 @@
 
   async function openBuildFile(file) {
     const loaded = Saves.fromFile(await file.text(), blank());
-    if (!loaded) return notify(`${file.name} is not a planner build file.`);
+    if (!loaded) return notify(`${file.name} is not a build file from Empire Architect.`);
     const opened = openDraft(loaded);
     dialog.close();
     go('review');
@@ -570,16 +580,17 @@
   const PLANET_TABS = [['job','Jobs'], ['building','Buildings'], ['technology','Technologies'], ['tradition','Traditions'], ['effects','Job effects']];
   const stepOf = {origin:'origin', ethic:'ethics', authority:'ethics', civic:'civics'};
   const uiKey = 'eac.planner.ui';
-  let view = 'species', tab = 'job', wikiKind = '', originSort = 'game';
+  let view = 'species', tab = 'job', wikiKind = '', originSort = 'game', hintDismissed = false;
   try {
     const ui = JSON.parse(localStorage.getItem(uiKey));
     if (VIEWS.includes(ui?.view)) view = ui.view;
     if (ui?.originSort === 'name') originSort = 'name';
     if (PLANET_TABS.some(([id]) => id === ui?.tab)) tab = ui.tab;
     if (ui?.wikiKind === '' || labels[ui?.wikiKind]) wikiKind = ui.wikiKind;
+    hintDismissed = ui?.hintDismissed === true;
   } catch { /* A missing or unreadable record starts on Species. */ }
   function saveUi() {
-    try { localStorage.setItem(uiKey, JSON.stringify({view, tab, wikiKind, originSort})); }
+    try { localStorage.setItem(uiKey, JSON.stringify({view, tab, wikiKind, originSort, hintDismissed})); }
     catch { /* The build's own save reports storage problems. */ }
   }
 
@@ -633,11 +644,11 @@
   }
 
   function mark(ok) {
-    if (ok===null) return '<span class="condition-mark warn" title="Check in game" aria-label="Unknown">?</span>';
+    if (ok===null) return '<span class="condition-mark warn" title="Requirements not verified" aria-label="Unknown">?</span>';
     return `<img class="condition-mark" src="icons/text_icons/trigger_${ok?'yes':'no'}.png" alt="${ok?'Met':'Not met'}">`;
   }
 
-  const groupText = {and:'All must be true',or:'One must be true',nor:'All must be false',nand:'One or more must be false'};
+  const groupText = {and:'All must be true',or:'Any of:',nor:'None of:',nand:'Not all of:'};
   const everyOk = list => list.some(x => x.ok === false) ? false : list.some(x => x.ok === null) ? null : true;
   const someOk = list => list.some(x => x.ok === true) ? true : list.some(x => x.ok === null) ? null : false;
   function conditionRows(items,context,parentOp='and') {
@@ -710,7 +721,7 @@
     return `<details class="requirements"${failed.length && e.kind !== 'civic' ? ' open' : ''}><summary>${mark(status)}Requirements</summary>${conditionRows(failed,e.id)}${more}</details>`;
   }
 
-  // DLC ownership and species archetype requirements cannot be decided in the planner.
+  // DLC ownership and species archetype requirements cannot be decided in Empire Architect.
   const gameCheckKey = /dlc$|^species_(?:archetype|class)$/;
   function unknownLeaves(node) {
     if (node.type === 'leaf') return node.ok === null ? [node] : [];
@@ -731,7 +742,7 @@
     }
     const rows = map => [...map].map(([id,nodes]) => `<div>${id ? ref(id) : '<b class="report-owner">Other</b>'}${conditionRows([...nodes],id)}</div>`).join('');
     const count = [...gameChecks.values()].reduce((n,s) => n + s.size, 0);
-    const note = count ? `<details class="in-game-checks"><summary>To check in game (${count})</summary><p>The planner cannot tell which DLC you own or the species type. Confirm these in game.</p>${rows(gameChecks)}</details>` : '';
+    const note = count ? `<div class="in-game-checks"><p>Empire Architect cannot tell which DLC you own or which species type you have. Confirm these in the game.</p>${rows(gameChecks)}</div>` : '';
     return rows(groups) + note;
   }
 
@@ -748,7 +759,7 @@
   function report(result) {
     const {errors, unknown} = result;
     if (!errors.length && !unknown.length) return '';
-    const summary = errors.length ? `${errors.length} conflict${errors.length===1?'':'s'}` : `${unknown.length} to check in game`;
+    const summary = errors.length ? `${errors.length} conflict${errors.length===1?'':'s'}` : `${plural(unknown.length, 'requirement')} the app cannot verify`;
     return `<details class="report-box ${errors.length?'is-bad':'is-warn'}" ${errors.length?'open':''}><summary>${summary}</summary>${reportBody(result)}</details>`;
   }
 
@@ -760,7 +771,7 @@
     const badges = [];
     if (unspent > 0) badges.push(`<span class="verdict is-bad">${mark(false)} ${plural(unspent, 'ethic point')} left</span>`);
     if (errors.length) badges.push(`<span class="verdict is-bad">${mark(false)} ${errors.length} conflict${errors.length===1?'':'s'}</span>`);
-    if (unknown.length) badges.push(`<span class="verdict is-warn">${mark(null)} ${unknown.length} to check in game</span>`);
+    if (unknown.length) badges.push(`<span class="verdict is-warn">${mark(null)} ${plural(unknown.length, 'requirement')} to verify</span>`);
     return `<div class="verdicts">${badges.join('')}</div><details class="report-box"><summary>Details</summary>${reportBody(result)}</details>`;
   }
 
@@ -784,7 +795,7 @@
   function sheetRow(id) {
     const k = entries[id]?.kind;
     if (!k) return `<div class="slot-card"><span class="slot-name bad">${name(id)} (unavailable)</span>${iconButton('toggle', '×', id, 'slot-remove', `Remove ${id}`)}</div>`;
-    const display = k === 'job' ? Economy.rowFor(economy,id)?.variant || id : id;
+    const display = k === 'job' ? Economy.rowFor(economy,id)?.variant || Economy.rowFor(economy,id)?.id || id : id;
     const disabled = build.disabled.includes(id);
     let qty = '';
     if (k === 'job' || k === 'building') {
@@ -859,7 +870,7 @@
           + block('Buildings', picks('building'), toTab('Add buildings', 'building'))
           + block('Technologies', picks('technology'), toTab('Add technologies', 'technology'))
           + block('Traditions', picks('tradition'), toTab('Add traditions', 'tradition')) : ''}
-        <button class="link about-link" data-action="about">Data from Stellaris ${escape(DATA.version)}${DATA.playset.length ? ` and ${plural(DATA.playset.length, 'mod')}` : ''}</button>
+        <button class="link about-link" data-action="about">About Empire Architect</button>
       </div>`;
   }
 
@@ -918,13 +929,19 @@
         <div class="choice-grid">${list.map(c => option(c.id, c.name)).join('')}</div>`).join('')}`;
   }
 
+  const speciesGroup = {
+    BIOLOGICAL: 'Pops need food and consumer goods.',
+    LITHOID: 'Pops eat minerals instead of food.',
+    MACHINE: 'Pops are machines and do not need food or consumer goods.',
+  };
+
   function speciesDossier(id) {
     const cls = DATA.speciesClasses?.find(c => c.id === id);
     if (id && !cls) return '';
     const chosen = build.species === id;
     const result = chosen ? check : id ? speciesCandidate(id) : null;
     return `<div class="dossier-header"><h2>${escape(cls?.name || 'Automatic')}</h2></div>
-      <p>${cls ? `${archetypeName(cls.archetype)} species type.` : 'The planner assumes no species type. Requirements that depend on it appear as checks to confirm in game.'}</p>
+      <p>${cls ? `${escape(archetypeName(cls.archetype))} species. ${speciesGroup[cls.archetype] || ''}` : 'Empire Architect assumes no species type. Requirements that depend on it appear as checks to confirm in the game.'}</p>
       ${chosen ? '' : button('pick-species', 'Choose', id, 'wide primary')}
       ${result ? report(result) : ''}`;
   }
@@ -1091,9 +1108,17 @@
   const planetTabs = () => `<div class="subtabs" role="tablist" aria-label="Planet sections">${PLANET_TABS.map(([id, label]) =>
     `<button role="tab" id="tab-${id}" aria-selected="${tab === id}" aria-controls="stage-body" tabindex="${tab === id ? 0 : -1}" data-action="planet-tab" data-value="${id}">${label}</button>`).join('')}</div>`;
 
+  function firstRunHint() {
+    if (hintDismissed) return '';
+    return `<div class="off-notice first-run-hint" role="note">
+      <p>Empire Architect builds a Stellaris empire from your species, origin, ethics, authority and civics.</p>
+      <small>Start with a species type, or keep Automatic. <button class="link" data-action="dismiss-hint">Dismiss</button></small>
+    </div>`;
+  }
+
   function stageHead() {
     switch (view) {
-      case 'species': return stageTitle('Species type', 'Choose a species type, or keep Automatic to leave it open.');
+      case 'species': return stageTitle('Species type', 'Choose a species type, or keep Automatic to leave it open.') + firstRunHint();
       case 'origin': return stageTitle('Origin', 'Choose how your empire begins.') + filterRow();
       case 'ethics': return stageTitle('Ethics &amp; authority', `Spend all ${limits.ethics} ethic points on the wheel. Then choose an authority.`);
       case 'civics': return stageTitle('Civics', `Choose up to ${plural(check.civicLimit, 'civic')}.`, `<span class="slot-counter ${check.slotsFull ? 'is-over' : ''}">${slotText(check)}</span>`) + filterRow();
@@ -1102,7 +1127,7 @@
         + `<div class="planet-controls">${planetSettings()}${presetControl()}</div>` + planetTabs()
         + (tab === 'effects' ? '' : filterRow());
       case 'compare': return stageTitle('Compare', '') ;
-      case 'wiki': return stageTitle('Encyclopedia', 'Browse every entry in the data.') + filterRow();
+      case 'wiki': return stageTitle('Encyclopedia', 'Look up any civic, ethic, tech, building or job.') + (treeOpen() ? '' : filterRow());
     }
   }
 
@@ -1477,7 +1502,7 @@
   function ascensionSummaryHTML() {
     const rows = Governments.ascensionCards(valid).map(ascensionCard);
     return drawer(`After ascension${rows.length ? ` (${rows.length})` : ''}`,
-      rows.length ? `<ul class="ascension-list">${rows.join('')}</ul>` : '<p>No ascension choice changes this government.</p>');
+      rows.length ? `<p class="inspector-hint">Governments your build can reach after an ascension path.</p><ul class="ascension-list">${rows.join('')}</ul>` : '<p>No ascension choice changes this government.</p>');
   }
 
   function governmentSummaryHTML() {
@@ -1582,6 +1607,7 @@
       return drawer(`${labels[group.kind]} (${group.items.length})`, `<ul class="unlock-list">${items}</ul>`);
     });
     return `<div class="dossier-section"><h2>Unlocks</h2>
+      <p class="inspector-hint">Entries your picks unlock, grouped by type.</p>
       ${unlocks.join('') || '<p>No linked buildings, policies or edicts.</p>'}
     </div>`;
   }
@@ -1601,12 +1627,12 @@
   // Jobs and modifiers that two or more of the build's civics both change.
   function sharedEffects() {
     const {pairs} = Views.sharedEffects(valid);
-    const overlapping = shared.size ? button('partners', `Show overlapping civics (${shared.size})`, '', 'wide primary') : '';
+    const overlapping = shared.size ? `<p class="inspector-hint">Civics that change the same job or resource as yours.</p>${button('partners', `Show overlapping civics (${shared.size})`, '', 'wide primary')}` : '';
     const jobEffects = effects => effects.map(({civic, parts}) => `<div class="source-row">
           <div class="source-row-head">${ref(civic)}</div>
           <div style="font-size:.82rem">${parts.map(effectPartText).join(', ')}</div>
         </div>`).join('');
-    return pairs.length ? drawer(`Shared effects between your civics (${pairs.length})`, pairs.map(pair => `<div class="shared-item">
+    return pairs.length ? drawer(`Shared effects between your civics (${pairs.length})`, '<p class="inspector-hint">Jobs and modifiers that two or more of your civics change.</p>' + pairs.map(pair => `<div class="shared-item">
         <div class="source-row-head"><b>${ref(pair.key)}</b>${entries[pair.key]?.kind === 'job' ? button('simulate', 'Test on Planet', pair.key, 'link') : ''}</div>
         <span>${pair.civics.map(ref).join(', ')}</span>
         ${jobEffects(pair.effects)}
@@ -1753,8 +1779,7 @@
       ${e.ascension ? `<p>${ascensionHow(e)}</p>` : ''}
       ${conditions}
       ${description(e, b)}
-      ${drawer('Selection weight', governmentWeight(e, b))}
-      ${scriptDrawer(e)}`;
+      ${advancedDrawer(e, governmentWeight(e, b))}`;
   }
 
   function governmentListHTML(rows, ascensionResults, notes) {
@@ -1951,7 +1976,7 @@
   // comes within a screen of view, so scrolling never waits on a button or a full re-render.
   // The list scrolls in its own box on wide screens and with the window on narrow ones; the
   // observer's root is whichever scrolls, so its margin reaches below the visible rows.
-  let pageRows = null, rowObserver = null;
+  let pageRows = null, rowObserver = null, wikiEmpty = false;
   function watchRows(marker) {
     const body = $('stage-body');
     const root = getComputedStyle(body).overflowY === 'visible' ? null : body;
@@ -2175,8 +2200,27 @@
     }).join('');
   }
 
+  // A script's file as its mod name and a path relative to the mod root.
+  function sourceText(source) {
+    const at = source.indexOf(':');
+    const mod = at < 0 ? 'Stellaris' : source.slice(0, at);
+    let file = at < 0 ? source : source.slice(at + 1);
+    if (/^(?:[A-Za-z]:)?[\\/]/.test(file)) {
+      file = file.replaceAll('\\', '/');
+      const start = file.search(/(?:^|\/)(?:common|events|gfx|interface|localisation|sound|music|portraits|flags)\//);
+      if (start >= 0) file = file.slice(start === 0 ? 0 : start + 1);
+    }
+    return `${mod === 'vanilla' ? 'Stellaris' : mod} · ${file}`;
+  }
+
   // data.js leaves out script keys only this drawer shows; scripts.js holds every full script.
-  const scriptDrawer = e => `<details class="drawer lazy-script" data-value="${escape(e.id)}"><summary>Game script</summary><div class="drawer-body"><small>${escape(e.source)}</small><pre>Loading…</pre></div></details>`;
+  const advancedDrawer = (e, weight = '') => `<details class="drawer lazy-script" data-value="${escape(e.id)}"><summary>Advanced: game script</summary>
+    <div class="drawer-body">
+      ${weight ? `<h4>Selection weight</h4>${weight}` : ''}
+      <h4>Game script</h4>
+      <small>${escape(sourceText(e.source))}</small>
+      <pre>Loading…</pre>
+    </div></details>`;
   let fullScripts;
   const loadScripts = () => fullScripts ??= new Promise((resolve, reject) => {
     const tag = document.createElement('script');
@@ -2672,7 +2716,7 @@
         if (TRIGGER_META.has(stat) || Array.isArray(v) || !Number.isFinite(+v)) continue;
         const job = stat.match(/^job_(\w+)_add$/)?.[1];
         if (job && entries[job]?.kind === 'job' && ok === false) continue;
-        // Blocks the planner cannot settle are often alternatives for one job, so only settled
+        // Blocks Empire Architect cannot settle are often alternatives for one job, so only settled
         // blocks add up; the others stay separate lines with their conditions.
         if (job && entries[job]?.kind === 'job' && !per && ok === true) {
           jobs.set(job, (jobs.get(job) || 0) + +v * factor);
@@ -3276,9 +3320,9 @@
   }
   const addedChoices = (b, from = valid) => empire.flatMap(kind => selected(b, kind).filter(id => !selected(from, kind).includes(id)));
   // Names the choices a context build adds to the saved build.
-  function contextNote(b) {
+  function contextNote(b, self = '') {
     if (b === valid) return '';
-    const added = addedChoices(b);
+    const added = addedChoices(b).filter(id => id !== self);
     return added.length ? `<small class="context-note">Shown for an empire with ${added.map(ref).join(', ')}</small>` : '';
   }
   const contextOf = anchor => anchor?.closest('[data-context]')?.dataset.context.split(' ').filter(id => entries[id]) || [];
@@ -3337,15 +3381,17 @@
     const job = entries[pick].kind==='job' ? sampleJob(pick, b) : null;
     const related = [...(links.get(id)||[])].sort((a,b) => entries[a].kind.localeCompare(entries[b].kind));
     const common = e.kind === 'civic' ? [...matches([id])].sort((a,b) => b[1].size - a[1].size) : [];
+    const kind = entries[pick].kind;
+    const addLabel = chosen ? 'Remove' : kind === 'job' ? `Add ${plural(limits.popUnit, 'pop')}` : kind === 'building' ? 'Add building' : kind === 'technology' ? 'Add technology' : kind === 'tradition' ? 'Add tradition' : 'Add';
     return `
       ${title}
-      ${contextNote(b)}
+      ${contextNote(b, id)}
       ${e.kind === 'tradition' || e.kind === 'tradition_variant' ? traditionFacts(e) : ''}
       ${requirements(e, b)}
 
       <div class="row" style="gap:.5rem">
-        ${fields[entries[pick].kind] ? button('toggle', chosen ? 'Remove' : 'Add', pick, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
-        ${job && view !== 'planet' ? button('simulate', 'Test on Planet', pick, 'wide') : ''}
+        ${fields[kind] ? button('toggle', addLabel, pick, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
+        ${job && view !== 'planet' ? button('simulate', 'Add to Planet', pick, 'wide') : ''}
       </div>
 
       ${job ? `<section class="dossier-section"><h3>Monthly output</h3>
@@ -3363,7 +3409,7 @@
         drawer('Shared targets', common.map(([other, set]) => `<p>${ref(other)}: ${[...set].slice(0,4).map(ref).join(', ')}${set.size > 4 ? ` and ${set.size - 4} more` : ''}</p>`).join('')),
         drawer('Job interactions', evidence(pick, b)),
         drawer('Related entries', related.map(x => `<div class="row" style="padding:.15rem 0">${ref(x)}<small>${labels[entries[x].kind]}</small></div>`).join('')),
-        scriptDrawer(e),
+        advancedDrawer(e),
       ].join(''))}`;
   }
 
@@ -3516,20 +3562,20 @@
   }
 
   const inspectorHint = {
-    species: 'Select a species type to read about it.',
+    species: 'Select a species type to see what it allows.',
     origin: 'Select an origin to read what it does.',
     ethics: 'Select an ethic or authority to read what it does.',
     civics: 'Select a civic to read what it does and what it needs.',
-    compare: 'Select a name to read about it.',
-    wiki: 'No entries match.'
+    compare: 'Select an entry to read about it.',
+    wiki: 'Select an entry to read about it. Search or pick a category to narrow the list.'
   };
   const hasDefault = () => view === 'planet' || view === 'review';
 
   function inspectLabel(id) {
     if (!id) return view === 'planet' ? 'Colony balance' : 'Unlocks';
     if (id.startsWith('species:')) return DATA.speciesClasses?.find(c => c.id === id.slice(8))?.name || 'Automatic';
-    if (id.startsWith('#effects:')) return 'Job effects';
-    if (id === '#about') return 'Data sources';
+    if (id.startsWith('#effects:')) return 'Civic effects on jobs';
+    if (id === '#about') return 'About Empire Architect';
     return entries[id]?.name || pretty(id);
   }
 
@@ -3537,18 +3583,57 @@
     if (!inspected) {
       if (view === 'planet') return projectionHTML();
       if (view === 'review') return unlocksHTML();
-      return `<p class="inspector-hint">${view === 'wiki' && wikiKind === 'tradition' ? 'Open a tradition tree, then select a tradition to read what it does.' : inspectorHint[view]}</p>`;
+      const hint = view === 'wiki'
+        ? wikiKind === 'tradition' && traditionTree ? 'Select a tradition to read what it does.'
+          : wikiEmpty ? 'No entries match.' : inspectorHint.wiki
+        : inspectorHint[view];
+      return `<p class="inspector-hint">${hint}</p>`;
     }
     if (inspected.startsWith('species:')) return speciesDossier(inspected.slice(8));
     if (inspected.startsWith('#effects:')) {
       const row = jobEffectRows().find(r => r.j.id === inspected.slice(9));
       return row ? jobEffectsDossier(row.j) : '';
     }
-    if (inspected === '#about') return `<h2>Stellaris ${escape(DATA.version)}</h2>
-      <p>The catalog combines your local Stellaris base game with the mods of your active playset. Known requirements are validated live; unresolved in-game conditions are flagged for manual verification.</p>
-      ${DATA.playset.length ? `<h3>Playset in load order</h3><ol class="playset">${DATA.playset.map(mod => `<li>${escape(mod.name)}</li>`).join('')}</ol>` : '<p>The playset has no mods.</p>'}
-      ${drawer('Generation warnings', list(DATA.warnings))}`;
+    if (inspected === '#about') {
+      const mods = DATA.playset.length;
+      const warnings = DATA.warnings || [];
+      return `<h2>About Empire Architect</h2>
+      <p class="about-tagline">Build planner for Stellaris.</p>
+      <p>Version 1.0.0. Free and open source under the MIT licence.</p>
+      <p>Game data comes from Stellaris ${escape(DATA.version)}${mods ? ` and the ${plural(mods, 'mod')} in your active playset` : ''}.</p>
+      ${mods ? `<details class="drawer"><summary>Playset mods (${mods})</summary><div class="drawer-body"><ol class="playset">${DATA.playset.map(mod => `<li>${escape(mod.name)}</li>`).join('')}</ol></div></details>` : ''}
+      ${warnings.length ? `<details class="drawer"><summary>Data build details (${warnings.length})</summary><div class="drawer-body">${dataDetails(warnings)}</div></details>` : ''}
+      <p class="about-note">Unofficial fan tool. Not affiliated with or endorsed by Paradox Interactive. Stellaris is a trademark of Paradox Interactive AB.</p>`;
+    }
     return `<div data-context="${escape([...inspectTrail, inspected].filter(id => entries[id]).join(' '))}">${dossier(inspected)}</div>`;
+  }
+
+  // Counts of the data build notes, worded for a player; raw ids stay in the local build log.
+  function dataDetails(warnings) {
+    const count = text => text.split(',').map(x => x.trim()).filter(Boolean).length;
+    let icons = 0, names = 0, origins = 0, scripts = 0, optional = 0, relations = 0, unread = 0, other = 0;
+    for (const warning of warnings) {
+      let match = warning.match(/^(Origins with no picture[^:]*):(.*)$/);
+      if (warning.startsWith('Missing icons:')) icons += count(warning.slice('Missing icons:'.length));
+      else if (warning.startsWith('Missing names:')) names += count(warning.slice('Missing names:'.length));
+      else if (match) origins += count(match[2]);
+      else if (warning.startsWith('Unknown relationship:')) relations++;
+      else if ((match = warning.match(/^(\d+) optional compatibility scripts/))) optional += +match[1];
+      else if (warning.includes('Missing inline script') || warning.includes('Cannot resolve')) scripts++;
+      else if (warning.startsWith('Could not read')) unread++;
+      else other++;
+    }
+    const lines = [];
+    const add = (n, text) => { if (n) lines.push(`<li>${escape(text)}</li>`); };
+    add(icons, `${icons} game ${icons === 1 ? 'entry has' : 'entries have'} no icon.`);
+    add(names, `${names} game ${names === 1 ? 'entry has' : 'entries have'} no name.`);
+    add(origins, `${plural(origins, 'origin')} ${origins === 1 ? 'has' : 'have'} no picture, so the fallback image is used.`);
+    add(scripts, `${plural(scripts, 'game script value')} could not be resolved.`);
+    add(optional, `${plural(optional, 'optional compatibility script')} ${optional === 1 ? 'is' : 'are'} not installed.`);
+    add(relations, `${plural(relations, 'relationship')} between entries could not be matched.`);
+    add(unread, `${unread} game ${unread === 1 ? 'entry' : 'entries'} could not be read.`);
+    add(other, `${plural(other, 'other note')} came from the data build.`);
+    return `<p>The last data build recorded ${plural(warnings.length, 'note')}. Affected entries use fallback names, icons or pictures.</p><ul>${lines.join('')}</ul>`;
   }
 
   function renderInspector() {
@@ -3664,22 +3749,38 @@
     if (matchMedia('(max-width: 960px)').matches) window.scrollTo(0, 0);
   }
 
+  function pickBuildFile() {
+    let input = $('build-file');
+    if (!input) {
+      input = document.createElement('input');
+      input.type = 'file';
+      input.id = 'build-file';
+      input.accept = '.json,application/json';
+      input.hidden = true;
+      document.body.append(input);
+    }
+    input.value = '';
+    input.click();
+  }
+
   function stored() {
     sheet(`<h2>Saved empires</h2>
+      <h3>Transfer</h3>
+      <p class="inspector-hint">Import, export or move the open build as a file.</p>
       <div class="saved-actions transfer-actions">
         ${button('game-import', 'Import from game', '', '', 'Open a design from the game\'s empire designs')}
         ${button('game-export-form', 'Export to game', '', '', 'Add the open build to the game\'s empire designs')}
         ${button('download-build', 'Download build', '', '', 'Save the open build as a .json file')}
         ${button('load-build-file', 'Load build file', '', '', 'Open a build from a .json file')}
-        <input type="file" id="build-file" accept=".json,application/json" hidden>
-      </div>` +
+      </div>
+      <h3>Saved in this browser</h3>` +
       (saved.length ? saved.map((b, i) => `<div class="saved-card">
         <div class="row"><h3>${escape(b.name)}</h3><small>${b.savedId === build.savedId ? 'Open now. ' : ''}${plural(b.ethics.length, 'ethic')}, ${plural(b.civics.length, 'civic')}</small></div>
         <small>${[b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(id => ref(id) + offTag(b, id, true))].filter(Boolean).join(', ') || 'Blank draft'}</small>
         <div class="saved-actions">
           ${button('load', 'Open', i, 'primary')}
           ${button('against', 'Compare', i)}
-          ${button('copy', 'Duplicate', i)}
+          ${button('copy', 'Save as copy', i)}
           ${button('delete', 'Delete', i, 'btn-danger')}
         </div>
       </div>`).join('') : '<p>No saved empires in this browser.</p>'));
@@ -3694,7 +3795,7 @@
   function openMenu(last = false) {
     $('menu').hidden = false;
     $('menu-btn').setAttribute('aria-expanded', 'true');
-    const items = $('menu').children;
+    const items = $('menu').querySelectorAll('[role="menuitem"]');
     items[last ? items.length - 1 : 0].focus();
   }
 
@@ -3748,6 +3849,11 @@
       }
       case 'menu': return $('menu').hidden ? openMenu() : closeMenu();
       case 'about': return inspect('#about', within);
+      case 'dismiss-hint':
+        hintDismissed = true;
+        saveUi();
+        renderStage();
+        return;
       case 'go': return go(id);
       case 'planet-tab':
         go('planet', {tab:id});
@@ -3901,7 +4007,7 @@
       case 'save': case 'save-copy': {
         const {outcome} = Saves.save(saved, build, action === 'save-copy');
         if (outcome !== 'updated') compareIndex = 0;
-        notify({updated:`Updated "${build.name}"`, added:`Saved "${build.name}" as a new empire`, copied:`Saved a copy as "${build.name}"`}[outcome]);
+        notify({updated:`Saved "${build.name}"`, added:`Saved "${build.name}"`, copied:`Saved a copy "${build.name}"`}[outcome]);
         break;
       }
       case 'saved': return stored();
@@ -3910,7 +4016,7 @@
       case 'game-export-form': return exportForm();
       case 'game-export': return exportDesign();
       case 'download-build': return downloadBuild();
-      case 'load-build-file': return $('build-file').click();
+      case 'load-build-file': return pickBuildFile();
       case 'copy':
         Saves.duplicate(saved, +id);
         stored(); break;
@@ -3925,7 +4031,12 @@
           stored();
         });
       }
-      case 'copy-build': return copyText(Saves.summary(build, id => entries[id]?.name || pretty(id)), 'Copied the build summary.');
+      case 'copy-build': {
+        const lines = Saves.summary(build, id => entries[id]?.name || pretty(id)).split('\n');
+        lines.splice(1, 0, `Species type: ${speciesName(build)}`);
+        lines.push('Made with Empire Architect');
+        return copyText(lines.join('\n'), 'Copied the build summary.');
+      }
       case 'copy-link':
         return copyText(location.href.split('#')[0] + Saves.encode(build), 'Copied a link that opens this build.');
       case 'against':
@@ -3998,7 +4109,7 @@
       closeMenu();
       return;
     }
-    const items = [...$('menu').children];
+    const items = [...$('menu').querySelectorAll('[role="menuitem"]')];
     const to = stepKey(event.key, items.indexOf(document.activeElement), items.length, ['ArrowUp', 'ArrowDown']);
     if (to < 0) return;
     event.preventDefault();

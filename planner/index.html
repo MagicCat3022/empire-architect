@@ -53,10 +53,18 @@
     <div id="menu" class="menu" role="menu" aria-labelledby="menu-btn" hidden>
       <button role="menuitem" data-action="save" id="menu-save">Save</button>
       <button role="menuitem" data-action="save-copy" title="Add a new saved empire">Save as copy</button>
-      <button role="menuitem" data-action="saved">Load</button>
+      <button role="menuitem" data-action="saved" title="Open a saved empire or transfer a build">Load</button>
       <button role="menuitem" data-action="new">New</button>
+      <hr role="separator" style="border:0;border-top:1px solid var(--border);margin:.3rem .2rem">
+      <button role="menuitem" data-action="game-import" title="Open a design from the game's empire designs">Import from game</button>
+      <button role="menuitem" data-action="game-export-form" title="Add the open build to the game's empire designs">Export to game</button>
+      <button role="menuitem" data-action="download-build" title="Save the open build as a .json file">Download build</button>
+      <button role="menuitem" data-action="load-build-file" title="Open a build from a .json file">Load build file</button>
+      <hr role="separator" style="border:0;border-top:1px solid var(--border);margin:.3rem .2rem">
       <button role="menuitem" data-action="copy-build" title="Copy a text summary">Copy build</button>
       <button role="menuitem" data-action="copy-link" title="Copy a link that opens this build">Copy link</button>
+      <hr role="separator" style="border:0;border-top:1px solid var(--border);margin:.3rem .2rem">
+      <button role="menuitem" data-action="about" title="About Empire Architect">About</button>
     </div>
   </div>
 </header>
