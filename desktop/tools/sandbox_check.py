@@ -373,6 +373,12 @@ Blocks
 WaitLog $appLog 'Planner loaded|Build failed' 600
 Start-Sleep 4
 Shot 'planner.png'
+Log "planner about click: $(UiaClick 'About Empire Architect')"
+Start-Sleep 2
+Shot 'planner-about.png'
+Log "ethics click: $(UiaClick 'Choose ethics')"
+Start-Sleep 2
+Shot 'ethics-wheel.png'
 CopyState
 
 $app = Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Select-Object -First 1
