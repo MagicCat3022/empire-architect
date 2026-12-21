@@ -1549,6 +1549,8 @@ class Entries:
             text = re.sub(r"\$(r_\w+)\s+\$\s*", lambda m: self.catalog.resolve_plain(m[1], fallback=""), text)
             if match := re.fullmatch(r"(\w+)\$", text):
                 text = self.catalog.resolve_plain(match[1])
+            text = re.sub(r"(?<![$\w])([a-z][a-z0-9_]*)\$(?![\w$])",
+                          lambda m: self.catalog.resolve_plain(m[1], fallback=""), text)
         if "_" in text or ":" in text:
             text = OBJECT.sub(self.object_name, text)
         text = re.sub(r"(?<=[a-z]{2})\.(?=[A-Z][a-z]+\b)", ". ", text)
@@ -3791,15 +3793,133 @@ class WikiRequirements:
             return children[0]
         return {"kind": kind, "children": children, "neg": neg}
 
+    def collapse_parts(self, parts: list[str], separator: str, alternatives: bool) -> list[str]:
+        if not alternatives:
+            return list(dict.fromkeys(parts))
+        if len(parts) < 4 or len(separator.join(parts)) <= 300:
+            return parts
+        groups: dict[str, list[str]] = {}
+        for part in parts:
+            match = re.match(r"^([A-Za-z][^:]{0,60}): (.+)$", part)
+            if match:
+                groups.setdefault(match.group(1), []).append(part)
+        if not any(len(items) >= 3 for items in groups.values()):
+            return list(dict.fromkeys(parts))
+        collapsed: list[str] = []
+        used: set[str] = set()
+        for part in parts:
+            match = re.match(r"^([A-Za-z][^:]{0,60}): (.+)$", part)
+            prefix = match.group(1) if match else ""
+            if prefix and len(groups.get(prefix, ())) >= 3:
+                if prefix in used:
+                    continue
+                used.add(prefix)
+                collapsed.append(f"{prefix}: any of {len(groups[prefix])} options")
+            elif part not in collapsed:
+                collapsed.append(part)
+        return collapsed
+
     def render(self, node: dict) -> str:
         if node["kind"] == "leaf":
             return self.token(node["target"], ("Not " if node["neg"] else "") + node["label"])
         children = node["children"]
         if not node["neg"]:
             separator = " or " if node["kind"] == "or" else ", "
-            return separator.join(self.render(child) for child in children)
+            parts = self.collapse_parts(
+                [self.render(child) for child in children], separator, node["kind"] == "or")
+            return separator.join(parts)
         first = self.toggle(children[0])
-        return ", ".join([self.render(first), *(self.render(child) for child in children[1:])])
+        parts = [self.render(first), *(self.render(child) for child in children[1:])]
+        return ", ".join(dict.fromkeys(parts))
+
+    @staticmethod
+    def split_requirement_parts(text: str) -> list[tuple[str, str]]:
+        parts: list[tuple[str, str]] = []
+        start = 0
+        separator = ""
+        index = 0
+        in_token = False
+        while index < len(text):
+            char = text[index]
+            if char == "⟦":
+                in_token = True
+            elif char == "⟧":
+                in_token = False
+            elif not in_token:
+                if text.startswith(" or ", index):
+                    parts.append((separator, text[start:index]))
+                    separator, start, index = " or ", index + 4, index + 4
+                    continue
+                if text.startswith(", ", index):
+                    parts.append((separator, text[start:index]))
+                    separator, start, index = ", ", index + 2, index + 2
+                    continue
+            index += 1
+        parts.append((separator, text[start:]))
+        return parts
+
+    def shorten_text(self, text: str) -> str:
+        if len(text) <= 300:
+            return text
+        parts = self.split_requirement_parts(text)
+        collapsed: list[tuple[str, str]] = []
+        index = 0
+        while index < len(parts):
+            separator, part = parts[index]
+            match = re.match(r"^([A-Za-z][^:]{0,60}): ", part)
+            if not match:
+                collapsed.append((separator, part))
+                index += 1
+                continue
+            prefix = match.group(1)
+            end = index
+            while end + 1 < len(parts):
+                next_match = re.match(r"^([A-Za-z][^:]{0,60}): ", parts[end + 1][1])
+                if not next_match or next_match.group(1) != prefix:
+                    break
+                end += 1
+            count = end - index + 1
+            if count >= 3:
+                collapsed.append((separator, f"{prefix}: {count} options"))
+                index = end + 1
+                continue
+            collapsed.append((separator, part))
+            index += 1
+        return "".join(f"{separator}{part}" for separator, part in collapsed)
+
+    def conjuncts(self, node: dict | None) -> list[dict]:
+        if not node:
+            return []
+        if node["kind"] == "and" and not node.get("neg"):
+            children: list[dict] = []
+            for child in node["children"]:
+                children.extend(self.conjuncts(child))
+            return children
+        return [node]
+
+    def split_implied(self, node: dict) -> list[dict]:
+        """Separate negated leaves that follow from the filter into their own implied lines."""
+        if node["kind"] == "leaf" or not node.get("neg"):
+            return [node]
+        children, remaining = [], []
+        for child in node["children"]:
+            toggled = self.toggle(child)
+            if toggled and self.implied(toggled):
+                children.append(toggled)
+            else:
+                remaining.append(child)
+        if not children:
+            return [node]
+        lines = children
+        if remaining:
+            if len(remaining) == len(node["children"]):
+                lines.append(node)
+            else:
+                # A negated OR/NOR group keeps the unmentioned branches together.
+                rest = self.group(node["kind"], remaining, neg=True)
+                if rest:
+                    lines.append(rest)
+        return lines
 
     def implied(self, node: dict) -> bool:
         if node["kind"] == "leaf":
@@ -3898,6 +4018,47 @@ class WikiRequirements:
         node = self.group("and", nodes)
         return self.toggle(node) if neg else node
 
+    def condition_text(self, rows: list | None, depth: int = 0) -> tuple[list[str], list[str]] | None:
+        """The custom text key and literal values of a single wrapper group, if it has one."""
+        if not isinstance(rows, list) or depth > 8:
+            return None
+        texts: list[str] = []
+        values: list[str] = []
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) < 3:
+                return None
+            key, _, value = row[0], row[1], row[2]
+            if not isinstance(key, str):
+                return None
+            if key.lower() == "text":
+                if isinstance(value, str):
+                    texts.append(value)
+            elif key == "value":
+                if isinstance(value, str):
+                    values.append(value)
+            elif key in ("NOT", "OR", "AND", "NOR", "NAND") and isinstance(value, list):
+                nested = self.condition_text(value, depth + 1)
+                if nested is None:
+                    return None
+                texts.extend(nested[0])
+                values.extend(nested[1])
+            else:
+                return None
+        return texts, values
+
+    def custom_text_label(self, rows: list | None) -> str:
+        info = self.condition_text(rows)
+        if not info:
+            return ""
+        texts, values = info
+        if not texts or not values or any(self.target(value) for value in values):
+            return ""
+        for key in texts:
+            text = self.entries.requirement_texts.get(key) or self.entries.text(key)
+            if text:
+                return text
+        return ""
+
     def row(self, row: list, field: str | None = None) -> dict | None:
         key, _, value = row[0], row[1], row[2]
         if not isinstance(key, str):
@@ -3908,6 +4069,8 @@ class WikiRequirements:
         if key == "custom_tooltip":
             return self.block(value, field=field) if isinstance(value, list) else None
         if key == "NOT":
+            if isinstance(value, list) and (label := self.custom_text_label(value)):
+                return self.leaf(label)
             return self.toggle(self.block(value, field=field) if isinstance(value, list) else None)
         if key in ("OR", "NOR", "AND", "NAND"):
             children = []
@@ -3939,20 +4102,68 @@ class WikiRequirements:
         if key in self.triggers:
             if self.is_dlc_trigger(key):
                 return None
-            if isinstance(value, list):
-                return self.block(self.triggers[key], field=field)
+            neg = False
             if isinstance(value, str):
-                return self.block(self.triggers[key], neg=value in ("no", "false"), field=field)
-            return None
+                neg = value in ("no", "false")
+            elif not isinstance(value, list):
+                return None
+            if self.trigger_is_large(key):
+                return self.trigger_leaf(key, neg)
+            return self.block(self.triggers[key], neg=neg, field=field)
         if lowered in ("has_dlc", "host_has_dlc") or lowered.endswith("_dlc"):
             return None
         if isinstance(value, list):
+            label = self.custom_text_label(value)
+            if label:
+                return self.leaf(label)
             return self.block(value, field=field)
         if isinstance(value, str):
             return self.scalar(key, value)
         return None
 
+    def trigger_is_large(self, key: str) -> bool:
+        cache = getattr(self, "_trigger_large", None)
+        if cache is None:
+            cache = self._trigger_large = {}
+        if key in cache:
+            return cache[key]
+        count = 0
+        stack = [self.triggers.get(key)]
+        while stack and count <= 80:
+            rows = stack.pop()
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, (list, tuple)) or len(row) < 3:
+                    continue
+                count += 1
+                if isinstance(row[2], list):
+                    stack.append(row[2])
+        cache[key] = count > 80
+        return cache[key]
+
+    def trigger_text(self, key: str) -> str:
+        for candidate in (key, f"{key}_tooltip", f"{key}_desc", f"trigger_{key}", f"TRIGGER_{key}"):
+            text = self.entries.requirement_texts.get(candidate) or self.entries.linked(candidate)
+            if text:
+                return text
+        label = _humanize_wiki(key)
+        small = {"a", "an", "the", "and", "or", "of", "in", "on", "with", "to", "for", "by",
+                 "at", "from", "is", "are", "has", "have", "not", "no", "any", "all"}
+        words = [word.lower() if i and word.lower() in small else word
+                 for i, word in enumerate(label.split())]
+        text = " ".join(words)
+        return text[:1].upper() + text[1:] if text else key
+
+    def trigger_leaf(self, key: str, neg: bool = False) -> dict:
+        label = self.trigger_text(key)
+        if neg:
+            label = f"Not {label[3:]}" if label.startswith("Is ") else f"Not {label[0].lower()}{label[1:]}"
+        return self.leaf(label, None, False)
+
     def scalar(self, key: str, value: str) -> dict | None:
+        if not isinstance(value, str) or not value.strip() or "$" in value or "$" in key:
+            return None
         if key in ("always", "exists", "is_scope_valid"):
             return None
         special = {
@@ -3971,13 +4182,34 @@ class WikiRequirements:
         neg = value in ("no", "false")
         if key in special:
             return self.leaf(special[key][1] if neg else special[key][0], None, False)
+        target = self.target(value)
+        lowered = key.lower()
         if value in ("yes", "true", "no", "false"):
             label = _humanize_wiki(key)
-        else:
-            other = self.label(value) if self.target(value) else _humanize_wiki(value)
-            label = f"{_humanize_wiki(key)}: {other}"
-            neg = False
-        return self.leaf(label, None, neg)
+            return self.leaf(label, None, neg) if label else None
+        if not key.strip():
+            if target:
+                return self.leaf(self.label(value, target), target)
+            other = _humanize_wiki(value)
+            return self.leaf(other) if other else None
+        if lowered in ("value", "type"):
+            # A bare script value is only useful when it names something the reader can see.
+            return self.leaf(self.label(value, target), target) if target else None
+        if lowered == "amount":
+            return None
+        other = self.label(value, target) if target else _humanize_wiki(value)
+        key_label = _humanize_wiki(key)
+        if not other or not key_label:
+            return None
+        return self.leaf(f"{key_label}: {other}", None, False)
+
+    def valid_text(self, text: str) -> bool:
+        plain = LINK_TOKEN.sub(lambda m: m.group(2), text).strip()
+        if not plain or plain.startswith(":") or "Value:" in plain or "$" in plain:
+            return False
+        if re.search(r"\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b", plain):
+            return False
+        return True
 
     def lines(self, entry: dict, types: list[str]) -> list[dict]:
         self.types = types
@@ -3990,16 +4222,17 @@ class WikiRequirements:
                 node = self.block(row[2])
                 if not node:
                     continue
-                nodes = (node["children"] if node["kind"] == "and" and not node.get("neg") else [node])
-                for item in nodes:
-                    text = self.render(item)
-                    if not text or text in seen:
-                        continue
-                    seen.add(text)
-                    line = {"text": text}
-                    if self.implied(item):
-                        line["implied"] = True
-                    lines.append(line)
+                items = self.conjuncts(node)
+                for item in items:
+                    for part in self.split_implied(item):
+                        text = self.shorten_text(self.render(part))
+                        if not self.valid_text(text) or text in seen:
+                            continue
+                        seen.add(text)
+                        line = {"text": text}
+                        if self.implied(part):
+                            line["implied"] = True
+                        lines.append(line)
         return lines
 
 
@@ -4050,10 +4283,52 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
             return [AUTHORITY_TYPES.get(authority, "standard")]
     authorities: set[str] = set()
     machine_archetype = False
-    nondefault_country = False
+
+    def branch_values(rows) -> list[str]:
+        found: list[str] = []
+        if not isinstance(rows, list):
+            return found
+        for row in rows:
+            if not isinstance(row, (list, tuple)) or len(row) < 3:
+                continue
+            key, _, value = row[0], row[1], row[2]
+            if key in ("value", "country_type", "is_country_type") and isinstance(value, str):
+                found.append(value)
+            elif isinstance(value, list):
+                found.extend(branch_values(value))
+        return found
+
+    def nondefault_row(row, neg: bool = False) -> bool:
+        if not isinstance(row, (list, tuple)) or len(row) < 3:
+            return False
+        key, _, value = row[0], row[1], row[2]
+        if not isinstance(key, str):
+            return False
+        if key in ("NOT", "NOR", "NAND"):
+            return False
+        if key in ("OR", "AND"):
+            if not isinstance(value, list) or not value:
+                return False
+            checks = [nondefault_row(child, neg) for child in value
+                      if isinstance(child, (list, tuple))]
+            if not checks:
+                return False
+            return all(checks) if key == "OR" else any(checks)
+        if key in ("country_type", "is_country_type"):
+            values = branch_values([row])
+            return not neg and bool(values) and all(v != "default" for v in values)
+        return False
+
+    def nondefault_required(rows, neg: bool = False) -> bool:
+        if not isinstance(rows, list) or neg:
+            return False
+        for row in rows:
+            if isinstance(row, (list, tuple)) and nondefault_row(row):
+                return True
+        return False
 
     def walk(rows, neg: bool = False, field: str | None = None, seen: tuple[str, ...] = ()) -> None:
-        nonlocal machine_archetype, nondefault_country
+        nonlocal machine_archetype
         if not isinstance(rows, list):
             return
         for row in rows:
@@ -4083,10 +4358,7 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
                 else:
                     walk(value, neg, "species_archetype", seen)
             elif key in ("country_type", "is_country_type"):
-                if isinstance(value, str):
-                    if not neg and value != "default":
-                        nondefault_country = True
-                else:
+                if not isinstance(value, str):
                     walk(value, neg, "country_type", seen)
             elif key == "value":
                 if not isinstance(value, str):
@@ -4095,8 +4367,6 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
                     authorities.add(value)
                 elif field == "species_archetype" and not neg and value.upper() == "MACHINE":
                     machine_archetype = True
-                elif field == "country_type" and not neg and value != "default":
-                    nondefault_country = True
             elif key in triggers and key not in seen:
                 if is_dlc_trigger(key):
                     continue
@@ -4107,10 +4377,13 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
             elif isinstance(value, list):
                 walk(value, neg, field, seen)
 
+    nondefault_country = False
     for section in ("potential", "possible", "playable", "allow"):
         for row in script or []:
             if row[0] == section and isinstance(row[2], list):
                 walk(row[2])
+                if not nondefault_country and nondefault_required(row[2]):
+                    nondefault_country = True
     if nondefault_country:
         return []
     mapped = {AUTHORITY_TYPES.get(authority, "standard") for authority in authorities}
@@ -4269,7 +4542,9 @@ def _wiki_summary(entry: dict) -> list[dict]:
             line = raw.strip()
             if line.startswith("- "):
                 line = line[2:].strip()
-            if line and line not in lines:
+            if not line or "$" in line or "Value:" in line:
+                continue
+            if line not in lines:
                 lines.append(line)
             if len(lines) >= 3:
                 return True
@@ -4320,6 +4595,140 @@ CONCEPT_GROUP_NAMES = {
 }
 WIKI_UNLOCK_KEYS = ("jobs", "buildings", "technologies", "policies", "edicts",
                     "traditions", "concepts", "resources")
+
+WIKI_CONDITION_KEYS = frozenset(("NOT", "OR", "AND", "NOR", "NAND"))
+WIKI_TRIGGER_WORDS = frozenset(("trigger", "potential", "limit", "mult", "multiplier", "factor",
+                                "base", "category", "exists", "owner", "colony?"))
+
+
+def _wiki_scalar_pairs(rows, pairs: set[tuple[str, str]] | None = None) -> set[tuple[str, str]]:
+    pairs = set() if pairs is None else pairs
+    if not isinstance(rows, list):
+        return pairs
+    for row in rows:
+        if not isinstance(row, (list, tuple)) or len(row) < 3:
+            continue
+        key, _, value = row[0], row[1], row[2]
+        if not isinstance(key, str):
+            continue
+        if key in WIKI_CONDITION_KEYS or key in WIKI_TRIGGER_WORDS:
+            if isinstance(value, list):
+                _wiki_scalar_pairs(value, pairs)
+        elif isinstance(value, str):
+            pairs.add((key, value))
+        elif isinstance(value, list):
+            _wiki_scalar_pairs(value, pairs)
+    return pairs
+
+
+def _wiki_glossary_jobs(scripts: Scripts, all_entries: dict) -> set[str]:
+    """Glossary-only jobs a player can meet: swap targets and shared job stubs."""
+    candidates = {entry_id for entry_id, entry in all_entries.items()
+                  if entry.get("kind") == "job" and entry.get("glossaryOnly")}
+    extra: set[str] = set()
+    for entry_id, entry in all_entries.items():
+        if entry.get("kind") != "variant" or not entry.get("base"):
+            continue
+        target = entry_id.rsplit("--", 1)[-1]
+        if target in candidates and target != entry["base"]:
+            extra.add(target)
+    for doc in scripts.documents("pop_jobs"):
+        for job in doc.assignments():
+            if (job.key not in all_entries or not isinstance(job.value, Block)
+                    or all_entries[job.key].get("kind") != "job"
+                    or all_entries[job.key].get("glossaryOnly")):
+                continue
+            refs: list[str] = []
+            stack = [job.value]
+            while stack:
+                block = stack.pop()
+                for item in block.entries:
+                    if item.key == "inline_script":
+                        if isinstance(item.value, Scalar):
+                            refs.append(item.value.value)
+                        elif isinstance(item.value, Block):
+                            for name in ("script", "name"):
+                                scalar = item.value.first_scalar(name, "")
+                                if scalar:
+                                    refs.append(scalar)
+                    elif isinstance(item.value, Block):
+                        stack.append(item.value)
+            for ref in refs:
+                match = re.search(r"([A-Za-z0-9_]+)_output$", ref)
+                if match and match.group(1) in candidates:
+                    extra.add(match.group(1))
+    return extra
+
+
+def wiki_swap_summary(entry_id: str, all_entries: dict, terms: dict) -> list[dict]:
+    """Replaces and conditional output lines for a job listed through its swap variant."""
+    variants = []
+    for variant_id, variant_entry in all_entries.items():
+        if (variant_entry.get("kind") == "variant"
+                and variant_id.rsplit("--", 1)[-1] == entry_id
+                and variant_entry.get("base") in all_entries):
+            variants.append(variant_entry)
+    if not variants:
+        return []
+    bases = list(dict.fromkeys(variant["base"] for variant in variants))
+    tokens = []
+    for base in bases:
+        name = all_entries[base].get("name") or _humanize_wiki(base)
+        tokens.append(f"⟦{base}|{name}⟧")
+    lines = [f"Replaces {' or '.join(tokens)}"]
+    produced: dict[str, int | float] = {}
+    kept: dict[str, int | float] = {}
+
+    def add_amounts(target, rows, trigger_scalars):
+        if not isinstance(rows, list) or not trigger_scalars:
+            return
+        for block in rows:
+            if not isinstance(block, (list, tuple)) or len(block) < 3:
+                continue
+            section, _, entries = block
+            if section not in ("produces", "upkeep") or not isinstance(entries, list):
+                continue
+            trigger_rows = [row[2] for row in entries
+                            if isinstance(row, (list, tuple)) and len(row) >= 3 and row[0] == "trigger"]
+            if not trigger_rows:
+                continue
+            candidate = _wiki_scalar_pairs(trigger_rows[0])
+            if not trigger_scalars <= candidate:
+                continue
+            for item in entries:
+                if not isinstance(item, (list, tuple)) or len(item) < 3:
+                    continue
+                key, _, value = item[0], item[1], item[2]
+                if not isinstance(key, str) or key in WIKI_TRIGGER_WORDS or key in WIKI_CONDITION_KEYS:
+                    continue
+                number = wiki_number(value) if isinstance(value, str) else None
+                if number is None:
+                    continue
+                bucket = target if section == "produces" else kept
+                bucket[key] = bucket.get(key, 0) + number
+
+    for variant in variants:
+        base = all_entries[variant["base"]]
+        trigger = _wiki_script_value(variant.get("script", []), "trigger")
+        if not isinstance(trigger, list):
+            continue
+        trigger_scalars = _wiki_scalar_pairs(trigger)
+        resources = _wiki_script_value(base.get("script", []), "resources")
+        add_amounts(produced, resources, trigger_scalars)
+
+    def amount_text(key: str, number: int | float) -> str:
+        label = terms.get(f"resource:{key}", {}).get("name") or _humanize_wiki(key)
+        target = f"resource:{key}" if f"resource:{key}" in terms else None
+        text = f"{number:+g}" if number > 0 else f"{number:g}"
+        if target:
+            return f"{text} ⟦{target}|{label}⟧"
+        return f"{text} {label}"
+
+    if produced:
+        lines.append("Produces " + ", ".join(amount_text(key, produced[key]) for key in produced))
+    if kept:
+        lines.append("Costs " + ", ".join(amount_text(key, kept[key]) for key in kept))
+    return [{"text": line} for line in lines[:3]]
 WIKI_UNLOCK_KIND = {
     "job": "jobs", "variant": "jobs",
     "building": "buildings",
@@ -4336,18 +4745,43 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
     terms = glossary["terms"]
     all_entries = entries.entries
     all_entry_ids = set(all_entries)
+    extra_jobs = _wiki_glossary_jobs(scripts, all_entries)
     visible = {
         entry_id: entry for entry_id, entry in all_entries.items()
-        if not entry.get("glossaryOnly") and entry.get("kind") in WIKI_BASE_KINDS
+        if entry.get("kind") in WIKI_BASE_KINDS
+        and (not entry.get("glossaryOnly") or entry_id in extra_jobs)
     }
+    trait_defs = entries._traits()
+
+    def trait_key(term_id: str) -> str | None:
+        key = term_id.removeprefix("concept:")
+        return key if key in trait_defs else None
+
+    def is_species_trait(term_id: str) -> bool:
+        key = trait_key(term_id)
+        if not key:
+            return False
+        block = trait_defs[key].block
+        keys = {entry.key for entry in block.entries}
+        if keys & {"leader_class", "leader_potential_add", "leader_trait_type",
+                   "councilor_modifier", "triggered_councilor_modifier"}:
+            return False
+        if keys & {"species_possible_add", "species_possible_remove",
+                   "species_possible_merge_add", "species_possible_merge_remove",
+                   "allowed_archetypes", "species_class", "allowed_planet_classes"}:
+            return True
+        tags = block.first_block("tags")
+        return bool(tags and "species" in tags.bare_values())
+
     trait_terms = [term_id for term_id, term in terms.items()
-                   if (term.get("icon") or "").startswith("icons/traits/")]
+                   if (term.get("icon") or "").startswith("icons/traits/")
+                   and is_species_trait(term_id)]
     resource_terms = [term_id for term_id, term in terms.items()
                       if term.get("kind") == "resource"]
+    species_trait_set = set(trait_terms)
     concept_terms = [term_id for term_id, term in terms.items()
-                     if term.get("kind") == "concept"
-                     and not (term.get("icon") or "").startswith("icons/traits/")]
-    trait_term_set = set(trait_terms)
+                     if term.get("kind") == "concept" and term_id not in species_trait_set]
+    trait_term_set = species_trait_set
     term_ids = [*trait_terms, *resource_terms, *concept_terms]
     reference_ids = set(term_ids)
     visible_ids = set(visible)
@@ -4364,12 +4798,6 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
 
     conflicts = wiki_collect_conflicts(visible, entries.triggers, is_dlc_trigger)
     low = {entry_id: set(values) for entry_id, values in conflicts.items()}
-
-    trait_defs = entries._traits()
-
-    def trait_key(term_id: str) -> str | None:
-        key = term_id.removeprefix("concept:")
-        return key if key in trait_defs else None
 
     def trait_points(definition) -> int | float | None:
         cost = definition.block.first("cost")
@@ -4472,21 +4900,13 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
         if target not in values:
             values.append(target)
 
-    relations_by_id: dict[str, list[dict]] = {}
     for row in links:
-        for field in ("civic", "job"):
-            target = row.get(field)
-            if target:
-                relations_by_id.setdefault(target, []).append(row)
-    for entry_id, rows in relations_by_id.items():
-        if entry_id not in unlock_lists:
+        civic = row.get("civic")
+        if not civic or civic not in unlock_lists:
             continue
-        for row in rows:
-            if row.get("civic") != entry_id:
-                continue
-            for target in (row.get("job"), row.get("variant")):
-                if target:
-                    add_unlock(entry_id, "jobs", target)
+        for target in (row.get("job"), row.get("variant")):
+            if target:
+                add_unlock(civic, "jobs", target)
 
     names_by_kind: dict[str, dict[str, list[str]]] = {}
     for entry_id, entry in visible.items():
@@ -4762,8 +5182,10 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
             prerequisites = _wiki_prerequisites(script, all_entry_ids)
             if prerequisites:
                 wiki["prerequisites"] = prerequisites
-        if entry_id in relations_by_id:
-            wiki["relations"] = relations_by_id[entry_id]
+        if entry_id in extra_jobs:
+            swap_summary = wiki_swap_summary(entry_id, all_entries, terms)
+            if swap_summary:
+                wiki["summary"] = swap_summary
         wiki_entries[entry_id] = wiki
         category_entries[kind].append(entry_id)
 

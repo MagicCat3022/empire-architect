@@ -2846,14 +2846,14 @@ class InstalledWikiExportTests(unittest.TestCase):
         counts = {category["kind"]: category["count"] for category in self.wiki["categories"]}
         self.assertEqual(counts, {
             "civic": 399, "origin": 76, "ethic": 33, "authority": 9, "government": 221,
-            "tradition": 245, "job": 435, "building": 684, "technology": 1041,
-            "policy": 68, "decision": 232, "edict": 229, "trait": 155, "resource": 35,
-            "concept": 934,
+            "tradition": 245, "job": 503, "building": 684, "technology": 1041,
+            "policy": 68, "decision": 232, "edict": 229, "trait": 108, "resource": 35,
+            "concept": 981,
         })
         for category in self.wiki["categories"]:
             self.assertTrue((generate.PLANNER / category["icon"]).is_file(), category["icon"])
 
-    def test_technocracy_exports_its_types_requirements_links_and_job_relations(self) -> None:
+    def test_technocracy_exports_its_types_requirements_links_and_job_unlocks(self) -> None:
         entry = self.entry("civic_technocracy")
         self.assertEqual(entry["types"], ["standard"])
         self.assertEqual(entry["source"], {"mod": "Ethics and Civics Classic"})
@@ -2878,12 +2878,61 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertIn("researcher", entry["unlocks"]["jobs"])
         self.assertNotIn("politician--head_researcher", entry["unlocks"]["jobs"])
         self.assertIn("resource:unity", entry["unlocks"]["resources"])
-        self.assertEqual(len(entry["relations"]), 9)
-        for row in entry["relations"]:
-            if row["job"] in self.entries:
-                self.assertIn(row, self.entry(row["job"])["relations"])
+        self.assertNotIn("relations", entry)
+        self.assertIn("relations", self.data)
         councilors = self.data["entries"]["civic_technocracy"]["councilors"]
         self.assertEqual(councilors[0]["name"], "Senior Science Director")
+
+    def test_listed_glossary_jobs_include_swap_targets_and_the_shared_researcher(self) -> None:
+        listed = [entry_id for entry_id, entry in self.entries.items()
+                  if entry["kind"] == "job" and self.data["entries"][entry_id].get("glossaryOnly")]
+        self.assertEqual(len(listed), 68)
+        self.assertIn("researcher", listed)
+        self.assertIn("head_researcher", listed)
+        self.assertIn("noble", listed)
+        for hidden in ("merchant", "death_chronicler", "captain", "xenobiologist"):
+            self.assertNotIn(hidden, self.entries)
+
+    def test_science_director_says_which_job_it_replaces_and_what_it_produces(self) -> None:
+        summary = " ".join(line["text"] for line in self.entry("head_researcher")["summary"])
+        self.assertIn("Replaces ⟦politician|Politician⟧", summary)
+        self.assertIn("-1 ⟦resource:unity|Unity⟧", summary)
+        self.assertIn("+1 ⟦resource:physics_research|Physics Research⟧", summary)
+        self.assertIn("+1 ⟦resource:society_research|Society Research⟧", summary)
+        self.assertIn("+1 ⟦resource:engineering_research|Engineering Research⟧", summary)
+
+    def test_glued_requirements_are_split_and_implied_lines_are_marked(self) -> None:
+        for entry_id in ("civic_reanimated_armies", "PrimPlayer_civic_scion_materialist",
+                         "PrimPlayer_civic_scion_spiritualist", "PrimPlayer_civic_heirs_of_the_khan"):
+            entry = self.entry(entry_id)
+            matches = [line for line in entry["requires"]
+                       if self.plain_requires({"requires": [line]}) == ["Not Gestalt Consciousness"]]
+            self.assertEqual(len(matches), 1, entry_id)
+            self.assertTrue(matches[0].get("implied"), entry_id)
+
+    def test_no_requirement_or_summary_line_has_raw_text_or_an_empty_label(self) -> None:
+        for entry_id, entry in self.entries.items():
+            for field in ("requires", "summary"):
+                for line in entry[field]:
+                    plain = re.sub(r"⟦[^|⟧]*\|([^⟧]*)⟧", r"\1", line["text"])
+                    self.assertFalse(plain.strip().startswith(":"), (entry_id, field, line["text"]))
+                    self.assertNotIn("Value:", plain, (entry_id, field, line["text"]))
+                    self.assertNotIn("$", plain, (entry_id, field, line["text"]))
+
+    def test_isolationism_is_not_listed_and_inwards_perfection_is_standard(self) -> None:
+        self.assertNotIn("PrimPlayer_civic_isolationism", self.entries)
+        self.assertEqual(self.entry("civic_inwards_perfection")["types"], ["standard"])
+
+    def test_species_traits_only_include_scripted_species_traits(self) -> None:
+        traits = {entry_id: entry for entry_id, entry in self.entries.items()
+                  if entry["kind"] == "trait"}
+        self.assertEqual(len(traits), 108)
+        self.assertEqual(sum(entry["category"] == "trait" for entry in traits.values()), 47)
+        for concept in ("concept:cybernetic_traits", "concept:gaia_preference",
+                        "concept:leader_trait_psionic"):
+            self.assertNotIn(concept, traits)
+            self.assertEqual(self.entry(concept)["kind"], "concept")
+        self.assertEqual(self.entry("concept:trait_intelligent")["category"], "Biological")
 
     def test_four_shared_civics_export_both_standard_and_corporate(self) -> None:
         for entry_id in ("civic_anarchy_ideals", "civic_anarchy_utopia", "civic_feudal_realm",
