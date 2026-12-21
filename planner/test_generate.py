@@ -509,6 +509,110 @@ class ResourceIconTests(unittest.TestCase):
         self.assertEqual(self.catalog.resolve_plain("mod_planet_bureaucrats_stability_produces_add"),
                          "Stability produced per 100 Physicists")
 
+    def test_a_job_icon_in_a_label_is_dropped_instead_of_repeating_its_name(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "test_l_english.yml"
+            path.write_text(
+                'l_english:\n'
+                ' job_astral_researcher:0 "Astral Researcher"\n'
+                ' job_astral_researcher_plural:0 "Astral Researchers"\n'
+                ' job_astral_researcher_icon: "£job_astral_researcher£"\n'
+                ' job_astral_researcher_plural_with_icon: "$job_astral_researcher_icon$ $job_astral_researcher_plural$"\n'
+                ' astral_label: "$job_astral_researcher_plural_with_icon$"\n',
+                encoding="utf-8",
+            )
+            catalog = generate.PlannerCatalog(generate.Scripts(game))
+            catalog.add_file(path, "test_l_english.yml", "mod")
+        self.assertEqual(catalog.resolve_plain("astral_label"), "Astral Researchers")
+
+
+class DlcRequirementTests(unittest.TestCase):
+    def test_dlc_requirement_lines_are_removed_from_rendered_text(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "test_l_english.yml"
+            path.write_text(
+                'l_english:\n'
+                ' concept_test_desc: "The text.$requires_apoc$"\n'
+                ' requires_apoc: "\\nDLC Requirement: Apocalypse"\n',
+                encoding="utf-8",
+            )
+            catalog = generate.PlannerCatalog(generate.Scripts(game))
+            catalog.add_file(path, "test_l_english.yml", "mod")
+        self.assertEqual(catalog.resolve_plain("concept_test_desc"), "The text.")
+
+
+class ModifierDedupeTests(unittest.TestCase):
+    def test_existing_and_repeated_modifier_lines_are_skipped(self) -> None:
+        desc = (
+            "- Colonial Infrastructure Build Speed: §R-50%§!\n"
+            "- Resources from Jobs: §R-25%§!\n"
+            "- Stability: §R-5%§!\n"
+            "- ⟦resource:unity|Unity⟧: +1\n\n"
+            "Without the Tree, we are incomplete."
+        )
+        lines = [
+            "Infrastructure Build Speed: -50%",
+            "Resources from Jobs: -25%",
+            "Stability: -5",
+            "Stability: -5",
+            "Unity: +1",
+            "New bonus: +1",
+        ]
+        self.assertEqual(generate.deduplicated_modifier_lines(desc, lines),
+                         ["- Infrastructure Build Speed: -50%", "- New bonus: +1"])
+
+
+class CurrentValueTests(unittest.TestCase):
+    def test_current_value_line_is_removed(self) -> None:
+        from types import SimpleNamespace
+        stub = SimpleNamespace(object_name=lambda match: match[0], scripts=None, catalog=None)
+        self.assertEqual(
+            generate.Entries.plain_text(stub, "Speed: +1% per Chip\n(Current Value: +%)\n"),
+            "Speed: +1% per Chip",
+        )
+
+
+class TooltipWarningTests(unittest.TestCase):
+    def test_a_tooltip_key_without_text_is_reported_once_per_entry(self) -> None:
+        class Catalog:
+            def get(self, key: str) -> str:
+                return "Known text" if key == "known" else ""
+
+        entries = generate.Entries.__new__(generate.Entries)
+        entries.catalog = Catalog()
+        entries.entries = {
+            "auth_oligarchic--auth_synth_oligarchic_physical": {
+                "source": "Test Mod:common/authorities.txt:663",
+                "script": [
+                    ["custom_tooltip", "=", "auth_typo"],
+                    ["modifier", "=", [["custom_tooltip", "=", "auth_typo"]]],
+                ],
+            },
+            "other": {"source": "Test Mod:common/other.txt:1",
+                      "script": [["custom_tooltip", "=", "known"]]},
+        }
+        self.assertEqual(
+            entries.missing_tooltip_warnings(),
+            ["Missing tooltip text for `auth_typo` in auth_oligarchic--auth_synth_oligarchic_physical "
+             "at Test Mod:common/authorities.txt:663"],
+        )
+
+
+class ConflictTests(unittest.TestCase):
+    def test_a_conditional_conjunction_does_not_exclude_civics(self) -> None:
+        conditional = {"script": [["potential", "=", [
+            ["NOT", "=", [["AND", "=", [["civics", "=", [["value", "=", "civic_b"]]]]]]]
+        ]]]}
+        direct_exclusion = {"script": [["potential", "=", [
+            ["NOT", "=", [["has_valid_civic", "=", "civic_d"]]]
+        ]]]}
+        visible = {"civic_a": conditional, "civic_b": {}, "civic_c": direct_exclusion, "civic_d": {}}
+        conflicts = generate.wiki_collect_conflicts(visible, {}, lambda name: False)
+        self.assertEqual(conflicts["civic_a"], [])
+        self.assertEqual(conflicts["civic_c"], ["civic_d"])
+
 
 MISSING_MODIFIER_LOCALISATION = """l_english:
  species_trait_points_add: "Species Modification Points"
@@ -2778,6 +2882,31 @@ triggered_planet_modifier = {
 """
 
 
+class SwapSummaryTests(unittest.TestCase):
+    def test_duplicate_base_names_and_extra_condition_blocks_keep_scripted_values(self) -> None:
+        resources = [["resources", "=", [
+            ["produces", "=", [["trigger", "=", [["is_x", "=", "yes"]]], ["unity", "=", "2.5"]]],
+            ["produces", "=", [["trigger", "=", [["is_x", "=", "yes"], ["extra", "=", "yes"]]],
+                               ["unity", "=", "1"]]],
+            ["upkeep", "=", [["trigger", "=", [["is_x", "=", "yes"]]], ["consumer_goods", "=", "1"]]],
+        ]]]
+        entries = {
+            "soldier": {"kind": "job", "name": "Soldier", "script": resources},
+            "primitive_soldier": {"kind": "job", "name": "Soldier", "script": resources},
+            "soldier--educator": {"kind": "variant", "base": "soldier",
+                                   "script": [["trigger", "=", [["is_x", "=", "yes"]]]]},
+            "primitive_soldier--educator": {"kind": "variant", "base": "primitive_soldier",
+                                             "script": [["trigger", "=", [["is_x", "=", "yes"]]]]},
+        }
+        terms = {"resource:unity": {"name": "Unity"},
+                 "resource:consumer_goods": {"name": "Consumer Goods"}}
+        self.assertEqual(generate.wiki_swap_summary("educator", entries, terms), [
+            {"text": "Replaces ⟦soldier|Soldier⟧"},
+            {"text": "Produces +2.5 ⟦resource:unity|Unity⟧"},
+            {"text": "Costs +1 ⟦resource:consumer_goods|Consumer Goods⟧"},
+        ])
+
+
 class JobSwapTests(unittest.TestCase):
     def test_inline_job_scripts_map_regular_jobs_per_empire_type(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -2941,6 +3070,19 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertNotIn("dlc", entry)
         self.assertNotIn("dlc", entry["tags"])
         self.assertNotIn("dlc", json.dumps(entry).casefold())
+
+    def test_civil_education_lists_only_jobs_whose_own_condition_names_it(self) -> None:
+        jobs = set(self.entry("civic_civil_education")["unlocks"]["jobs"])
+        self.assertIn("educator", jobs)
+        self.assertIn("enforcer", jobs)
+        for false_job in ("slave_overseer", "stasis_warden", "telepath", "telepath_drone"):
+            self.assertNotIn(false_job, jobs)
+
+    def test_tradition_unlock_requires_the_whole_requirement_set(self) -> None:
+        self.assertNotIn("tr_virtuality_3",
+                         self.entry("tr_virtuality_1")["unlocks"]["traditions"])
+        self.assertNotIn("tr_politics_extraordinary_powers",
+                         self.entry("tr_politics_national_agenda")["unlocks"]["traditions"])
 
 
 if __name__ == "__main__":

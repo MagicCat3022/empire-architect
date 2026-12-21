@@ -46,6 +46,41 @@ SCRIPT_ONLY_KEYS = frozenset({
     "owned_planets_only", "condition_string", "picture",
 })
 
+def direct_civic_tests(block: Block, inline_entries: set[int]) -> set[str]:
+    """Positive civics that a job's own condition names without inline scripts or scripted triggers."""
+    found: set[str] = set()
+
+    def walk(rows, neg: bool = False, civic_scope: bool = False) -> None:
+        for entry in rows.entries:
+            if id(entry) in inline_entries:
+                continue
+            key = (entry.key or "").lower()
+            if key in ("not", "nor", "nand"):
+                if isinstance(entry.value, Block):
+                    walk(entry.value, not neg, civic_scope)
+            elif key in ("or", "and"):
+                if isinstance(entry.value, Block):
+                    walk(entry.value, neg, civic_scope)
+            elif key in ("has_civic", "has_valid_civic", "has_corporate_civic"):
+                if not neg and entry.operator != "!=" and isinstance(entry.value, Scalar):
+                    if entry.value.value.startswith("civic_"):
+                        found.add(entry.value.value)
+                elif isinstance(entry.value, Block):
+                    walk(entry.value, neg, True)
+            elif key in ("civics", "civic"):
+                if isinstance(entry.value, Block):
+                    walk(entry.value, neg, True)
+            elif civic_scope and key in ("", "value") and isinstance(entry.value, Scalar):
+                if (not neg and entry.operator != "!="
+                        and entry.value.value.startswith("civic_")):
+                    found.add(entry.value.value)
+            elif isinstance(entry.value, Block):
+                walk(entry.value, neg, civic_scope)
+
+    walk(block)
+    return found
+
+
 def split_scripts(entries: dict) -> dict:
     """Trims each entry's script in place and returns every full script by entry id."""
     scripts = {}
@@ -434,6 +469,8 @@ class Scripts:
         self.files = GameFiles(game, mods)
         self.warnings = []
         self.missing_hooks = set()
+        self.inline_entries: set[int] = set()
+        self._inline_entries: list[Entry] = []
         self.globals = {}
         for doc in self.documents("scripted_variables"):
             for name, value in variables(doc).items():
@@ -535,6 +572,13 @@ class Scripts:
         self.expand(doc, local, (*stack, name))
         return doc
 
+    def mark_inline(self, block: Block) -> None:
+        for entry in block.entries:
+            self.inline_entries.add(id(entry))
+            self._inline_entries.append(entry)
+            if isinstance(entry.value, Block):
+                self.mark_inline(entry.value)
+
     def expand(self, block: Block, local: dict, stack: tuple = ()) -> None:
         # Splice from the end so each include keeps its position among repeated keys.
         for i in range(len(block.entries) - 1, -1, -1):
@@ -543,6 +587,7 @@ class Scripts:
                 try:
                     included = self.inline(e, local, stack)
                     if included is not None:
+                        self.mark_inline(included)
                         block.entries[i:i + 1] = included.entries
                 except (OSError, ValueError) as exc:
                     self.warnings.append(f"{block.source}:{e.line}: {exc}")
@@ -891,6 +936,8 @@ class PlannerCatalog(LocalizationCatalog):
     def bare_icon(self, match: re.Match[str]) -> str:
         # Some strings use the icon itself as the resource or stat name.
         key = match[1]
+        if key.startswith("job_"):
+            return match[0]
         if key in ("physics", "society", "engineering"):
             key += "_research"
         resource = key.removeprefix("sr_").removesuffix("_research")
@@ -959,7 +1006,11 @@ class PlannerCatalog(LocalizationCatalog):
             rendered = super()._render_text(text, link_for=link_for, stack=stack)
         rendered = self.lower_after_icon(rendered) if "\x01" in rendered else rendered
         # Some strings name a resource and then repeat it as its icon: "Unity (£unity£)".
-        return re.sub(r"\b((?:[A-Z][\w'-]*)(?: [A-Z][\w'-]*)*) \(\s*\1\s*\)", r"\1", rendered)
+        rendered = re.sub(r"\b((?:[A-Z][\w'-]*)(?: [A-Z][\w'-]*)*) \(\s*\1\s*\)", r"\1", rendered)
+        if "DLC Requirement:" in rendered:
+            rendered = re.sub(r"(?m)^[ \t]*DLC Requirement:[^\n]*(?:\n|$)", "", rendered)
+            rendered = re.sub(r"\n{3,}", "\n\n", rendered).strip()
+        return rendered
 
     def dynamic_text(self, match: re.Match[str]) -> str:
         raw = re.sub(r"\s*\.\s*", ".", match[1].strip())
@@ -1555,6 +1606,7 @@ class Entries:
             text = OBJECT.sub(self.object_name, text)
         text = re.sub(r"(?<=[a-z]{2})\.(?=[A-Z][a-z]+\b)", ". ", text)
         text = re.sub(r" +([.,;:)])|\( +", lambda m: m[1] or "(", text)
+        text = re.sub(r"(?m)^[ \t]*\(Current Value:[^\n]*\)[ \t]*(?:\n|$)", "", text)
         return text.replace("**", "").replace("`", "").replace('\\"', '"').strip()
 
     def text(self, *keys: str) -> str:
@@ -1571,6 +1623,32 @@ class Entries:
                 if text:
                     return text
         return ""
+
+    def missing_tooltip_warnings(self) -> list[str]:
+        warnings: list[str] = []
+        seen: set[tuple[str, str]] = set()
+
+        def walk(entry_id: str, source: str, rows) -> None:
+            if not isinstance(rows, (list, tuple)):
+                return
+            for row in rows:
+                if not isinstance(row, (list, tuple)) or len(row) < 3:
+                    continue
+                key, _, value = row[0], row[1], row[2]
+                if isinstance(value, (list, tuple)):
+                    walk(entry_id, source, value)
+                elif (key in ("custom_tooltip", "custom_tooltip_with_modifiers",
+                              "custom_tooltip_fail")
+                      and isinstance(value, str) and value not in ("", "yes", "no")
+                      and not self.catalog.get(value)):
+                    identity = (entry_id, value)
+                    if identity not in seen:
+                        seen.add(identity)
+                        warnings.append(
+                            f"Missing tooltip text for `{value}` in {entry_id} at {source}")
+        for entry_id, entry in self.entries.items():
+            walk(entry_id, entry.get("source", ""), entry.get("script", []))
+        return warnings
 
     def resolve_links(self, terms: dict) -> None:
         """Turns each ⟦key|label⟧ into ⟦id|label⟧ for a known entry or glossary term, or into its plain label."""
@@ -2825,16 +2903,33 @@ class Entries:
                 lines = self._static_modifier_lines(database)
             else:
                 continue
-            bullets = []
-            for line in lines:
-                for part in line.splitlines():
-                    part = part.strip().removeprefix("- ").strip()
-                    if part:
-                        bullets.append(f"- {part}")
+            bullets = deduplicated_modifier_lines(detail.get("desc", ""), lines)
             if bullets:
                 effects = "\n".join(bullets)
                 detail["desc"] = effects + (f"\n\n{detail['desc']}" if detail.get("desc") else "")
         return {"terms": terms, "aliases": aliases}
+
+
+def deduplicated_modifier_lines(desc: str, lines: list[str]) -> list[str]:
+    """Modifier bullets that the description does not already state."""
+    def plain_line(value: str) -> str:
+        value = re.sub(r"⟦[^|⟧]*\|([^⟧]*)⟧", r"\1", value)
+        value = re.sub(r"§.", "", value).replace("%", "")
+        return value.strip().removeprefix("- ").strip()
+
+    existing = {plain_line(line) for line in desc.splitlines()}
+    existing.discard("")
+    bullets = []
+    seen = set()
+    for line in lines:
+        for part in line.splitlines():
+            part = part.strip().removeprefix("- ").strip()
+            normalized = plain_line(part)
+            if not part or not normalized or normalized in existing or normalized in seen:
+                continue
+            seen.add(normalized)
+            bullets.append(f"- {part}")
+    return bullets
 
 
 def support_branches(item: Definition):
@@ -3928,8 +4023,11 @@ def wiki_collect_conflicts(visible: dict, triggers: dict, is_dlc_trigger) -> dic
                     walk(value, field, not neg, seen)
                 elif key == "NOR":
                     walk(value, field, not neg, seen)
-                elif key in ("OR", "AND"):
+                elif key == "OR":
                     walk(value, field, neg, seen)
+                elif key == "AND":
+                    if not neg:
+                        walk(value, field, neg, seen)
                 elif key in ("NAND",):
                     continue
                 elif key in ("civics", "civic"):
@@ -4178,11 +4276,16 @@ def wiki_swap_summary(entry_id: str, all_entries: dict, terms: dict) -> list[dic
             variants.append(variant_entry)
     if not variants:
         return []
-    bases = list(dict.fromkeys(variant["base"] for variant in variants))
-    tokens = []
-    for base in bases:
+    bases: dict[str, str] = {}
+    representative_variants = []
+    for variant in variants:
+        base = variant["base"]
         name = all_entries[base].get("name") or _humanize_wiki(base)
-        tokens.append(f"⟦{base}|{name}⟧")
+        if name in bases:
+            continue
+        bases[name] = base
+        representative_variants.append(variant)
+    tokens = [f"⟦{base}|{name}⟧" for name, base in bases.items()]
     lines = [f"Replaces {' or '.join(tokens)}"]
     produced: dict[str, int | float] = {}
     kept: dict[str, int | float] = {}
@@ -4201,7 +4304,7 @@ def wiki_swap_summary(entry_id: str, all_entries: dict, terms: dict) -> list[dic
             if not trigger_rows:
                 continue
             candidate = _wiki_scalar_pairs(trigger_rows[0])
-            if not trigger_scalars <= candidate:
+            if candidate != trigger_scalars:
                 continue
             for item in entries:
                 if not isinstance(item, (list, tuple)) or len(item) < 3:
@@ -4215,7 +4318,7 @@ def wiki_swap_summary(entry_id: str, all_entries: dict, terms: dict) -> list[dic
                 bucket = target if section == "produces" else kept
                 bucket[key] = bucket.get(key, 0) + number
 
-    for variant in variants:
+    for variant in representative_variants:
         base = all_entries[variant["base"]]
         trigger = _wiki_script_value(variant.get("script", []), "trigger")
         if not isinstance(trigger, list):
@@ -4556,9 +4659,11 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
                 "tree": tree_id, "tier": (member.get("row") or 0) + 1,
                 "tierLabel": f"Tier {(member.get('row') or 0) + 1}",
             }
-            for parent in member.get("requires", []) or []:
+            requires = member.get("requires", []) or []
+            for parent in requires:
                 tradition_children.setdefault(parent, []).append(member_id)
-                add_unlock(parent, "traditions", member_id)
+                if len(requires) == 1:
+                    add_unlock(parent, "traditions", member_id)
             if not member.get("requires") and tree.get("adopt"):
                 add_unlock(tree["adopt"], "traditions", member_id)
         for field, label in (("adopt", "Adoption"), ("finish", "Finisher")):
@@ -4904,11 +5009,23 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
                for item in groups[kind].values() for branch in support_branches(item))
     relations, warnings = infer_relationships(extraction, catalog, support, wiki.manual_path)
     linker = EntityLinker(catalog, extraction.civics, extraction.jobs, extraction.variants.values())
+    job_own_civics = {
+        job_id: direct_civic_tests(job.block, scripts.inline_entries)
+        for job_id, job in extraction.jobs.items()
+    }
     links = []
     for relation in relations:
         if relation.civic_id not in extraction.civics or relation.target_id not in entries.entries:
             warnings.append(f"Unknown relationship: {relation.civic_id} → {relation.target_id}")
             continue
+        if relation.relation in ("modifies-output", "gates", "changes-weight", "converts"):
+            if relation.target_kind == "job_variant":
+                variant = extraction.variants.get(relation.target_id)
+                job_id = variant.base_job if variant else relation.target_id
+            else:
+                job_id = relation.target_id
+            if relation.civic_id not in job_own_civics.get(job_id, ()):
+                continue
         link = relationship(relation, extraction, linker, entries)
         if relation.via_kind == "policy":
             link["via"] = f"policy_{relation.via_id}"
@@ -4938,6 +5055,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
                         + ", ".join(sorted(icons.unresolved_pictures)))
     if entries.missing:
         warnings.append("Missing names: " + ", ".join(sorted(entries.missing)))
+    warnings.extend(entries.missing_tooltip_warnings())
     planner_names = planner_name_maps(entries, trigger_rows, groups["policy"], modifier_names, catalog)
     labels = {
         "planetModifier": entries.text("PLANET_MODIFIER_HEADER"),
