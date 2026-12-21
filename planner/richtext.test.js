@@ -21,6 +21,10 @@ test('a rise in an upkeep reads as a cost', () => {
   assert.match(inline('+0.1 Pop upkeep'), /<b class="bad">\+0\.1<\/b>/);
 });
 
+test('a younger leader recruitment age reads as a gain', () => {
+  assert.match(inline('-15 Leader Recruitment Age'), /<b class="good">-15<\/b>/);
+});
+
 test('plain text keeps a token\'s label and drops its markup', () => {
   assert.equal(RichText.plain('Produces ⟦resource:unity|Unity⟧ near ⟦?Capital Buildings⟧'), 'Produces Unity near Capital Buildings');
 });

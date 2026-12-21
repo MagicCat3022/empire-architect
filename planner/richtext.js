@@ -24,7 +24,7 @@
   const GLYPH_KIND = {variant: 'job', tradition_variant: 'tradition', authority: 'government', authority_variant: 'government', policy: 'decision', edict: 'decision'};
 
   const number = new Intl.NumberFormat('en', {maximumFractionDigits:4, signDisplay:'exceptZero'}).format;
-  const lowerIsBetter = /\b(?:upkeep|costs?|fees?|usage|crime|deviancy|empire size|war exhaustion|cooldown|penalty|damage taken|border friction|devastation|negative (?:leader )?traits|negative effects|negative opinion|speed loss|trust required|purchases from|planet(?:ary)? (?:orbital )?bombardment damage|clear blocker time|mia time|windup|winddown|starting age|difficulty|spends?|consumes?)\b/i;
+  const lowerIsBetter = /\b(?:upkeep|costs?|fees?|usage|crime|deviancy|empire size|war exhaustion|cooldown|penalty|damage taken|border friction|devastation|negative (?:leader )?traits|negative effects|negative opinion|speed loss|trust required|purchases from|planet(?:ary)? (?:orbital )?bombardment damage|clear blocker time|mia time|windup|winddown|(?:starting|recruitment) age|difficulty|spends?|consumes?)\b/i;
   const colored = (label, benefit) => `<b class="${benefit > 0 ? 'good' : benefit < 0 ? 'bad' : ''}">${label}</b>`;
   function amount(n, inverse=false, suffix='') {
     const text = number(n);
