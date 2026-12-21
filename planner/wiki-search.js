@@ -163,6 +163,8 @@
       return [...found.values()].sort((a, b) => a.tier - b.tier
         || a.doc.name.length - b.doc.name.length
         || a.doc.title.localeCompare(b.doc.title)
+        // Of two entries with one name, the plain one has the shorter id.
+        || a.doc.id.length - b.doc.id.length
         || (a.doc.id < b.doc.id ? -1 : 1));
     }
 

@@ -39,6 +39,11 @@ test('a misspelt name finds the entry', () => {
   assert.equal(found(real, 'technocrasy')[0], 'civic_technocracy');
 });
 
+test('a job name opens with that job, the plain one of two namesakes first', () => {
+  assert.equal(found(real, 'science director')[0], 'head_researcher');
+  assert.equal(found(real, 'researcher')[0], 'researcher');
+});
+
 test('words of four to six letters forgive one typo, longer words two, shorter ones none', () => {
   const index = search({short: {name: 'Ore'}, middle: {name: 'Forges'}, long: {name: 'Foundry'}});
   assert.deepEqual(found(index, 'orx'), []);
