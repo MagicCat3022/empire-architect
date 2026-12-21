@@ -1,0 +1,43 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('./data.js');
+require('./glossary.js');
+require('./keywords.js');
+require('./richtext.js');
+require('./rules.js');
+require('./wiki-entry.js');
+
+const entries = {...DATA.entries};
+for (const [id, term] of Object.entries(GLOSSARY.terms)) entries[id] = {...term, id, script: []};
+RichText.init({entries, aliases: GLOSSARY.aliases});
+
+// The words a player reads, one space between pieces.
+const words = html => html.replace(/<[^>]*>/g, ' ').replaceAll('&#39;', "'").replace(/\s+/g, ' ').trim();
+
+test('a civic lists what it changes on each job, with the unit of the output', () => {
+  const page = words(WikiEntry.page('civic_technocracy'));
+  assert.match(page, /Physicist \+1 Unity per 100 Pops/);
+  assert.match(page, /Politician Becomes Science Director -1 Unity , \+1 Physics Research , \+1 Society Research , \+1 Engineering Research per 100 Pops/);
+});
+
+test('a flat planet effect on a job carries no per-Pops unit', () => {
+  const page = words(WikiEntry.page('civic_agrarian_idyll'));
+  assert.match(page, /Farmer \+1 Unity per 100 Pops \+200 Amenities (?!per 100 Pops)/);
+});
+
+test('conflicting entries are listed by name, and an entry without any has no section', () => {
+  const page = words(WikiEntry.page('civic_technocracy'));
+  assert.match(page, /Can't be taken with .*Cyber Democracy .*War Lord/);
+  assert.doesNotMatch(words(WikiEntry.page('civic_distinguished_admiralty')), /Can't be taken with/);
+});
+
+test('the line under the title names the type, the kind and the source', () => {
+  assert.match(words(WikiEntry.page('civic_technocracy')), /^Technocracy Standard civic from Ethics and Civics Classic /);
+  assert.match(words(WikiEntry.page('tr_adaptability_adopt')), /Tradition from the base game /);
+});
+
+test('a job tip shows its base output, not the amounts some empires add', () => {
+  const tip = words(WikiEntry.tip('politician'));
+  assert.match(tip, /Produces, per 100 Pops Unity : \+5 Upkeep/);
+  assert.doesNotMatch(tip, /Trade/);
+});

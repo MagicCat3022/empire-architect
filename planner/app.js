@@ -3234,6 +3234,8 @@
   const contextOf = anchor => anchor?.closest('[data-context]')?.dataset.context.split(' ').filter(id => entries[id]) || [];
 
   function tooltip(id, anchor) {
+    // Encyclopedia tips, and the tips opened from them, never read the build.
+    if (anchor?.closest('#wiki-view, .wiki-tip')) return WikiEntry.tip(id);
     // The inspector already shows the entry it is open on.
     const e = entries[jobAliases.get(id)?.variant || id];
     if (!e || e.id === inspected || id === inspected) return '';
