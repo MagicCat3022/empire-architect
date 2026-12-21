@@ -587,11 +587,22 @@ fn open_about(app: &AppHandle) {
         let _ = window.set_focus();
         return;
     }
+    let empty_menu = match MenuBuilder::new(app).build() {
+        Ok(menu) => menu,
+        Err(error) => {
+            let shared = app.state::<Shared>();
+            shared.log(&format!("The About window menu failed: {error}"));
+            return;
+        }
+    };
     let navigation = app.clone();
     let built = WebviewWindowBuilder::new(app, ABOUT, WebviewUrl::App("about.html".into()))
         .title(format!("About {TITLE}"))
-        .inner_size(600.0, 680.0)
-        .min_inner_size(480.0, 520.0)
+        .inner_size(600.0, 480.0)
+        .resizable(false)
+        .maximizable(false)
+        .menu(empty_menu)
+        .visible(false)
         .center()
         .background_color(Color(14, 17, 22, 255))
         .on_navigation(move |url| {
@@ -602,10 +613,28 @@ fn open_about(app: &AppHandle) {
             allowed
         })
         .build();
-    if let Err(error) = built {
-        let shared = app.state::<Shared>();
-        shared.log(&format!("The About window failed: {error}"));
+    match built {
+        Ok(window) => {
+            let _ = window.remove_menu();
+        }
+        Err(error) => {
+            let shared = app.state::<Shared>();
+            shared.log(&format!("The About window failed: {error}"));
+        }
     }
+}
+
+/// Sizes the About window to the height of its page and shows it centered.
+#[tauri::command]
+fn fit_about(app: AppHandle, height: f64) {
+    let Some(window) = app.get_webview_window(ABOUT) else {
+        return;
+    };
+    let height = height.clamp(320.0, 1000.0).round();
+    let _ = window.set_size(tauri::LogicalSize::new(600.0, height));
+    let _ = window.center();
+    let _ = window.show();
+    let _ = window.set_focus();
 }
 
 #[tauri::command]
@@ -943,6 +972,7 @@ fn main() {
             open_log,
             copy_log,
             about_info,
+            fit_about,
             close_about
         ])
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))

@@ -38,7 +38,6 @@ function render(status) {
   const missing = status.state === 'missing';
   document.body.dataset.state = status.state;
 
-  $('eyebrow').textContent = building ? 'Building data' : failed ? 'Build problem' : 'Folder needed';
   const missingTitle = status.gameRoot ? 'Stellaris user folder not found' : 'Stellaris was not found';
   $('title').textContent = building
     ? 'Building your planner data'

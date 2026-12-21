@@ -11,6 +11,7 @@ Scenarios:
   missing   starts without a Stellaris user folder and checks the missing-folder screen
   readonly  makes the data folder read-only and checks the error screen
   update    changes the game launcher version and checks the background rebuild
+  notfound  mounts no game folder and captures the 404 not-found page
 
 The sandbox maps the Stellaris folder, the Workshop mods and the local mods read-only at their
 host paths, so the copied playset descriptors resolve. It starts on a hidden desktop through the
@@ -55,6 +56,7 @@ public class Win {
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int w, int h, bool repaint);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
   [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr lParam);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder sb, int max);
   [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr hWnd);
@@ -99,6 +101,17 @@ public class Win {
       }
     }
     return false;
+  }
+  public static IntPtr FindTopWindow(string title) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows(delegate(IntPtr h, IntPtr l) {
+      if (!IsWindowVisible(h)) return true;
+      var sb = new StringBuilder(256);
+      GetWindowText(h, sb, 256);
+      if (sb.ToString() == title) { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
   }
   public static void PressF1(IntPtr window) {
     PostMessage(window, 0x0100, (IntPtr)0x70, IntPtr.Zero);
@@ -283,6 +296,8 @@ if ($app) {
   Log 'about opened with F1'
   Start-Sleep 3
   Shot 'about.png'
+  $about = [Win]::FindTopWindow('About Empire Architect')
+  if ($about -ne [IntPtr]::Zero) { $menu = [Win]::GetMenu($about); Log "about window: hwnd=$about menu=$menu items=$([Win]::GetMenuItemCount($menu))" } else { Log 'about window not found' }
   Get-Process 'empire-architect' -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }
   Start-Sleep 1
 }
@@ -399,6 +414,27 @@ CopyState
 CloseApp
 """
 
+NOTFOUND = r"""
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup.exe'
+Log "notfound game folder: $(Test-Path 'C:\Program Files (x86)\Steam\steamapps\common\Stellaris') user folder: $(Test-Path "$env:USERPROFILE\Documents\Paradox Interactive\Stellaris")"
+$seed = "$data\builds\seed"
+New-Item -ItemType Directory -Force $seed | Out-Null
+Set-Content "$seed\data.js" 'var DATA = { version: "v4.6.2", playset: [] };' -Encoding UTF8
+$current = @{
+  build = 'seed'; hash = 'seed'; seconds = 1; icons = 0; mods = @();
+  gameVersion = 'v4.6.2'; gameRoot = ''; userDir = ''; builtAt = '2026-01-01T00:00:00Z'
+} | ConvertTo-Json
+Set-Content "$data\current.json" $current -Encoding UTF8
+Set-Content "$install\planner\index.html" '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/missing-page"><title>Opening</title>' -Encoding UTF8
+Start-Process $exe
+Start-Sleep 8
+Shot 'not-found.png'
+CopyState
+Log "notfound app processes: $((Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Name) $($_.Count)" }) -join ', ')"
+CloseApp
+"""
+
 UPDATE = r"""
 UserFiles $true
 Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
@@ -443,6 +479,7 @@ SCENARIOS = {
     "missing": MISSING,
     "readonly": READONLY,
     "update": UPDATE,
+    "notfound": NOTFOUND,
 }
 
 OUTRO = r"""
@@ -461,7 +498,7 @@ def find_installer(version: str) -> Path:
     return max(matches, key=lambda path: path.stat().st_mtime)
 
 
-def write_lab(scenario: str) -> Path:
+def write_lab(scenario: str, installer: Path | None = None) -> Path:
     out = LAB / "out"
     shutil.rmtree(out, ignore_errors=True)
     shutil.rmtree(LAB / "userdir", ignore_errors=True)
@@ -471,12 +508,12 @@ def write_lab(scenario: str) -> Path:
         shutil.copy2(USER_DIR / name, LAB / "userdir" / name)
     for descriptor in (USER_DIR / "mod").glob("*.mod"):
         shutil.copy2(descriptor, LAB / "userdir" / "mod" / descriptor.name)
-    shutil.copy2(find_installer("1.0.0"), LAB / "setup.exe")
+    shutil.copy2(installer or find_installer("1.0.0"), LAB / "setup.exe")
     if scenario == "upgrade":
         shutil.copy2(find_installer("1.0.0-pre"), LAB / "setup-pre.exe")
     body = INTRO + SCENARIOS[scenario] + OUTRO
     (LAB / "boot.ps1").write_text(body, encoding="utf-8-sig")
-    folders = [(LAB, r"C:\lab", False)] + [(folder, folder, True) for folder in READ_ONLY]
+    folders = [(LAB, r"C:\lab", False)] + ([] if scenario == "notfound" else [(folder, folder, True) for folder in READ_ONLY])
     mapped = "".join(
         f"<MappedFolder><HostFolder>{host}</HostFolder><SandboxFolder>{inside}</SandboxFolder>"
         f"<ReadOnly>{str(read_only).lower()}</ReadOnly></MappedFolder>"
@@ -509,10 +546,11 @@ def main() -> None:
     parser.add_argument("--scenario", choices=sorted(SCENARIOS), default="main")
     parser.add_argument("--timeout", type=float, default=1500, help="Seconds before the host stops the sandbox.")
     parser.add_argument("--evidence", type=Path, default=EVIDENCE)
+    parser.add_argument("--installer", type=Path, default=None, help="Installer to test instead of the 1.0.0 bundle.")
     args = parser.parse_args()
     if lab.running_sandbox_processes():
         raise SystemExit("A Windows Sandbox already runs. Windows allows one at a time.")
-    wsb = write_lab(args.scenario)
+    wsb = write_lab(args.scenario, args.installer)
     baseline = {pid for name, pid in lab.process_snapshot() if name in lab.SERVICE_PROCS}
     monitor = lab.HostMonitor()
     desktop, pid, command = lab.launch_on_hidden_desktop(wsb)

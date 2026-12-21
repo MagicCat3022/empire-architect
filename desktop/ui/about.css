@@ -26,7 +26,6 @@
 body, h1, h2, p, dl, dd { margin: 0; }
 
 body {
-  min-height: 100dvh;
   background:
     radial-gradient(900px 420px at 85% -10%, #1b2a3d80, transparent 70%),
     radial-gradient(700px 380px at 0% 110%, #2a241550, transparent 70%),

@@ -27,10 +27,20 @@ function render(info) {
   $('data-dir').textContent = info.dataDir ?? '';
 }
 
+function fit() {
+  const height = Math.ceil(document.documentElement.scrollHeight);
+  invoke('fit_about', { height }).catch(() => {});
+}
+
 $('close').addEventListener('click', () => invoke('close_about'));
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape') invoke('close_about');
 });
-invoke('about_info').then(render).catch(error => {
-  $('built').textContent = `About information is unavailable: ${error}`;
-});
+invoke('about_info')
+  .then(info => render(info))
+  .catch(error => {
+    $('built').textContent = `About information is unavailable: ${error}`;
+  })
+  .finally(() => {
+    requestAnimationFrame(() => requestAnimationFrame(fit));
+  });
