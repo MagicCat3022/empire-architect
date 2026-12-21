@@ -492,13 +492,13 @@
       ${warnings.map(text => `<p class="is-warn">${escape(text)}</p>`).join('')}
       <details class="drawer"><summary>Show details</summary><div class="drawer-body"><p>Designs file: <code>${escape(data.file)}</code></p><p>The backup copy sits in the same folder with the date and time in its name. A name the file already holds gets a number.</p></div></details>
       <div class="saved-actions">${button('game-export', 'Add to game', '', 'primary')}${dialog.open ? '' : button('confirm-no', 'Cancel')}</div>`, true);
-    $('design-name').focus();
+    $('design-name').focus({preventScroll: true});
   }
 
   async function exportDesign() {
     const designName = $('design-name').value.trim();
     if (!designName) {
-      $('design-name').focus();
+      $('design-name').focus({preventScroll: true});
       return notify('Name the design first.');
     }
     // One click or Enter adds one design: the button stays off until the server answers.
@@ -785,10 +785,9 @@
 
   function report(result) {
     const {conflicts, unknown} = Views.tally(result);
-    const todo = result.ethicsTodo ? `<p class="report-todo"><span class="nav-dot" aria-hidden="true"></span> To do: spend ${plural(result.ethicsTodo, 'ethic point')}.</p>` : '';
-    if (!conflicts.length && !unknown.length) return todo;
+    if (!conflicts.length && !unknown.length) return '';
     const summary = conflicts.length ? `${conflicts.length} conflict${conflicts.length===1?'':'s'}` : `${plural(unknown.length, 'requirement')} the app cannot verify`;
-    return todo + `<details class="report-box ${conflicts.length?'is-bad':'is-warn'}" ${conflicts.length?'open':''}><summary>${summary}</summary>${reportBody({...result, errors: conflicts})}</details>`;
+    return `<details class="report-box ${conflicts.length?'is-bad':'is-warn'}" ${conflicts.length?'open':''}><summary>${summary}</summary>${reportBody({...result, errors: conflicts})}</details>`;
   }
 
   // One-line verdict for the Compare table; the requirement trees stay folded.
@@ -1212,7 +1211,6 @@
 
     const activeRays = [];
     const nodes = [];
-    const nodeState = new Map();
     for (const s of WHEEL_SPOKES) {
       for (const [tier, id, radius] of [['normal', s.normal, rInner], ['fanatic', s.fanatic, rOuter]]) {
         if (!entries[id]) continue;
@@ -1224,7 +1222,6 @@
         const canPick = sel || check.points + extra <= maxEthics;
         const note = `${itemName(id)} — ${plural(cost, 'ethic point')}`;
         const unavailable = `Unavailable: would put you over ${maxEthics} points`;
-        nodeState.set(id, {sel, canPick});
         if (sel) {
           activeRays.push(`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(232,198,120,0.55)" stroke-width="2" stroke-linecap="round"/>`);
         }
@@ -1245,7 +1242,6 @@
       const canPick = sel || check.points + cost <= maxEthics;
       const note = `${itemName(GESTALT_ID)} — ${plural(cost, 'ethic point')}. Can share the wheel with a 1-point ethic`;
       const unavailable = `Unavailable: would put you over ${maxEthics} points`;
-      nodeState.set(GESTALT_ID, {sel, canPick});
       nodes.push(`<button class="ethic-node is-gestalt ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
         style="left:50%;top:50%"
         data-action="wheel-ethic" data-value="${GESTALT_ID}"
@@ -1271,18 +1267,6 @@
     }).join('');
 
 
-    // Every node's name, in the order the ring runs: the right column reads 12 o'clock to 5, the left 11 to 6.
-    const nameLine = id => {
-      const {sel, canPick} = nodeState.get(id);
-      const full = itemName(id), [, prefix = '', rest = full] = /^(Fanatic )?(.*)$/.exec(full);
-      return `<span class="wheel-name ${id.startsWith('ethic_fanatic_') ? 'is-fanatic' : ''} ${sel ? 'is-selected' : ''} ${canPick ? '' : 'is-unavailable'}">${ethicArt(id)}<span>${prefix ? `<span class="wheel-name-prefix">${prefix}</span>` : ''}<span class="wheel-name-rest">${escape(rest)}</span></span></span>`;
-    };
-    const nameGroup = s => `<div class="wheel-name-group">${[s.normal, s.fanatic].filter(id => nodeState.has(id)).map(nameLine).join('')}</div>`;
-    const nameColumn = (spokes, extra = '') => `<div class="wheel-names" aria-hidden="true">${spokes.map(nameGroup).join('')}${extra}</div>`;
-    const leftSpokes = WHEEL_SPOKES.filter(s => s.angle > 150).reverse();
-    const rightSpokes = WHEEL_SPOKES.filter(s => s.angle <= 150);
-    const gestaltName = nodeState.has(GESTALT_ID) ? `<div class="wheel-name-group">${nameLine(GESTALT_ID)}</div>` : '';
-
     const legend = `Inner ring: 1 point. Outer ring: Fanatic, 2 points.${entries[GESTALT_ID] ? ` Centre: Gestalt Consciousness, ${ethicCost(GESTALT_ID)} points.` : ''} Pick one ethic per axis;${entries[GESTALT_ID] ? ' a Gestalt empire can add one 1-point ethic.' : ''} Spend ${rangeText} points in all.`;
     const advice = remaining < 0
       ? `${plural(-remaining, 'point')} over the ${maxEthics}-point limit. Remove an ethic or replace a fanatic ethic with its normal version.`
@@ -1299,8 +1283,6 @@
             ${build.ethics.length ? button('clear-ethics', 'Reset', '', 'link') : ''}
           </div>
         </div>
-        <div class="wheel-body">
-        ${nameColumn(leftSpokes)}
         <div class="wheel-canvas">
           <svg class="wheel-svg" viewBox="0 0 348 348" aria-hidden="true">
             <circle cx="${cx}" cy="${cy}" r="${rOuter + 14}" fill="none" stroke="rgba(88,152,178,0.12)" stroke-width="1" stroke-dasharray="3 5"/>
@@ -1314,8 +1296,6 @@
             ${activeRays.join('')}
           </svg>
           ${nodes.join('')}
-        </div>
-        ${nameColumn(rightSpokes, gestaltName)}
         </div>
       </div>
       ${advice ? `<p class="wheel-advice" role="status">${escape(advice)}</p>` : ''}
@@ -1639,7 +1619,7 @@
     if (short && tone.points === 'note') lines.push(`<p class="review-line is-note"><span class="review-dot" aria-hidden="true"></span> <span>To do: spend ${plural(short, 'ethic point')}.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
     else if (short) lines.push(`<p class="review-line">${mark(false)} <span>${plural(short, 'more ethic point')} needed.</span> ${button('go', 'Choose ethics', 'ethics', 'link')}</p>`);
     if (!build.authority) lines.push(`<p class="review-line${tone.authority === 'bad' ? '' : ' is-note'}">${tone.authority === 'bad' ? mark(false) : '<span class="review-dot" aria-hidden="true"></span>'} <span>No authority picked.</span> ${button('go', 'Choose an authority', 'ethics', 'link')}</p>`);
-    const detail = report({...check, ethicsTodo: 0});
+    const detail = report(check);
     if (!conflicts.length && !lines.length && !detail) lines.push(`<p class="review-line">${mark(true)} <span>No conflicts. Every requirement checks out.</span></p>`);
     else if (!conflicts.length && !short && build.authority) lines.unshift(`<p class="review-line">${mark(true)} <span>No conflicts.</span></p>`);
     return `<section class="review-status" aria-label="Checks">${lines.join('')}${detail}</section>`;
@@ -3871,7 +3851,7 @@
     $('stage-body').scrollTop = 0;
     $('inspector').scrollTop = 0;
     $('stage-head').querySelector('h2')?.focus({preventScroll: true});
-    if (matchMedia('(max-width: 960px)').matches) window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }
 
   function pickBuildFile() {
@@ -3922,7 +3902,7 @@
     $('menu').hidden = false;
     $('menu-btn').setAttribute('aria-expanded', 'true');
     const items = $('menu').querySelectorAll('[role="menuitem"]');
-    items[last ? items.length - 1 : 0].focus();
+    items[last ? items.length - 1 : 0].focus({preventScroll: true});
   }
 
   // The index an arrow, Home or End key moves to in a list, wrapping at the ends; -1 for any other key.
@@ -3932,7 +3912,7 @@
   document.addEventListener('click', event => {
     if (event.target.closest('.skip-link')) {
       event.preventDefault();
-      $('stage').focus();
+      $('stage').focus({preventScroll: true});
       return;
     }
     if (!event.target.closest('.menu-wrap')) closeMenu();
@@ -3948,7 +3928,7 @@
     // Focus goes back to the menu button first, so a dialog the item opens returns focus there when it closes.
     if (el.closest('#menu')) {
       closeMenu();
-      $('menu-btn').focus();
+      $('menu-btn').focus({preventScroll: true});
     }
     // A link in a tooltip opens with the tooltip's trail, so the page keeps its context and a way back.
     const tipTrail = !within && el.closest('.game-tip [data-context]')?.dataset.context.split(' ');
@@ -3983,7 +3963,7 @@
       case 'go': return go(id);
       case 'planet-tab':
         go('planet', {tab:id});
-        $(`tab-${id}`).focus();
+        $(`tab-${id}`).focus({preventScroll: true});
         return;
       case 'jump': {
         const {view:next, ...options} = homeOf(id);
@@ -4047,7 +4027,7 @@
         limit = 50;
         $('query').value = '';
         results();
-        $('query').focus();
+        $('query').focus({preventScroll: true});
         return;
       case 'finder-add':
         finderKeys.push(id);
@@ -4066,7 +4046,7 @@
         else finderEffects.add(id);
         limit = 50;
         renderStage();
-        document.querySelector(`[data-action="finder-effect"][data-value="${id}"]`)?.focus();
+        document.querySelector(`[data-action="finder-effect"][data-value="${id}"]`)?.focus({preventScroll: true});
         return;
       case 'finder-toggle':
         finderEffectsOpen = !finderEffectsOpen;
@@ -4230,7 +4210,7 @@
     }
     if (event.key === 'Escape') {
       closeMenu();
-      $('menu-btn').focus();
+      $('menu-btn').focus({preventScroll: true});
       return;
     }
     if (event.key === 'Tab') {
@@ -4241,7 +4221,7 @@
     const to = stepKey(event.key, items.indexOf(document.activeElement), items.length, ['ArrowUp', 'ArrowDown']);
     if (to < 0) return;
     event.preventDefault();
-    items[to].focus();
+    items[to].focus({preventScroll: true});
   });
 
   document.addEventListener('input', ({target:t}) => {
@@ -4285,7 +4265,7 @@
       saveUi();
       renderStage();
       $('stage-body').scrollTop = 0;
-      $('origin-sort').focus();
+      $('origin-sort').focus({preventScroll: true});
       return;
     }
     if (t.id === 'wiki-kind') {
@@ -4298,7 +4278,7 @@
       renderStage();
       $('stage-body').scrollTop = 0;
       renderInspector();
-      $('wiki-kind').focus();
+      $('wiki-kind').focus({preventScroll: true});
       return;
     }
     if (t.id === 'name') {
