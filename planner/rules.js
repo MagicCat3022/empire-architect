@@ -557,6 +557,8 @@
       if (localScope.test(key)) return group(enterScope(ctx, key), value, '', false, invert);
       if (key === 'owner_species' || key === 'founder_species' || key === 'species') return group(ctx, value, 'founder', false, invert);
     }
+    // The planner assumes every DLC is owned, as the game's own tooltips for a full install do.
+    if (key === 'has_dlc' || key === 'host_has_dlc') return atom(ctx, true, invert, key, value);
     if (!block && value.includes('$')) return atom(ctx, null, invert, key, value, cmp);
     if (Object.hasOwn(DATA.triggers, id)) {
       if (!block && value !== 'yes' && value !== 'no') return atom(ctx, null, invert, key, value, cmp);
@@ -818,7 +820,6 @@
         return `${not}ship set: ${culture}`;
       }
       case 'is_nomadic': return invert ? 'a settled empire' : 'a nomadic empire';
-      case 'host_has_dlc': case 'has_dlc': return `${not}the ${value.replace(/^the /i, '')} DLC`;
       case 'has_climate': return `${not}a ${name(value.replace(/^pc_/, ''))} climate`;
       case 'has_modifier': {
         const modifier = staticModifierName(value);
@@ -1046,7 +1047,7 @@
     } else if (issue.invert && issue.ok === false && (lists.has(issue.key) || issue.key === 'building' || issue.key === 'technology' || issue.key === 'tradition')) {
       const what = label({ ...issue, invert: false });
       target.add(`${entry.name} conflicts with ${what}.`);
-    } else if (issue.ok === null && !lists.has(issue.key) && !issue.key?.endsWith('_dlc')) {
+    } else if (issue.ok === null && !lists.has(issue.key)) {
       target.add(`${entry.name}: check ${label(issue)}.`);
     } else target.add(`${entry.name} requires ${label(issue)}.`);
   }
@@ -1212,9 +1213,9 @@
     }
   }
 
-  const hiddenLeaf = holds => ({
+  const hiddenLeaf = (holds, kind = 'ai') => ({
     type: 'leaf', key: 'hidden', value: '', invert: false, holds, ok: holds, text: '',
-    hidden: true, ai: true, permanent: false,
+    hidden: true, [kind]: true, permanent: false,
   });
 
   function seal(op, items, implicit, tip = '') {
@@ -1222,6 +1223,12 @@
     const andLike = op === 'and' || op === 'nand';
     const orLike = op === 'or' || op === 'nor';
     if (andLike || orLike) {
+      // A DLC check is never shown. One that settles the group hides the whole group.
+      const dlcItems = items.filter(item => item.dlc);
+      if (dlcItems.length) {
+        items = items.filter(item => !item.dlc);
+        if (!items.length || dlcItems.some(item => item.holds === orLike)) return hiddenLeaf(combine(op, dlcItems), 'dlc');
+      }
       const aiItems = items.filter(item => item.ai);
       if (aiItems.length) {
         items = items.filter(item => !item.ai);
@@ -1301,6 +1308,7 @@
     if (atom.playable) node.playable = true;
     if (atom.failText) node.failText = atom.failText;
     if (atom.key === 'is_ai') { node.hidden = true; node.ai = true; }
+    if (atom.key === 'has_dlc' || atom.key === 'host_has_dlc') { node.hidden = true; node.dlc = true; }
     return node;
   }
 

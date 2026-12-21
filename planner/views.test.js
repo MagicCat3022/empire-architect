@@ -170,7 +170,7 @@ test('a tally keeps the ethic shortfall out of the conflict count', () => {
   const raw = Rules.check(organic, true);
   const {conflicts, unknown, short} = Views.tally(raw);
   assert.deepEqual(conflicts, ['Agrarian Idyll requires Pacifist or Fanatic Pacifist.']);
-  assert.deepEqual(unknown, ['Agrarian Idyll requires not a volcanic homeworld.', 'Civil Education requires the BioGenesis DLC.']);
+  assert.deepEqual(unknown, ['Agrarian Idyll requires not a volcanic homeworld.']);
   assert.equal(short, 1);
 });
 

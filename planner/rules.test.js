@@ -290,11 +290,11 @@ test('an unplayable origin cannot start a player empire', () => {
   assert.deepEqual(result.errors, ['Fallen Empire is unavailable to player empires.']);
 });
 
-test('a required founder archetype exposes a conflict even when DLC ownership is unknown', () => {
+test('a required founder archetype exposes a conflict even when the species is unknown', () => {
   const empire = { ...build, civics: ['civic_anglers'] };
   const open = Rules.check(empire);
   assert.deepEqual(open.errors, []);
-  assert.match(open.unknown.join(' '), /Aquatics Species Pack/);
+  assert.match(open.unknown.join(' '), /non-Machine species/);
   const machine = Rules.check({ ...empire, authority: 'auth_machine_intelligence' });
   assert.match(machine.errors.join(' '), /Anglers.*Machine Intelligence/);
 });
@@ -360,9 +360,18 @@ test('unknown game state survives negation unless a known condition decides the 
 });
 
 test('an unknown if limit is decisive only when the branches disagree', () => {
-  const branch = eq('if', [eq('limit', [eq('has_dlc', 'Utopia')]), eq('always', 'no')]);
+  const branch = eq('if', [eq('limit', [eq('has_country_flag', 'some_flag')]), eq('always', 'no')]);
   assert.equal(Rules.test([branch], build), null);
   assert.equal(Rules.test([branch, eq('else', [eq('always', 'no')])], build), false);
+});
+
+test('every DLC is owned, so a DLC requirement is met and never shown', () => {
+  const dlc = eq('host_has_dlc', 'Aquatics Species Pack');
+  assert.equal(Rules.test([dlc], build), true);
+  assert.equal(Rules.test([eq('has_aquatics', 'yes')], build), true);
+  assert.equal(Rules.test([eq('NOT', [dlc])], build), false);
+  const tree = Rules.conditions([eq('OR', [dlc, eq('has_ethic', 'ethic_materialist')]), dlc, eq('has_ethic', 'ethic_authoritarian')], build);
+  assert.deepEqual(texts(tree), ['Authoritarian']);
 });
 
 test('a recursive trigger stays unresolved', () => {

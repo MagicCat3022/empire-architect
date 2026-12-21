@@ -748,8 +748,8 @@
     return `<details class="requirements"${failed.length && e.kind !== 'civic' ? ' open' : ''}><summary>${mark(status)}Requirements</summary>${conditionRows(failed,e.id)}${more}</details>`;
   }
 
-  // DLC ownership and species archetype requirements cannot be decided in Empire Architect.
-  const gameCheckKey = /dlc$|^species_(?:archetype|class)$/;
+  // Species archetype requirements cannot be decided in Empire Architect.
+  const gameCheckKey = /^species_(?:archetype|class)$/;
   function unknownLeaves(node) {
     if (node.type === 'leaf') return node.ok === null ? [node] : [];
     if (node.op === 'if') return node.branches.flatMap(({when,then}) => [...(when?.items || []), then].flatMap(unknownLeaves));
@@ -769,7 +769,7 @@
     }
     const rows = map => [...map].map(([id,nodes]) => `<div>${id ? ref(id) : '<b class="report-owner">Empire-wide</b>'}${conditionRows([...nodes],id)}</div>`).join('');
     const count = [...gameChecks.values()].reduce((n,s) => n + s.size, 0);
-    const note = count ? `<div class="in-game-checks"><p>Empire Architect cannot tell which DLC you own or which species type you have. Confirm these in the game.</p>${rows(gameChecks)}</div>` : '';
+    const note = count ? `<div class="in-game-checks"><p>Empire Architect cannot tell which species type you have. Confirm it in the game.</p>${rows(gameChecks)}</div>` : '';
     return rows(groups) + note;
   }
 
@@ -2359,7 +2359,7 @@
   const twoDecimals = n => (Math.abs(+n) < 0.005 ? 0 : +n).toFixed(2);
   const jobNumber = new Intl.NumberFormat('en', {maximumFractionDigits:2, signDisplay:'exceptZero', useGrouping:false}).format;
   const jobDecimal = new Intl.NumberFormat('en', {minimumFractionDigits:2, maximumFractionDigits:2, signDisplay:'exceptZero', useGrouping:false}).format;
-  const contentOnly = new Set(['has_force_of_will_dlc', 'ideologies_enabled']);
+  const contentOnly = new Set(['ideologies_enabled']);
   function contentOnlyTrigger(trigger) {
     return Array.isArray(trigger) && trigger.length > 0 && trigger.every(([key,,value]) => {
       if (contentOnly.has(String(key || '').toLowerCase())) return value === 'yes';
@@ -2970,7 +2970,7 @@
 
   // One short label for each of several entries that share a name and kind. The first of these that no other
   // entry has is the label: primitive nations, the authority, species type or empire type the requirements name,
-  // the words the id adds to the others' ids, the DLC the requirements name. An entry that none of them sets
+  // the words the id adds to the others' ids. An entry that none of them sets
   // apart is Standard.
   function contextLabels(group) {
     const key = group.map(e => e.id).join();
@@ -2985,7 +2985,6 @@
         primitive: e.id.startsWith('PrimPlayer_'),
         facts: [...new Set(leaves.filter(l => audienceKey.test(l.key)).map(l => tidy(l.text)))],
         added: tidy(contextWords(wordsOf(e), w => shared.includes(w) || nameWords.includes(w)).join(' ')),
-        dlc: [...new Set(leaves.filter(l => l.key === 'host_has_dlc').map(l => tidy(l.text)))],
       };
     });
     const labels = infos.map((info, i) => {
@@ -2994,7 +2993,6 @@
         ...(info.primitive && others.every(o => !o.primitive) ? ['Primitive'] : []),
         ...info.facts.filter(f => others.every(o => !o.facts.includes(f) && o.added !== f)),
         ...(others.every(o => o.added !== info.added) ? [info.added] : []),
-        ...info.dlc.filter(d => others.every(o => !o.dlc.includes(d))),
       ].find(Boolean) || 'Standard';
     });
     // A label two entries share tells them apart from neither, so those entries get no note.

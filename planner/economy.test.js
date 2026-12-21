@@ -393,10 +393,10 @@ test('conditional resource blocks with an unknown trigger stay in the ledger wit
 
 entry('job', 'content_only_job', 'Content Only Job', eq('category', 'specialist'),
   block('triggered_planet_modifier',
-    block('potential', eq('has_force_of_will_dlc', 'yes'), eq('ideologies_enabled', 'yes')),
+    block('potential', eq('ideologies_enabled', 'yes')),
     eq('colony_materialist_ideological_reach_add', '20')));
 
-test('content-only DLC triggers count as active in the ledger', () => {
+test('content-only triggers count as active in the ledger', () => {
   const options = buildOptions({ jobs: { content_only_job: 100 } });
   const { jobs, net } = Economy.calculate(options);
   const ledger = Economy.ledger(jobs[0], options);

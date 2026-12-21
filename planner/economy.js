@@ -17,7 +17,7 @@
   const fmt = value => String(Number(value.toFixed(6)));
   const pct = value => `${fmt(value * 100)}%`;
   const sum = terms => terms.reduce((total, term) => total + term.value, 0);
-  const contentOnly = new Set(['has_force_of_will_dlc', 'ideologies_enabled']);
+  const contentOnly = new Set(['ideologies_enabled']);
   function contentOnlyTrigger(trigger) {
     return Array.isArray(trigger) && trigger.length > 0 && trigger.every(([key, , value]) => {
       if (contentOnly.has(String(key || '').toLowerCase())) return value === 'yes';

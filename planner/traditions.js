@@ -20,19 +20,10 @@
     return treeOfId;
   }
 
-  // The planner assumes every DLC is owned, as the game's own tooltips for a full install do.
-  function withDlc(trigger) {
-    if (!Array.isArray(trigger)) return trigger;
-    return trigger.map(([key, op, value]) => {
-      if (/dlc$/.test(key) && (value === 'yes' || value === 'no')) return ['always', '=', value];
-      return [key, op, withDlc(value)];
-    });
-  }
-
   // true when the build meets the trigger, false when it does not, null when the planner cannot tell.
   function holds(trigger, build) {
     if (!Array.isArray(trigger) || !trigger.length) return true;
-    return Rules.test(withDlc(trigger), build);
+    return Rules.test(trigger, build);
   }
 
   const field = (script, name) => script.find(([key]) => key === name)?.[2];
