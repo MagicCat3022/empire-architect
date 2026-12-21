@@ -13,6 +13,7 @@ Scenarios:
   update    changes the game launcher version and checks the background rebuild
   notfound  starts without a detectable game or user folder, then chooses both folders
   unknown   redirects the planner to an unknown address and checks the 404 page
+  steps     steps from Species to Review at the normal and maximized sizes
 
 The sandbox maps the Stellaris folder, the Workshop mods and the local mods read-only at their
 host paths, so the copied playset descriptors resolve. It starts on a hidden desktop through the
@@ -158,6 +159,9 @@ public class Win {
   public static void TypeInto(IntPtr edit, string text) {
     SetWindowText(edit, "");
     foreach (char c in text) SendMessage(edit, 0x0102, (IntPtr)c, (IntPtr)1);
+  }
+  public static void Wheel(int delta) {
+    mouse_event(0x0800, 0, 0, unchecked((uint)delta), UIntPtr.Zero);
   }
   public static void PressF1(IntPtr window) {
     PostMessage(window, 0x0100, (IntPtr)0x70, IntPtr.Zero);
@@ -743,6 +747,110 @@ Start-Sleep 3
 Shot 'native-app.png'
 """
 
+STEPS = r"""
+UserFiles $true
+Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
+Install 'setup.exe'
+function LogWindow($label) {
+  $app = Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($app) {
+    $app.Refresh()
+    $hwnd = $app.MainWindowHandle
+    $rect = New-Object Win+RECT
+    [Win]::GetWindowRect($hwnd, [ref]$rect) | Out-Null
+    $menu = [Win]::GetMenu($hwnd)
+    Log "${label} window: $($rect.Left),$($rect.Top) $($rect.Right - $rect.Left)x$($rect.Bottom - $rect.Top) menu=$menu"
+    if ($menu -ne [IntPtr]::Zero) { Log "${label} FAILED: the main window has a native menu bar" }
+  }
+}
+function ListButtons($label) {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
+  $root = [System.Windows.Automation.AutomationElement]::RootElement
+  $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+  $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  $names = @($buttons | ForEach-Object { $_.Current.Name }) -join ' | '
+  Log "${label} buttons: $names"
+}
+function ClickUiaMouse($label) {
+  $button = UiaButton $label -Exact
+  if ($null -eq $button) { $button = UiaButton $label }
+  if ($null -eq $button) { Log "UIA mouse target missing: $label"; return $false }
+  $rect = $button.Current.BoundingRectangle
+  if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) { Log "UIA mouse target empty: $label"; return $false }
+  $x = [int]($rect.Left + $rect.Width / 2)
+  $y = [int]($rect.Top + $rect.Height / 2)
+  Log "UIA mouse click '$label' at $x,$y rect=$($rect.Left),$($rect.Top),$($rect.Width),$($rect.Height)"
+  [Win]::ClickAt($x, $y)
+  return $true
+}
+function WalkSteps($prefix) {
+  ListButtons $prefix
+  Shot "${prefix}-1-species.png"
+  UiaClick 'Humanoid' -Exact | Out-Null
+  Start-Sleep 1
+  $i = 2
+  foreach ($label in 'Next: Origin', 'Next: Ethics & authority', 'Next: Civics', 'Next: Review') {
+    $clicked = UiaClick $label -Exact
+    if (-not $clicked) { $clicked = UiaClick $label }
+    Start-Sleep 2
+    Log "${prefix} click '$label' -> $clicked"
+    if ($label -eq 'Next: Origin') {
+      ListButtons "${prefix}-origin"
+      UiaClick 'Prosperous Unification' -Exact | Out-Null
+      Start-Sleep 1
+    }
+    if ($label -eq 'Next: Ethics & authority') {
+      ListButtons "${prefix}-ethics"
+      UiaClick 'Materialist' | Out-Null
+      Start-Sleep 1
+    }
+    if ($label -eq 'Next: Civics') {
+      ListButtons "${prefix}-civics"
+      UiaClick 'Add Anglers' -Exact | Out-Null
+      Start-Sleep 1
+      UiaClick 'Add Ascended Meritocracy' -Exact | Out-Null
+      Start-Sleep 1
+      [Win]::SetCursorPos(700, 400) | Out-Null
+      Start-Sleep -Milliseconds 200
+      [Win]::Wheel(-600)
+      Start-Sleep 1
+      Log "${prefix} scrolled civics"
+    }
+    Shot "${prefix}-$i-after.png"
+    $i++
+  }
+  ListButtons "${prefix}-review"
+}
+Start-Process $exe
+WaitLog $appLog 'Planner loaded' 600
+Start-Sleep 4
+LogWindow 'steps-normal'
+WalkSteps 'steps-normal' $false
+LogWindow 'steps-before-maximized'
+$app = Get-Process 'empire-architect' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($app) {
+  $app.Refresh()
+  $hwnd = $app.MainWindowHandle
+  [Win]::ShowWindow($hwnd, 3) | Out-Null
+  Start-Sleep 2
+  LogWindow 'steps-maximized'
+  UiaClick '1 Species' | Out-Null
+  Start-Sleep 2
+  Shot 'steps-maximized-1-species.png'
+  $i = 2
+  foreach ($label in 'Next: Origin', 'Next: Ethics & authority', 'Next: Civics', 'Next: Review') {
+    $clicked = ClickUiaMouse $label
+    Start-Sleep 2
+    Log "steps-maximized click '$label' -> $clicked"
+    Shot "steps-maximized-$i-after.png"
+    $i++
+  }
+  LogWindow 'steps-maximized-end'
+}
+CopyState
+CloseApp
+"""
+
 UPDATE_APPLY = r"""
 UserFiles $true
 Copy-Item 'C:\lab\setup.exe' "$env:TEMP\setup.exe"
@@ -857,6 +965,7 @@ CloseApp
 SCENARIOS = {
     "main": MAIN,
     "chrome": CHROME,
+    "steps": STEPS,
     "update-apply": UPDATE_APPLY,
     "upgrade": UPGRADE,
     "crash": CRASH,
