@@ -37,7 +37,6 @@ from .render import (
     render_job_page,
     render_variant_index,
     render_variant_page,
-    variant_link,
     variant_name,
     wikilink_targets,
 )
@@ -642,7 +641,6 @@ An optional stylesheet is generated at `.obsidian/snippets/eac-wiki.css`. Enable
                 "Civics/Index.md": render_index("civics", civic_items, "Catalogs/Civics.base"),
                 "Jobs/Index.md": render_index("jobs", job_items, "Catalogs/Jobs.base"),
                 "Jobs/Variants/Index.md": render_variant_index(
-                    catalog,
                     sorted(
                         extraction.variants.values(),
                         key=lambda item: (variant_name(catalog, item).casefold(), item.uid),

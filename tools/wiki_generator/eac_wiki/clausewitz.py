@@ -289,12 +289,6 @@ def parse_file(path: Path, display_path: str | None = None) -> Block:
     return parse_text(text, display_path or path.as_posix())
 
 
-def scalar_value(entry: Entry | None, default: str | None = None) -> str | None:
-    if entry and isinstance(entry.value, Scalar):
-        return entry.value.value
-    return default
-
-
 def as_number(value: str | None) -> float | None:
     if value is None:
         return None

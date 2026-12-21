@@ -11,7 +11,7 @@ from typing import Iterable
 
 from .clausewitz import Block, Entry, Scalar, as_number, format_block
 from .localization import LocalizationCatalog, humanize_identifier
-from .model import Definition, Evidence, JobVariant, Relation, RelationEffect, SourceRef
+from .model import Definition, JobVariant, Relation, RelationEffect, SourceRef
 
 
 BEGIN_MARKER = "<!-- BEGIN GENERATED: eac-wiki -->"
@@ -1843,7 +1843,7 @@ Links are reciprocal. Civic pages summarize the jobs they affect; job and varian
     return generated_document(properties, body)
 
 
-def render_variant_index(catalog: LocalizationCatalog, variants: Iterable[JobVariant]) -> str:
+def render_variant_index(variants: Iterable[JobVariant]) -> str:
     variants = list(variants)
     properties = {
         "entity_type": "index",
