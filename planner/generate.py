@@ -4164,7 +4164,9 @@ class WikiRequirements:
     def scalar(self, key: str, value: str) -> dict | None:
         if not isinstance(value, str) or not value.strip() or "$" in value or "$" in key:
             return None
-        if key in ("always", "exists", "is_scope_valid"):
+        if key.lower() in ("has_carrier_flag", "always", "exists", "is_scope_valid"):
+            return None
+        if not key.strip() and value.lower() in self.SKIP_KEYS:
             return None
         special = {
             "is_nomadic": ("A nomadic empire", "A settled empire"),
