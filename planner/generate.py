@@ -38,7 +38,7 @@ SCRIPT_ONLY_KEYS = frozenset({
     "weight_modifier", "ai_weight", "swappable_data", "destroy_trigger", "on_queued", "icon",
     "pop_attraction_tag", "country_attraction", "auto_trait_prio", "prereqfor_desc", "building_sets",
     "convert_to", "triggered_desc", "pop_attraction", "show_tech_unlock_if", "random_weight", "tags",
-    "ai_resource_production", "area", "modification", "base_buildtime", "overlord_resources", "desc",
+    "ai_resource_production", "area", "modification", "base_buildtime", "desc",
     "on_enabled", "tier", "possible_precalc", "triggered_planet_pop_group_modifier_for_species",
     "on_unqueued", "upgrades", "ai_playable", "on_built", "ruler_title_female", "ruler_title",
     "building_icon", "on_destroy", "is_capped_by_modifier", "can_build", "negative_description",

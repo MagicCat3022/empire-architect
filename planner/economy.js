@@ -17,7 +17,18 @@
   const fmt = value => String(Number(value.toFixed(6)));
   const pct = value => `${fmt(value * 100)}%`;
   const sum = terms => terms.reduce((total, term) => total + term.value, 0);
-  const matches = (condition, build) => condition ? Rules.test(condition, build) : true;
+  const contentOnly = new Set(['has_force_of_will_dlc', 'ideologies_enabled']);
+  function contentOnlyTrigger(trigger) {
+    return Array.isArray(trigger) && trigger.length > 0 && trigger.every(([key, , value]) => {
+      if (contentOnly.has(String(key || '').toLowerCase())) return value === 'yes';
+      return Array.isArray(value) && contentOnlyTrigger(value);
+    });
+  }
+  const matches = (condition, build) => {
+    if (!condition) return true;
+    const result = Rules.test(condition, build);
+    return result === null && contentOnlyTrigger(condition) ? true : result;
+  };
 
   function append(map, key, value) {
     if (!map.has(key)) map.set(key, []);
@@ -66,7 +77,7 @@
       if (entry.kind !== 'variant' || !entry.base) continue;
       const stub = entries[field(entry.script, 'name')];
       if (!stub || stub.kind !== 'job' || stub.id === entry.base || found.has(stub.id) ||
-          stub.script.some(([key]) => key === 'resources')) continue;
+          stub.script.some(([key]) => key === 'resources' || key === 'overlord_resources')) continue;
       found.set(stub.id, { job: entry.base, variant: entry.id });
     }
     aliasCache.set(entries, found);
@@ -410,9 +421,12 @@
       for (const [resource, , raw] of block) {
         if (resource === 'trigger' || resource === 'mult' || resource === 'multiplier') continue;
         const value = number(raw) * mult;
-        if (applies === null || !Number.isFinite(value)) {
-          const why = applies === null ? name : 'unresolved X';
-          skip(source, `${raw} ${resourceName(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, why);
+        if (applies === null) {
+          if (source.row && Number.isFinite(value) && value)
+            source.row.conditional.push({ resource, side, value: value * source.scale, trigger, condition: name });
+          skip(source, `${raw} ${resourceName(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, name);
+        } else if (!Number.isFinite(value)) {
+          skip(source, `${raw} ${resourceName(resource)} ${side === 'produces' ? 'output' : 'upkeep'}`, 'unresolved X');
         } else if (value) append(base, resource, { name, value, trigger, id: source.entry.id, credit });
       }
     }
@@ -599,7 +613,7 @@
         if (!Array.isArray(effects)) continue;
         if (!effects.some(row => Array.isArray(row) && keys.has(row[0]) && Number.isFinite(numeric(row[2])))) continue;
         const trigger = fieldOf('potential') ?? fieldOf('trigger');
-        const applied = trigger ? Rules.test(trigger, judged) : true;
+        const applied = matches(trigger, judged);
         const status = applied === true ? true : applied === false ? false : null;
         const condition = conditionOf(trigger);
         const mult = fieldOf('mult') ?? fieldOf('multiplier') ?? '1';
@@ -697,9 +711,23 @@
       const stat = { key, total: sum(records.filter(rec => rec.status === true)), lines };
       (JOB_OUTPUT_STATS.has(key) ? produces.stats : planet).push(stat);
     }
+    const conditional = { produces: new Map(), upkeep: new Map() };
+    for (const item of job.conditional || []) {
+      const side = conditional[item.side];
+      if (!side) continue;
+      if (!side.has(item.resource)) side.set(item.resource, []);
+      const lines = side.get(item.resource);
+      const value = item.side === 'produces' ? item.value : -item.value;
+      if (!lines.some(line => line.condition === item.condition && line.value === value))
+        lines.push({ status: null, condition: item.condition, value });
+    }
+    for (const side of ['produces', 'upkeep']) {
+      const target = side === 'produces' ? produces : upkeep;
+      for (const [key, lines] of conditional[side]) target.stats.push({ key, total: 0, lines });
+    }
     return {
       produces, upkeep, planet,
-      hasOutput: Boolean(job.breakdown.length || produces.stats.length || planet.length),
+      hasOutput: Boolean(job.breakdown.length || produces.stats.length || upkeep.stats.length || planet.length),
     };
   }
 
@@ -761,7 +789,7 @@
         source.prefix = '';
         source.notes = [];
         const variant = activeVariant(entry, build, source);
-        source.row = { id, variant, variantReason: source.variantReason || '', pops: count, aliases: aliased, net: {}, notes: source.notes, breakdown: [], local: [], workforce: null };
+        source.row = { id, variant, variantReason: source.variantReason || '', pops: count, aliases: aliased, net: {}, notes: source.notes, breakdown: [], local: [], conditional: [], workforce: null };
         jobs.push(source.row);
         for (const [stubId, stubCount] of Object.entries(aliased)) {
           const { variant: wanted } = aliases().get(stubId);
@@ -799,7 +827,7 @@
     indexModifiers(ctx);
     for (const source of sources) {
       for (const [key, , block] of source.entry.script) {
-        if (key === 'resources') account(field(block, 'category'), block, source, ctx);
+        if (key === 'resources' || key === 'overlord_resources') account(field(block, 'category'), block, source, ctx);
       }
       for (const [why, what] of source.skips) source.notes.push(`${source.prefix}Skipped ${[...what].join(', ')}: ${why}.`);
     }

@@ -56,6 +56,18 @@ class ScriptSplitTests(unittest.TestCase):
             ["upgrades", "=", [["building", "=", "building_b"]]],
         ])
 
+    def test_overlord_resources_stay_in_the_exported_job_script(self) -> None:
+        full = [
+            ["overlord_resources", "=", [
+                ["category", "=", "planet_mind_thralls"],
+                ["produces", "=", [["unity", "=", "1"]]],
+            ]],
+        ]
+        entries = {"mind_thrall": {"script": full}}
+        scripts = generate.split_scripts(entries)
+        self.assertEqual(scripts["mind_thrall"], full)
+        self.assertEqual(entries["mind_thrall"]["script"], full)
+
 
 class StartBuildingTests(unittest.TestCase):
     @classmethod

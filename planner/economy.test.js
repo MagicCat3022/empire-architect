@@ -113,8 +113,9 @@ entry('ethic', 'ethic_green', 'Ecocentrist', block('country_modifier', eq('plane
 entry('origin', 'origin_nomadic_purger', 'Nomadic Purger', block('modifier', eq('planet_jobs_upkeep_mult', '-0.9')));
 entry('tradition', 'tr_prosperity_interstellar_franchising', 'Interstellar Franchising', block('modifier', eq('planet_jobs_upkeep_mult', '-0.05')));
 
+const buildOptions = options => ({ ethics: [], authority: '', origin: '', civics: [], technologies: [], traditions: [], buildings: {}, jobs: {}, months: 12, ...options });
 function calculate(options) {
-  return Economy.calculate({ ethics: [], authority: '', origin: '', civics: [], technologies: [], traditions: [], buildings: {}, jobs: {}, months: 12, ...options });
+  return Economy.calculate(buildOptions(options));
 }
 
 test('flat mining bonuses precede additive output percentages and bonus workforce scales the result', () => {
@@ -344,6 +345,65 @@ test('condition notes use readable Rules labels', () => {
   const notes = jobs.find(job => job.id === 'conditional_label').notes.join(' ');
   assert.match(notes, /any country that has a game event flag and has migration access with the owner/);
   assert.doesNotMatch(notes, /has migration access = PREV|ethic_fanatic_authoritarian_nation@PREV|has country flag =/);
+});
+
+entry('job', 'pledged_research', 'Pledged Research', eq('category', 'worker'),
+  block('overlord_resources', eq('category', 'planet_mind_thralls'),
+    block('produces', eq('physics_research', '0.75'), eq('society_research', '0.75'))));
+
+test('overlord resources count as the job output', () => {
+  const options = buildOptions({ jobs: { pledged_research: 100 } });
+  const result = Economy.calculate(options);
+  const job = result.jobs.find(row => row.id === 'pledged_research');
+  const ledger = Economy.ledger(job, options);
+  assert.deepEqual(result.net, { physics_research: 0.75, society_research: 0.75 });
+  assert.equal(ledger.hasOutput, true);
+  assert.deepEqual(ledger.produces.resources.map(group => [group.resource, group.total]), [
+    ['physics_research', 0.75],
+    ['society_research', 0.75],
+  ]);
+});
+
+entry('job', 'conditional_resources', 'Conditional Resources', eq('category', 'worker'),
+  block('resources', eq('category', 'planet_miners'),
+    block('produces', block('trigger', eq('is_planet_class', 'pc_volcanic')), eq('minerals', '4'))));
+entry('job', 'conditional_upkeep', 'Conditional Upkeep', eq('category', 'worker'),
+  block('resources', eq('category', 'planet_miners'),
+    block('upkeep', block('trigger', eq('is_planet_class', 'pc_volcanic')), eq('energy', '1'))));
+
+test('conditional resource blocks with an unknown trigger stay in the ledger without counting', () => {
+  const options = buildOptions({ jobs: { conditional_resources: 100, conditional_upkeep: 100 } });
+  const { jobs, net } = Economy.calculate(options);
+  assert.deepEqual(net, {});
+  const produces = Economy.ledger(jobs.find(row => row.id === 'conditional_resources'), options);
+  assert.equal(produces.hasOutput, true);
+  const minerals = produces.produces.stats.find(stat => stat.key === 'minerals');
+  assert.deepEqual([minerals.total, minerals.lines], [
+    0,
+    [{ status: null, condition: 'is planet class: Volcanic', value: 4 }],
+  ]);
+  const upkeep = Economy.ledger(jobs.find(row => row.id === 'conditional_upkeep'), options);
+  assert.equal(upkeep.hasOutput, true);
+  const energy = upkeep.upkeep.stats.find(stat => stat.key === 'energy');
+  assert.deepEqual([energy.total, energy.lines], [
+    0,
+    [{ status: null, condition: 'is planet class: Volcanic', value: -1 }],
+  ]);
+});
+
+entry('job', 'content_only_job', 'Content Only Job', eq('category', 'specialist'),
+  block('triggered_planet_modifier',
+    block('potential', eq('has_force_of_will_dlc', 'yes'), eq('ideologies_enabled', 'yes')),
+    eq('colony_materialist_ideological_reach_add', '20')));
+
+test('content-only DLC triggers count as active in the ledger', () => {
+  const options = buildOptions({ jobs: { content_only_job: 100 } });
+  const { jobs, net } = Economy.calculate(options);
+  const ledger = Economy.ledger(jobs[0], options);
+  assert.equal(ledger.hasOutput, true);
+  assert.deepEqual(net, {});
+  const reach = ledger.planet.find(stat => stat.key === 'colony_materialist_ideological_reach_add');
+  assert.deepEqual([reach.total, reach.lines.map(line => [line.status, line.value])], [20, [[true, 20]]]);
 });
 
 entry('job', 'display_resource', 'Display Resource', eq('category', 'planet_soldiers'),
