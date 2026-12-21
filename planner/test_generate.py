@@ -2622,17 +2622,13 @@ class IconFallbackTests(unittest.TestCase):
     def test_missing_icons_use_the_game_default_and_governments_use_authority_art(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             game, planner = Path(temp) / "game", Path(temp) / "planner"
-            def art(relative: str, size: tuple[int, int] = (8, 8)) -> None:
+            def art(relative: str) -> None:
                 path = game / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
-                Image.new("RGBA", size, (40, 80, 160, 255)).save(path, format="PNG")
+                Image.new("RGBA", (8, 8), (40, 80, 160, 255)).save(path, format="PNG")
             art("gfx/event_pictures/city_planet.dds")
-            for name in ("tooltip", "subwindow_tile_plain_solid", "tile_header_bg",
-                         "black_bg_green_frame_tile", "tiling_selection"):
-                art(f"gfx/interface/tiles/{name}.dds")
             for name in ("trigger_yes", "trigger_no"):
                 art(f"gfx/interface/icons/text_icons/{name}.dds")
-            art("gfx/interface/buttons/tiling_button_standard.dds", (24, 8))
             art("gfx/interface/icons/buildings/default.dds")
             art("gfx/interface/icons/governments/authorities/auth_democratic.dds")
             art("gfx/interface/icons/governments/authorities/unknown.dds")

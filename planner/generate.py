@@ -13,7 +13,7 @@ import re
 import sys
 from typing import Sequence
 
-from PIL import Image, ImageOps
+from PIL import Image
 
 
 PLANNER = Path(__file__).resolve().parent
@@ -696,15 +696,12 @@ class Icons:
         capital = files.find("gfx/event_pictures/new_babylon.dds") or files.find("gfx/event_pictures/city_planet.dds")
         with Image.open(capital.path) as image:
             image.convert("RGB").save(PLANNER / "icons/capital.webp", quality=92)
-        for tile in ("tooltip", "subwindow_tile_plain_solid", "tile_header_bg", "black_bg_green_frame_tile", "tiling_selection"):
-            self.convert(f"gfx/interface/tiles/{tile}.dds", slate=tile != "tiling_selection", png=True)
         for icon in ("trigger_yes", "trigger_no"):
             self.convert(f"gfx/interface/icons/text_icons/{icon}.dds", png=True)
-        self.convert("gfx/interface/buttons/tiling_button_standard.dds", frames=("normal", "hover", "pressed"), slate=True, png=True)
 
-    # Interface tiles and marks stay lossless PNG; catalog icons use lossy WebP to cut downloads.
+    # Interface marks stay lossless PNG; catalog icons use lossy WebP to cut downloads.
     @cache
-    def convert(self, relative: str, frames: tuple[str, ...] = (), *, slate: bool = False, png: bool = False) -> str:
+    def convert(self, relative: str, *, png: bool = False) -> str:
         if not relative.startswith("gfx/interface/") or not relative.endswith(".dds"):
             return ""
         source = Path(relative.removeprefix("gfx/interface/"))
@@ -725,18 +722,7 @@ class Icons:
                 image = WikiGenerator._decode_uncompressed_dx10_dds(path, Image)
             # load() reads the pixels and closes the file, so the encoder thread owns the image.
             image.load()
-            if slate:
-                tinted = ImageOps.colorize(image.convert("L"), "#040609", "#b2d1f4")
-                tinted.putalpha(image.getchannel("A"))
-                image = tinted
-            if frames:
-                width = image.width // len(frames)
-                for i, state in enumerate(frames):
-                    frame = image.crop((i * width, 0, (i + 1) * width, image.height))
-                    self.save(relative, frame, destination.with_stem(f"{destination.stem}_{state}"), options)
-                output = output.with_stem(f"{output.stem}_{frames[0]}")
-            else:
-                self.save(relative, image, destination, options)
+            self.save(relative, image, destination, options)
         except (OSError, ValueError, NotImplementedError) as exc:
             self.warnings.append(f"Cannot convert {relative}: {exc}")
             return ""
