@@ -640,7 +640,7 @@
 
   function homeOf(id) {
     const k = entries[id]?.kind;
-    return planet.includes(k) ? {view:'planet', tab:k} : stepOf[k] ? {view:stepOf[k]} : {view:'wiki', kind:k};
+    return planet.includes(k) ? {view:'planet', tab:k} : stepOf[k] ? {view:stepOf[k]} : {view:'wiki', kind:k, id};
   }
 
   function sheetRow(id) {
@@ -3643,10 +3643,25 @@
       if (missing.length) planetCheck.errors.push(unavailableError);
     }
     renderNav();
+    if (view === 'wiki') {
+      renderLayout();
+      Wiki.show(wikiRoute);
+      wikiRoute = undefined;
+      return;
+    }
+    plannerView = view;
+    Wiki.hide();
     renderSheet();
     renderLayout();
     renderStage();
     renderInspector();
+  }
+
+  // The route a Planner link asks the Encyclopedia for, and the view the browser's Back returns to.
+  let wikiRoute, plannerView = 'species';
+  function openScript(id) {
+    sheet(`<h2>${name(id)}</h2>${advancedDrawer(entries[id])}`);
+    $('sheet').querySelector('.lazy-script').open = true;
   }
 
   let ethicsSeen = Views.ethicsSeen(false, view);
@@ -3656,6 +3671,7 @@
     ethicsSeen = Views.ethicsSeen(ethicsSeen, next);
     if (options.tab) tab = options.tab;
     if (options.kind !== undefined) wikiKind = options.kind;
+    if (next === 'wiki' && options.kind !== undefined) wikiRoute = {kind: options.kind, id: options.id, params: options.tree ? {tree: options.tree} : ''};
     traditionTree = options.tree || '';
     query = '';
     limit = 50;
@@ -3728,7 +3744,7 @@
   document.addEventListener('click', event => {
     if (event.target.closest('.skip-link')) {
       event.preventDefault();
-      $('stage').focus({preventScroll: true});
+      $(view === 'wiki' ? 'wiki-view' : 'stage').focus({preventScroll: true});
       return;
     }
     if (!event.target.closest('.menu-wrap')) closeMenu();
@@ -3746,6 +3762,7 @@
       closeMenu();
       $('menu-btn').focus({preventScroll: true});
     }
+    if (action === 'inspect' && view === 'wiki') return Wiki.open(id);
     // A link in a tooltip opens with the tooltip's trail, so the page keeps its context and a way back.
     const tipTrail = !within && el.closest('.game-tip [data-context]')?.dataset.context.split(' ');
     if (action === 'inspect' && tipTrail) {
@@ -3784,7 +3801,7 @@
       case 'jump': {
         const {view:next, ...options} = homeOf(id);
         go(next, options);
-        return inspect(id);
+        return next === 'wiki' ? undefined : inspect(id);
       }
       case 'toggle-sheet': {
         const open = document.body.classList.toggle('show-build');
@@ -3988,6 +4005,12 @@
     go('review');
   });
 
+  // Steps into and out of the Encyclopedia through browser history; wiki.js handles steps within it.
+  window.addEventListener('popstate', () => {
+    if (view !== 'wiki' && Wiki.parse(location.hash)) go('wiki');
+    else if (view === 'wiki' && !location.hash) go(plannerView);
+  });
+
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
   // A click on the summary records the player's choice; a group opened by a search or by the
@@ -4131,6 +4154,8 @@
   const known = id => id === '' || !!entries[id] || /^#/.test(id);
 
   KeywordGuide.install(tooltip);
+  Wiki.mount($('wiki-view'), {go, entryIcon: iconImg, openScript});
+  if (Wiki.parse(location.hash)) view = 'wiki';
   if (openShared()) view = 'review';
   else if (restored?.view === view) {
     query = typeof restored.query === 'string' ? restored.query : '';

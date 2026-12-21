@@ -3,7 +3,7 @@ const { openPlanner, goTo } = require('./helpers');
 
 test('clicking a tile closes its locked tip', async ({ page }) => {
   await openPlanner(page);
-  await goTo(page, 'wiki');
+  await goTo(page, 'civics');
 
   const tile = page.locator('#stage-body [data-action="focus"]').first();
   const tip = page.locator('.game-tip');

@@ -108,7 +108,7 @@ The Encyclopedia view has three regions below the existing top bar:
 2. **Top strip.** Back and forward buttons, breadcrumbs (`Civics › Technocracy`) and the global search field with the `/` shortcut hint.
 3. **Content.** A category table or an entry page. An entry page splits into two columns.
 
-The shell does not show the Planner stage head, the shared Inspector or the Planner filter row. The top bar keeps the planner's step names but hides their state lines (`Prosperous Unification`, `3 of 3 slots`, `2 to verify`), because those describe the open build. The Encyclopedia tab is the current page.
+The shell does not show the Planner stage head, the shared Inspector or the Planner filter row. The top bar is the planner's own, with each step's state line under its name (`Prosperous Unification`, `3 of 3 slots`, `2 to verify`), so the player keeps sight of the build on every page. The Encyclopedia tab is the current page.
 
 Trace: rail, Q7 (and Q5 for the group names); back and forward, Q10; breadcrumbs, Q10 and Q7; search, Q6.
 
@@ -383,7 +383,7 @@ These tells appear in `home-v3-before.png`, `civics-v3-before.png` and `entry-te
 
 | # | Tell | Where | Instead |
 | --- | --- | --- | --- |
-| 19 | Build coupling | A Fit column; `In build`, `Fits` and `? Unverified` markers; `Selectable`, `Fits my empire` and `In my build` filters; a `Fit checks use` block in the rail; a verdict line; `Remove from build`, `Test on planet` and copy-link buttons; red crosses and ticks on requirements; build state in the top bar | The Encyclopedia never reads the build. Requirements are a plain list. A pass or fail mark belongs to a tool that has an input, and a reference page has none |
+| 19 | Build coupling | A Fit column; `In build`, `Fits` and `? Unverified` markers; `Selectable`, `Fits my empire` and `In my build` filters; a `Fit checks use` block in the rail; a verdict line; `Remove from build`, `Test on planet` and copy-link buttons; red crosses and ticks on requirements | The Encyclopedia never reads the build. Requirements are a plain list. A pass or fail mark belongs to a tool that has an input, and a reference page has none |
 | 20 | Filler text | A subtitle under each title; the home blurb; `Showing 9 of 328 selectable civics`; `Rows load 50 at a time as you scroll`; `4,796 entries from Stellaris v4.6.2 and 8 mods`; a one-line description on every category row | Nothing. A page opens on its filters and table. A sentence stays only when a player question needs it |
 | 21 | DLC noise | `the Grand Archive DLC` and `the Nomads DLC` lines with a `?`; a DLC source line under the mod name; a DLC filter | Assume every DLC is owned. No DLC condition, mark or facet |
 | 22 | A number standing for names | An Excludes column reading `12 civics` | The entry page lists every name as a link |
@@ -421,7 +421,7 @@ Text greys: standard `#eef2ee` (16.6:1), secondary `#c6c6c6` (game `t`), muted `
 
 Surfaces, from the game's panels: ground `#0d1311`, rail `#0a0f0d`, row `#141d1a`, row hover `#1b2924`, selected `#21322b`, frame `#2e5745`, hairline `#1a2621`. There is no second accent hue and no gradient. A signed number always carries its sign (`+1`, `-1`), so colour never carries a meaning alone, because colour-only state fails some players ([Usertack](#references)).
 
-The top bar keeps the planner's chrome. The mockups do not restyle it; they hide the state lines under the step names. See "Open decisions" for whether the rest of the app follows.
+The top bar keeps the planner's chrome, step states included. The mockups do not restyle it and leave the state lines out. See "Open decisions" for whether the rest of the app follows.
 
 ### Type
 
@@ -544,8 +544,8 @@ Each slice owns its files, so slices after the shell contract can run in paralle
 ### Slice 0 — Shell, route and shared renderer
 
 - **Owns:** `planner/wiki.js` (core only), `planner/wiki.css` (shell and base), `planner/richtext.js`, `planner/richtext.test.js`; small mount branch in `planner/app.js`; `planner/index.html` tags (parent).
-- **Work:** create the mount point and `Wiki.mount/show/hide` contract; add `#/wiki` hash router with back/forward and browser history state and last-route memory; render the rail (no build card), top strip and breadcrumbs; hide the top bar's step state lines while the Encyclopedia is open; add `RichText` with token parsing, plain text, icon lookup and signed number coloring; keep other planner views unchanged.
-- **Acceptance:** the Encyclopedia tab shows the new shell; `#/wiki` opens Civics on the first visit and the last viewed category afterwards; `#/wiki/civic` resolves on load; back/forward moves between wiki routes; leaving clears the wiki hash and `#build=` share links still open; the shell shows no build name, origin, ethic, civic or step state; no console errors; unit tests for `RichText` pass; all existing planner tests pass. Placeholder content is allowed until Slice 2.
+- **Work:** create the mount point and `Wiki.mount/show/hide` contract; add `#/wiki` hash router with back/forward and browser history state and last-route memory; render the rail (no build card), top strip and breadcrumbs; keep the top bar, step states included; add `RichText` with token parsing, plain text, icon lookup and signed number coloring; keep other planner views unchanged.
+- **Acceptance:** the Encyclopedia tab shows the new shell; `#/wiki` opens Civics on the first visit and the last viewed category afterwards; `#/wiki/civic` resolves on load; back/forward moves between wiki routes; leaving clears the wiki hash and `#build=` share links still open; below the top bar, the shell shows no build name, origin, ethic, civic or step state; the top bar keeps its step states; no console errors; unit tests for `RichText` pass; all existing planner tests pass. Placeholder content is allowed until Slice 2.
 - **Screenshot:** shell at 1920×1080 and 1280×800; compare rail, strip and top bar with `civics.png`.
 
 ### Slice 1 — Data export
@@ -631,6 +631,7 @@ These are recorded so the implementation agents do not have to guess:
 - **Routes.** Hash routes under `#/wiki`; `#build=` remains the shared-build prefix.
 - **No build coupling.** The Encyclopedia never reads or shows the open build and has no fit rule. The planner decides whether an empire can take an entry.
 - **No DLC data.** The export carries no DLC names, facets or conditions; the player is assumed to own every DLC.
+- **Top-bar step states.** The planner's step states stay visible while the Encyclopedia is open.
 - **Opening page.** No home page; `#/wiki` opens the last viewed category, Civics at first.
 - **Data ownership.** `generate.py` exports facts (type lists, facets, source mod, summaries, requirement lines, exclusive ids, variants, unlocks, kind facets); `wiki.js` owns presentation only.
 - **Type derivation.** Positive authority gates only, plus `species_archetype = MACHINE` when no authority gate exists; standard+corporate ORs carry both types; negative gates do not assign a type; non-default country types carry no player type.

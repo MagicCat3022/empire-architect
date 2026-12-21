@@ -1,0 +1,57 @@
+/* The Encyclopedia: shell and shared pieces. Colours and fonts are the tokens in planner.css;
+   the layout follows docs/design/encyclopedia-mockups/mockup.css. */
+
+/* The Planner's panels and its mobile bar leave the page to the Encyclopedia. */
+body[data-view="wiki"] :is(#workspace, .mobile-bar) { display: none; }
+
+#wiki-view { display: grid; grid-template-columns: 16.5rem minmax(0, 1fr); min-height: 0; background: var(--ground); color: var(--text); outline: none; }
+#wiki-view[hidden] { display: none; }
+
+/* ---------- Rail ---------- */
+.wiki-rail { display: flex; flex-direction: column; min-height: 0; background: var(--rail-bg); border-right: 1px solid var(--hairline); }
+.wiki-rail nav { flex: 1; min-height: 0; overflow-y: auto; padding: .5rem .6rem 1rem; scrollbar-width: thin; scrollbar-color: var(--row-selected) transparent; }
+.wiki-group h2 { margin: 1.15rem .65rem .35rem; font: 600 .82rem/1.4 var(--font-body); color: var(--text-3); }
+.wiki-group:first-child h2 { margin-top: .6rem; }
+.wiki-link { display: flex; align-items: center; gap: .65rem; height: 2.3rem; padding: 0 .65rem; font-size: .94rem; color: var(--text-2); text-decoration: none; }
+.wiki-link:hover { background: var(--row); color: var(--text); }
+.wiki-link[aria-current="page"] { background: var(--row-selected); color: var(--amber); }
+.wiki-icon { display: grid; flex: none; place-items: center; width: 1.4rem; height: 1.4rem; }
+.wiki-icon img { width: 1.4rem; height: 1.4rem; object-fit: contain; }
+.wiki-count { margin-left: auto; font-size: .82rem; font-variant-numeric: tabular-nums; color: var(--text-3); }
+.wiki-link[aria-current="page"] .wiki-count { color: var(--text-2); }
+
+/* ---------- Top strip ---------- */
+.wiki-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.wiki-strip { display: flex; flex: none; align-items: center; gap: .5rem; height: 3.4rem; padding: 0 2.5rem 0 3rem; }
+.wiki-history { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0; border: 0; border-radius: 0; background: var(--row); color: var(--text-2); font-size: 1rem; cursor: pointer; }
+.wiki-history:hover:not(:disabled) { background: var(--row-hover); color: var(--text); }
+.wiki-history:disabled { color: var(--disabled); cursor: default; }
+.wiki-crumbs { display: flex; align-items: center; gap: .55rem; min-width: 0; margin-left: .75rem; font-size: .95rem; color: var(--text-2); white-space: nowrap; }
+.wiki-crumbs a { color: var(--cyan); text-decoration: none; }
+.wiki-crumbs a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wiki-crumbs .sep { color: var(--text-3); }
+.wiki-crumbs .here { overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; }
+.wiki-search { display: flex; flex: 0 1 27rem; align-items: center; gap: .55rem; height: 2.1rem; margin-left: auto; padding: 0 .75rem; background: var(--row); border: 1px solid var(--hairline); color: var(--text-3); }
+.wiki-search:focus-within { border-color: var(--amber); }
+.wiki-search svg { flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; }
+.wiki-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; outline: none; color: var(--text); font: inherit; font-size: .95rem; }
+.wiki-search input::placeholder { color: var(--text-3); }
+.wiki-search kbd { font: inherit; font-size: .85rem; color: var(--text-3); }
+
+#wiki-view :is(a, button):focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* ---------- Content ---------- */
+.wiki-view { flex: 1; min-height: 0; overflow: auto; padding: .3rem 2.5rem 1.5rem 3rem; outline: none; }
+.wiki-empty { color: var(--text-3); }
+
+@media (max-width: 960px) {
+  #wiki-view { grid-template-columns: 1fr; flex: 1; }
+  .wiki-rail { border-right: 0; border-bottom: 1px solid var(--hairline); }
+  .wiki-rail nav { max-height: 30vh; }
+  .wiki-strip { flex-wrap: wrap; height: auto; padding: .5rem 1rem; }
+  .wiki-view { padding-inline: 1rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wiki-link, .wiki-history { transition: background-color 80ms linear, color 80ms linear; }
+}

@@ -9,6 +9,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="planner.css?v=33">
   <link rel="stylesheet" href="keywords.css?v=11">
+  <link rel="stylesheet" href="wiki.css?v=1">
   <script defer src="data.js?v=44"></script>
   <script defer src="glossary.js?v=34"></script>
   <script defer src="keywords.js?v=33"></script>
@@ -22,7 +23,8 @@
   <script defer src="views.js?v=3"></script>
   <script defer src="traditions.js?v=1"></script>
   <script defer src="richtext.js?v=1"></script>
-  <script defer src="app.js?v=85"></script>
+  <script defer src="wiki.js?v=1"></script>
+  <script defer src="app.js?v=86"></script>
   <script defer src="desktop.js?v=1"></script>
 </head>
 <body>
@@ -87,6 +89,8 @@
 
   <aside id="inspector" class="panel inspector-panel" aria-label="Details"></aside>
 </main>
+
+<main id="wiki-view" tabindex="-1" hidden></main>
 
 <dialog id="modal">
   <div class="modal-chrome">
