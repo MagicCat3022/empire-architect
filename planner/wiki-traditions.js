@@ -98,7 +98,7 @@ import { WikiCatalog } from './wiki-catalog.js';
     if (!page) {
       el.innerHTML = `<div class="wt-page">
         <div class="wiki-filters" role="group" aria-label="Filter traditions">
-          <label class="wiki-filter"><input type="search" placeholder="Filter by tradition name" aria-label="Filter traditions" autocomplete="off"></label>
+          <label class="wiki-filter"><input type="search" placeholder="Filter traditions" aria-label="Filter traditions" autocomplete="off"></label>
           ${viewToggles('tree')}<span data-wt-types></span><span class="wiki-result" aria-live="polite"></span>
         </div>
         <div class="wt-grid"></div>

@@ -85,14 +85,55 @@ test('a filter offered while typing narrows the list and says why first', async 
 test('a row names the job the empire gets and lets its own line answer the filter', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'civics');
-  // The civic's Capital Buildings give Nobles where other empires have Politicians.
+  // The civic's Capital Buildings give Nobles in place of Politicians.
   await page.fill('#query', 'add politician');
-  await expect(row(page, 'civic_aristocratic_elite').locator('.fx-why')).toContainText('adds Noble jobs through Noble Estates');
+  await expect(row(page, 'civic_aristocratic_elite').locator('.fx-why')).toContainText('Adds Noble jobs, which replace Politician, through Noble Estates');
   await page.fill('#query', 'boost politician');
   const trickery = row(page, 'civic_shadow_council');
   await expect(trickery.locator('.fx').first()).toContainText('Stability per 100 Politicians +2');
   await expect(trickery.locator('.fx').first().locator('mark').first()).toBeVisible();
   await expect(trickery.locator('.fx-why')).toHaveCount(0);
+});
+
+test('a picked civic that still needs an ethic shows the need first and keeps every drawback', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await row(page, 'civic_technocracy').getByRole('button', { name: 'Add Technocracy' }).click();
+  const effects = row(page, 'civic_technocracy').locator('.pick-effects');
+  await expect(effects.locator(':scope > :first-child')).toHaveClass(/fx bad/);
+  await expect(effects.locator(':scope > :first-child')).toContainText('Needs Materialist or Fanatic Materialist');
+  await expect(effects.locator('.fx-drawbacks')).toContainText('Official Capacity -1');
+});
+
+test('job adds lists groups with a civic that adds the job itself before groups of replacements', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await page.fill('#query', 'add politician');
+  await expect(row(page, 'civic_warrior_culture')).toBeVisible();
+  const ids = await page.locator('#stage-body .entry .item').evaluateAll(items => items.map(item => item.dataset.value));
+  // Military Academy employs Politicians. Citadel of Faith turns them into High Priests.
+  expect(ids.indexOf('civic_warrior_culture')).toBeLessThan(ids.indexOf('civic_divine_council'));
+});
+
+test('job adds leads a group with civics that add the job itself and names the job a swap replaces', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'ethics');
+  for (const ethic of ['ethic_materialist', 'ethic_militarist', 'ethic_egalitarian']) {
+    await page.click(`.ethic-node[data-value="${ethic}"]`);
+  }
+  await page.click('.authority-tile[data-value="auth_democratic"]');
+  await goTo(page, 'civics');
+  await page.fill('#query', 'politician');
+  await page.getByRole('button', { name: 'Politician adds' }).click();
+  const available = page.locator('#stage-body .pick-list').first().locator('.entry.civic .item');
+  await expect(available.first()).toHaveAttribute('data-value', 'civic_warrior_culture');
+  const ids = await available.evaluateAll(items => items.map(item => item.dataset.value));
+  expect(ids.indexOf('civic_warrior_culture')).toBeLessThan(ids.indexOf('civic_aristocratic_elite'));
+  const why = row(page, 'civic_aristocratic_elite').locator('.fx-why');
+  await expect(why).toContainText('Adds Noble jobs, which replace Politician, through Noble Estates');
+  await expect(why.locator('img[src$="job_noble.webp"]').first()).toBeAttached();
+  await expect(why.locator('img[src$="job_politician.webp"]').first()).toBeAttached();
+  await expect(why.locator('img[src$="building_palace.webp"]').first()).toBeAttached();
 });
 
 test('a typed verb and name list what does that, and Enter keeps it as a filter', async ({ page }) => {

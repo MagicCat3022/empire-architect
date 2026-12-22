@@ -44,14 +44,13 @@
   border: 1px solid var(--frame);
   background: var(--rail-bg);
   box-shadow: 0 0 0 2px var(--ground);
-  transition: scale 140ms ease-out;
 }
 .ethic-node img { width: 80%; height: 80%; object-fit: contain; pointer-events: none; }
 .ethic-node.is-fanatic { width: 11.9%; border-color: var(--text-3); }
 .ethic-node.is-gestalt { width: 15.4%; border-color: var(--text-2); }
 .ethic-node.is-dimmed:not(:hover, :focus-visible) { filter: brightness(.65) saturate(.6); }
 .ethic-node:hover {
-  z-index: 1;
+  z-index: 3;
   border-color: var(--text);
   background: var(--row-selected);
 }
@@ -70,10 +69,8 @@
   background: var(--amber);
   rotate: 45deg;
 }
-.ethic-node:hover { scale: 1.1; z-index: 3; }
-.ethic-node:active { scale: 1; }
 .ethic-node:focus-visible { outline-offset: 5px; z-index: 4; }
-.ethic-node.is-needed:not(:focus-visible) { outline: 2px dashed var(--amber); outline-offset: 4px; }
+.ethic-node.is-needed:not(:focus-visible) { outline: 3px dashed var(--amber); outline-offset: 4px; }
 .authority-tile.is-needed:not(:focus-visible) { outline: 2px dashed var(--amber); outline-offset: -2px; }
 
 .authority-section { padding: .85rem var(--gutter) 1rem; background: var(--rail-bg); }
@@ -94,17 +91,19 @@
   line-height: 1.22;
 }
 .authority-tile img { flex: none; width: 2.35rem; height: 2.35rem; }
+.authority-tile:not(.is-conflict, .is-selected) { background: var(--row); color: var(--text); }
+.authority-tile:not(.is-selected):hover { background: var(--row-hover); }
 .authority-tile.is-conflict:not(:hover, :focus-visible) { color: var(--text-3); }
 .authority-tile.is-conflict:not(:hover, :focus-visible) img { opacity: .64; }
 
 /* Ethics step: ring legend, point advice, labelled fallback nodes and a wheel that fits the step. */
-.wheel-legend { margin: .15rem var(--gutter) 0; max-width: none; color: var(--text-3); font-size: .8rem; line-height: 1.35; }
+.wheel-legend { margin: .15rem var(--gutter) 0; max-width: none; color: var(--text-2); font-size: max(13px, .82rem); line-height: 1.35; }
 .wheel-stage > .ethics-step { flex: 1 1 0; min-height: 0; }
 .ethics-step .ethic-node.is-unavailable { cursor: not-allowed; }
 .ethics-step .ethic-node.is-unavailable,
 .ethics-step .ethic-node.is-unavailable:hover,
 .ethics-step .ethic-node.is-unavailable:focus-visible { filter: brightness(.65) saturate(.6); }
-.ethics-step .ethic-node.is-unavailable:hover { scale: 1; border-color: var(--frame); background: var(--rail-bg); box-shadow: 0 0 0 2px var(--ground); }
+.ethics-step .ethic-node.is-unavailable:hover { border-color: var(--frame); background: var(--rail-bg); box-shadow: 0 0 0 2px var(--ground); }
 .ethic-node-fallback { color: var(--text); font-size: clamp(9px, 1.8cqw, 15px); font-weight: 700; line-height: 1; letter-spacing: -.02em; pointer-events: none; }
 .ethics-step .ethic-node.is-gestalt .ethic-node-fallback { font-size: clamp(10px, 2.4cqw, 20px); }
 @container (max-width: 37rem) {

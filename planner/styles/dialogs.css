@@ -12,7 +12,7 @@ dialog {
   border-color: var(--frame);
 }
 dialog::backdrop { background: color-mix(in srgb, var(--rail-bg) 85%, transparent); }
-:is(.stage-foot, .pills, .saved-actions, .mobile-bar) button:not(.btn-danger),
+:is(.stage-foot, .pills, .saved-actions, .mobile-bar) button:not(.btn-danger, .primary),
 button.wide:not(.btn-danger), .menu-btn {
   background: var(--rail-bg);
 }

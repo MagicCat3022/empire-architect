@@ -27,6 +27,16 @@ test('the Encyclopedia opens on Civics, then on the category viewed last', async
   expect(errors).toEqual([]);
 });
 
+test('the two search fields say what they filter and search', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'wiki');
+  await expect(view(page).locator('.wiki-filter input')).toHaveAttribute('placeholder', 'Filter civics');
+  await expect(searchField(page)).toHaveAttribute('placeholder', 'Search all entries');
+
+  await page.locator('.wiki-rail').getByRole('link', { name: /^Buildings/ }).click();
+  await expect(view(page).locator('.wiki-filter input')).toHaveAttribute('placeholder', 'Filter buildings');
+});
+
 test('a Type filter narrows Civics, stays in the address and survives a reload', async ({ page }) => {
   const errors = await openPlanner(page);
   await goTo(page, 'wiki');

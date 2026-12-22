@@ -34,7 +34,7 @@ The mockups use one invented empire, the Vaskari Lantern Communion: Fanatic Spir
 
 The page drops the build sidebar: the empire summary shows the same picks. Three views sit under the top bar.
 
-**Empire** (questions 1 to 4). Left: the game's empire summary. It has the name, government, authority and ruler title, a short banner with flag, portrait and homeworld, and then Government, Ethics, Species, Civics and Origin with icons. The origin shows its effects, the colony modifier of the first 20 years included. Right: a status line, "Good at" and "Held back". Each row shows the pick icons that cause it and ends in ›, as every row that opens something does. The status line says how many ethic points are free (this empire spends 3 of 5; the minimum is 3).
+**Empire** (questions 1 to 4). Left, 46% of the width: the game's empire summary. It has the empire name once, government, authority and ruler title, a short banner with flag, portrait and homeworld, and then Ethics and Species stacked above Civics beside Origin with icons. Without a portrait scene the banner is one slim, left-aligned homeworld row. The origin shows its effects, the colony modifier of the first 20 years included. Right, 54%: a status line, "Good at" and "Held back", with no explanatory sentence under either heading and sentence-case headings. Each row shows the pick icons that cause it and ends in ›, as every row that opens something does. The status line says how many ethic points are free (this empire spends 3 of 5; the minimum is 3).
 
 **Effects** (questions 5 and 6): "What do my picks do together, and where does this number come from?" One list of every modifier and job change.
 
@@ -63,7 +63,7 @@ Rules:
 
 - **At a glance:** the picks with icons, "Nothing wrong" or the list of problems, the strengths and the limits.
 - **Hover:** a pick, job, technology or policy icon shows its game tooltip (the existing keyword tooltip).
-- **Click:** a row in "Good at" or "Held back" that states one result opens its breakdown. A row that stands for several results opens Effects filtered to its pick. A pick opens its Encyclopedia entry. A problem's button opens the step that fixes it.
+- **Click:** a row in "Good at" or "Held back" that states one result opens its breakdown. A row that stands for several results opens Effects filtered to its pick. A pick opens its Encyclopedia entry. A missing ethic, authority, origin or civic named in a failed check opens the step where it is picked with that entry in the inspector, without picking it. A problem's button opens the step that fixes it.
 
 ### Rules for the content
 

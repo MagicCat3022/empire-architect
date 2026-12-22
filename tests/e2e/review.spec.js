@@ -49,6 +49,16 @@ test('a single free ethic point is offered as one', async ({ page }) => {
   await expect(page.locator('.rv-checks').getByRole('button')).toHaveText('Spend it');
 });
 
+test('a missing choice in a failed check opens its step with that entry in the inspector', async ({ page }) => {
+  await review(page, {...vaskari, ethics: ['ethic_fanatic_materialist', 'ethic_egalitarian'], authority: 'auth_democratic', civics: ['civic_warrior_culture']});
+  const check = page.locator('.rv-checks');
+  await expect(check).toContainText('Warrior Culture requires');
+  await check.getByRole('button', { name: 'Militarist', exact: true }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'ethics');
+  await expect(page.locator('#inspector .dossier-header h2')).toHaveText('Militarist');
+  await expect(page.locator('.ethic-node[data-value="ethic_militarist"]')).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('the bonuses of an origin that run out are listed under their years, without the flavour text', async ({ page }) => {
   await review(page, vaskari);
   const origin = page.locator('.rv-effects');

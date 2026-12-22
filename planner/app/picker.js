@@ -160,12 +160,33 @@ export function sections(screen) {
     else if (reason === null) open.push(e);
     else (groups.get(reason) || groups.set(reason, []).get(reason)).push(e);
   }
+  const addedOnly = id => {
+    let added = false;
+    for (const {chip, facts} of met?.get(id)?.why || []) {
+      if (chip.verb !== 'adds' || filter.get(chip.key)?.category !== 'jobs') continue;
+      for (const fact of facts) {
+        if (fact.effect !== 'jobs') continue;
+        added = true;
+        if (takenJob(id, fact.job) === fact.job) return false;
+      }
+    }
+    return added;
+  };
+  const byAdded = list => {
+    if (!met) return list;
+    const lead = [], swaps = [];
+    for (const e of list) (addedOnly(e.id) ? swaps : lead).push(e);
+    return [...lead, ...swaps];
+  };
   const conflict = reason => REMOVAL.test(reason) ? 0 : 1;
-  const blocked = [...groups].sort(([a, x], [b, y]) => conflict(a) - conflict(b) || y.length - x.length || a.localeCompare(b));
+  // Groups with a civic that adds the job itself come before the ones that only add its replacements.
+  const swapsOnly = list => Number(list.every(e => addedOnly(e.id)));
+  const blocked = [...groups].sort(([a, x], [b, y]) => conflict(a) - conflict(b) || swapsOnly(x) - swapsOnly(y) || y.length - x.length || a.localeCompare(b))
+    .map(([reason, list]) => [reason, byAdded(list)]);
   const named = [...chips.map(c => filter.get(c.key)), ask?.value].flatMap(value => value?.words || []);
   const words = [...typed?.words || [], ...named.map(word => word.toLowerCase())];
   return {
-    chosen, open, blocked, words, hidden, met,
+    chosen, open: byAdded(open), blocked, words, hidden, met,
     filtered: !!(typed || met) || !EMPIRE_TYPES.every(typeShown),
     // What to say when the entries listed are a tag's and not the typed word's.
     tag: open.length + blocked.length ? tag : undefined,
@@ -458,8 +479,10 @@ function because(screen, {chip, facts}, id, lines, shown) {
   const added = new Map(), others = new Map();
   for (const {fact, job} of unsaid) {
     if (fact.effect === 'jobs') {
-      const vias = added.get(jobName(job)) || added.set(jobName(job), new Set()).get(jobName(job));
-      vias.add(fact.via && name(fact.via));
+      const base = job !== fact.job ? fact.job : '';
+      const key = `${jobName(job)}|${base && jobName(base)}`;
+      const entry = added.get(key) || added.set(key, {job, base, vias: new Set()}).get(key);
+      entry.vias.add(fact.via && name(fact.via));
       continue;
     }
     // A group filter names which of its jobs the deed is for.
@@ -467,16 +490,25 @@ function because(screen, {chip, facts}, id, lines, shown) {
     const jobs = others.get(text) || others.set(text, new Set()).get(text);
     if (value.heading && job && !fact.variant) jobs.add(jobName(job));
   }
+  const viasOf = vias => {
+    if (vias.has('')) return '';
+    const [first, second, ...more] = vias;
+    return more.length > 1 ? `${first}, ${second} and ${more.length} more buildings` : [...vias].join(', ');
+  };
+  const bare = value.category === 'jobs' && !value.heading && added.size && !others.size
+    && [...added.values()].every(entry => entry.base);
+  const deedOf = entry => {
+    const vias = viasOf(entry.vias);
+    if (!entry.base) return `adds ${jobName(entry.job)} jobs${vias ? ` through ${vias}` : ''}`;
+    return iconized(`${bare ? 'Adds' : 'adds'} ${jobName(entry.job)} jobs, which replace <mark>${jobName(entry.base)}</mark>${vias ? `, through ${vias}` : ''}`, id);
+  };
   const deeds = [
-    ...[...added].map(([job, vias]) => {
-      const [first, second, ...more] = vias;
-      const through = more.length > 1 ? `${first}, ${second} and ${more.length} more buildings` : [...vias].join(', ');
-      return `adds ${job} jobs${vias.has('') ? '' : ` through ${through}`}`;
-    }),
+    ...[...added.values()].map(deedOf),
     ...[...others].map(([text, jobs]) => jobs.size ? `${[...jobs].join(', ')}: ${text}` : text),
   ];
   const rest = deeds.length > 2 ? ` <span class="pick-rest">+${deeds.length - 2} more</span>` : '';
-  return `<span class="fx-why">${valueIcon(value)}<span><mark>${escape(value.name)}</mark>: ${deeds.slice(0, 2).join('; ')}${rest}</span></span>`;
+  const prefix = bare ? '' : `<mark>${escape(value.name)}</mark>: `;
+  return `<span class="fx-why">${valueIcon(value)}<span>${prefix}${deeds.slice(0, 2).join('; ')}${rest}</span></span>`;
 }
 export function explain(screen, state, id, lines = []) {
   const shown = {lines: new Set(), words: []};
@@ -550,8 +582,8 @@ export function detail(id) {
     : button('toggle', `Add ${e.kind}`, id, 'primary pick-add');
   const {stats, attunement, description, drawbacks} = effects(e, valid);
   const open = attunement.replace('<details class="drawer" >', '<details class="drawer" open>');
-  const body = stats + startBuildings(e, valid) + description + drawbacks + open
-    + councilorPositions(e, valid) + (e.lock ? `<p class="bad">${escape(e.lock)}</p>` : '');
+  const body = stats + startBuildings(e, valid) + description + drawbacks
+    + councilorPositions(e, valid) + open + (e.lock ? `<p class="bad">${escape(e.lock)}</p>` : '');
   const needs = Rules.requirements(e, valid).flatMap(s => s.granted ? [] : s.tree.items);
   return `<div class="pick-detail" data-context="${escape(id)}">
     ${e.kind === 'origin' ? `<img class="origin-hero" src="${escape(e.picture)}" alt="" width="220" height="115">` : ''}

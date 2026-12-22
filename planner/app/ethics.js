@@ -128,5 +128,5 @@ export function wheelHTML() {
     </div>`;
 }
 
-export function head() { return stageTitle('Ethics &amp; authority', 'Pick your ethics, then an authority.'); }
+export function head() { return stageTitle('Ethics &amp; authority'); }
 export function body() { return wheelHTML(); }

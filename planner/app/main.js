@@ -59,8 +59,16 @@ function renderResultsFrom(selector) {
   /** @type {HTMLElement} */ (document.querySelector(selector))?.focus({preventScroll: true});
 }
 
+// Plays the short motion of the one element a click changed. The page is already in its final state.
+function cue(selector) {
+  const el = document.querySelector(selector);
+  el?.classList.add('is-new');
+  el?.addEventListener('animationend', () => el.classList.remove('is-new'), {once: true});
+}
+
 function renderStage() {
   const body = $('stage-body');
+  body.style.marginBottom = '';
   body.className = 'stage-body';
   $('stage-head').innerHTML = stageHead();
   $('stage-foot').innerHTML = stageFoot();
@@ -185,7 +193,10 @@ function render() {
         inspectBack();
         return;
       case 'inspect': return inspect(id, within);
-      case 'focus': return inspect(id);
+      case 'focus':
+        inspect(id);
+        cue('#inspector .dossier-header');
+        return;
       case 'tree-open': {
         const focus = el.dataset.focus || (within ? inspected : '');
         go('wiki', {kind: 'tradition', tree: id});
@@ -244,15 +255,18 @@ function render() {
         else if (!hiddenTypes.delete(id)) hiddenTypes.add(id);
         saveUi();
         renderResultsFrom(id === 'all' ? '#query' : `[data-action="empire-type"][data-value="${id}"]`);
+        cue(`[data-action="empire-type"][data-value="${id}"]`);
         return;
       case 'match':
         matchAny[view] = id === 'any';
         renderResultsFrom(`[data-action="match"][data-value="${id}"]`);
+        cue(`[data-action="match"][data-value="${id}"]`);
         return;
       case 'show':
         shows[view] = id;
         setLimit(50);
         renderStage();
+        cue(`[data-action="show"][data-value="${id}"]`);
         $('stage-body').scrollTop = 0;
         return;
       case 'wheel-ethic':
@@ -279,6 +293,7 @@ function render() {
         persist();
         render();
         /** @type {HTMLElement} */ (document.querySelector(`${within ? '#inspector' : '#stage-body'} [data-action="toggle"][data-value="${CSS.escape(id)}"]`))?.focus({preventScroll: true});
+        cue(`#stage-body :is(.entry, .origin-tile):has([data-action="toggle"][data-value="${CSS.escape(id)}"])`);
         return;
       }
       case 'power': {

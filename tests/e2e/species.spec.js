@@ -58,6 +58,13 @@ test('the trait search finds the trait that helps the produce of a job, and a mi
   await expect(page.locator('[data-trait-row="trait_intelligent"]')).toBeVisible();
 });
 
+test('Automatic puts the trait prompt beside the Traits title and shows six portrait columns', async ({ page }) => {
+  await openPlanner(page);
+  await expect(page.locator('.species-budget .empty-state')).toHaveText('Choose a class to edit traits');
+  const columns = await page.locator('.species-classes').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+  expect(columns).toBe(6);
+});
+
 test('a new empire starts with an empty trait search', async ({ page }) => {
   await openWithAquaticTrait(page);
   await page.fill('#trait-query', 'unity');

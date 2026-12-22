@@ -112,7 +112,8 @@ function compareTable(keys, value, row, change) {
 
 function table(first, names, rows, change = false) {
   if (!rows.length) return '';
-  return `<table class="compare-table"><thead><tr><th>${first}</th>${names.map(n => `<th>${n}</th>`).join('')}${change ? '<th>Change</th>' : ''}</tr></thead>
+  const columns = names.map((n, i) => `<th>${i ? 'Saved' : 'Open'}: ${n}</th>`).join('');
+  return `<table class="compare-table"><thead><tr><th>${first}</th>${columns}${change ? '<th>Saved − open</th>' : ''}</tr></thead>
     <tbody>${rows.join('')}</tbody></table>`;
 }
 
@@ -139,7 +140,7 @@ export function renderCompare() {
     body.innerHTML = `<div class="compare-empty">
       <h3>Nothing to compare yet</h3>
       <p>${saved.length ? 'Your saved empires match the open one. Change this empire or save another to compare them.'
-        : 'Save this empire from the Empire menu, then change it or save another to see them side by side.'}</p>
+        : 'Save this empire, then change it or save another to see them side by side.'}</p>
       ${saved.length ? '' : button('save', 'Save empire', '', 'primary')}
     </div>`;
     return;

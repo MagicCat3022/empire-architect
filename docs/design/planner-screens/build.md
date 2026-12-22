@@ -205,9 +205,13 @@ lists what that filter affects and says so.
 ### Results
 
 - **Why it matches** comes first in the row: the filter's name, marked, and what the civic does to it
-  ("Politician: adds Politician jobs through Noble Estates"). Then the civic's own effect lines and
-  its drawbacks.
+  ("Politician: adds Politician jobs through Military Academy"; a swap says "Adds Noble jobs, which
+  replace Politician, through Noble Estates"). Then the civic's own effect lines and its drawbacks.
 - **Order:** the civics that do the most for the picked filters first.
+- **Drawbacks stay:** a picked civic that still needs something shows the need first, then every
+  drawback its normal row shows.
+- **Job swaps:** civics that add the named job itself come before civics that add a job replacing
+  it. Groups follow the same order, and each group lists its own civics that way. A replacement names both jobs and its building.
 - **Groups:** "Available", then one heading per reason ("Needs Libertarian"). Possible keeps
   the headings; Available lists none.
 - **No match** says why and offers the step that helps: "Show them" (matches that need another

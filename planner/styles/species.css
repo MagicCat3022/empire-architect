@@ -140,7 +140,7 @@ button.job-row:hover { background: var(--row-hover); }
 
 /* Without a species class there is nothing to list: the class tiles take the room. */
 .species-screen.is-automatic { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); }
-.is-automatic .species-classes { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); }
-.is-automatic .species-class { grid-template-rows: 6rem auto; font-size: .9rem; }
-.species-traits .empty-state { max-width: none; padding-inline: 0; text-align: left; white-space: nowrap; }
+.is-automatic .species-classes { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(6rem, 1fr)); grid-auto-rows: minmax(6rem, 1fr); gap: .4rem; }
+.is-automatic .species-class { grid-template-rows: minmax(0, 1fr) auto; padding: .35rem; font-size: .9rem; }
+.species-budget .empty-state { max-width: none; padding: 0; margin: 0; color: var(--text-2); text-align: left; white-space: nowrap; }
 .is-automatic .species-scene { display: none; }

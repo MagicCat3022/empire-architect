@@ -64,7 +64,7 @@ export function renderNav() {
   // A step with no picks yet is not an error: it shows an empty circle until something is picked.
   const idle = text => `<span class="nav-dot" aria-hidden="true"></span><span>${escape(text)}</span>`;
   const state = {
-    species: tick(!check.traitErrors?.length, speciesName(build)),
+    species: build.species ? tick(!check.traitErrors?.length, speciesName(build)) : idle('Automatic'),
     origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : idle('Not picked'),
     // The game requires minEthics points; more points up to the maximum are optional.
     ethics: remaining < 0 ? tick(false, `${plural(-remaining, 'point')} over`)

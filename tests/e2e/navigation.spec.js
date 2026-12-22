@@ -13,6 +13,14 @@ test('Next and Back move focus to the new step heading', async ({ page }) => {
   await expect(page.locator('.species-title')).toBeFocused();
 });
 
+test('the Species step shows Automatic with the neutral open circle while no class is chosen', async ({ page }) => {
+  await openPlanner(page);
+  const state = page.locator('#nav [data-value="species"] .nav-state');
+  await expect(state).toHaveText('Automatic');
+  await expect(state.locator('.nav-dot')).toHaveCount(1);
+  await expect(state.locator('.condition-mark')).toHaveCount(0);
+});
+
 test('the update banner of the desktop app covers no Next or Back button', async ({ page }) => {
   // The desktop app injects this object; its update check reports a newer version.
   await page.addInitScript(() => {
@@ -103,4 +111,16 @@ test('Compare with nothing to compare centres its heading and a readable message
   expect(Math.abs((box.x + box.width / 2) - (stage.x + stage.width / 2))).toBeLessThan(20);
   const title = await page.locator('#stage-head h2').boundingBox();
   expect(Math.abs((title.x + title.width / 2) - (box.x + box.width / 2))).toBeLessThan(20);
+});
+
+test('leaving Civics clears the row trim margin', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  const body = page.locator('#stage-body');
+  expect(await body.evaluate(element => element.style.marginBottom)).not.toBe('');
+  for (const view of ['origin', 'ethics', 'review', 'species']) {
+    await goTo(page, view);
+    const margin = await body.evaluate(element => ({inline: element.style.marginBottom, computed: getComputedStyle(element).marginBottom}));
+    expect(margin, view).toEqual({inline: '', computed: '0px'});
+  }
 });

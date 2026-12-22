@@ -349,13 +349,21 @@ import { WikiTraditions } from './wiki-traditions.js';
   }
 
   function council(id, e) {
-    return section('council', 'Council position', (e.councilors || []).map(c => {
+    if (!e.councilors?.length) return '';
+    const {icon: art, classes} = DATA.councilArt || {};
+    const image = src => src ? `<img src="${escape(src)}" alt="">` : '';
+    const cards = e.councilors.map(c => {
       const mods = block(c.script, 'modifier').map(statList).join('');
       const body = c.customTooltip ? RichText.lines(c.customTooltip, id) : mods;
-      return `<div class="council">${icon(id)}<div><div class="who">${escape(c.name)}</div>
-        <div class="cls">Available to ${escape(c.classes.map(x => `${x}s`).join(', '))}. ${body ? 'Empire effects per skill level.' : ''}</div></div></div>
-        <div class="council-mods">${body}</div>`;
-    }).join(''));
+      const badges = (c.classes || []).map(name => `<span>${image(classes?.[name])}${escape(name)}</span>`).join(' ');
+      return `<div class="councilor">
+        <div class="councilor-head">${image(art)}<div><p class="effect-heading">Council Position:</p>
+        <p class="councilor-name"><b>${escape(c.name)}</b></p></div></div>
+        ${badges ? `<p class="councilor-classes">Available for: ${badges}</p>` : ''}
+        ${body ? `<p class="effect-heading">Empire Effects per Skill Level:</p>${body}` : ''}
+      </div>`;
+    }).join('');
+    return section('council', 'Council position', `<div class="councilors">${cards}</div>`);
   }
 
   // One row per name: the game has separate organic and machine entries that read the same.

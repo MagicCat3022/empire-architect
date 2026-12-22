@@ -33,6 +33,41 @@ test('no tip opens for the entry the inspector already shows', async ({ page }) 
   await expect(page.locator('.game-tip')).toHaveCount(1);
 });
 
+test('the lock bar is 3px amber and the padlock turns amber when locked', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'ethics');
+
+  const tip = page.locator('.game-tip');
+  const anchor = page.locator('.ethic-node[data-value="ethic_egalitarian"]');
+  await anchor.hover();
+  await expect(tip).toHaveCount(1);
+  const bar = await tip.evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return {height: style.height, background: style.backgroundColor};
+  });
+  expect(bar).toEqual({height: '3px', background: 'rgb(255, 203, 118)'});
+  await expect(tip).toHaveClass(/is-locked/);
+  expect(await tip.locator('.tip-lock').evaluate(el => getComputedStyle(el).stroke)).toBe('rgb(255, 203, 118)');
+});
+
+test('under reduced motion the lock bar is hidden until the padlock closes', async ({ page }) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await openPlanner(page);
+  await goTo(page, 'ethics');
+
+  const tip = page.locator('.game-tip');
+  await page.locator('.ethic-node[data-value="ethic_egalitarian"]').hover();
+  await expect(tip).toHaveCount(1);
+  const bar = () => tip.evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return {visibility: style.visibility, animations: el.getAnimations({subtree: true}).length};
+  });
+  await expect(tip).not.toHaveClass(/is-locked/);
+  expect(await bar()).toEqual({visibility: 'hidden', animations: 0});
+  await expect(tip).toHaveClass(/is-locked/);
+  expect(await bar()).toEqual({visibility: 'visible', animations: 0});
+});
+
 test('wheel and authority tips show the lock bar, grow it and lock like every other tip', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'ethics');

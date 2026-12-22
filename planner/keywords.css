@@ -18,16 +18,19 @@ button.term {
   cursor: pointer;
   touch-action: manipulation;
   color: var(--cyan);
-  text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent);
-  text-underline-offset: .2em;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 44%, transparent);
+  text-underline-offset: .17em;
 }
 .term-highlight { color: var(--amber); }
 button.term:is(:hover, :focus-visible, [aria-describedby]) {
   color: var(--cyan);
   background: var(--row-selected);
-  text-decoration-style: solid;
+  text-decoration-color: currentColor;
 }
 button.term:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+@media (prefers-contrast: more) {
+  button.term { text-decoration-color: currentColor; }
+}
 button.term > img.resource-icon {
   display: inline-block;
   width: 1.18em;
@@ -50,7 +53,7 @@ button.term > img.resource-icon {
   overscroll-behavior: contain;
   background: var(--rail-bg);
   color: var(--text);
-  border: 1px solid var(--frame);
+  border: 1px solid var(--control-edge);
   border-radius: 0;
   font: .95rem/1.4 var(--font-body);
   font-variant-numeric: tabular-nums;
@@ -60,8 +63,8 @@ button.term > img.resource-icon {
   content: '';
   position: absolute;
   inset: 0 0 auto;
-  height: 2px;
-  background: var(--text-3);
+  height: 3px;
+  background: var(--amber);
   transform-origin: left;
 }
 .game-tip:not(.is-locked)::before { animation: tip-lock var(--lock-delay) linear both; }
@@ -83,7 +86,7 @@ button.term > img.resource-icon {
   fill: none;
 }
 .game-tip:not(.is-locked) .bolt { display: none; }
-.game-tip.is-locked .tip-lock { stroke: var(--text); }
+.game-tip.is-locked .tip-lock { stroke: var(--amber); }
 .game-tip small { display: block; font-size: .85rem; color: var(--text-3); }
 .game-tip :is(p, .flavor-quote, .effect-list) {
   margin: .55rem 0 0;

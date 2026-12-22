@@ -7,7 +7,7 @@
   align-items: stretch;
   min-height: 3.6rem;
   background: var(--rail-bg);
-  border-bottom: 1px solid var(--frame);
+  border-bottom: 1px solid var(--hairline);
 }
 .brand { display: flex; flex: none; align-items: center; gap: .55rem; padding: 0 .8rem 0 var(--gutter); white-space: nowrap; }
 .brand-crest { display: flex; color: var(--text-2); }
@@ -20,7 +20,7 @@
 .workspace-nav .nav-step[data-value="origin"] { flex-shrink: 1; min-width: 5.2rem; }
 .nav-label { font-weight: 600; }
 .nav-label i { margin-right: .25rem; font-style: normal; font-weight: 500; color: var(--text-3); }
-.nav-state { display: flex; align-items: center; gap: .3rem; max-width: 100%; min-height: 1.45em; font-size: .8rem; font-weight: 400; color: var(--text-3); }
+.nav-state { display: flex; align-items: center; gap: .3rem; max-width: 100%; min-height: 1.45em; font-size: max(13px, .82rem); font-weight: 400; color: var(--text-3); }
 .nav-state span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nav-state .condition-mark { width: .95em; height: .95em; flex: none; }
 .nav-gap { flex: none; align-self: center; width: 1px; height: 1.9rem; margin-inline: .5rem; background: var(--frame); }
@@ -30,10 +30,12 @@
 .workspace-nav button:hover { color: var(--text); background: var(--row-hover); }
 .workspace-nav button[aria-current="page"] {
   color: var(--amber);
-  background: var(--row-selected);
+  background: var(--row);
+  box-shadow: inset 0 -3px var(--amber);
 }
 .workspace-nav button:is(:hover, [aria-current="page"]) .nav-icon,
-.workspace-nav button[aria-current="page"] :is(i, .nav-state) { color: inherit; }
+.workspace-nav button[aria-current="page"] i { color: inherit; }
+.workspace-nav button[aria-current="page"] .nav-state { color: var(--text-2); }
 .workspace-nav button:focus-visible { outline-offset: -3px; }
 /* Narrow strip: the page icons go first, then "Ethics & authority" shortens, then the paddings tighten. Step statuses stay. Hidden text stays readable to screen readers. */
 @container nav (max-width: 62rem) { .workspace-nav .nav-icon { display: none; } }
@@ -42,6 +44,14 @@
   .workspace-nav .nav-step { padding-inline: .35rem; }
   .workspace-nav .nav-page { padding-inline: .45rem; }
   .nav-gap { margin-inline: .3rem; }
+}
+@media (max-width: 1400px) {
+  .brand { gap: .4rem; padding-inline: .7rem .35rem; }
+  .workspace-nav .nav-step { padding-inline: .35rem; }
+  .workspace-nav .nav-page { padding-inline: .4rem; }
+  .nav-gap { margin-inline: .3rem; }
+  .topbar .nav-import, .menu-wrap > button { padding-inline: .55rem; }
+  .menu-wrap { padding-right: .7rem; }
 }
 /* Between a phone and a wide desktop the product name stacks on two lines and the side panels slim down, so the step statuses keep their words. */
 @media (min-width: 961px) and (max-width: 1210px) {

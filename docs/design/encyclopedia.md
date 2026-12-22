@@ -104,8 +104,8 @@ The redesign gives the Encyclopedia its own mount point, data module and view co
 
 The Encyclopedia view has three regions below the existing top bar:
 
-1. **Left rail (16.5rem).** Category links grouped as Empire, World and Reference. Each link shows its icon, name and entry count. The current category is amber on the selected row. The rail holds nothing else: no build card, no version line.
-2. **Top strip.** Back and forward buttons, breadcrumbs (`Civics › Technocracy`) and the global search field with the `/` shortcut hint.
+1. **Left rail (16.5rem).** Category links grouped as Empire, World and Reference. Each link shows its icon, name and entry count. The current category is amber on the selected row with a 3px amber bar on its left edge. The rail holds nothing else: no build card, no version line.
+2. **Top strip.** Back and forward buttons, breadcrumbs (`Civics › Technocracy`) and the search field with the `Search all entries` prompt and the `/` shortcut hint. The category filter above each table says `Filter <category>`, such as `Filter civics`.
 3. **Content.** A category table or an entry page. An entry page splits into two columns.
 
 The shell does not show the Planner stage head, the shared Inspector or the Planner filter row. The top bar is the planner's own, with each step's state line under its name (`Prosperous Unification`, `3 of 3 slots`, `2 to verify`), so the player keeps sight of the build on every page. The Encyclopedia tab is the current page.
@@ -260,7 +260,7 @@ The top strip search opens a dropdown over the page with icons, names, kind labe
 
 The field grows to 56rem while it has focus and the results panel sits under it, flat, with a 1px frame ([`search.png`](encyclopedia-mockups/search.png), query `housing`: the concept first, then civics, buildings and technologies). Trace: field, Q6; group headings, Q7; matching line, Q1 and Q6; `See all`, Q7.
 
-Keyboard: `/` or `Ctrl+K` focuses search from any Encyclopedia page, Arrow Up/Down moves through results, Enter opens the focused route, Esc closes the dropdown and restores focus. An empty field shows the recent entries (Q10). A no-match state names the query. The category filter field uses the same matcher on the visible category and stores its query in the URL.
+Keyboard: `/` or `Ctrl+K` focuses search from any Encyclopedia page, Arrow Up/Down moves through results, Enter opens the focused route, Esc closes the dropdown and restores focus. An empty field shows the recent entries (Q10). A no-match state names the query. The category filter field uses the same matcher on the visible category and stores its query in the URL. The top field prompts `Search all entries`; the category field prompts `Filter civics` with the open category's noun.
 
 ### Cross-links and hover
 
@@ -492,7 +492,7 @@ The top bar, menus, dialogs, tooltips, the desktop app pages and the update bann
 ### Page compositions
 
 - **Category.** The filter row (field, Type, Source, result count) and the table with the header row `Civic, Effects, Requires, Type, Source`. No title, sentence or footer.
-- **Entry.** Left column: icon and amber title, the kind and source line, flavor in lore colour, Effects as `label: value` lines in the game's tooltip format, Requirements as a plain list, Council position. Right column: Can't be taken with as two columns of linked rows, Related as short lists, the source footer.
+- **Entry.** Left column: icon and amber title, the kind and source line, flavor in lore colour, Effects as `label: value` lines in the game's tooltip format, Requirements as a plain list, Council position as the planner's council card with the council icon, amber position name and a leader class badge for each class. Right column: Can't be taken with as two columns of linked rows, Related as short lists, the source footer.
 - **Search.** The strip's field grown to 56rem and a flat panel of grouped results under it, over the page that was open.
 
 ### Banned patterns

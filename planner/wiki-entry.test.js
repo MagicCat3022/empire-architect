@@ -35,6 +35,12 @@ test('conflicting entries are listed by name, and an entry without any has no se
   assert.doesNotMatch(words(WikiEntry.page('civic_distinguished_admiralty')), /Can't be taken with/);
 });
 
+test('a council position shows the council icon, the position and its class badges', () => {
+  const html = WikiEntry.page('civic_corvee_system');
+  assert.match(html, /class="councilor-head"><img src="icons\/icon_council\.webp" alt=""><div><p class="effect-heading">Council Position:<\/p>\s*<p class="councilor-name"><b>Employment Commissioner<\/b><\/p>/);
+  assert.match(html, /class="councilor-classes">Available for: <span><img src="icons\/leaders\/commander\.webp" alt="">Commander<\/span><\/p>/);
+});
+
 test('the line under the title names the type, the kind and the source', () => {
   assert.match(words(WikiEntry.page('civic_technocracy')), /^Technocracy Standard and corporate civic from Ethics and Civics Classic /);
   assert.match(words(WikiEntry.page('tr_adaptability_adopt')), /Tradition from the base game /);

@@ -258,7 +258,7 @@ function row({id, taken, given, off, note}) {
 }
 
 function listHTML() {
-  if (!build.species) return '<p class="empty-state">Pick a species class to see its traits.</p>';
+  if (!build.species) return '';
   const list = rows();
   if (!list.length) return '<p class="empty-state">No trait matches.</p>';
   if (!list.some(r => r.id === focused)) focused = list[0].id;
@@ -318,7 +318,8 @@ function jobButtons() {
 
 function budgetHeader() {
   const totals = Traits.budget(build);
-  if (!totals) return '<div class="species-budget"><h2 class="species-title" tabindex="-1">Traits</h2></div>';
+  const prompt = build.species ? '' : '<p class="empty-state">Choose a class to edit traits</p>';
+  if (!totals) return `<div class="species-budget"><h2 class="species-title" tabindex="-1">Traits</h2>${prompt}</div>`;
   const points = totals.points - totals.spent, picks = totals.picks - totals.used;
   return `<div class="species-budget"><h2 class="species-title" tabindex="-1">Traits</h2>
     <span>Trait Points Left: <b class="${points < 0 ? 'bad' : ''}">${points}</b></span>

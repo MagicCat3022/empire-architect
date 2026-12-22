@@ -8,10 +8,11 @@ export function head() {
 }
 
 const rest = n => n ? ` <span class="pick-rest" data-more="${n}">+${n} more</span>` : '';
-// What a row says about an entry: why a filter lists it, then two effects, or one effect and then
-// every drawback on lines of their own. The effects that say what the filter asks come first and
-// are all shown, then the ones that hold a marked word. The drawbacks lead when only they say it.
-function rowText(state, e) {
+// What a row says about an entry: what it still needs, why a filter lists it, then two effects, or
+// one effect and then every drawback on lines of their own. The effects that say what the filter
+// asks come first and are all shown, then the ones that hold a marked word. The drawbacks lead
+// when only they say it.
+function rowText(state, e, conflicts = []) {
   const {good, bad} = effectRows(e);
   const {why, lines: said, words} = explain('civics', state, e.id, [...good, ...bad]);
   const marked = line => mark(line, [...state.words, ...words]);
@@ -23,7 +24,8 @@ function rowText(state, e) {
   const harm = [...bad].sort((a, b) => rank(a) - rank(b)).map(line => `<span>${marked(line)}</span>`).join('');
   const blocks = [gains && `<span class="fx-given">${gains}</span>`, harm && `<span class="fx fx-drawbacks">${harm}</span>`];
   if (bad.some(line => said.has(line)) && !good.some(line => said.has(line))) blocks.reverse();
-  return why + blocks.join('');
+  const need = conflicts.map(text => reasonLine(text, 'span', 'fx bad')).join('');
+  return need + why + blocks.join('');
 }
 
 // A row holds two lines of effect text, one above drawbacks: a second effect that does not fit
@@ -66,7 +68,7 @@ export function render() {
     return `<li class="entry civic ${on ? 'is-chosen' : kind === 'off' ? 'is-conflict' : ''} ${e.id === shown ? 'current' : ''}">
       ${socket(e.id, 'is-round')}
       ${button('focus', `<b>${mark(name(e.id), words)}</b>${note ? `<small>${escape(note)}</small>` : ''}${offTag(build, e.id)}`, e.id, 'item')}
-      <span class="pick-effects">${conflicts.length ? explain('civics', state, e.id).why + conflicts.map(text => reasonLine(text, 'span', 'fx bad')).join('') : rowText(state, e)}</span>
+      <span class="pick-effects">${rowText(state, e, conflicts)}</span>
       ${!on && !canBePicked(e) ? '' : iconButton('toggle', on ? '×' : '+', e.id, `pick ${on ? 'is-remove' : ''}`, `${on ? 'Remove' : 'Add'} ${entries[e.id].name}`)}
     </li>`;
   };

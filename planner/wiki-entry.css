@@ -31,10 +31,9 @@
 .wiki-ref { color: var(--cyan); text-decoration: none; }
 .wiki-ref:hover { color: var(--amber); }
 
-.council { display: flex; align-items: center; gap: .8rem; margin: .2rem 0 .5rem; }
-.council > :is(img, svg) { flex: none; width: 2.6rem; height: 2.6rem; object-fit: contain; }
-.council .who { font-weight: 600; }
-.council .cls { color: var(--text-3); font-size: .93rem; }
+.wiki-entry .councilor p { margin: 0; }
+.wiki-entry .councilor .effect-heading { margin: 0; }
+.wiki-entry .councilor-name b { font-weight: 700; }
 
 /* Conflicting entries: two columns of full-width rows. */
 .wiki-entry .names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }

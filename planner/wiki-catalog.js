@@ -173,7 +173,7 @@ import { WikiSearch } from './wiki-search.js';
     const template = ['var(--wiki-name)', ...config.columns.map(c => c.width || 'minmax(0, 1fr)')].join(' ');
     return `<div class="wiki-catalog" data-kind="${escape(kind)}" style="--wiki-columns:${escape(template)}">
       <div class="wiki-filters" role="group" aria-label="Filter ${escape(config.noun[1])}">
-        <label class="wiki-filter">${search}<input type="search" placeholder="Filter by name or effect" aria-label="Filter ${escape(config.noun[1])}" autocomplete="off"></label>
+        <label class="wiki-filter">${search}<input type="search" placeholder="Filter ${escape(config.noun[1])}" aria-label="Filter ${escape(config.noun[1])}" autocomplete="off"></label>
         ${groups}${extra || ''}<span class="wiki-result" aria-live="polite"></span>
       </div>
       <div role="table" aria-label="${escape(Wiki.category(kind)?.name || kind)}">

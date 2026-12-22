@@ -54,6 +54,21 @@
 @media (min-width: 1700px) {
   :root { font-size: 106.25%; }
 }
+/* Motion marks the one thing a click changed. Lists and pages stay still. */
+@media (prefers-reduced-motion: no-preference) {
+  .pick { transition: transform 75ms ease-out; }
+  .pick:active { transform: scale(.94); transition-duration: 55ms; }
+  :is(.entry.civic, .origin-tile).is-chosen.is-new { position: relative; box-shadow: none; }
+  :is(.entry.civic, .origin-tile).is-chosen.is-new::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--amber); animation: edge-in 110ms cubic-bezier(.2, .8, .2, 1); }
+  :is(.entry.civic, .origin-tile):not(.is-chosen).is-new :is(.icon-socket, .origin-picture) { animation: fade-in 90ms ease-out; }
+  .dossier-header.is-new { animation: fade-in 85ms ease-out; }
+  .pick-types .is-new { animation: fade-in 80ms linear; }
+  .pick-segments .is-new[aria-pressed="true"] { position: relative; box-shadow: none; }
+  .pick-segments .is-new[aria-pressed="true"]::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: var(--amber); animation: underline-in 90ms ease-out; }
+}
+@keyframes edge-in { from { opacity: .5; transform: scaleY(.6); } }
+@keyframes underline-in { from { transform: scaleX(.6); } }
+@keyframes fade-in { from { opacity: .7; } }
 @media (prefers-reduced-motion: reduce) {
   .ethic-node { transition: none; }
   .ethic-node:hover { scale: 1; }

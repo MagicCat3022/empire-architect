@@ -249,12 +249,24 @@ function stepFor(text) {
 }
 const STEP_BUTTON = {ethics: 'Choose ethics', civics: 'Change civics', species: 'Change species', origin: 'Change origin'};
 const fix = step => button('go', STEP_BUTTON[step], step, 'link');
+// A missing ethic, authority, origin or civic named in a failed check opens the step where it
+// is picked, with the entry in the inspector and nothing added.
+function missingChoices(html) {
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  for (const link of box.querySelectorAll('button[data-action="inspect"]')) {
+    const id = /** @type {HTMLElement} */ (link).dataset.value;
+    if (!stepOf[entries[id]?.kind] || [valid.origin, valid.authority, ...valid.ethics, ...valid.civics].includes(id)) continue;
+    link.setAttribute('data-action', 'jump');
+  }
+  return box.innerHTML;
+}
 const statusRow = (tone, text, extra = '') => `<p class="rv-status is-${tone}">${tone === 'note' ? '' : `<img src="icons/text_icons/trigger_${tone === 'ok' ? 'yes' : 'no'}.png" alt="">`}<span>${text}</span>${extra}</p>`;
 
 function status() {
   const rows = [];
   const conflicts = check.errors.filter(text => text !== check.ethicsText);
-  for (const text of conflicts) rows.push(statusRow('bad', everyName(escape(text)), fix(stepFor(text))));
+  for (const text of conflicts) rows.push(statusRow('bad', missingChoices(everyName(escape(text))), fix(stepFor(text))));
   const short = Math.max(0, (DATA.limits.minEthics ?? 0) - check.points);
   if (short) rows.push(statusRow('bad', `Spend ${plural(short, 'more ethic point')}.`, fix('ethics')));
   if (!valid.authority) rows.push(statusRow('bad', 'No authority picked.', button('go', 'Choose an authority', 'ethics', 'link')));
@@ -339,7 +351,7 @@ const optionName = option => DATA.names?.policyOptions?.[option.option] || prett
 function empireView(b, effects) {
   const {good, held: numbers} = strengths(b, effects);
   const held = [...statedPicks(), ...numbers];
-  const list = (title, hint, items, isHeld) => `<section class="${isHeld ? 'rv-held' : 'rv-good'}"><h3>${title}</h3><p class="rv-rule">${hint}</p>
+  const list = (title, items, isHeld) => `<section class="${isHeld ? 'rv-held' : 'rv-good'}"><h3>${title}</h3>
     ${items.length ? `<ul class="rv-verdicts">${items.map(item => verdictRow(item, isHeld)).join('')}</ul>
     ${isHeld ? '' : '<button class="rv-open rv-more" data-action="review-more" hidden></button>'}` : '<p class="rv-none">Nothing from your picks</p>'}</section>`;
   const open = effects.rows.find(row => row.key === opened);
@@ -347,8 +359,8 @@ function empireView(b, effects) {
     ${sheet(governmentLine())}
     <div class="rv-verdict">
       ${status()}
-      ${open ? breakdown(open) : `${list('Good at', 'Numbers your picks move your way.', good, false)}
-      ${list('Held back', 'What they take from you: rules, numbers moved against you, and closed choices.', held, true)}`}
+      ${open ? breakdown(open) : `${list('Good at', good, false)}
+      ${list('Held back', held, true)}`}
     </div>
   </div>`;
 }

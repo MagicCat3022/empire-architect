@@ -1,7 +1,7 @@
 import { $, iconButton } from './dom.js';
 import { build, effectText, entries, escape, inspected, name, offTag, originSort, query } from './state.js';
 import { RichText } from '../richtext.js';
-import { canBePicked, conflictsOf, defaultPick, emptyNote, detail, head as pickerHead, mark, moreLink, openHeading, reasonLine, explain, sections, suggestions, tagNote, warm } from './picker.js';
+import { canBePicked, conflictsOf, defaultPick, emptyNote, detail, effectRows, head as pickerHead, mark, moreLink, openHeading, reasonLine, explain, sections, suggestions, tagNote, warm } from './picker.js';
 import { namesakes, rowObserver, selectField, setPageRows } from './list.js';
 
 export function head() {
@@ -19,13 +19,18 @@ export function render() {
   const tile = (e, reason = '') => {
     const on = e.id === build.origin, note = notes.get(e.id);
     const label = `${e.name}${note ? `, ${note}` : ''}${on ? ', picked' : ''}${reason ? `. ${RichText.plain(reason)}` : ''}`;
+    const why = explain('origin', state, e.id).why;
+    const harm = on ? effectRows(e).bad : [];
+    const notesHtml = on
+      ? `<div class="origin-notes">${why}${conflictsOf(e).map(text => reasonLine(text, 'span', 'fx bad')).join('')}${
+        harm.length ? `<span class="fx fx-drawbacks">${harm.map(line => `<span>${mark(line, words)}</span>`).join('')}</span>` : ''}</div>`
+      : why;
     return `<li class="origin-tile ${e.id === shown ? 'current' : ''} ${on ? 'is-chosen' : ''} ${reason ? 'is-conflict' : ''}">
       <button class="origin-face" data-action="focus" data-value="${escape(e.id)}" aria-label="${escape(label)}" ${e.id === shown ? 'aria-current="true"' : ''}>
         <img class="origin-picture" src="${escape(e.picture)}" alt="" width="220" height="115" loading="lazy">
         <span class="origin-name">${mark(name(e.id), words)}${note ? `<small>${effectText(note, e.id, escape)}</small>` : ''}${offTag(build, e.id)}</span>
       </button>
-      ${explain('origin', state, e.id).why}
-      ${on ? conflictsOf(e).map(text => reasonLine(text, 'span', 'fx bad')).join('') : ''}
+      ${notesHtml}
       ${reason && !canBePicked(e) ? '' : iconButton('toggle', on ? '×' : '+', e.id, `pick ${on ? 'is-remove' : ''}`, `${on ? 'Remove' : 'Add'} ${entries[e.id].name}`)}
     </li>`;
   };

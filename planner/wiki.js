@@ -191,7 +191,7 @@ import { RichText } from './richtext.js';
           <button type="button" class="wiki-history" data-step="1" aria-label="Forward">→</button>
           <nav class="wiki-crumbs" aria-label="Breadcrumb"></nav>
           <label class="wiki-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
-            <input type="search" placeholder="Search by name or effect" aria-label="Search the encyclopedia" autocomplete="off"><kbd>/</kbd></label>
+            <input type="search" placeholder="Search all entries" aria-label="Search the encyclopedia" autocomplete="off"><kbd>/</kbd></label>
         </div>
         <div class="wiki-view" tabindex="-1"></div>
       </div>`;
