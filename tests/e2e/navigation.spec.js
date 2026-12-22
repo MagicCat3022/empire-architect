@@ -15,8 +15,8 @@ test('Next and Back move focus to the new step heading', async ({ page }) => {
 
 test('summary disclosures hide the native marker and draw the app chevron', async ({ page }) => {
   await openPlanner(page);
-  await goTo(page, 'origin');
-  await page.click('#stage-body [data-action="toggle"][data-value="origin_great_mosaic"]');
+  await goTo(page, 'civics');
+  await page.click('#stage-body [data-action="focus"][data-value="civic_entropy_drinkers"]');
 
   const summaries = page.locator('summary');
   await expect(summaries.first()).toBeVisible();
