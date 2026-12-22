@@ -1,5 +1,5 @@
 import { $, button, confirmSheet, copyText, dialog, goBack, notify, takeConfirmed, trail } from './dom.js';
-import { build, blank, entries, fields, finderEffects, finderEffectsOpen, finderKeys, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setFinderEffectsOpen, setFinderKeys, setHintDismissed, setInspected, setInspectTrail, setLimit, setOriginSort, setPendingPreset, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, tab, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
+import { build, blank, entries, fields, filters, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setHintDismissed, setInspected, setInspectTrail, setLimit, setOriginSort, setPendingPreset, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, tab, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
 import { contexts } from './effects.js';
 import { closeMenu, openMenu, stepKey, tooltip, inspect, select, renderInspector, renderLayout, renderNav, renderSheet, closeInspector, inspectBack, openScript } from './ui.js';
 import { holdRow, picked, setPicked } from './list.js';
@@ -13,6 +13,7 @@ import * as civics from './civics.js';
 import * as review from './review.js';
 import * as planetScreen from './planet.js';
 import * as compare from './compare.js';
+import { isPicker, pickerKeys } from './picker.js';
 import { Wiki } from '../wiki.js';
 import '../wiki-catalog.js';
 import '../wiki-traditions.js';
@@ -45,6 +46,15 @@ function renderResults() {
   if (view === 'origin') return origin.render();
   if (view === 'civics') return civics.render();
   if (view === 'planet') return planetScreen.render();
+}
+
+// Redraws the screen after a filter changed and puts the focus back on its control.
+function renderResultsFrom(selector) {
+  setInspected('');
+  renderStage();
+  renderInspector();
+  $('stage-body').scrollTop = 0;
+  /** @type {HTMLElement} */ (document.querySelector(selector))?.focus({preventScroll: true});
 }
 
 function renderStage() {
@@ -195,31 +205,20 @@ function render() {
         setLimit(50);
         $('query').value = '';
         renderResults();
+        if (isPicker(view)) renderInspector();
         $('query').focus({preventScroll: true});
         return;
-      case 'finder-add':
-        setFinderKeys([...finderKeys, id]);
-        setQuery('');
-        setLimit(50);
-        renderStage();
-        $('stage-body').scrollTop = 0;
+      case 'filter': case 'filter-add': case 'filter-remove': {
+        const picked = filters[view];
+        filters[view] = picked.includes(id) ? picked.filter(key => key !== id) : [...picked, id];
+        // A suggestion replaces the text that found it.
+        if (action === 'filter-add') setQuery('');
+        renderResultsFrom(action === 'filter' ? `[data-action="filter"][data-value="${CSS.escape(id)}"]` : '#query');
         return;
-      case 'finder-remove':
-        setFinderKeys(finderKeys.filter(key => key !== id));
-        setLimit(50);
-        renderStage();
-        return;
-      case 'finder-effect':
-        if (finderEffects.has(id)) finderEffects.delete(id);
-        else finderEffects.add(id);
-        setLimit(50);
-        renderStage();
-        /** @type {HTMLElement} */ (document.querySelector(`[data-action="finder-effect"][data-value="${id}"]`))?.focus({preventScroll: true});
-        return;
-      case 'finder-toggle':
-        setFinderEffectsOpen(!finderEffectsOpen);
-        el.setAttribute('aria-expanded', String(finderEffectsOpen));
-        $('finder-effects').hidden = !finderEffectsOpen;
+      }
+      case 'show-more':
+        shows[view] = 'all';
+        renderResultsFrom('#can-take');
         return;
       case 'show':
         shows[view] = id;
@@ -252,10 +251,15 @@ function render() {
         return;
       case 'toggle': {
         const row = el.closest('#stage-body .entry');
-        if (row) setPicked({id, top: row.getBoundingClientRect().top});
+        if (row && !isPicker(view)) setPicked({id, top: row.getBoundingClientRect().top});
         if (entries[id]?.kind==='ethic') pickWheelEthic(build,id);
         else toggle(build, id);
-        break;
+        if (!isPicker(view)) break;
+        // The pick moves to another group; the list keeps its scroll and the keyboard its button.
+        persist();
+        render();
+        /** @type {HTMLElement} */ (document.querySelector(`${within ? '#inspector' : '#stage-body'} [data-action="toggle"][data-value="${CSS.escape(id)}"]`))?.focus({preventScroll: true});
+        return;
       }
       case 'power': {
         const off = build.disabled.includes(id);
@@ -271,9 +275,6 @@ function render() {
         setPendingPreset('');
         renderStage();
         return;
-      case 'partners':
-        shows.civics = 'shared';
-        return go('civics');
       case 'simulate':
         build.jobs[baseJob(id)] ||= limits.popUnit;
         dialog.close(); persist();
@@ -333,6 +334,8 @@ function render() {
     }
   });
 
+  window.addEventListener('resize', () => { if (isPicker(view)) renderResults(); });
+
   window.addEventListener('hashchange', () => {
     if (!openShared()) return;
     dialog.close();
@@ -353,11 +356,7 @@ function render() {
       exportDesign();
       return;
     }
-    if (event.key === 'Enter' && target.id === 'query') {
-      const first = /** @type {HTMLElement} */ (document.querySelector('#finder [data-action="finder-add"]'));
-      if (first && query) first.click();
-      return;
-    }
+    if (pickerKeys(event)) return;
     const planetTab = /** @type {HTMLElement} */ (target.closest('[role="tab"]'));
     if (planetTab) {
       const tabs = /** @type {HTMLElement[]} */ ([...planetTab.parentElement.children]);
@@ -396,12 +395,20 @@ function render() {
       setQuery(t.value);
       setLimit(50);
       $('stage-body').scrollTop = 0;
+      // Typing moves the panel to the first match.
+      if (isPicker(view)) setInspected('');
       renderResults();
+      if (isPicker(view)) renderInspector();
     }
   });
 
   document.addEventListener('change', event => {
     const t = /** @type {HTMLInputElement} */ (event.target);
+    if (t.id === 'can-take') {
+      shows[view] = t.checked ? 'fit' : 'all';
+      renderResultsFrom('#can-take');
+      return;
+    }
     if (t.id === 'build-file') {
       if (t.files.length) openBuildFile(t.files[0]);
       return;
@@ -457,7 +464,7 @@ function render() {
   // lives in sessionStorage, so it belongs to this tab and a new tab starts fresh.
   const sessionKey = 'eac.planner.session';
   window.addEventListener('pagehide', () => {
-    const record = {view, query, limit, inspected, inspectTrail, shows, finderKeys,
+    const record = {view, query, limit, inspected, inspectTrail, shows, filters,
       stage: $('stage-body').scrollTop, inspector: $('inspector').scrollTop, page: window.scrollY};
     try { sessionStorage.setItem(sessionKey, JSON.stringify(record)); }
     catch { /* Without storage a refresh starts at the top of the view. */ }
@@ -481,7 +488,9 @@ function render() {
       if (inspected) document.body.classList.add('show-inspector');
     }
     for (const key of Object.keys(shows)) if (typeof restored.shows?.[key] === 'string') shows[key] = restored.shows[key];
-    if (Array.isArray(restored.finderKeys)) setFinderKeys(restored.finderKeys.filter(k => typeof k === 'string'));
+    for (const key of Object.keys(filters)) {
+      if (Array.isArray(restored.filters?.[key])) filters[key] = restored.filters[key].filter(k => typeof k === 'string');
+    }
   }
   render();
   if (restored?.view === view) requestAnimationFrame(() => {

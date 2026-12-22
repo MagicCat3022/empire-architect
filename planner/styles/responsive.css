@@ -47,7 +47,6 @@
   .wheel-card { flex-basis: 100cqw; }
   .horizon-pills button { padding-inline: .5rem; }
   .modal-body { padding-inline: 1rem; }
-  .finder-line > span { min-width: 100%; }
   .pill-note { text-align: left; }
 }
 @media (max-width: 22rem) {

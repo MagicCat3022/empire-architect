@@ -3387,6 +3387,44 @@ GAME_NAME_KEYS = frozenset((
 ))
 
 
+# Game objects the planner holds no entry for, by folder and icon folder.
+NAMED_OBJECTS = (("zones", "zone", "districts"), ("districts", "district", "districts"),
+                 ("traits", "trait", "traits"), ("deposits", "deposit", "deposits"),
+                 ("static_modifiers", "modifier", "planet_modifiers"),
+                 ("starbase_buildings", "starbase_building", "modules"),
+                 ("starbase_modules", "starbase_module", "modules"))
+
+
+def name_icons(entries: Entries, scripts: Scripts, catalog: LocalizationCatalog, icons: Icons) -> dict[str, str]:
+    """The icon of each game object without a planner entry that a civic's or origin's effect text
+    highlights by name, or names as a district specialization."""
+    picks = [entry for entry in entries.entries.values() if entry.get("kind") in ("civic", "origin")]
+    text = "\n".join(json.dumps([entry.get(key) for key in ("effects", "councilors", "triggeredDescs", "modifierTips")],
+                                ensure_ascii=False) for entry in picks)
+    highlighted = {guess or label for guess, label in
+                   re.findall(r"⟦\?([^|⟦⟧]*)⟧|⟦[^?|⟦⟧][^|⟦⟧]*\|([^⟦⟧]*)⟧", text)}
+    taken = {entry["name"] for entry in entries.entries.values()}
+    found: dict[str, str] = {}
+    for folder, kind, icon_folder in NAMED_OBJECTS:
+        for key, definition in scripts.definitions(folder, kind).items():
+            name = _planner_loc_name(catalog, key)
+            if not name or name in found or name in taken:
+                continue
+            # A name of several words is safe to find in plain text too; one word needs a highlight.
+            if not (highlighted & {name, f"{name}s"} or " " in name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
+                    or kind == "zone" and f"{name} Specialization" in text):
+                continue
+            explicit = definition.block.first_scalar("icon", "").replace("\\", "/")
+            if not explicit:
+                continue
+            path = icons.sprite_texture(explicit) or explicit
+            if not path.endswith(".dds"):
+                path = f"gfx/interface/icons/{icon_folder}/{explicit}.dds"
+            if icon := icons.convert(path):
+                found[name] = icon
+    return dict(sorted(found.items()))
+
+
 def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier_names: dict,
                       catalog: LocalizationCatalog) -> dict:
     """Resolve game names for ids that rules.js displays directly."""
@@ -5422,6 +5460,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     render.percentage_flags.update(modifier_percentages(
         scripts, catalog, entries.stat_keys, static_modifiers, scripted_modifiers))
     entries.resolve_links(glossary["terms"])
+    name_art = name_icons(entries, scripts, catalog, icons)
     icons.finish()
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)
@@ -5464,7 +5503,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "speciesClasses": species_classes(scripts, entries),
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "scaleLabels": scale_labels(entries.entries, catalog, scripts),
-        "names": planner_names, "labels": labels,
+        "names": planner_names, "labels": labels, "nameIcons": name_art,
         "percentStats": sorted(key for key in entries.stat_keys | render.percentage_flags.keys() if is_percentage(key)),
         "warnings": sorted(set(warnings)),
     }, glossary

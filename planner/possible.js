@@ -135,6 +135,5 @@ import { Rules } from './rules.js';
     return state;
   }
 
-  const canTake = (build, id) => DATA.entries[id]?.kind === 'civic' && complete(build, id) !== null;
 
-  export const Possible = { canTake, complete };
+  export const Possible = { complete };

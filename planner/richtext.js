@@ -191,7 +191,7 @@ import { KeywordGuide } from './keywords.js';
         return html;
       }).join('');
     }
-    return Object.assign(api, {link, exact, names, icon, flavor, marked, inline, paragraphs, lines});
+    return Object.assign(api, {link, exact, names, every: keyword.every, art: keyword.art, icon, flavor, marked, inline, paragraphs, lines});
   }
 
   const api = {init, plain, escape, signed: number, amount, percent, colored, lowerIsBetter, stripBullet};

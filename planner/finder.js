@@ -1,6 +1,6 @@
-// Indexes what each civic does, so a player can ask which civics add Politician jobs, boost
-// Unity, or grant a job that helps slaves. A subject is a job, a stratum, a resource or a
-// topic. A fact is one effect of a civic on one or more subjects.
+// Indexes what each civic and origin does, so a player can ask which of them add Politician
+// jobs, boost Unity, or grant a job that helps slaves. A subject is a job, a stratum, a
+// resource or a topic. A fact is one effect of a civic or origin on one or more subjects.
 import { Economy } from './economy.js';
 
 export const Finder = ({entries, relations}, {reach, modifiers, conditional, resourceKeys, GENERIC_REACH}) => {
@@ -27,6 +27,8 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
   const STRATA = {ruler: 'Rulers', specialist: 'Specialists', worker: 'Workers', civilian: 'Civilians',
     complex_drone: 'Complex drones', simple_drone: 'Menial drones', maintenance_drone: 'Maintenance drones'};
   const lowerIsBetter = /upkeep|cost|crime|empire_size|penalty|exhaustion|damage_taken|deviancy|bombardment/;
+  // The picks of the empire designer that have effects to search.
+  const PICKS = new Set(['civic', 'origin']);
 
   const alias = new Map([...Economy.aliases(entries)].map(([stub, {job}]) => [stub, job]));
   const canonical = id => alias.get(id) || id;
@@ -103,7 +105,7 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
   }
 
   for (const r of relations) {
-    if (r.relation === 'mentions' || r.confidence === 'textual' || !entries[r.job] || entries[r.civic]?.kind !== 'civic') continue;
+    if (r.relation === 'mentions' || r.confidence === 'textual' || !entries[r.job] || !PICKS.has(entries[r.civic]?.kind)) continue;
     const job = canonical(r.job), base = {job, via: entries[r.via] ? r.via : '', conditional: !!r.condition};
     const seen = seenOf(r.civic), output = !['adds', 'provides-via', 'removes', 'converts', 'gates', 'changes-weight'].includes(r.relation);
     const keys = jobSubjects(job, !output);
@@ -136,7 +138,7 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
   const jobCount = /^job_(\w+?)_(add|per_pop|per_\d+_pop|per_crime|per_nexus)$/;
   for (const [source, conditionalStat] of [[modifiers, false], [conditional, true]]) {
     for (const [civic, list] of source) {
-      if (entries[civic]?.kind !== 'civic') continue;
+      if (!PICKS.has(entries[civic]?.kind)) continue;
       const seen = seenOf(civic);
       for (const {stat, value} of list) {
         const count = stat.match(jobCount)?.[1];
@@ -182,17 +184,5 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
     return found;
   }
 
-  // Subjects the given civics touch with a beneficial effect, most specific first.
-  function touched(civics) {
-    const counts = new Map();
-    for (const civic of civics) {
-      for (const fact of facts.get(civic) || []) {
-        if (fact.effect === 'penalty') continue;
-        for (const key of fact.subjects) counts.set(key, (counts.get(key) || 0) + 1);
-      }
-    }
-    return counts;
-  }
-
-  return {subjects, facts, search, touched};
+  return {subjects, facts, search};
 };

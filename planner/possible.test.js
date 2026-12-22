@@ -56,7 +56,7 @@ const { Possible } = await import('./possible.js');
 globalThis.Possible = Possible;
 
 const build = patch => ({ ...empire, ...patch });
-const can = (patch, id) => Possible.canTake(build(patch), id);
+const can = (patch, id) => Possible.complete(build(patch), id) !== null;
 
 test('a completed build takes the normal ethic when the fanatic one is not needed', () => {
   assert.deepEqual(Possible.complete(build({}), 'civic_any_materialist').ethics, ['ethic_materialist']);
@@ -150,6 +150,6 @@ test('a civic that cannot be picked at start is never available', () => {
 test('the build passed in is left unchanged', () => {
   const before = build({ ethics: ['ethic_authoritarian'], civics: ['civic_filler_a'] });
   const copy = JSON.parse(JSON.stringify(before));
-  Possible.canTake(before, 'civic_enforcers');
+  Possible.complete(before, 'civic_enforcers');
   assert.deepEqual(before, copy);
 });

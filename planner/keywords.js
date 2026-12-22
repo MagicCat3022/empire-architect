@@ -232,7 +232,55 @@
       }
       return html + escape(text.slice(start));
     }
-    return {link, exact, names, path: pathWord, highlight};
+    // A modifier or requirement label is all capitals, so a name can start at any of its words
+    // ("Edicts Unity Cost"). Each word takes the longest entry with a game icon that starts there.
+    const KINDS = ['resource', 'job', 'building', 'civic', 'origin', 'ethic', 'authority', 'technology', 'tradition', 'policy', 'concept', 'variant', 'government', 'authority_variant'];
+    let byName;
+    // The entry a name stands for: the one exact() takes, else the first by kind among namesakes.
+    function named(label, context) {
+      const found = exact(label, context);
+      if (found && entries[found]?.icon) return found;
+      if (!byName) {
+        byName = new Map();
+        for (const e of Object.values(entries)) {
+          if (!e.icon) continue;
+          const held = byName.get(e.name);
+          if (!held || KINDS.indexOf(e.kind) < KINDS.indexOf(entries[held].kind)) byName.set(e.name, e.id);
+        }
+      }
+      const id = byName.get(label) || byName.get(label.replace(/s$/, ''));
+      return id !== context && id;
+    }
+    // The picture of a game object that has one and no planner entry (a district specialization,
+    // a trait).
+    const pictured = label => {
+      const icons = globalThis.DATA?.nameIcons || {};
+      return icons[label] || icons[label.replace(/s$/, '')] || '';
+    };
+    // The game icon a name stands for, or ''.
+    const art = label => entries[named(label)]?.icon || pictured(label);
+    function every(text, context) {
+      const words = [...text.matchAll(/[\p{L}\p{N}]+(?:['’‑-][\p{L}\p{N}]+)*/gu)];
+      let html = '', start = 0;
+      for (let i = 0; i < words.length; i++) {
+        if (words[i].index < start || !/^\p{Lu}/u.test(words[i][0])) continue;
+        for (let j = Math.min(words.length, i + 5) - 1; j >= i; j--) {
+          const label = text.slice(words[i].index, words[j].index + words[j][0].length);
+          // "Corporate Building" is a kind of building, not the Corporate authority; "None" opens a
+          // condition list and is no job.
+          if (label === 'None' || label === 'Corporate' && /^\p{Lu}/u.test(words[i + 1]?.[0] || '')) continue;
+          const id = named(label, context);
+          const picture = !id && pictured(label);
+          if (!id && !picture) continue;
+          html += escape(text.slice(start, words[i].index))
+            + (id ? link(id, label) : `<img class="resource-icon" alt="" src="${escape(picture)}">${escape(label)}`);
+          start = words[i].index + label.length;
+          break;
+        }
+      }
+      return html + escape(text.slice(start));
+    }
+    return {link, exact, names, every, art, path: pathWord, highlight};
   }
 
   function install(preview) {

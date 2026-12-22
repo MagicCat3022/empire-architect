@@ -155,7 +155,6 @@ export function effectPartText(part) {
 }
 export function sharedEffects() {
   const {pairs} = Views.sharedEffects(valid);
-  const overlapping = shared.size ? `<p class="inspector-hint">Civics that change the same job or resource as yours.</p>${button('partners', `Show overlapping civics (${shared.size})`, '', 'wide primary')}` : '';
   const jobEffects = effects => effects.map(({civic, parts}) => `<div class="source-row">
         <div class="source-row-head">${ref(civic)}</div>
         <div style="font-size:.82rem">${parts.map(effectPartText).join(', ')}</div>
@@ -164,7 +163,7 @@ export function sharedEffects() {
       <div class="source-row-head"><b>${ref(pair.key)}</b>${entries[pair.key]?.kind === 'job' ? button('simulate', 'Test on Planet', pair.key, 'link') : ''}</div>
       <span>${pair.civics.map(ref).join(', ')}</span>
       ${jobEffects(pair.effects)}
-    </div>`).join('')}${overlapping}`) : overlapping;
+    </div>`).join('')}`) : '';
 }
 export function jobEffectsDossier(jobRow) {
   const e = entries[jobRow.variant || jobRow.id];
@@ -192,29 +191,94 @@ export function jobEffectsDossier(jobRow) {
     ${view === 'planet' ? '' : button('simulate', 'Test on Planet', jobRow.id, 'wide primary')}
     ${drawer('All civic interactions for this job', evidence(jobRow.id, valid))}`;
 }
-export function blockReason(e, result) {
-  const find = (items, inverted) => {
-    for (const node of items) {
-      if (node.ok !== false) continue;
-      if (node.type === 'leaf') {
-        const target = node.conflict || (typeof node.value === 'string' && entries[node.value] && node.value);
-        const text = node.conflict || node.text.replace(/^./, c => c.toUpperCase());
-        return inverted || node.conflict ? `Conflicts with ${text}` : target ? `Needs ${node.text}` : text;
-      }
-      if (node.op === 'if') continue;
-      if (node.op === 'or' && node.items.every(n => n.type === 'leaf' && !n.conflict)) {
-        const names = [...new Set(node.items.map(n => n.text))];
-        return `Needs ${names.slice(0,2).join(' or ')}${names.length > 2 ? ' or more' : ''}`;
-      }
-      const found = find(node.items, inverted !== (node.op === 'nor' || node.op === 'nand'));
-      if (found) return found;
+// A requirement's name, tied to its entry so it shows that entry's icon and opens it.
+const token = id => `⟦${id}|${entries[id].name}⟧`;
+const named = node => typeof node.value === 'string' && entries[node.value] ? token(node.value) : node.text;
+const capital = text => text.replace(/^./, c => c.toUpperCase());
+// The pick in the build that a leaf's entry stands for. The requirement tree merges entries that
+// share a name, so the pick can be the namesake.
+function heldPick(id) {
+  const picks = [...valid.civics, valid.origin, valid.authority, ...valid.ethics];
+  return picks.includes(id) ? id : picks.find(pick => entries[pick]?.name === entries[id].name);
+}
+// What a failed condition asks of the build: `need` is false where it forbids what the leaf names.
+// A leaf's `invert` negates its own statement, and NOR and NAND negate what they hold.
+function asks(node, want) {
+  if (node.type === 'leaf') {
+    if (node.conflict) return {need: false, text: node.conflict, conflict: true};
+    const need = want !== node.invert;
+    if (typeof node.value === 'string' && entries[node.value]) {
+      const held = !need && heldPick(node.value);
+      return {need, text: held ? token(held) : named(node), held: !!held};
     }
-  };
-  const fromTree = Rules.requirements(e, valid).flatMap(s => s.granted ? [] : s.tree.items);
-  const reason = find(fromTree, false);
-  if (reason) return reason;
+    // The leaf's own text already states it the way round its parent wants, when that is true.
+    if (want) return {need: true, text: node.text, phrase: true};
+    return node.text.startsWith('not ') ? {need: true, text: node.text.slice(4)} : {need: false, text: node.text};
+  }
+  return null;
+}
+const childWant = (op, want) => op === 'and' || op === 'or' ? want : !want;
+// Whether every child has to reach its state, or one is enough.
+const needsAll = (op, want) => op === 'and' || op === 'nand' ? op === 'and' === want : op === 'or' !== want;
+const either = list => list.length > 3 ? `${list.slice(0, 3).join(', ')} or another` : [list.slice(0, -1).join(', '), list.at(-1)].filter(Boolean).join(' or ');
+// One reason from single conditions of which any one would do.
+function anyOf(atoms) {
+  const unique = [...new Map(atoms.map(x => [`${x.need} ${x.text}`, x])).values()];
+  const of = test => unique.filter(test).map(x => x.text);
+  const needed = unique.filter(x => x.need);
+  const removed = of(x => !x.need && !x.conflict && x.held), barred = of(x => !x.need && !x.conflict && !x.held);
+  const conflicts = of(x => x.conflict);
+  const parts = [];
+  if (needed.length === 1 && needed[0].phrase && unique.length === 1) return capital(needed[0].text);
+  if (needed.length) parts.push(`needs ${either(needed.map(x => x.text))}`);
+  if (removed.length) parts.push(`remove ${either(removed)}`);
+  if (barred.length) parts.push(`not with ${either(barred)}`);
+  if (conflicts.length) parts.push(`conflicts with ${either(conflicts)}`);
+  return capital(parts.join(', or '));
+}
+// The reason from a list of options. An option is a list of slots that all have to be met, and a
+// slot a list of conditions of which one would do.
+function sentence(options) {
+  // An option the build rules out is no way forward when another one is open.
+  const open = options.filter(option => !option.some(slot => slot.every(x => x.conflict)));
+  const list = open.length ? open : options;
+  if (list.every(option => option.length === 1)) return anyOf(list.flatMap(option => option[0]));
+  const lower = text => text.replace(/^./, c => c.toLowerCase());
+  if (list.every(option => option.every(slot => slot.every(x => x.need && !x.phrase)))) {
+    return `Needs ${either([...new Set(list.map(option => option.map(slot => either([...new Set(slot.map(x => x.text))])).join(' with ')))])}`;
+  }
+  const texts = [...new Set(list.map(option => [...new Set(option.map(anyOf))].map((text, i) => i ? lower(text) : text).join(' and ')))];
+  return texts.slice(0, 3).map((text, i) => i ? lower(text) : text).join(', or ');
+}
+// The options that would bring a failed node to the state `want`; empty when nothing can be said.
+// At the top the first condition that does not hold is the reason; inside an alternative every one
+// that does not hold belongs to it.
+function options(node, want, nested) {
+  if (node.type === 'leaf') return [[[asks(node, want)]]];
+  if (node.op === 'if') return [];
+  const state = childWant(node.op, want);
+  const failed = node.items.filter(child => child.holds !== null && child.holds !== state);
+  if (!needsAll(node.op, want)) return failed.flatMap(child => options(child, state, true));
+  if (!nested) return failed.length ? options(failed[0], state, false) : [];
+  const together = failed.flatMap(child => {
+    const choices = options(child, state, true);
+    return choices.length > 1 && choices.every(option => option.length === 1) ? [choices.flatMap(option => option[0])] : choices[0] || [];
+  });
+  return together.length ? [together] : [];
+}
+export function blockReason(e, result) {
+  for (const section of Rules.requirements(e, valid)) {
+    if (section.granted) continue;
+    if (section.tree.holds !== false) continue;
+    const found = options(section.tree, true, false);
+    if (found.length) return sentence(found);
+  }
   const known = new Set([...check.errors, check.ethicsText]);
-  return result.blocking.find(text => !known.has(text)) || result.blocking[0] || '';
+  const text = result.blocking.find(line => !known.has(line)) || result.blocking[0] || '';
+  // A pick of the build that rules this entry out is the one to remove.
+  const against = [...valid.civics, valid.origin, valid.authority, ...valid.ethics]
+    .find(pick => entries[pick] && text === `${entries[pick].name} conflicts with ${e.name}.`);
+  return against ? `Remove ${token(against)}` : text;
 }
 export function governmentFlags(active = null) {
   const flags = {};
@@ -845,9 +909,11 @@ export function impliedSpeciesClass(id) {
   }
   return '';
 }
-export function civicJobPreview(id, ctx) {
+// What a civic or origin does to jobs for this build: each affected job's monthly output for one
+// sample of pops with and without it, and the per-pop jobs its modifiers add. Null for other kinds.
+export function jobImpact(id, ctx) {
   const kind = entries[id]?.kind;
-  if (kind !== 'civic' && kind !== 'origin') return '';
+  if (kind !== 'civic' && kind !== 'origin') return null;
   if (kind === 'origin' && !ctx.species) {
     const implied = impliedSpeciesClass(id);
     if (implied) ctx = {...ctx, species: implied};
@@ -886,8 +952,6 @@ export function civicJobPreview(id, ctx) {
       perPop.push({job: match[1], value: +v});
     }
   }
-  if (!jobSet.size && !perPop.length) return '';
-
   const jobList = [...jobSet].sort((a, b) => (ctx.jobs[b]||0) - (ctx.jobs[a]||0) || (entries[a]?.name||a).localeCompare(entries[b]?.name||b));
   const sample = {...ctx, jobs: Object.fromEntries(jobList.slice(0, 6).map(k => [k, limits.popUnit]))};
   const isChosen = kind === 'origin' ? ctx.origin === id : ctx.civics.includes(id);
@@ -896,6 +960,12 @@ export function civicJobPreview(id, ctx) {
   const before = Economy.calculate(isChosen ? without : sample);
   const after = Economy.calculate(isChosen ? sample : withIt);
 
+  return {kind, ctx, jobList, before, after, perPop};
+}
+export function civicJobPreview(id, context) {
+  const impact = jobImpact(id, context);
+  if (!impact || (!impact.jobList.length && !impact.perPop.length)) return '';
+  const {kind, jobList, before, after, perPop} = impact;
   const items = after.jobs.map(j => {
     const prev = Economy.rowFor(before,j.id);
     const diff = jobChanges(j, prev);

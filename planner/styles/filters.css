@@ -30,16 +30,10 @@ select {
 }
 select:hover { background-color: var(--row-hover); }
 .results-list { padding-bottom: 1rem; }
-@container (min-width: 35rem) {
-  [data-view="civics"] .results-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: .5rem; }
-  [data-view="civics"] .results-list > :not(.entry) { grid-column: 1 / -1; }
-}
 .entry, .item { display: flex; align-items: center; gap: .7rem; }
 .entry { padding: 0 var(--gutter); }
-[data-view="civics"] .entry { padding-inline: .5rem .25rem; }
 /* Concept icons borrowed from the game's focus icons (crossed swords) read as a failed requirement. */
 .term-concept .resource-icon[src*="text_icon_focus_"] { display: none; }
-[data-view="civics"] .results-list { align-items: start; padding-inline: var(--gutter); }
 .entry:hover, .job-impact-card:hover { background: var(--row); }
 .entry:hover .item-meta b { color: var(--amber); }
 /* The inspected row takes the hover surface: red numbers on --row-selected fall below 4.5:1. */
@@ -53,8 +47,6 @@ select:hover { background-color: var(--row-hover); }
 .item-meta { display: grid; min-width: 0; gap: .18rem; }
 .item-meta b { font-weight: 500; }
 .item-meta small { font-weight: 400; }
-.entry:has(.block-reason) { flex-wrap: wrap; }
-.block-reason { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; margin: -.25rem 0 .5rem; padding-left: calc(2.25rem + .7rem); color: var(--text-3); font-size: .88rem; }
 .off-tag { color: var(--text-2); }
 .entry.is-conflict:not(:hover, :focus-within) { color: var(--text-3); }
 .entry.is-conflict:not(:hover, :focus-within) img { opacity: .65; }

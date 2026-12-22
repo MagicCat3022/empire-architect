@@ -4,7 +4,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
   gap: .8rem;
-  padding: .4rem var(--gutter) 1.2rem;
+  padding: 0;
+  list-style: none;
 }
 .origin-tile {
   position: relative;
@@ -32,8 +33,8 @@
 .origin-tile.current { border-color: var(--text-3); box-shadow: 0 0 0 1px var(--text-3); }
 .origin-tile.is-chosen { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
 .origin-tile.is-chosen .origin-face { color: var(--amber); }
-.origin-tile.is-conflict:not(:hover, :focus-within) .origin-face { color: var(--text-3); }
-.origin-tile.is-conflict:not(:hover, :focus-within) .origin-picture { filter: grayscale(.9) brightness(.5); }
+.origin-tile.is-conflict { background: none; }
+.origin-tile.is-conflict .origin-name { font-weight: 400; }
 .origin-tile > .pick {
   position: absolute;
   top: .35rem;

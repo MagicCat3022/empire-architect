@@ -1,50 +1,76 @@
-import { $, iconButton, stageTitle } from './dom.js';
-import { build, check, creation, creationOptions, effectText, escape, inspected, name, offTag, originSort, possible, query, shows, selected } from './state.js';
-import { candidate } from './state.js';
-import { Possible } from '../possible.js';
-import { blockReason } from './effects.js';
-import { filterRow, namesakes, rowObserver, searchable, setPageRows } from './list.js';
+import { $, iconButton } from './dom.js';
+import { build, effectText, entries, escape, filters, inspected, name, offTag, originSort, query, shows } from './state.js';
+import { RichText } from '../richtext.js';
+import { emptyNote, detail, head as pickerHead, mark, moreLink, openHeading, reasonHeading, sections, suggestions } from './picker.js';
+import { namesakes, rowObserver, selectField, setPageRows } from './list.js';
 
-export function head() { return stageTitle('Origin', 'Choose how your empire begins.') + filterRow(); }
+export function head() {
+  return pickerHead('origin', 'Origin', '', selectField('origin-sort', 'Order', [['game', 'Game order'], ['name', 'Name']], originSort));
+}
 
 export function render() {
   const clear = $('clear-query');
   if (clear) clear.hidden = !query;
-  const q = query.trim().toLowerCase().replaceAll('_',' ');
-  const mode = shows.origin;
-  const active = new Set(selected(build, 'origin'));
-  let rows = creationOptions.filter(e => e.kind === 'origin' && (!q || searchable(e).includes(q)));
-  if (originSort === 'game') rows.sort((a, b) => a.order - b.order);
-  const known = new Set([...check.errors, check.ethicsText]);
-  const blockers = result => result.blocking.filter(text => !known.has(text));
-  const available = e => !active.has(e.id) && !blockers(candidate(e.id)).length;
-  if (mode === 'fit') rows = rows.filter(e => active.has(e.id) || available(e));
-  if (mode === 'possible') rows = rows.filter(e => {
-    if (active.has(e.id) || available(e)) return true;
-    if (!possible.has(e.id)) possible.set(e.id, Possible.canTake(creation, e.id));
-    return possible.get(e.id);
-  });
-  if (q) {
-    const rank = e => e.name.toLowerCase() === q ? 4 : e.name.toLowerCase().includes(q) ? 2 : e.id.toLowerCase().replaceAll('_',' ').includes(q) ? 1 : 0;
-    rows.sort((a,b) => rank(b) - rank(a));
-  }
-  const duplicateNotes = namesakes(rows);
-  const tile = e => {
-    const chosen = active.has(e.id);
-    const result = chosen ? null : candidate(e.id);
-    const reason = result && blockers(result).length ? blockReason(e, result) || 'Your picks rule this origin out' : '';
-    const note = duplicateNotes.get(e.id);
-    const label = `${e.name}${note ? `, ${note}` : ''}${chosen ? ', picked' : ''}${reason ? `. ${reason}` : ''}`;
-    return `<div class="origin-tile ${e.id === inspected ? 'current' : ''} ${chosen ? 'is-chosen' : ''} ${reason ? 'is-conflict' : ''}">
-      <button class="origin-face" data-action="focus" data-value="${escape(e.id)}" title="${escape(reason)}" aria-label="${escape(label)}" ${e.id === inspected ? 'aria-current="true"' : ''}>
+  const state = sections('origin');
+  const {chosen, words} = state;
+  // The game's order or by name, unless the typed text ranks the matches.
+  const order = list => query.trim() ? list : [...list].sort(originSort === 'game' ? (a, b) => a.order - b.order : (a, b) => a.name.localeCompare(b.name));
+  const open = order(state.open);
+  const blocked = state.blocked.map(([reason, list]) => [reason, order(list)]);
+  const notes = namesakes([...chosen, ...open, ...blocked.flatMap(([, list]) => list)]);
+  const tile = (e, reason = '') => {
+    const on = e.id === build.origin, note = notes.get(e.id);
+    const label = `${e.name}${note ? `, ${note}` : ''}${on ? ', picked' : ''}${reason ? `. ${RichText.plain(reason)}` : ''}`;
+    return `<li class="origin-tile ${e.id === inspected ? 'current' : ''} ${on ? 'is-chosen' : ''} ${reason ? 'is-conflict' : ''}">
+      <button class="origin-face" data-action="focus" data-value="${escape(e.id)}" aria-label="${escape(label)}" ${e.id === inspected ? 'aria-current="true"' : ''}>
         <img class="origin-picture" src="${escape(e.picture)}" alt="" width="220" height="115" loading="lazy">
-        <span class="origin-name">${name(e.id)}${note ? `<small>${effectText(note, e.id, escape)}</small>` : ''}${offTag(build, e.id)}</span>
+        <span class="origin-name">${mark(name(e.id), words)}${note ? `<small>${effectText(note, e.id, escape)}</small>` : ''}${offTag(build, e.id)}</span>
       </button>
-      ${iconButton('toggle', chosen ? '−' : '+', e.id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${e.name}`)}
-    </div>`;
+      ${reason ? '' : iconButton('toggle', on ? '×' : '+', e.id, `pick ${on ? 'is-remove' : ''}`, `${on ? 'Remove' : 'Add'} ${entries[e.id].name}`)}
+    </li>`;
   };
-  $('stage-body').innerHTML = rows.length ? `<div class="origin-grid">${rows.map(tile).join('')}</div>`
-    : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
+  const group = (title, list, reason = '') => list.length ? `${title}<ul class="origin-grid">${list.map(e => tile(e, reason)).join('')}</ul>` : '';
+  const takeable = shows.origin === 'fit';
+  // As many columns as fit; each reason group takes the columns its tiles need, so short groups
+  // share a row.
+  const style = getComputedStyle($('stage-body'));
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const room = $('stage-body').clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const columns = Math.max(1, Math.floor((room + .8 * rem) / (11.3 * rem)));
+  const reasons = blocked.map(([reason, list]) =>
+    `<section style="grid-column: span ${Math.min(list.length, columns)}; --cols: ${Math.min(list.length, columns)}">${group(reasonHeading(reason), list, reason)}</section>`).join('');
+  const matches = openHeading(state)
+    + group('<h3>Open to you</h3>', open)
+    + (takeable ? moreLink(state.hidden) : reasons ? `<div class="origin-reasons" style="--cols: ${columns}">${reasons}</div>` : '')
+    + (!open.length && !blocked.length && (state.filtered || filters.origin.length) ? emptyNote('origin') : '');
+  const yours = group('<h3>Your origin</h3>', chosen);
+  $('stage-body').style.setProperty('--cols', String(columns));
+  $('stage-body').innerHTML = query.trim() ? matches + yours : yours + matches;
+  suggestions('origin');
   setPageRows(null);
   rowObserver?.disconnect();
 }
+
+// The panel shows the origin under the pointer or the focus, then the chosen one again.
+let hovered = '';
+function preview(id) {
+  if (id === hovered) return;
+  hovered = id;
+  const shown = id || inspected || build.origin;
+  // A followed link keeps the panel on the entry it opened: only the origin detail changes.
+  const current = $('inspector').querySelector('.pick-detail');
+  if (!shown || !current) return;
+  const box = document.createElement('div');
+  box.innerHTML = detail(shown);
+  current.replaceWith(box.firstElementChild);
+}
+for (const type of ['pointerover', 'focusin']) {
+  document.addEventListener(type, event => {
+    const tile = /** @type {HTMLElement} */ (event.target).closest?.('#stage-body .origin-tile');
+    if (tile) preview(/** @type {HTMLElement} */ (tile.querySelector('.origin-face')).dataset.value);
+  });
+}
+document.addEventListener('pointerout', event => {
+  const grid = /** @type {HTMLElement} */ (event.target).closest?.('#stage-body .origin-grid');
+  if (grid && !grid.contains(/** @type {Node} */ (event.relatedTarget))) preview('');
+});

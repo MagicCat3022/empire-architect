@@ -38,13 +38,13 @@ The page drops the build sidebar: the empire summary shows the same picks. Three
 
 **Effects** (questions 5 and 6): "What do my picks do together, and where does this number come from?" One list of every modifier and job change.
 
-- **Picks working together** comes first and holds only the results that two or more picks touch: a job's output, a resource or a stat. Each row has the result's icon and name, the value without your picks, the value with them, and the involved picks with their shares. Jobs come first, then the groups below; inside a group the largest relative change comes first. A bonus that penalties cancel says so under its name ("Your +15% bonus is used up by two penalties.").
-- Below it, the results only one pick touches, in groups: jobs, research, unity and trade, pops and stability, government and leaders, military and exploration. Each row names its pick.
-- A row of pick buttons filters the whole list to what one pick touches.
+- **Picks working together** comes first and holds only the results that two or more picks touch: a job's output, a resource or a stat. Each row has the result's icon and name, the value without your picks, the value with them, and the involved picks with their shares. Jobs come first under "Job output, per 100 workforce, each month", then empire-wide results in the order of the groups below; inside a group the largest relative change comes first. A bonus that penalties cancel says so under its name ("Your +15% bonus is used up by two penalties.").
+- Below it, the results only one pick touches, in groups: job output (per 100 workforce, each month), extra jobs as pops grow, research, unity and trade, pops and stability, government and leaders, military and exploration. Each row names its pick.
+- A row of pick buttons filters the whole list to what one pick touches. Each row then leads with that pick's own share ("Divine Council gives +1"), followed in gray by the empire's total when other picks touch the result too.
 
 A matrix of picks against results does not work: the machine build has nine picks and only four results that two or more of them touch, so most cells would be empty. Effects replaces both the matrix and the separate Modifiers view, because a modifier row and a combined row carry the same facts.
 
-**The breakdown** opens beside the list when a row is clicked. It reads from top to bottom: the value without your picks, one line per pick with its icon, name and share, the running value after each line, and the result. Additions come first and percentages multiply the sum (Sacred Noble Unity: 5, +1, +1, +1, then +20%, 9.6). Empire-wide percentages add up (Physics research speed: 0%, −10%, −5%, +15%, 0%). A conflict or a cancelled bonus reads the same way. The same panel opens from a "Good at" or "Held back" row on Empire.
+**The breakdown** opens beside the list when a row is clicked, as tall as its content. It reads from top to bottom: the value without your picks, one line per pick with its icon, name and share, the running value after each line, and the result. Additions come first and percentages multiply the sum (Sacred Noble Unity: 5, +1, +1, +1, then +20%, 9.6). Empire-wide percentages add up (Physics research speed: 0%, −10%, −5%, +15%, 0%). A conflict or a cancelled bonus reads the same way. The same panel opens from a "Good at" or "Held back" row on Empire.
 
 Rules:
 

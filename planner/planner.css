@@ -14,5 +14,6 @@
 @import url('styles/responsive.css');
 @import url('styles/shared.css');
 @import url('styles/traditions.css');
+@import url('styles/picker.css');
 
 /* This file is the entry point for Planner styles. Add shared tokens and rules to styles/base.css and screen rules to that screen's file. */

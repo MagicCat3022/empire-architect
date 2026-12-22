@@ -1,4 +1,4 @@
-/* Planet stage, colony balance, job effects, finder, resource stepper and species jobs */
+/* Planet stage, colony balance, job effects, resource stepper and species jobs */
 /* Job effects and colony balance */
 .effects-list { display: grid; padding-bottom: 1rem; }
 .effects-list > h3 { padding: .2rem var(--gutter) .5rem; }
@@ -23,30 +23,5 @@
 .conditional-group > summary small { color: var(--text-3); }
 .conditional-unmet { padding-left: .8rem; }
 .conditional-effect > small { color: var(--text-3); }
-.finder { display: grid; gap: .35rem; }
-.finder:empty { display: none; }
-.finder-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
-.finder-line > span { flex: none; min-width: 3.6rem; font-size: .82rem; color: var(--text-3); }
-.finder-line > .pills { flex: 1 1 8rem; min-width: 0; }
-.finder-line > .finder-more { flex: none; }
-.finder-line[data-kind="suggest"] > .pills {
-  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; contain: inline-size;
-  padding: 4px; margin: -4px;
-  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
-}
-.finder-line[data-kind="suggest"] .pills button { flex: none; }
-.finder-toggle { display: inline-flex; align-items: center; gap: .3rem; }
-.finder-toggle::after {
-  content: '';
-  flex: none;
-  width: .48rem;
-  height: .48rem;
-  margin: 0 .1rem .2rem .3rem;
-  border-bottom: 1.5px solid;
-  border-right: 1.5px solid;
-  rotate: 45deg;
-}
-.finder-toggle[aria-expanded="true"]::after { rotate: 225deg; margin-bottom: -.2rem; }
-.finder-hint { color: var(--text-3); font-size: .86rem; }
 .horizon-input { gap: .5rem; font-size: .9rem; color: var(--text-2); }
 .horizon-input input { width: 5rem; padding: .3rem; }

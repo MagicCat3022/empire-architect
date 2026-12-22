@@ -14,7 +14,7 @@ for (const [id, term] of Object.entries(terms)) entries[id] = {...term,id,script
 export const connections = Connections(DATA);
 export const {links, targets, modifiers, conditional, matches} = connections;
 export const {plain: unmark, escape, colored, amount, percent, lowerIsBetter, stripBullet, signed: number} = RichText;
-export const {link, exact, names, icon: iconImg, flavor: tokenText, marked, inline: effectText, paragraphs, lines: effectLines} = RichText.init({entries, aliases, links});
+export const {link, exact, names, icon: iconImg, flavor: tokenText, marked, every: everyName, art: artOf, inline: effectText, paragraphs, lines: effectLines} = RichText.init({entries, aliases, links});
 export const finder = Finder(DATA, connections);
 export const jobAliases = Economy.aliases();
 export const baseJob = id => jobAliases.get(id)?.job || (entries[id]?.kind === 'variant' ? entries[id].base : id);
@@ -40,16 +40,6 @@ for (const r of relations) {
   if (!civicRelations.has(r.civic)) civicRelations.set(r.civic, []);
   civicRelations.get(r.civic).push(r);
 }
-export const playableCivics = new Set(creationOptions.filter(e => e.kind === 'civic').map(e => e.id));
-export const SUBJECT_KINDS = {job: 'Job', stratum: 'Pop group', resource: 'Resource', topic: 'Topic'};
-export const FINDER_EFFECTS = [
-  ['jobs', 'Adds jobs', 'The civic adds these jobs, directly or through a building.'],
-  ['boost', 'Boosts', 'The civic raises output, job efficiency or another stat.'],
-  ['via', 'Through new jobs', 'The civic adds a job, and that job improves what you searched for.'],
-  ['change', 'Changes jobs', 'The civic swaps a job for a variant or changes who works it.'],
-  ['penalty', 'Drawbacks', 'The civic lowers output, raises upkeep or removes jobs.'],
-];
-export const EFFECT_WEIGHT = {jobs: 3, boost: 2, via: 2, change: 1, penalty: 0};
 export const labels = {
   civic:'Civics', ethic:'Ethics', authority:'Authorities', origin:'Origins',
   job:'Jobs', variant:'Job variants', building:'Buildings', tradition:'Traditions',
@@ -217,15 +207,14 @@ export function saveUi() {
   catch { /* The build's own save reports storage problems. */ }
 }
 export let query = '', limit = 50, compareIndex = 0;
-export let finderKeys = [];
-export const finderEffects = new Set(['jobs', 'boost', 'via', 'change']);
-export let finderEffectsOpen = false;
+// The picked filters of the Civics and Origin screens.
+export const filters = {civics: [], origin: []};
 export let inspected = '', inspectTrail = [];
 export let baseOutput = false;
 export let check, planetCheck, shared, economy, valid, creation, effectRows;
 export const shows = {origin:'all', civics:'all', planet:'fit'};
 export let pendingPreset = '';
-export const checks = new Map(), possible = new Map(), search = new Map(), usable = new Map();
+export const checks = new Map(), search = new Map(), usable = new Map();
 export function candidate(id) {
   if (!checks.has(id)) {
     const next = {...creation};
@@ -265,8 +254,6 @@ export function setOriginSort(v) { originSort = v; }
 export function setHintDismissed(v) { hintDismissed = v; }
 export function setQuery(v) { query = v; }
 export function setLimit(v) { limit = v; }
-export function setFinderKeys(v) { finderKeys = v; }
-export function setFinderEffectsOpen(v) { finderEffectsOpen = v; }
 export function setBaseOutput(v) { baseOutput = v; }
 export function setPendingPreset(v) { pendingPreset = v; }
 export function setCompareIndex(v) { compareIndex = v; }
@@ -288,8 +275,6 @@ export function prepare() {
   valid = missing.length ? structuredClone(build) : build;
   for (const id of missing) toggle(valid, id);
   creation = {...valid, technologies:[], buildings:{}, traditions:[]};
-  possible.clear();
-  if (!build.civics.length && shows.civics === 'shared') shows.civics = 'all';
   check = Views.deferEthics(Rules.check(creation, true), {seen: ethicsSeen, ethicsCount: build.ethics.length});
   const unavailableError = `Remove unavailable entries: ${missing.join(', ')}`;
   if (missing.length) check.errors.push(unavailableError);

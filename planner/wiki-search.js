@@ -232,7 +232,13 @@ import { Wiki } from './wiki.js';
       const doc = byId.get(id);
       return doc && {id, kind: doc.kind, name: doc.title, line: doc.lines[0] || '', terms: [], query: ''};
     };
-    return {rank, groups, entry, apart};
+    // The query and, when a word of it appears nowhere, the closest spellings of the index.
+    function spellings(text) {
+      const query = normalize(text);
+      if (!query) return [];
+      return [query, ...corrections(query.split(' '))?.queries.map(words => words.join(' ')) || []];
+    }
+    return {rank, groups, entry, apart, spellings};
   }
 
   // Positions of `text` to mark for a query: the whole phrase, else each of its words.
@@ -265,7 +271,9 @@ import { Wiki } from './wiki.js';
   // Ids of one category that match a filter query, or null when the query filters nothing.
   const matches = (query, kind) => normalize(query) ? current().rank(query, kind).map(hit => hit.doc.id) : null;
 
-  export const WikiSearch = {index, matches};
+  const spellings = query => current().spellings(query);
+
+  export const WikiSearch = {index, matches, spellings};
 
   const {escape} = RichText;
   const count = new Intl.NumberFormat('en').format;

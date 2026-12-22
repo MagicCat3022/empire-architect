@@ -72,6 +72,8 @@ test('a table entry, a search result, Back and Forward lead to entry pages that 
 test('a shared build link opens after the Encyclopedia has used the address', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const errors = await openPlanner(page);
+  await goTo(page, 'ethics');
+  await page.click('.ethic-node[data-value="ethic_materialist"]');
   await goTo(page, 'civics');
   await pickCivic(page, 'Technocracy', 'civic_technocracy');
   await page.click('#menu-btn');

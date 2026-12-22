@@ -1,37 +1,9 @@
 import { $, pills } from './dom.js';
-import { aliases, baseJob, build, civicRelations, eligible, entries, finder, jobAliases, labels, limit, links, modifierName, originSort, escape, pretty, query, search, setLimit, shows, tab, targets, unmark, usable, valid, view } from './state.js';
+import { aliases, civicRelations, eligible, entries, labels, limit, links, modifierName, escape, query, search, setLimit, shows, tab, targets, unmark, usable, valid, view } from './state.js';
 import { failingLeaves } from './effects.js';
 import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
 
-export function subjectLabel(key) {
-  const {kind, id, label} = finder.subjects.get(key);
-  if (label) return label;
-  return entries[kind === 'resource' ? `resource:${id}` : id]?.name || pretty(id);
-}
-export function subjectLabels(keys) {
-  const groups = new Map();
-  for (const key of keys) {
-    const name = subjectLabel(key);
-    if (!groups.has(name)) groups.set(name, []);
-    groups.get(name).push(key);
-  }
-  const labels = new Map();
-  for (const [name, group] of groups) {
-    const jobs = group.map(key => finder.subjects.get(key)).every(s => s.kind === 'job' && entries[s.id])
-      ? jobLabels(group.map(key => entries[finder.subjects.get(key).id])) : [];
-    group.forEach((key, i) => { labels.set(key, group.length > 1 && jobs[i] && jobs[i] !== 'Standard' ? `${jobs[i]} ${name}` : name); });
-  }
-  return labels;
-}
-export const subjectAliases = new Map();
-for (const e of Object.values(entries)) {
-  if (e.kind !== 'variant' && !jobAliases.has(e.id)) continue;
-  const key = `job:${baseJob(e.id)}`;
-  if (!finder.subjects.has(key) || e.name === subjectLabel(key)) continue;
-  if (!subjectAliases.has(key)) subjectAliases.set(key, new Set());
-  subjectAliases.get(key).add(e.name);
-}
 export function searchable(e) {
   if (!search.has(e.id)) {
     const text = [e.id, e.name, unmark(e.desc), unmark(e.effects), ...(aliases[e.id] || [])];
@@ -269,13 +241,8 @@ export function planetRows(rows, active) {
   }
   return {rows: rows.filter(e => keep.has(e.id)), notes};
 }
-export function sharedNote(keys) {
-  const sorted = [...keys].sort((a,b) => Number(entries[b]?.kind === 'job') - Number(entries[a]?.kind === 'job'));
-  const names = [...new Set(sorted.map(k => entries[k]?.name || modifierName(k) || pretty(k.replace(/^resource:/, ''))))];
-  return `Shares ${names.slice(0,3).join(', ')}${names.length > 3 ? ' and more' : ''}`;
-}
 
-export const listKind = () => view === 'origin' ? 'origin' : view === 'civics' ? 'civic' : tab;
+export const listKind = () => tab;
 export function selectField(id, label, options, value) {
   return `<label class="field"><span>${label}</span><select id="${id}">${options.map(([v, text]) =>
     `<option value="${escape(v)}" ${v === value ? 'selected' : ''}>${escape(text)}</option>`).join('')}</select></label>`;
@@ -288,22 +255,11 @@ export function filterRow() {
     <input type="search" id="query" aria-label="Search ${noun}" placeholder="Search ${noun}" value="${escape(query)}">
     <button id="clear-query" class="clear-btn" data-action="clear-query" aria-label="Clear search" ${query ? '' : 'hidden'}>×</button>
   </div>`];
-  if (view === 'origin' || view === 'civics') {
-    const noun = view === 'civics' ? 'Civics' : 'Origins';
-    const options = [
-      ['fit', 'Available', `${noun} your current picks allow.`],
-      ['possible', 'Reachable', `${noun} you can still unlock by adding picks, without removing any.`],
-      ['all', 'Everything', `Every ${view === 'civics' ? 'civic' : 'origin'}, including ones your picks rule out.`],
-    ];
-    if (view === 'civics' && build.civics.length) options.push(['shared', 'Overlap', 'Civics that change the same job or resource as yours.']);
-    if (view === 'origin') fieldsHtml.push(selectField('origin-sort', 'Order', [['game', 'Game order'], ['name', 'Name']], originSort));
-    fieldsHtml.push(pills('show', 'Show', options, shows[view]));
-  } else if (view === 'planet' && (kind === 'job' || kind === 'building')) {
+  if (view === 'planet' && (kind === 'job' || kind === 'building')) {
     fieldsHtml.push(pills('show', 'Show', [['fit', 'Available', `${labels[kind]} this empire can use.`], ['all', 'Everything', `Every ${kind}.`]], shows.planet));
   }
   if (kind === 'tradition') {
     fieldsHtml.push(pills('show', 'Show', [['fit', 'Open to me', 'Trees this empire can adopt.'], ['all', 'All trees', 'Every tradition tree, including ones this empire cannot adopt.']], shows.planet));
   }
-  const row = `<div class="filter-row">${fieldsHtml.join('')}</div>`;
-  return row + (view === 'civics' ? '<div id="finder" class="finder"></div>' : '');
+  return `<div class="filter-row">${fieldsHtml.join('')}</div>`;
 }

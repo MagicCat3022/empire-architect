@@ -67,9 +67,3 @@ test('a higher upkeep is a drawback, not a boost', () => {
   assert.deepEqual(civics(['job:clerk'], ['boost']), []);
   assert.deepEqual(civics(['job:clerk'], ['penalty']), ['civic_levy']);
 });
-
-test('the subjects a civic touches include its jobs and their stratum', () => {
-  const touched = finder.touched(['civic_estates']);
-  assert.ok(touched.has('job:politician'));
-  assert.ok(touched.has('stratum:ruler'));
-});

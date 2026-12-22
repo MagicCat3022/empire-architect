@@ -1,4 +1,5 @@
 import { $, button, dialog, drawer, iconButton, plural, sheet } from './dom.js';
+import { canAdd, defaultPick, detail, inspectedPick, isPicker } from './picker.js';
 import { advancedDrawer, authorityVariantFacts, contextBuild, contextNote, contextOf, description, evidence, governmentDossier, jobEffectsDossier, modifierHTML, preview, projectionHTML, renderSourceBreakdown, sampleJob, statAmount } from './effects.js';
 import { amount, baseJob, baseOutput, build, limits, check, displayName, economy, empire, entries, escape, ethicsSeen, fields, iconImg, inspectTrail, inspected, jobAliases, labels, links, matches, modifierLabel, name, planetCheck, pretty, ref, resource, saved, selected, slotText, socket, speciesName, terms, valid, view , setInspected, setInspectTrail, pushInspectTrail, popInspectTrail } from './state.js';
 import { jobEffectRows, traditionFacts, traditionVariantsDrawer } from './planet.js';
@@ -106,7 +107,8 @@ export function tooltip(id, anchor) {
   if (anchor?.closest('#wiki-view, .wiki-tip')) return WikiEntry.tip(id);
   // The inspector already shows the entry it is open on.
   const e = entries[jobAliases.get(id)?.variant || id];
-  if (!e || e.id === inspected || id === inspected) return '';
+  // The inspector already shows the entry it is open on, and the Origin panel the hovered tile.
+  if (!e || e.id === inspected || id === inspected || anchor?.closest('.origin-tile')) return '';
   const chain = [...contextOf(anchor), e.id];
   const b = contextBuild(chain);
   let facts = '';
@@ -166,7 +168,7 @@ export function dossier(id) {
     ${requirements(e, b)}
 
     <div class="row" style="gap:.5rem">
-      ${fields[kind] ? button('toggle', addLabel, pick, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
+      ${fields[kind] && (chosen || !['civic', 'origin'].includes(kind) || canAdd(entries[pick])) ? button('toggle', addLabel, pick, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
       ${job && view !== 'planet' ? button('simulate', 'Add to Planet', pick, 'wide') : ''}
     </div>
 
@@ -190,20 +192,19 @@ export function dossier(id) {
 }
 export const inspectorHint = {
   species: 'Select a species type to see what it allows.',
-  origin: 'Select an origin to read what it does.',
   ethics: 'Select an ethic or authority to read what it does.',
-  civics: 'Select a civic to read what it does and what it needs.',
   compare: 'Select an entry to read about it.'
 };
 export const hasDefault = () => view === 'planet' || view === 'review';
 export function inspectLabel(id) {
-  if (!id) return view === 'planet' ? 'Colony balance' : 'Unlocks';
+  if (!id) return isPicker(view) ? entries[defaultPick(view)]?.name : view === 'planet' ? 'Colony balance' : 'Unlocks';
   if (id.startsWith('species:')) return DATA.speciesClasses?.find(c => c.id === id.slice(8))?.name || 'Automatic';
   if (id.startsWith('#effects:')) return 'Civic effects on jobs';
   if (id === '#about') return 'About Empire Architect';
   return entries[id]?.name || pretty(id);
 }
 export function inspectorBody() {
+  if (isPicker(view) && inspectedPick()) return detail(inspected || defaultPick(view));
   if (!inspected) {
     if (view === 'planet') return projectionHTML();
     if (view === 'review') return unlocksHTML();
