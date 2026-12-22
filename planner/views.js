@@ -1,6 +1,8 @@
 import { Connections } from './connections.js';
 import { Economy } from './economy.js';
+import { RichText } from './richtext.js';
 import { Rules } from './rules.js';
+import { Traits } from './traits.js';
 
   // Unlock kinds in the order the Unlocks view lists them.
   const unlockKinds = ['variant','job','building','policy','edict','decision','tradition','technology'];
@@ -21,7 +23,8 @@ import { Rules } from './rules.js';
     }
     const jobAliases = Economy.aliases(entries);
     const baseJob = id => jobAliases.get(id)?.job || (entries[id]?.kind === 'variant' ? entries[id].base : id);
-    cache = {entries, links: connections.links, targets: connections.targets, civicRelations, baseJob};
+    const {modifiers, conditional} = connections;
+    cache = {entries, modifiers, conditional, civicRelations, baseJob};
     return cache;
   }
 
@@ -44,91 +47,77 @@ import { Rules } from './rules.js';
     authority: picks.includes(build.authority) ? '' : build.authority,
   });
 
-  // The picks an entry depends on: the build can have it, and is barred from it without them.
-  function unlockedBy(entry, build, picks, linked) {
-    if (barred(entry, build)) return [];
-    const needed = picks.filter(pick => barred(entry, withoutPicks(build, [pick])));
-    if (needed.length) return needed;
-    return barred(entry, withoutPicks(build, linked)) ? linked : [];
-  }
-
   function pickList(build, entries) {
     const picks = [build.origin, build.authority, ...(build.ethics || []), ...(build.civics || [])];
     return picks.filter(id => id && entries[id]);
   }
 
-  // One entry per base job: the variant the empire works, and every other unlocked variant
-  // with its status. Items are sorted by display name; bases by base job name.
-  function variantBases(group, build, entries, baseJob) {
-    const bases = new Map();
-    for (const [id, from] of group) {
-      const base = baseJob(id);
-      if (!bases.has(base)) bases.set(base, new Map());
-      bases.get(base).set(id, from);
-    }
-    return [...bases].sort(([a], [b]) => (entries[a]?.name || a).localeCompare(entries[b]?.name || b)).map(([base, variants]) => {
-      const entry = entries[base];
-      const resolved = entry ? Economy.resolveVariant(entry, build) : {active: '', matching: [], uncertain: []};
-      const active = resolved.active && entries[resolved.active] ? resolved.active : '';
-      const matching = new Set(resolved.matching.map(option => option.id));
-      const uncertain = new Set(resolved.uncertain.map(option => option.id));
-      const items = [...variants].sort((a, b) => (entries[a[0]]?.name || a[0]).localeCompare(entries[b[0]]?.name || b[0])).map(([id, from]) => ({
-        id,
-        from: [...from],
-        status: !active ? 'inactive'
-          : id === active ? 'active'
-          : matching.has(id) ? 'eligible'
-          : uncertain.has(id) ? 'uncertain' : 'inactive',
-      }));
-      return {
-        base,
-        active,
-        activeFrom: active && variants.has(active) ? [...variants.get(active)] : null,
-        items,
-      };
-    });
+  // Every pick of the build, species traits included, in the order the game applies them.
+  const allPicks = build => [...pickList(build, DATA.entries), ...Traits.active(build)];
+
+  // The build without what the player picked. The gestalt ethic and authority stay: they say
+  // which kind of empire this is, and every other comparison needs the same kind.
+  const GESTALT = new Set(['ethic_gestalt_consciousness', 'auth_hive_mind', 'auth_machine_intelligence']);
+  const baseline = build => ({
+    ...build,
+    ethics: (build.ethics || []).filter(id => GESTALT.has(id)),
+    authority: GESTALT.has(build.authority) ? build.authority : '',
+    origin: '', civics: [], traits: [],
+  });
+  const without = (build, pick) => ({
+    ...withoutPicks(build, [pick]),
+    traits: (build.traits || []).filter(id => id !== pick),
+  });
+
+  // The picks whose removal turns a condition that holds into one that fails.
+  function neededFor(trigger, build, picks) {
+    if (!trigger || Rules.test(trigger, build) !== true) return [];
+    return picks.filter(pick => !GESTALT.has(pick) && Rules.test(trigger, without(build, pick)) === false);
   }
 
-  // Unlocks contributed by the build's picks, grouped by kind in display order.
+  // Unlocks contributed by the build's picks, grouped by kind in display order. An entry is
+  // unlocked when every gate of it holds for the build and one fails without the picks.
+  const gateKinds = new Set(['building', 'edict', 'decision', 'tradition', 'technology']);
+  const holds = (entry, build) => (entry.script || []).every(([key,,rule]) =>
+    !accessFields(entry.kind).includes(key) || !Array.isArray(rule) || Rules.test(rule, build) === true);
+  const gated = entry => (entry.script || []).some(([key,,rule]) =>
+    accessFields(entry.kind).includes(key) && Array.isArray(rule));
+  // An entry no player can ever have: never built, or researched from a technology it cannot get.
+  const hiddenEntry = entry => (entry.script || []).some(([key,,value]) => key === 'can_build' && value === 'no')
+    || /^building_fe_|^fe_/.test(entry.id);
+
   function unlocks(build) {
-    const {entries, links, civicRelations, baseJob} = index();
+    const {entries, civicRelations} = index();
     const picks = pickList(build, entries);
     const byKind = new Map(unlockKinds.map(k => [k, new Map()]));
-    const add = (kind, id, pick) => {
-      const group = byKind.get(kind);
-      if (!group) return;
-      if (!group.has(id)) group.set(id, new Set());
-      group.get(id).add(pick);
-    };
+    const base = baseline(build);
+    for (const entry of Object.values(entries)) {
+      if (!gateKinds.has(entry.kind) || picks.includes(entry.id) || !gated(entry) || hiddenEntry(entry)) continue;
+      if (!holds(entry, build) || !barred(entry, base)) continue;
+      const needed = picks.filter(pick => !GESTALT.has(pick) && barred(entry, without(build, pick)));
+      const from = needed.length ? needed : picks.filter(pick => !GESTALT.has(pick));
+      if (from.length) byKind.get(entry.kind).set(entry.id, from);
+    }
     for (const pick of picks) {
-      for (const id of links.get(pick) || []) {
-        const kind = entries[id]?.kind;
-        if (!kind || kind === 'job' || picks.includes(id)) continue;
-        add(kind, id, pick);
-      }
       for (const r of civicRelations.get(pick) || []) {
         if (r.relation !== 'adds' || entries[r.job]?.kind !== 'job' || picks.includes(r.job)) continue;
-        if (eligible(r.job, withoutPicks(build, [pick]), entries)) continue;
-        add('job', r.job, pick);
+        if (eligible(r.job, without(build, pick), entries) || !eligible(r.job, build, entries)) continue;
+        const from = byKind.get('job').get(r.job) || [];
+        if (!from.includes(pick)) byKind.get('job').set(r.job, [...from, pick]);
       }
     }
-    for (const [k, group] of byKind) {
-      if (k === 'job') continue;
-      for (const [id, linked] of group) {
-        if (k === 'variant') {
-          if (Rules.requirements(entries[id], build).some(s => !s.granted && s.ok === false)) group.delete(id);
-          continue;
-        }
-        const from = unlockedBy(entries[id], build, picks, [...linked]);
-        if (from.length) group.set(id, new Set(from));
-        else group.delete(id);
-      }
+    // A swapped job the empire works only with its picks.
+    for (const id of candidateJobs(build, picks)) {
+      const entry = entries[id];
+      if (!entry.variants?.length || !eligible(id, build, entries)) continue;
+      const {active} = Economy.resolveVariant(entry, build);
+      if (!active || Economy.resolveVariant(entry, base).active === active) continue;
+      const from = picks.filter(pick => !GESTALT.has(pick)
+        && Economy.resolveVariant(entry, without(build, pick)).active !== active);
+      if (from.length) byKind.get('variant').set(active, from);
     }
     const groups = [];
-    const variantGroup = byKind.get('variant');
-    if (variantGroup.size) groups.push({kind: 'variant', bases: variantBases(variantGroup, build, entries, baseJob)});
     for (const kind of unlockKinds) {
-      if (kind === 'variant') continue;
       const group = byKind.get(kind);
       if (!group.size) continue;
       groups.push({
@@ -140,55 +129,266 @@ import { Rules } from './rules.js';
     return {picks, groups};
   }
 
-  // The effects a relation adds to a shared job, as plain parts.
-  function relationEffectParts(relation) {
-    const parts = [];
-    for (const [kind, key, value] of relation.effects || []) {
-      const v = Number(value);
-      if (kind === 'produces' && Number.isFinite(v)) parts.push({kind: 'produces', key, value: v});
-      else if (kind === 'upkeep' && Number.isFinite(v)) parts.push({kind: 'upkeep', key, value: v});
-      else if ((kind === 'planet' || kind === 'empire') && Number.isFinite(v)) parts.push({kind: 'stat', scope: kind, key, value: v});
-      else if (kind === 'job_modifier' && key === 'per_pop' && Number.isFinite(v)) parts.push({kind: 'per_pop', value: v});
-      else if ((kind === 'priority' || kind === 'factor') || !relation.detail) continue;
-      else parts.push({kind: 'detail', detail: relation.detail, civic: relation.civic});
+  // The starting buildings the build gets, each with the picks it needs.
+  function startBuildings(build) {
+    const picks = pickList(build, DATA.entries);
+    const found = new Map();
+    for (const {building, trigger, source} of DATA.startBuildings) {
+      if (/fe_buildings/.test(source) || found.has(building) || !DATA.entries[building]) continue;
+      if (Rules.test(trigger, build) !== true) continue;
+      found.set(building, {id: building, from: neededFor(trigger, build, picks)});
     }
-    return parts;
+    return [...found.values()];
   }
 
-  // Jobs and modifiers that two or more of the build's civics both change, with each job's
-  // triggered effects. Pairs keep target insertion order; effect sources keep civics order.
-  function sharedEffects(build) {
-    const {entries, targets, civicRelations} = index();
-    const civics = build.civics || [];
-    if (!civics.length) return {pairs: []};
-    const overlaps = new Map();
-    for (const id of civics) {
-      for (const t of targets.get(id) || []) {
-        if (!overlaps.has(t)) overlaps.set(t, []);
-        overlaps.get(t).push(id);
-      }
-    }
-    const pairs = [];
-    for (const [key, ids] of overlaps) {
-      if (ids.length <= 1 || !eligible(key, build, entries)) continue;
-      const effects = [];
-      if (entries[key]?.kind === 'job') {
-        for (const id of ids) {
-          const parts = [];
-          for (const r of civicRelations.get(id) || []) {
-            if (r.job !== key || !['adds', 'modifies-output'].includes(r.relation) || !r.effects?.length) continue;
-            const trigger = r.triggers?.length > 1
-              ? [['OR', '=', r.triggers.map(block => ['AND', '=', block])]]
-              : r.triggers?.[0];
-            if (trigger && Rules.test(trigger, build) !== true) continue;
-            parts.push(...relationEffectParts(r));
-          }
-          if (parts.length) effects.push({civic: id, parts});
+  // The policy options the picks close, and those only the picks open. A policy the empire never
+  // has, pick or no pick, is neither.
+  function policies(build) {
+    const {entries} = index();
+    const picks = pickList(build, entries), base = baseline(build);
+    const test = (rule, b) => rule === undefined ? true : Rules.test(rule, b);
+    const field = (script, key) => script.find(([k]) => k === key)?.[2];
+    const closed = [], opened = [];
+    for (const policy of Object.values(entries)) {
+      if (policy.kind !== 'policy') continue;
+      const potential = field(policy.script, 'potential');
+      for (const [key,, block] of policy.script) {
+        if (key !== 'option') continue;
+        const gates = [potential, field(block, 'potential'), field(block, 'valid')];
+        const state = b => {
+          const values = gates.map(rule => test(rule, b));
+          return values.includes(false) ? false : values.includes(null) ? null : true;
+        };
+        const now = state(build), before = state(base);
+        const option = field(block, 'name');
+        const named = from => ({policy: policy.id, option,
+          from: from.length ? from : picks.filter(pick => !GESTALT.has(pick))});
+        if (now === false && before !== false) {
+          closed.push(named(picks.filter(pick => !GESTALT.has(pick) && state(without(build, pick)) !== false)));
+        } else if (now === true && before === false) {
+          opened.push(named(picks.filter(pick => !GESTALT.has(pick) && state(without(build, pick)) === false)));
         }
       }
-      pairs.push({key, kind: entries[key]?.kind || '', civics: ids, effects});
     }
-    return {pairs};
+    return {closed, opened};
+  }
+
+  // Technologies the picks make more or less likely to be offered. The factor is the product of
+  // the weight multipliers that pass with the picks over the product without them.
+  function researchOdds(build, scripts) {
+    const {entries} = index();
+    const picks = allPicks(build), base = baseline(build);
+    const field = (script, key) => script.find(([k]) => k === key)?.[2];
+    const reachable = new Map();
+    function reach(id) {
+      if (reachable.has(id)) return reachable.get(id);
+      reachable.set(id, true);
+      const script = scripts[id];
+      if (!script || field(script, 'start_tech') === 'yes') return true;
+      const potential = field(script, 'potential');
+      const met = ([key,, value]) => key === 'OR' ? value.some(met) : reach(value);
+      const ok = (!potential || Rules.test(potential, build) !== false)
+        && (field(script, 'prerequisites') || []).every(met);
+      reachable.set(id, ok);
+      return ok;
+    }
+    // The product of every factor whose conditions hold in each build. A condition the app cannot
+    // decide in either counts in neither.
+    function factors(script, builds) {
+      const products = builds.map(() => 1);
+      for (const [key,, block] of script) {
+        if (key !== 'weight_modifier') continue;
+        for (const [name,, value] of block) {
+          if (name === 'factor' && Number.isFinite(+value)) products.forEach((_, i) => { products[i] *= +value; });
+          if (name !== 'modifier') continue;
+          const factor = Number(field(value, 'factor'));
+          if (!Number.isFinite(factor)) continue;
+          const rules = value.filter(([k]) => k !== 'factor' && k !== 'add');
+          const passes = builds.map(b => Rules.test(rules, b));
+          if (passes.includes(null)) continue;
+          passes.forEach((ok, i) => { if (ok) products[i] *= factor; });
+        }
+      }
+      return products;
+    }
+    const rows = [];
+    for (const entry of Object.values(entries)) {
+      const script = entry.kind === 'technology' && scripts[entry.id];
+      if (!script || field(script, 'start_tech') === 'yes' || Number(field(script, 'weight')) === 0 || !reach(entry.id)) continue;
+      const [withPicks, withoutPicksProduct] = factors(script, [build, base]);
+      if (!withPicks || !withoutPicksProduct) continue;
+      const factor = Number((withPicks / withoutPicksProduct).toFixed(4));
+      if (factor === 1) continue;
+      const from = picks.filter(pick => !GESTALT.has(pick)
+        && factors(script, [build, without(build, pick)]).reduce((a, b) => a !== b));
+      rows.push({id: entry.id, factor, from});
+    }
+    const strength = row => Math.max(row.factor, 1 / row.factor);
+    return rows.sort((a, b) => strength(b) - strength(a) || entries[a.id].name.localeCompare(entries[b.id].name));
+  }
+
+  // Whether a change helps the player: 1, −1, or 0 when that depends on the player. Political
+  // power only shifts weight between strata, and ethics shift speed cuts both ways.
+  const NEUTRAL = /political_power|ethics_shift|_attunement/;
+  function goodness(stat, change) {
+    if (!change || NEUTRAL.test(stat)) return 0;
+    const words = `${stat.replaceAll('_', ' ')} ${DATA.modifierNames?.[stat] || ''}`;
+    const inverse = !/_(?:workforce|produces)_(?:add|mult)$/.test(stat)
+      && (RichText.lowerIsBetter.test(words) || /demotion time|resettlement cost/i.test(words));
+    return Math.sign(change) * (inverse ? -1 : 1);
+  }
+
+  // Jobs most colonies have. Jobs the picks add or change join them.
+  const COMMON_JOBS = ['politician', 'enforcer', 'entertainer', 'soldier', 'bureaucrat', 'physicist',
+    'biologist', 'engineer', 'trader', 'artisan', 'foundry', 'chemist', 'translucer', 'gas_refiner', 'miner',
+    'technician', 'farmer', 'clerk', 'manager'];
+  const round = value => Number(value.toFixed(6)) || 0;
+
+  function candidateJobs(build, picks) {
+    const {entries, modifiers, civicRelations, baseJob} = index();
+    const ids = new Set(COMMON_JOBS);
+    const add = id => { const job = baseJob(id); if (entries[job]?.kind === 'job') ids.add(job); };
+    for (const pick of picks) {
+      for (const r of civicRelations.get(pick) || []) {
+        if (r.relation === 'adds') add(r.job);
+      }
+      for (const {stat} of modifiers.get(pick) || []) add(/^job_(\w+?)_(?:add|per_pop)$/.exec(stat)?.[1] || '');
+    }
+    for (const {id} of startBuildings(build)) {
+      for (const [key,, block] of entries[id].script) {
+        if (!/planet_modifier$/.test(key)) continue;
+        const potential = block.find(([name]) => name === 'potential')?.[2];
+        if (potential && Rules.test(potential, build) !== true) continue;
+        for (const [stat] of block.find(([name]) => name === 'modifier')?.[2] || block) add(/^job_(\w+)_add$/.exec(stat)?.[1] || '');
+      }
+    }
+    return [...ids];
+  }
+
+  // What the picks do to one job's output per 100 workforce: one row for each resource it makes
+  // or uses and each other thing it gives, when a pick changes it other than through a percentage
+  // that reaches every job.
+  function jobRows(build, picks) {
+    const {entries, baseJob} = index();
+    const empty = {...build, buildings: {}, technologies: [], traditions: [], disabled: []};
+    // One job to a colony, so that no other job's bonus to its neighbours counts in it.
+    const calculated = new Map();
+    for (const id of candidateJobs(build, picks)) {
+      const [job] = Economy.calculate({...empty, jobs: {[id]: DATA.limits.popUnit}}).jobs;
+      if (job) calculated.set(job.id, job);
+    }
+    const chosen = new Set(picks), rows = [];
+    // What every hive or machine empire's jobs do is the job itself, not a change a pick makes.
+    const credit = (id, trigger) => GESTALT.has(id) ? '' : chosen.has(id) ? id : neededFor(trigger, build, picks)[0] || '';
+    for (const job of calculated.values()) {
+      if (!eligible(job.id, build, entries)) continue;
+      const shown = job.variant || job.id;
+      const results = [];
+      for (const {resource, side, lines} of job.breakdown) {
+        const sign = side === 'upkeep' ? -1 : 1;
+        results.push({stat: resource, side, lines: lines.map(line => ({
+          kind: line.kind, pick: line.kind === 'limit' ? '' : credit(line.id, line.trigger),
+          name: line.name, value: line.kind === 'mult' || line.kind === 'bonus' || line.kind === 'workforce' ? line.rate : line.delta * sign,
+          change: line.delta * sign,
+        }))});
+      }
+      const local = new Map();
+      for (const {key, value, id, trigger} of job.local) {
+        if (!local.has(key)) local.set(key, []);
+        local.get(key).push({kind: 'flat', pick: credit(id, trigger), value, change: value});
+      }
+      for (const [stat, lines] of local) results.push({stat, side: 'local', lines});
+      for (const {stat, side, lines} of results) {
+        if (!lines.some(line => line.pick && line.kind !== 'mult')) continue;
+        const before = round(lines.filter(line => !line.pick && !line.kind.includes('mult')).reduce((sum, line) => sum + line.change, 0));
+        const value = round(lines.reduce((sum, line) => sum + line.change, 0));
+        rows.push({
+          key: `job:${job.id}:${side}:${stat}`, type: 'job', job: shown, base: baseJob(job.id), stat, side,
+          without: before, value, lines,
+          benefit: side === 'upkeep' ? -Math.sign(value - before) : side === 'produces' ? Math.sign(value - before) : goodness(stat, value - before),
+        });
+      }
+    }
+    return rows;
+  }
+
+  // The groups of the Effects view, in its order. A stat takes the first that matches it.
+  /** @type {[string, string, RegExp][]} */
+  const GROUPS = [
+    ['jobs', 'Job output, per 100 workforce, each month', /(?!)/],
+    ['extra', 'Extra jobs as your pops grow', /^job_.+_(?:add|per_pop)$/],
+    ['research', 'Research, unity and trade', /research|unity|tradition|edict|trade|tech|science/],
+    ['leaders', 'Government and leaders', /leader|councilor|political_power|official|scientist|envoy|civic_points|ruler|influence(?!.*defensive)|_exp_|negative_traits|agenda/],
+    ['military', 'Military and exploration', /ship|sensor|border|war|army|armies|naval|starbase|defensive|evasion|fire_rate|accuracy|intel|encryption|claim|bombardment/],
+    ['pops', 'Pops and stability', /pop|empire_size|stability|amenities|happiness|crime|habitability|housing|growth|assembly|attraction|migration|resettlement|demotion/],
+    ['other', 'Economy and construction', /(?:)/],
+  ];
+  const ORDER = ['jobs', 'research', 'pops', 'leaders', 'military', 'extra', 'other'];
+  const groupOf = row => row.type === 'job' ? 'jobs' : GROUPS.find(([,, match]) => match.test(row.stat))[0];
+  const relative = row => row.without ? Math.abs((row.value - row.without) / row.without) : Math.abs(row.value - row.without);
+
+  // The rows two or more picks touch, then every other row by group.
+  function effectGroups(rows) {
+    const shared = rows.filter(row => row.picks.length > 1);
+    const rank = row => ORDER.indexOf(groupOf(row));
+    shared.sort((a, b) => rank(a) - rank(b) || relative(b) - relative(a));
+    const groups = GROUPS.map(([id, title]) => ({id, title, rows: rows.filter(row => row.picks.length < 2 && groupOf(row) === id)}))
+      .filter(group => group.rows.length);
+    return {shared, groups};
+  }
+
+  // The areas of Good at and Held back, by the stat or resource a number is about.
+  /** @type {[string, RegExp][]} */
+  const AREAS = [
+    ['Edicts and traditions', /edict|tradition/], ['Unity', /unity/], ['Research', /research|tech|science/],
+    ['Trade', /trade/], ['Stability', /stability/], ['Amenities', /amenities(?!_usage)/], ['Crime', /crime/],
+    ['Empire size', /empire_size/], ['Exploration', /ship_speed|sensor|hyperlane|jump|survey|anomaly/],
+    ['War and defense', /ship|army|armies|naval|war|defensive|evasion|fire_rate|accuracy|claim|starbase/],
+    ['Diplomacy', /border|trust|envoy|diplo|attractiveness|opinion|encryption|intel/], ['Influence', /influence/],
+    ['Upkeep', /upkeep|consumer_goods|usage|cost/], ['Leaders', /leader|councilor|official|scientist|ruler|_exp_|negative_traits/],
+    ['Pops', /pop|habitability|growth|assembly|happiness|housing/], ['Jobs', /^job_/],
+    ['Resources', /energy|minerals|food|alloys|goods|resource|produces/], ['Other', /(?:)/],
+  ];
+  const areaOf = row => AREAS.find(([, match]) => match.test(row.stat))[0];
+
+  // Good at holds the numbers the picks move the player's way, by area; Held back those they move
+  // against the player, a bonus that only repays a penalty, and the policy options they close.
+  function summary(rows, closed = []) {
+    const good = new Map(), held = new Map();
+    for (const row of rows) {
+      const into = row.benefit > 0 ? good : row.benefit < 0 || row.cancelled ? held : null;
+      if (!into) continue;
+      // Output of jobs stands apart from the empire-wide number of the same area.
+      const key = `${row.type === 'job' && row.side === 'produces' ? 'jobs:' : ''}${areaOf(row)}`;
+      if (!into.has(key)) into.set(key, {area: areaOf(row), jobs: key.startsWith('jobs:'), rows: []});
+      into.get(key).rows.push(row);
+    }
+    const order = items => [...items.values()].map(item => ({
+      ...item, picks: [...new Set(item.rows.flatMap(row => row.picks))],
+    })).sort((a, b) => AREAS.findIndex(([name]) => name === a.area) - AREAS.findIndex(([name]) => name === b.area));
+    const back = order(held);
+    if (closed.length) back.unshift({area: 'Policies', closed, rows: [], picks: [...new Set(closed.flatMap(option => option.from))]});
+    return {good: order(good), held: back};
+  }
+
+  // Every number the picks change: modifiers summed over the empire, and job output. A stat
+  // row's picks add up; a job row's lines apply in turn.
+  function effects(build) {
+    const {modifiers, conditional} = index();
+    const picks = allPicks(build);
+    const summed = Economy.summarize(pickList(build, DATA.entries), {modifiers, conditional}, build);
+    const stats = summed.rows.map(({stat, total: value, sources}) => {
+      const lines = sources.map(source => ({kind: 'flat', pick: source.id, value: source.value, change: source.value}));
+      const signs = new Set(lines.map(line => goodness(stat, line.value)));
+      return {
+        key: `stat:${stat}`, type: 'stat', stat, without: 0, value, lines, benefit: goodness(stat, value),
+        cancelled: goodness(stat, value) <= 0 && signs.has(1) && signs.has(-1),
+      };
+    });
+    const rows = [...jobRows(build, picks), ...stats];
+    for (const row of rows) row.picks = [...new Set(row.lines.map(line => line.pick).filter(Boolean))]
+      .sort((a, b) => picks.indexOf(a) - picks.indexOf(b));
+    return {picks, rows, apart: summed.conditional.filter(item => item.applies !== false)};
   }
 
   // The conflict count every view uses. Unspent ethic points have their own note, so they are not
@@ -239,4 +439,4 @@ import { Rules } from './rules.js';
       .filter(([build]) => !(build.savedId === current.savedId && JSON.stringify(build) === JSON.stringify(current)));
   }
 
-  export const Views = {unlocks, sharedEffects, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};
+  export const Views = {unlocks, effects, effectGroups, summary, policies, startBuildings, researchOdds, goodness, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};

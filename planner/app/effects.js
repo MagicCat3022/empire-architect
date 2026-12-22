@@ -1,10 +1,9 @@
-import { button, drawer, } from './dom.js';
+import { drawer } from './dom.js';
 import { amount, iconImg, baseJob, check, civicRelations, colored, effectLines, effectText, eligible, empire, entries, escape, everyName, fields, link, links, list, lowerIsBetter, marked, modifierLabel, modifiers, name, names, number, paragraphs, percent, plainNumber, pretty, ref, resource, selected, shared, socket, stripBullet, targets, terms, tokenText, unmark, valid, relations, limits } from './state.js';
 import { conditionRows, } from './report.js';
 import { Traits } from '../traits.js';
 import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
-import { Views } from '../views.js';
 import { Possible } from '../possible.js';
 import { Governments } from '../governments.js';
 
@@ -153,18 +152,6 @@ export function effectPartText(part) {
   }
   if (part.kind === 'per_pop') return `Jobs per pop ${amount(part.value)}`;
   return names(part.detail, part.civic);
-}
-export function sharedEffects() {
-  const {pairs} = Views.sharedEffects(valid);
-  const jobEffects = effects => effects.map(({civic, parts}) => `<div class="source-row">
-        <div class="source-row-head">${ref(civic)}</div>
-        <div style="font-size:.82rem">${parts.map(effectPartText).join(', ')}</div>
-      </div>`).join('');
-  return pairs.length ? drawer(`Shared effects between your civics (${pairs.length})`, `<p class="inspector-hint">Jobs and modifiers that two or more of your civics change.</p>${pairs.map(pair => `<div class="shared-item">
-      <div class="source-row-head"><b>${ref(pair.key)}</b>${entries[pair.key]?.kind === 'job' ? button('simulate', 'Test on Planet', pair.key, 'link') : ''}</div>
-      <span>${pair.civics.map(ref).join(', ')}</span>
-      ${jobEffects(pair.effects)}
-    </div>`).join('')}`) : '';
 }
 // A requirement's name, tied to its entry or species trait so it shows that one's icon.
 const subject = id => entries[id] || DATA.traits?.[id];

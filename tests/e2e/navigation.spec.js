@@ -17,7 +17,6 @@ test('summary disclosures hide the native marker and draw the app chevron', asyn
   await openPlanner(page);
   await goTo(page, 'origin');
   await page.click('#stage-body [data-action="toggle"][data-value="origin_great_mosaic"]');
-  await goTo(page, 'review');
 
   const summaries = page.locator('summary');
   await expect(summaries.first()).toBeVisible();

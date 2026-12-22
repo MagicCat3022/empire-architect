@@ -402,7 +402,9 @@ import { Traits } from './traits.js';
     if (!effect.source.row) return;
     const value = amount(effect, ctx);
     if (!value) return;
-    effect.source.row.local.push({ key, trigger: effect.trigger, value });
+    // A job's own condition can name the pick that gives this; otherwise the writer of it gives it.
+    const id = effect.trigger && selectedIn(effect.trigger, ctx)?.id || effect.source.entry.id;
+    effect.source.row.local.push({ key, trigger: effect.trigger, value, id });
     const shown = key.endsWith('_mult') || DATA.percentStats?.includes(key) ? pct(value) : fmt(value);
     effect.source.notes.push(`${effect.cause}: ${value > 0 ? '+' : ''}${shown} ${effectName(key)}.`);
   }

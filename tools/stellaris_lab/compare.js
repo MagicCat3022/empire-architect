@@ -45,7 +45,10 @@ function compare(parsed) {
   const { DATA, Economy, Views, Governments } = loadPlanner();
   const { jobCounts, resolveActiveVariant } = require('./parse_log.js');
   const unlocks = Views.unlocks(machine);
-  const variantBases = unlocks.groups.find(group => group.kind === 'variant')?.bases || [];
+  // The job swaps the picks bring, one per swapped base job.
+  const variantBases = (unlocks.groups.find(group => group.kind === 'variant')?.items || [])
+    .map(item => ({ base: DATA.entries[item.id].base, active: item.id }))
+    .sort((a, b) => a.base.localeCompare(b.base));
   const addedJobs = unlocks.groups.find(group => group.kind === 'job')?.items || [];
   const counts = jobCounts(parsed);
   const economy = Economy.calculate({ ...machine, jobs: counts });

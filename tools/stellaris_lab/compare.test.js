@@ -51,11 +51,13 @@ test('all nine reference build picks are present after apply', () => {
   }
 });
 
-test('observed jobs match Views.unlocks active variants', () => {
+test('observed jobs match the swaps Views.unlocks lists', () => {
   const counts = jobCounts(parsed);
   assert.ok(Object.keys(counts).length > 0);
   const unlocks = Views.unlocks(machine);
-  const bases = unlocks.groups.find(group => group.kind === 'variant')?.bases || [];
+  const bases = (unlocks.groups.find(group => group.kind === 'variant')?.items || [])
+    .map(item => ({ base: DATA.entries[item.id].base, active: item.id }))
+    .sort((a, b) => a.base.localeCompare(b.base));
   assert.deepEqual(bases.map(entry => entry.base), ['bureaucrat', 'politician']);
   for (const variant of report.variants) {
     const planned = bases.find(entry => entry.base === variant.base);

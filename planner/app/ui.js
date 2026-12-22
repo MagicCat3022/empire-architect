@@ -6,7 +6,6 @@ import { traditionFacts, traditionVariantsDrawer } from './tradition-facts.js';
 import { mark, report, requirements } from './report.js';
 import { filtered, traitTip } from './species.js';
 import { importedBuild } from './import.js';
-import { unlocksHTML } from './review.js';
 import { Economy } from '../economy.js';
 import { Views } from '../views.js';
 import { WikiEntry } from '../wiki-entry.js';
@@ -193,7 +192,6 @@ export function inspectLabel(id) {
 export function inspectorBody() {
   if (isPicker(view) && inspectedPick()) return detail(inspected || defaultPick(view));
   if (!inspected) {
-    if (view === 'review') return unlocksHTML();
     return `<p class="inspector-hint">${inspectorHint[view]}</p>`;
   }
   if (inspected === '#about') {

@@ -34,7 +34,7 @@ test('the User machine reference build reaches a clean Review', async ({ page })
 
   await nextStep(page);
   await expect(page.locator('#stage-head h2')).toHaveText('Review');
-  const status = page.locator('.review-status');
+  const status = page.locator('.rv-status');
   await expect(status).toBeVisible();
   await expect(status).toContainText('No conflicts.');
   expect(errors).toEqual([]);

@@ -3586,7 +3586,7 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
         "federationPerks", "leaderClasses", "graphicalCultures", "starbaseBuildings", "policyFlags",
         "failTexts", "modifiers", "purgeTypes", "militaryServiceTypes", "livingStandards", "situationTypes",
         "agreementPresets", "situationApproaches", "shipCategories", "zones", "districts", "deposits",
-        "triggerTooltips", "scriptedTriggers", "gameNames",
+        "triggerTooltips", "scriptedTriggers", "gameNames", "policyOptions",
     )}
     for key in sorted(refs["traits"]):
         if not any(char in key for char in "$[]"):
@@ -3644,6 +3644,7 @@ def planner_name_maps(entries: Entries, triggers: dict, policies: dict, modifier
             if not option_key:
                 continue
             option_name = _planner_loc_name(catalog, option_key) or humanize_identifier(option_key)
+            names["policyOptions"][option_key] = option_name
             flags = []
             for block in option.value.all("policy_flags"):
                 if isinstance(block.value, Block):

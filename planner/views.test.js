@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 await import('./data.js');
 await import('./glossary.js');
+await import('./scripts.js');
 const { Rules } = await import('./rules.js');
 globalThis.Rules = Rules;
 const { Economy } = await import('./economy.js');
@@ -34,105 +35,29 @@ const organic = {
   jobs: {}, buildings: {}, technologies: [], traditions: [], months: 12, climate: 'wet', resort: false, disabled: [],
 };
 
-const groupOf = (result, kind) => result.groups.find(group => group.kind === kind);
-const baseOf = (result, base) => groupOf(result, 'variant')?.bases.find(entry => entry.base === base);
+const unlocked = (build, kind) => new Map(Views.unlocks(build).groups.find(group => group.kind === kind)?.items
+  .map(item => [item.id, item.from]));
 
-// pop_jobs: bureaucrat swaps superstitious_beliefs_priest at weight 400; politician swaps
-// sacred_noble (weight 20, earlier in script) and superstitious_beliefs_high_priest (weight 20,
-// later in script), so the higher weight wins and a tie keeps script order.
-test('user machine build works Spirit Medium for Bureaucrat and Sacred Noble for Politician', () => {
-  const result = Views.unlocks(machine);
-  const bases = groupOf(result, 'variant').bases;
-  assert.deepEqual(bases.map(entry => entry.base), ['bureaucrat', 'politician']);
-  const bureaucrat = baseOf(result, 'bureaucrat');
-  assert.equal(bureaucrat.active, 'bureaucrat--superstitious_beliefs_priest');
-  assert.deepEqual(bureaucrat.activeFrom, ['civic_superstitious_beliefs']);
-  const politician = baseOf(result, 'politician');
-  assert.equal(politician.active, 'politician--sacred_noble');
-  assert.deepEqual(politician.activeFrom, ['civic_divine_council', 'civic_harmonious_hierarchy']);
-  const superseded = politician.items.filter(item => item.id !== politician.active);
-  assert.deepEqual(superseded.map(item => item.id), [
-    'politician--superstitious_beliefs_high_priest',
-    'politician--high_priest',
-    'politician--high_techno_priest',
-    'politician--noble',
-  ]);
-  assert.deepEqual(superseded.map(item => item.status), ['eligible', 'eligible', 'eligible', 'eligible']);
-  assert.deepEqual(superseded.map(item => item.from), [
-    ['civic_superstitious_beliefs'],
-    ['civic_divine_council'],
-    ['civic_divine_council', 'civic_machine_cult_machine'],
-    ['civic_harmonious_hierarchy'],
+// common/pop_jobs: Superstitious Beliefs swaps the Bureaucrat; Divine Council and Harmonious Hierarchy
+// each make the Politician a Sacred Noble.
+test('a swapped job the empire works is listed with the picks that swap it', () => {
+  assert.deepEqual([...unlocked(machine, 'variant')], [
+    ['politician--sacred_noble', ['civic_divine_council', 'civic_harmonious_hierarchy']],
+    ['bureaucrat--superstitious_beliefs_priest', ['civic_superstitious_beliefs']],
   ]);
 });
 
 // common/governments/civics/EaC_civics.txt: Machine Spirit adds machine_spirit_techno_priest jobs,
 // and the job is gated on has_valid_civic = civic_machine_cult_machine.
-test('user machine build adds Techno Priest from Machine Spirit', () => {
-  const result = Views.unlocks(machine);
-  assert.deepEqual(groupOf(result, 'job').items, [
-    { id: 'machine_spirit_techno_priest', from: ['civic_machine_cult_machine'] },
-  ]);
+test('a job a civic adds is listed with that civic', () => {
+  assert.deepEqual([...unlocked(machine, 'job')], [['machine_spirit_techno_priest', ['civic_machine_cult_machine']]]);
 });
 
-// Agrarian Utopias and the organic build's other linked technologies name its picks only in
-// weight_modifier or ai_weight. Diplomatic Stance names Authoritarian in one option.
 test('a pick unlocks only what the build could not have without it', () => {
-  assert.equal(groupOf(Views.unlocks(organic), 'technology'), undefined);
-  const result = Views.unlocks(machine);
-  assert.equal(groupOf(result, 'policy'), undefined);
-  const buildings = new Map(groupOf(result, 'building').items.map(item => [item.id, item.from]));
-  // Its potential requires is_spiritualist = yes.
-  assert.deepEqual(buildings.get('building_fe_temple_2'), ['ethic_fanatic_spiritualist']);
-  assert.equal(buildings.has('building_imperial_capital'), false);
-});
-
-// common/pop_jobs/ethic_rebuild_jobs.txt: techno_priest produces 0.5 unity and 0.5 engineering
-// research under theocracy; EaC_civics.txt: Machine Spirit gives 0.03 jobs per pop.
-test('user machine build shares Divine Council output on Techno Priest', () => {
-  const { pairs } = Views.sharedEffects(machine);
-  const pair = pairs.find(entry => entry.key === 'machine_spirit_techno_priest');
-  assert.ok(pair);
-  assert.deepEqual(pair.civics, ['civic_divine_council', 'civic_machine_cult_machine']);
-  assert.deepEqual(pair.effects, [
-    {
-      civic: 'civic_divine_council',
-      parts: [
-        { kind: 'produces', key: 'unity', value: 0.5 },
-        { kind: 'produces', key: 'engineering_research', value: 0.5 },
-      ],
-    },
-    { civic: 'civic_machine_cult_machine', parts: [{ kind: 'per_pop', value: 0.03 }] },
-  ]);
-});
-
-// Bureaucrat works Spirit Medium, so Superstitious Beliefs keeps its +0.2 stability and Divine
-// Council keeps only the +1 unity theocracy bonus; Techno Priest-only and false relations stay out.
-test('shared effects keep only relations whose trigger holds', () => {
-  const { pairs } = Views.sharedEffects(machine);
-  const pair = pairs.find(entry => entry.key === 'bureaucrat');
-  assert.ok(pair);
-  assert.deepEqual(pair.effects, [
-    {
-      civic: 'civic_superstitious_beliefs',
-      parts: [{ kind: 'stat', scope: 'planet', key: 'planet_stability_add', value: 0.2 }],
-    },
-    { civic: 'civic_divine_council', parts: [{ kind: 'produces', key: 'unity', value: 1 }] },
-  ]);
-});
-
-// Technocracy makes Politician the Science Director and Civil Education swaps the Enforcer and
-// Telepath variants; the machine build's Spirit Medium and Sacred Noble swaps are absent.
-test('organic default build works a different variant set', () => {
-  const result = Views.unlocks(organic);
-  const bases = groupOf(result, 'variant').bases;
-  assert.deepEqual(bases.map(entry => entry.base), [
-    'dystopian_enforcer', 'enforcer', 'politician', 'dystopian_telepath', 'telepath',
-  ]);
-  const politician = baseOf(result, 'politician');
-  assert.equal(politician.active, 'politician--head_researcher');
-  assert.deepEqual(politician.activeFrom, ['civic_technocracy']);
-  assert.equal(bases.some(entry => entry.base === 'bureaucrat'), false);
+  assert.equal(unlocked(organic, 'technology').size, 0);
+  assert.deepEqual(unlocked(machine, 'edict').get('veneration_of_saints'), ['ethic_fanatic_spiritualist']);
+  // The capital is open to this empire whatever it picks.
+  assert.equal(unlocked(machine, 'building').has('building_imperial_capital'), false);
 });
 
 const fresh = {
@@ -231,4 +156,76 @@ test('Compare hides a saved copy that matches the current empire', () => {
   assert.deepEqual(rows.map(([build]) => build.name), ['Syn changed', 'Syn', 'Other']);
   assert.deepEqual(rows.map(([, index]) => index), [1, 2, 3]);
   assert.equal(saved.length, 4);
+});
+
+// docs/design/planner-screens/results.md: the mock empire.
+const vaskari = {
+  ...organic,
+  species: 'AVI',
+  ethics: ['ethic_fanatic_spiritualist', 'ethic_pacifist'],
+  authority: 'auth_oligarchic',
+  origin: 'origin_default',
+  civics: ['civic_divine_council', 'civic_hyperspace_specialty', 'civic_byzantine_bureaucracy'],
+  traits: [],
+};
+const rowOf = (result, find) => result.rows.find(find);
+const priestUnity = row => row.job === 'bureaucrat--priest' && row.stat === 'unity';
+
+test('a job effect runs from the value without the picks to the value with them', () => {
+  const row = rowOf(Views.effects(vaskari), priestUnity);
+  assert.deepEqual([row.without, row.value], [3, 5.4]);
+  assert.deepEqual(row.lines.filter(line => line.pick).map(line => line.pick),
+    ['civic_byzantine_bureaucracy', 'civic_divine_council', 'ethic_fanatic_spiritualist']);
+});
+
+test('percentages that add up to nothing keep the number, marked as cancelled', () => {
+  const row = rowOf(Views.effects(vaskari), item => item.stat === 'all_technology_research_speed'
+    || item.stat === 'physics_technology_research_speed' || /physics.*speed|speed.*physics/.test(item.stat));
+  assert.deepEqual([Math.abs(row.value), row.cancelled], [0, true]);
+});
+
+test('a species trait is a source of its own', () => {
+  const result = Views.effects({...vaskari, traits: ['trait_intelligent']});
+  assert.ok(result.picks.includes('trait_intelligent'));
+  assert.ok(result.rows.some(row => row.picks.includes('trait_intelligent')));
+});
+
+test('results that several picks share come before the groups', () => {
+  const {shared, groups} = Views.effectGroups([...Views.effects(vaskari).rows]);
+  assert.ok(shared.some(priestUnity));
+  assert.equal(groups.some(group => group.rows.some(priestUnity)), false);
+});
+
+test('a number a pick moves against the player is held back, and a lower upkeep is good', () => {
+  const effects = Views.effects(vaskari);
+  const {good, held} = Views.summary(effects.rows);
+  const stats = items => items.flatMap(item => item.rows.map(row => `${row.job || ''}:${row.side || ''}:${row.stat}`));
+  // Fanatic Spiritualist makes Priests use more Consumer Goods and pops eat less Food.
+  assert.ok(stats(held).includes('bureaucrat--priest:upkeep:consumer_goods'));
+  assert.equal(stats(good).includes('bureaucrat--priest:upkeep:consumer_goods'), false);
+  assert.ok(good.some(item => item.rows.some(row => /food.*upkeep|upkeep.*food/.test(row.stat) && row.value < 0)));
+  // Political power moves weight between strata, so it is neither.
+  assert.equal([...stats(good), ...stats(held)].some(stat => stat.includes('political_power')), false);
+});
+
+test('a policy option the picks close is listed with the pick that closes it', () => {
+  const {closed} = Views.policies(vaskari);
+  const war = closed.find(option => option.option === 'unrestricted_wars');
+  assert.deepEqual(war.from, ['ethic_pacifist']);
+  assert.equal(closed.length, 5);
+});
+
+test('a starting building names the pick that brings it', () => {
+  const temple = Views.startBuildings(vaskari).find(item => item.id === 'building_temple');
+  assert.deepEqual(temple.from, ['ethic_fanatic_spiritualist']);
+});
+
+test('research odds give the factor the picks put on a technology and the pick behind it', () => {
+  const psionic = Views.researchOdds(vaskari, SCRIPTS).find(row => row.id === 'tech_psionic_theory');
+  assert.deepEqual([psionic.factor, psionic.from], [4, ['ethic_fanatic_spiritualist']]);
+});
+
+test('research odds leave out a technology whose prerequisites the empire cannot have', () => {
+  const ids = Views.researchOdds(machine, SCRIPTS).map(row => row.id);
+  assert.equal(ids.includes('tech_synthetic_workers'), false);
 });

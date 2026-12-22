@@ -126,6 +126,14 @@ function render() {
       $('menu-btn').focus({preventScroll: true});
     }
     if (action === 'inspect' && view === 'wiki') return Wiki.open(id);
+    // Review has no inspector: a name there opens its Encyclopedia entry.
+    if (action === 'inspect' && view === 'review' && entries[id]) return go('wiki', {kind: entries[id].kind, id});
+    if (action?.startsWith('review-')) {
+      review.act(action, id);
+      renderStage();
+      /** @type {HTMLElement|null} */ (document.querySelector(`[data-action="${action}"][data-value="${CSS.escape(id || '')}"]`))?.focus({preventScroll: true});
+      return;
+    }
     // The import screen has no inspector: its rows show their game text on hover.
     if (action === 'inspect' && view === 'import') return;
     // A link in a tooltip opens with the tooltip's trail, so the page keeps its context and a way back.
@@ -445,6 +453,7 @@ function render() {
 
   setRenderer(render);
   KeywordGuide.install(tooltip);
+  review.setRedraw(renderStage);
   Wiki.mount($('wiki-view'), {go, entryIcon: iconImg, openScript});
   if (Wiki.parse(location.hash)) setView('wiki');
   if (openShared()) setView('review');

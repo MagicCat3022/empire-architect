@@ -96,11 +96,18 @@ export function homeworld() {
   return {planet: fits[build.climate].includes(stated) ? stated : CLIMATE_GLOBE[climate], fixed: false};
 }
 
+// The founder species in its room, as the Species and Review screens show it. A picture that
+// fails to load falls back through the error listener below.
+export function scene() {
+  const cls = classOf(build.species), design = designFacts();
+  return cls ? `<img class="room" data-portrait src="icons/rooms/${escape(cls.id)}_${CLIMATE_GLOBE[pretty(build.climate)]}.webp" alt="">${picture(cls.portrait, design.name)}` : '<span class="portrait-box"><span class="no-picture">?</span></span>';
+}
+
 function who() {
   const cls = classOf(build.species), design = designFacts(), home = homeworld();
   return `<section class="species-who" aria-label="Your species">
     <div class="species-scene">
-      <div class="species-stage">${cls ? `<img class="room" data-portrait src="icons/rooms/${escape(cls.id)}_${CLIMATE_GLOBE[pretty(build.climate)]}.webp" alt="">${picture(cls.portrait, design.name)}` : '<span class="portrait-box"><span class="no-picture">?</span></span>'}</div>
+      <div class="species-stage">${scene()}</div>
       <span class="species-caption"><b>${escape(design.species || cls?.name || 'Automatic')}</b>${cls ? `<span>${escape(design.species ? cls.name : archetypeName(cls.archetype))}</span>` : ''}</span></div>
     <h3>Species class</h3>
     ${classGrid()}
