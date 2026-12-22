@@ -202,6 +202,9 @@ import { Traits } from './traits.js';
   const workforceKey = /^pop_(?:\w+_)?workforce_mult$/;
   const scaleKey = /^value:scripted_modifier_(?:job_weight_)?mult\|MODIFIER\|(\w+)\|{1,2}$/;
   const directKey = /^(?:colony\.|planet\.|owner\.)?modifier:(\w+)$/;
+  // The Zookeepers' script value with no zoo animals on the colony: 4 hundredths, raised by the
+  // empire's Amenities from jobs.
+  const ZOOKEEPERS = 'value:zoo_keeper_amenity_output';
   const roboticPop = /^robotic_pop_cat_\w+_bonus_workforce_mult$/;
   // Jobs a source gives: job_<job>_add counts workforce, job_<job>_per_pop counts per pop.
   const slotKey = /^job_(\w+?)_(add|per_pop)$/;
@@ -285,7 +288,7 @@ import { Traits } from './traits.js';
           skip(source, effectName(key), describe(trigger, ctx.build));
           continue;
         }
-        if (!Number.isFinite(number(raw)) || !(Number.isFinite(number(mult)) || scaleKey.test(mult) || directKey.test(mult))) {
+        if (!Number.isFinite(number(raw)) || !(Number.isFinite(number(mult)) || scaleKey.test(mult) || directKey.test(mult) || mult === ZOOKEEPERS)) {
           skip(source, effectName(key), 'unresolved X');
           continue;
         }
@@ -321,7 +324,9 @@ import { Traits } from './traits.js';
     }
     effect.evaluating = true;
     let factor = number(mult);
-    if (!Number.isFinite(factor)) {
+    if (mult === ZOOKEEPERS) {
+      factor = 0.04 * Math.max(0, 1 + sum(modifierTerms(['pop_job_amenities_mult'], ctx)));
+    } else if (!Number.isFinite(factor)) {
       const relative = scaleKey.exec(mult);
       const key = (relative || directKey.exec(mult))[1];
       factor = sum(modifierTerms([key], ctx));

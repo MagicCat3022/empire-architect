@@ -7,6 +7,7 @@ import { homeworld } from './species.js';
 import { Colony } from '../colony.js';
 import { Economy } from '../economy.js';
 import { Rules } from '../rules.js';
+import { Traits } from '../traits.js';
 import { Views } from '../views.js';
 
 const STEP = Colony.WORKFORCE_STEP, EPS = 1e-9;
@@ -77,11 +78,12 @@ function choiceLines(id, before) {
   const offered = pick => eligible(pick, valid) && (['edict', 'policy'].includes(entries[pick].kind) || fits(entries[pick]));
   const picks = memo(`choices ${JSON.stringify([id, build.jobs, build.buildings])}`,
     () => Colony.choices(colonyBuild(), id, offered, before));
-  return picks.slice(0, 2).map(({id: pick, name: called, kind, net}) => {
-    const values = Object.values(net);
+  return picks.slice(0, 2).map(({id: pick, name: called, kind, net, local}) => {
+    const values = [...Object.values(net), ...Object.values(local)];
+    const gives = {local: Object.entries(local).map(([key, value]) => ({key, value}))};
     const lead = values.every(value => value > 0) ? 'More with' : values.every(value => value < 0) ? 'Less with' : 'With';
     const what = kind === 'building' ? '' : ` ${kind}`;
-    return `<span class="choice">${lead}${kind === 'building' ? '' : ' the'} ${socket(pick)}${escape(called)}${what}: ${output(net)}</span>`;
+    return `<span class="choice">${lead}${kind === 'building' ? '' : ' the'} ${socket(pick)}${escape(called)}${what}: ${output(net)}${localHTML(gives, id)}</span>`;
   }).join('');
 }
 
@@ -114,13 +116,15 @@ const goalButtons = () => goals().map(({goal, plan}) => button('planet-goal',
   `Workforce: ${Object.entries(plan.jobs).map(([id, count]) => `${entries[seenAs(id)].name} ${count}`).join(', ')}`)).join('');
 
 function header(empty) {
-  const planet = homeworld().planet;
-  const className = DATA.names?.planetClasses?.[planet] || 'Homeworld';
+  // The world the empire starts on, which an origin can set apart from the one its species is at home on.
+  const planet = homeworld().colony;
+  const className = DATA.names?.planetClasses?.[planet] || DATA.homeworlds?.[planet] || 'Homeworld';
+  const climateName = Traits.climateOf(planet);
   const stated = (build.design || '').match(/(?:^|\n)\s*planet_name=\{\s*key="([^"%]*)"\s*literal=yes/)?.[1];
-  const climate = `${build.climate} climate`;
+  const climate = climateName ? `${climateName} climate` : '';
   return `<header class="phead">
     <div class="who"><img class="globe" data-art src="icons/planets/${escape(planet)}.webp" alt="">
-      <div><h2 tabindex="-1">${escape(stated || className)}</h2><small>${stated ? `${escape(className)} · ` : ''}${climate}</small></div></div>
+      <div><h2 tabindex="-1">${escape(stated || className)}</h2><small>${[stated && escape(className), climate].filter(Boolean).join(' · ')}</small></div></div>
     <div class="plans">${empty ? '' : `<span class="lab">${Colony.GOAL_WORKFORCE} workforce,<br>replacing your jobs</span>${goalButtons()}`}</div>
     <div class="art"><img src="icons/origin_pictures/metropolis.webp" alt=""></div>
   </header>`;

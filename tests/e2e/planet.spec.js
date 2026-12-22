@@ -90,6 +90,30 @@ test('a job row names the edict that changes it, with its amounts, and nothing v
   const line = page.locator('[data-planet-job="artisan"] .choice');
   await expect(line).toContainText('Industrial Subsidies');
   await expect(line.locator('.ricon').first()).toBeVisible();
+  // The edict's 10% workforce raises the Energy upkeep it adds to 1.1 for one job.
+  await expect(line.locator('span:has(.ricon[title="Energy Credits"]) b')).toHaveText('−1.1');
   await expect(page.locator('.work')).not.toContainText('depends');
+  expect(errors).toEqual([]);
+});
+
+test('the colony is the world the empire starts on', async ({ page }) => {
+  const errors = await openColony(page);
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('eac.planner.1'));
+    state.build.origin = 'origin_remnants';
+    localStorage.setItem('eac.planner.1', JSON.stringify(state));
+  });
+  await page.reload();
+  await goTo(page, 'planet');
+  await expect(page.locator('.phead h2')).toHaveText('Relic World');
+  await expect(page.locator('.phead .who')).not.toContainText('climate');
+  expect(errors).toEqual([]);
+});
+
+test('the Alien Zoo line tells of the Amenities Zookeepers give', async ({ page }) => {
+  const errors = await openColony(page);
+  await page.click('[data-action="planet-add"]');
+  await page.locator('#modal [data-action="planet-pick"][data-value="biologist"]').click();
+  await expect(page.locator('[data-planet-job="biologist"] .choice', { hasText: 'Alien Zoo' })).toContainText('Amenities');
   expect(errors).toEqual([]);
 });

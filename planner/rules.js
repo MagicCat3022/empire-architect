@@ -663,6 +663,9 @@ import { Traits } from './traits.js';
       }
       case 'has_climate': return atom(ctx, ctx.build.climate ? ctx.build.climate === value : null, invert, key, value);
       case 'has_modifier': return atom(ctx, value === 'resort_colony' ? Boolean(ctx.build.resort) : null, invert, key, value);
+      // Undecided unless the build lists the edict or policy option as taken.
+      case 'has_edict': return atom(ctx, ctx.build.edicts?.includes(value) || null, invert, key, value);
+      case 'has_policy_flag': return atom(ctx, ctx.build.policyFlags?.includes(value) || null, invert, key, value);
       case 'has_carrier_flag': return atom(ctx, false, invert, key, value);
       case 'has_country_flag': {
         const known = ctx.flags && Object.hasOwn(ctx.flags, value);

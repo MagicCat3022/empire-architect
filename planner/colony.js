@@ -398,18 +398,6 @@ function pickOf(key, value, build) {
   return policy && { id: policy.id, name: option || policy.name };
 }
 
-// What an edict or a policy option adds to the job: the amounts that wait on it alone.
-function awaited(build, row, key, value) {
-  const net = {};
-  for (const item of row.conditional || []) {
-    const tree = Rules.conditions(item.trigger, build);
-    const holds = chosen => Economy.judge(tree, leaf => leaf.key === key && leaf.value === value ? chosen : null);
-    if (holds(true) !== true || holds(false) === true) continue;
-    net[item.resource] = (net[item.resource] || 0) + (item.side === 'produces' ? item.value : -item.value);
-  }
-  return net;
-}
-
 const strength = net => Object.values(net).reduce((sum, value) => sum + Math.abs(value), 0);
 
 // What picks the player has not made would change about a job's monthly figures, the strongest
@@ -430,16 +418,15 @@ function choices(build, id, offered, before = calculate(build)) {
       : kind === 'technology' ? build.technologies.includes(value) : kind === 'tradition' && build.traditions.includes(value);
     const pick = !chosen && pickOf(key, value, build);
     if (!pick || found.has(pick.id) || !offered(pick.id)) continue;
-    // The calculation counts an edict's own modifiers when it is listed with the picks; a policy
-    // option's amounts are only those the job waits on.
+    // An edict is listed with the technologies too, so that its own modifiers count.
     const next = kind === 'building' ? { ...build, buildings: { ...build.buildings, [value]: 1 } }
       : kind === 'tradition' ? { ...build, traditions: [...build.traditions, value] }
-        : kind === 'policy' ? build : { ...build, technologies: [...build.technologies, value] };
-    const net = next === build ? {} : difference(calculate(next).jobs.find(job => job.id === id)?.net || {}, row.net);
-    if (kind === 'edict' || kind === 'policy') {
-      for (const [resource, amount] of Object.entries(awaited(build, row, key, value))) net[resource] = (net[resource] || 0) + amount;
-    }
-    if (strength(net) > EPS) found.set(pick.id, { ...pick, kind, net });
+        : kind === 'policy' ? { ...build, policyFlags: [value] }
+          : { ...build, technologies: [...build.technologies, value], ...(kind === 'edict' && { edicts: [value] }) };
+    const after = calculate(next).jobs.find(job => job.id === id);
+    const net = difference(after?.net || {}, row.net);
+    const local = difference(locals(after), locals(row));
+    if (strength(net) > EPS || strength(local) > EPS) found.set(pick.id, { ...pick, kind, net, local });
   }
   return [...found.values()].sort((a, b) => strength(b.net) - strength(a.net));
 }
