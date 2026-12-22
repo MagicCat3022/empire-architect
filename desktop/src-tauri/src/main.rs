@@ -603,7 +603,7 @@ pub fn open_about(app: &AppHandle) {
         .theme(Some(Theme::Dark))
         .visible(false)
         .center()
-        .background_color(Color(14, 17, 22, 255))
+        .background_color(Color(16, 19, 26, 255))
         .on_navigation(move |url| {
             let allowed = is_app_page(url);
             if !allowed {
@@ -1000,7 +1000,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         .theme(Some(Theme::Dark))
         .center()
         .visible(false)
-        .background_color(Color(14, 17, 22, 255))
+        .background_color(Color(16, 19, 26, 255))
         .on_navigation(move |url| {
             let allowed = is_app_page(url);
             if !allowed {

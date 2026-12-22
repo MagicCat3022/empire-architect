@@ -44,7 +44,7 @@
   height: 2rem;
   font-size: 1.3rem;
   line-height: 1;
-  background: #0d1311d9;
+  background: var(--rail-bg);
   border: 1px solid var(--frame);
 }
 .origin-tile > .pick:hover { background: var(--row-selected); }

@@ -6,24 +6,25 @@
   font-display: swap;
 }
 
-/* The game's colours: surfaces sampled from its panels, text roles from interface/fonts.gfx (docs/design/encyclopedia.md, "Visual language"). */
+/* Blue-black surfaces under the game's art, with the text roles of interface/fonts.gfx (docs/design/encyclopedia.md, "Visual language"). */
 :root {
-  --ground: #0d1311;
-  --rail-bg: #0a0f0d;
-  --row: #141d1a;
-  --row-hover: #1b2924;
-  --row-selected: #21322b;
-  --frame: #2e5745;
-  --hairline: #1a2621;
-  --text: #eef2ee;
-  --text-2: #c6c6c6;
-  --text-3: #93a09a;
-  --disabled: #4d5a54;
-  --lore: #c3b091;
-  --amber: #fbaa29;
-  --cyan: #1fe0ca;
-  --good: #29e126;
-  --bad: #fc5646;
+  --ground: #10131a;
+  --rail-bg: #0b0e14;
+  --row: #191e28;
+  --row-hover: #242d3b;
+  --row-selected: #2c3749;
+  --frame: #48576b;
+  --hairline: #2b3443;
+  --control-edge: #7e90aa;
+  --text: #f0f3f7;
+  --text-2: #cbd2de;
+  --text-3: #a6b2c4;
+  --disabled: #6b788c;
+  --lore: #d5bfa1;
+  --amber: #ffcb76;
+  --cyan: #95caff;
+  --good: #87df9c;
+  --bad: #ff9389;
   --font-body: 'Segoe UI', Tahoma, sans-serif;
   --font-title: 'Orbitron', var(--font-body);
   --font-mono: Consolas, monospace;

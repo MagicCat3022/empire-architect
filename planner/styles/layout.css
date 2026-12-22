@@ -29,13 +29,13 @@
   padding: .7rem var(--gutter) .25rem;
   /* A flat scrim keeps the empire name readable over any capital picture. */
   background:
-    linear-gradient(#0d1311b3, #0d1311b3),
+    linear-gradient(color-mix(in srgb, var(--ground) 72%, transparent), color-mix(in srgb, var(--ground) 72%, transparent)),
     url('../icons/capital.webp') center / cover no-repeat;
 }
 #name {
   width: 100%;
   padding: .28rem 1.5rem .28rem 0;
-  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c6c6c6' stroke-width='1.6'%3E%3Cpath d='M4 20l1-5L17 3l4 4L9 19zM14 6l4 4'/%3E%3C/svg%3E") right center / 1.05rem no-repeat;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbd2de' stroke-width='1.6'%3E%3Cpath d='M4 20l1-5L17 3l4 4L9 19zM14 6l4 4'/%3E%3C/svg%3E") right center / 1.05rem no-repeat;
   box-shadow: none;
   border: 0;
   border-bottom: 1px solid transparent;

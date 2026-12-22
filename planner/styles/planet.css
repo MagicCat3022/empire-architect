@@ -47,7 +47,7 @@
 .balance .res { display: flex; align-items: center; gap: .4rem; font-size: 1.05rem; font-weight: 600; white-space: nowrap; background: none; border: 1px solid transparent; padding: .1rem .2rem; }
 .balance .res img { width: 1.4rem; height: 1.4rem; }
 .balance .res small { font-size: .85rem; color: var(--text-3); font-weight: 400; }
-.balance .res.short { background: #2a1512; border-color: var(--bad); padding-inline: .55rem; }
+.balance .res.short { background: color-mix(in srgb, var(--bad) 9%, var(--ground)); border-color: var(--bad); padding-inline: .55rem; }
 .balance .lab { color: var(--text-3); }
 .balance .sep { width: 1px; height: 1.6rem; background: var(--frame); }
 
@@ -76,7 +76,7 @@
 .job .out > .choice { display: block; flex-basis: 100%; color: var(--text-3); font-weight: 400; font-size: .88rem; }
 .choice > span { display: inline-flex; align-items: center; gap: .2rem; margin-left: .35rem; font-weight: 600; }
 .choice .icon-socket { display: inline-flex; width: 1.1rem; height: 1.1rem; vertical-align: -.2rem; margin-right: .2rem; }
-.job.is-error { grid-template-columns: 2.4rem minmax(0, 1fr) auto; border-color: var(--bad); background: #2a1512; cursor: default; }
+.job.is-error { grid-template-columns: 2.4rem minmax(0, 1fr) auto; border-color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, var(--ground)); cursor: default; }
 .slot { display: grid; justify-items: end; color: var(--text-2); line-height: 1.2; }
 .slot b { font-weight: 400; font-size: .88rem; }
 .slot small { font-size: .82rem; }

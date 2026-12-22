@@ -40,7 +40,7 @@ Every element on every page answers one of these questions, and the trace beside
 5. **Game-accurate text and icons.** Names, flavor text, effect lines and icons come from the generated data and localization. The wiki shows game text; it does not paraphrase mechanics.
 6. **Separate from the builder.** The Encyclopedia never reads or shows the open build. It has no fit column, no build filter and no add, remove or test action. Requirements are a plain list of what the entry needs.
 7. **No filler.** No page subtitle, intro sentence, blurb, count footer or version line. No DLC lines: the player is assumed to own every DLC.
-8. **Fits the product.** The Encyclopedia uses the game's own palette and tooltip grammar (see Visual language), the existing top bar and the 1920×1080 and 1280×800 desktop viewports.
+8. **Fits the product.** The Encyclopedia uses the game's colour meanings and tooltip grammar (see Visual language), the existing top bar and the 1920×1080 and 1280×800 desktop viewports.
 
 ## The reference: Stellaris wiki
 
@@ -410,7 +410,7 @@ These tells appear in `home-v3-before.png`, `civics-v3-before.png` and `entry-te
 
 The Encyclopedia reads like the game's own tooltip and Databank, made wider and searchable. The player already knows the grammar: an amber name, tan lore, green and red numbers, cyan words that open another tooltip, check and cross icons for requirements. The mockups reuse it exactly. Reasons:
 
-- **It belongs to the game.** The colours come from the game's `textcolors` table in `interface/fonts.gfx`; the title face is the game's `large_title_font` (`gfx/fonts/orbitron`); the surfaces are sampled from the game's panels. The first mockups used a blue-slate and gold palette that no Stellaris screen uses.
+- **It belongs to the game.** Each text colour keeps the meaning it has in the game's `textcolors` table in `interface/fonts.gfx`; the title face is the game's `large_title_font` (`gfx/fonts/orbitron`). The surfaces are blue-black, so the game's green and teal icons stand out from them.
 - **Colour already means something to this user.** Green is a gain, red is a cost, amber names the thing you are looking at, cyan opens another tooltip. A player reads the page without learning a legend. Kyle Kukshtel lists a consistent colour scheme as a core rule of 4X interface design: once the player knows what the colours mean, a new panel explains itself ([Game UI principles](#references)). PC Gamer credits the same habit in Stellaris, where a resource number turns from white to green once its station exists ([Why I love Stellaris' slick interface](#references)).
 - **The game's lists are rows, not cards.** The civic picker, the trait list and the Databank list are flat bars a few pixels apart with the name on the left and a value on the right. The mockups use that row everywhere. The game's own Databank puts the list on the left and the entry on the right, with keywords in amber and links in cyan; tooltip titles are amber.
 - **One memorable thing.** The entry title in amber Orbitron with the game's raw icon. Everything else stays quiet.
@@ -419,15 +419,15 @@ Hierarchy comes from size, weight and position first, then from colour. Colour m
 
 ### Colour roles
 
-Five colours carry meaning across the whole app. Surfaces and greys carry none. Contrast ratios are measured on the ground `#0d1311`. The table gives the roles on Encyclopedia pages; [Planner states](#planner-states) adds the roles only the builder has. A colour with no role on a page does not appear on it.
+Five colours carry meaning across the whole app. Surfaces and greys carry none. Contrast ratios are measured on the ground `#10131a`. The table gives the roles on Encyclopedia pages; [Planner states](#planner-states) adds the roles only the builder has. A colour with no role on a page does not appear on it.
 
 | Role | Value | Game source | Used for | Never used for |
 | --- | --- | --- | --- | --- |
-| Amber | `#fbaa29` | `H` highlight | The title of an entry page; the current rail item; the active filter outline and text; hover on a row name, a result name or a name in a list; the focus ring | Headings, icons, rules, counts, decoration |
-| Cyan | `#1fe0ca` | `C` concept text | Words that open another entry or tooltip; breadcrumb links; `+N more` and `See all`; `View script` | Static emphasis |
-| Green | `#29e126` | `G` positive | Gains in effect and council lines (`+1`) | Brand accent, buttons, requirements |
-| Red | `#fc5646` | `R` negative | Costs in effect and council lines (`-1`) | Requirements, errors in the app chrome |
-| Lore | `#c3b091` | `L` lore | Flavor text on entry pages | Anything mechanical |
+| Amber | `#ffcb76` | `H` highlight | The title of an entry page; the current rail item; the active filter outline and text; hover on a row name, a result name or a name in a list; the focus ring | Headings, icons, rules, counts, decoration |
+| Link blue (`--cyan`) | `#95caff` | `C` concept text | Words that open another entry or tooltip; breadcrumb links; `+N more` and `See all`; `View script` | Static emphasis |
+| Green | `#87df9c` | `G` positive | Gains in effect and council lines (`+1`) | Brand accent, buttons, requirements |
+| Red | `#ff9389` | `R` negative | Costs in effect and council lines (`-1`) | Requirements, errors in the app chrome |
+| Lore | `#d5bfa1` | `L` lore | Flavor text on entry pages | Anything mechanical |
 
 The Encyclopedia has no build state, so it has no chosen row, met or unmet requirement or unverified mark.
 
@@ -448,9 +448,9 @@ The Planner, Compare, Planet and Review views read the open build. Their states 
 | Unverified requirement, caution | Muted `?` mark or muted grey rule, standard text | No colour claims an answer the app does not have |
 | Delete | Red label | Red means a loss |
 
-Text greys: standard `#eef2ee` (16.6:1), secondary `#c6c6c6` (game `t`), muted `#93a09a` (6.9:1, lightened from the game's `g` grey so small text passes 4.5:1). Muted grey carries column headers, the Source column, the dash for an empty Requires cell, the `Related` notes and the rail's group headings.
+Text greys: standard `#f0f3f7` (16.7:1), secondary `#cbd2de` (12.2:1), muted `#a6b2c4` (8.7:1). Muted grey carries column headers, the Source column, the dash for an empty Requires cell, the `Related` notes and the rail's group headings.
 
-Surfaces, from the game's panels: ground `#0d1311`, rail `#0a0f0d`, row `#141d1a`, row hover `#1b2924`, selected `#21322b`, frame `#2e5745`, hairline `#1a2621`. There is no second accent hue and no gradient. A signed number always carries its sign (`+1`, `-1`), so colour never carries a meaning alone, because colour-only state fails some players ([Usertack](#references)).
+Surfaces: ground `#10131a`, rail `#0b0e14`, row `#191e28`, row hover `#242d3b`, selected `#2c3749`, frame `#48576b`, hairline `#2b3443`. There is no second accent hue and no gradient. A signed number always carries its sign (`+1`, `-1`), so colour never carries a meaning alone, because colour-only state fails some players ([Usertack](#references)).
 
 The top bar, menus, dialogs, tooltips, the desktop app pages and the update banner use the same surfaces and text colours. The mockups do not restyle the top bar and leave its state lines out. Shared values are the custom properties in `planner/planner.css`: `--ground`, `--rail-bg`, `--row`, `--row-hover`, `--row-selected`, `--frame`, `--hairline`, `--text`, `--text-2`, `--text-3`, `--disabled`, `--lore`, `--amber`, `--cyan`, `--good`, `--bad`, `--font-body`, `--font-title` and `--font-mono`.
 
@@ -522,7 +522,7 @@ Do not use any of these in the Encyclopedia:
 
 The research found these problems in the first design. Each changes a presentation rule above, not the routes, data or slices.
 
-- **Palette.** The whole app uses the game's colours (the product goal is "the game's palette").
+- **Palette.** The whole app uses the game's colour meanings on blue-black surfaces.
 - **Home.** Dropped. The first revision used a tile grid, the second a list that duplicated the left rail, and the list with its intro text left most of the page empty. The Encyclopedia opens on the last category (see Opening page).
 - **Category row anatomy.** The row drops the one-line flavor, the status badges and the fit column. Flavor sits on the entry page and in the row tooltip. The name column holds only the icon and name. The Excludes column is gone.
 - **Requirement and type chips.** Requirements are plain text lines. Type and source are plain text. The Type column still lists two types when an entry has two.
