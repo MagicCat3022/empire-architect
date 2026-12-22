@@ -56,6 +56,9 @@ pub struct Locations {
 #[serde(rename_all = "camelCase")]
 pub struct Current {
     pub build: String,
+    /// The app version that built the data. Empty in a file without this field.
+    #[serde(default)]
+    app_version: String,
     hash: String,
     seconds: f64,
     icons: usize,
@@ -374,6 +377,7 @@ fn build(
     let launcher: Option<serde_json::Value> = read_json(&game_root.join("launcher-settings.json"));
     let current = Current {
         build: build.to_owned(),
+        app_version: shared.app_version.clone(),
         hash: print.hash,
         seconds: built.seconds,
         icons: built.icons,
@@ -915,12 +919,16 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
             Some(exe),
         )
     };
-    // A build without its data.js cannot be served.
-    let current = read_json::<Current>(&data.join("current.json"))
-        .filter(|current| writable && builds.join(&current.build).join("data.js").exists());
+    let app_version = app.package_info().version.to_string();
+    // A build without its data.js cannot be served. The planner reads only the data its own version
+    // builds, so after an update the progress page shows until the new data is ready.
+    let current = read_json::<Current>(&data.join("current.json")).filter(|current| {
+        writable
+            && current.app_version == app_version
+            && builds.join(&current.build).join("data.js").exists()
+    });
     let saved_window = window_state::load(&data, app.handle());
     let locations = find_locations(app.handle(), &data);
-    let app_version = app.package_info().version.to_string();
     let version = app_version.clone();
     let generator_version = move || match core_exe {
         // The packaged core executable holds the compiled generator modules.
