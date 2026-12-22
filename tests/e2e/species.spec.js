@@ -34,3 +34,22 @@ test('a highlighted word in a trait has one picture', async ({ page }) => {
   const row = await openWithAquaticTrait(page);
   await expect(row.locator('.term-highlight', {hasText: 'Wet'}).first().locator('img')).toHaveCount(1);
 });
+
+test('the trait search finds the trait that helps the produce of a job, and a misspelt name', async ({ page }) => {
+  await openWithAquaticTrait(page);
+  await page.fill('#trait-query', 'unity');
+  await expect(page.locator('[data-trait-row="trait_traditional"]')).toBeVisible();
+  await expect(page.locator('[data-trait-row="trait_industrious"]')).toHaveCount(0);
+  await page.fill('#trait-query', 'inteligent');
+  await expect(page.locator('[data-trait-row="trait_intelligent"]')).toBeVisible();
+});
+
+test('a new empire starts with an empty trait search', async ({ page }) => {
+  await openWithAquaticTrait(page);
+  await page.fill('#trait-query', 'unity');
+  await page.click('#menu-btn');
+  await page.click('[data-action="new"]');
+  await page.getByRole('button', {name: 'Discard draft'}).click();
+  await page.click('.species-class[data-value="HUM"]');
+  await expect(page.locator('#trait-query')).toHaveValue('');
+});

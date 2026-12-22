@@ -43,7 +43,7 @@ def _rules(rules: designs.TraitRules) -> dict:
     found = {
         "cost": rules.cost, "archetypes": sorted(rules.archetypes or ()), "opposites": sorted(rules.opposites),
         "classes": rules.classes, "origins": rules.origins, "forbiddenOrigins": rules.forbidden_origins,
-        "civics": rules.civics, "ethics": rules.ethics, "forbiddenEthics": rules.forbidden_ethics, "planets": rules.planets, "portraits": rules.portraits,
+        "civics": rules.civics, "forbiddenCivics": rules.forbidden_civics, "ethics": rules.ethics, "forbiddenEthics": rules.forbidden_ethics, "planets": rules.planets, "portraits": rules.portraits,
     }
     return {key: sorted(value) if isinstance(value, frozenset) else value
             for key, value in found.items() if key == "cost" or value}
@@ -73,7 +73,6 @@ def trait_data(entries, icons, scripts, picks: dict, triples) -> dict:
             continue
         texts = [entries.linked(entry.value.value) for field in ("custom_tooltip", "custom_tooltip_with_modifiers")
                  for entry in block.all(field) if isinstance(entry.value, Scalar)]
-        potential = block.first_block("species_potential_add")
         resources = block.first_block("resources")
         trait = {
             "name": entries.text(key) or key,
@@ -88,8 +87,6 @@ def trait_data(entries, icons, scripts, picks: dict, triples) -> dict:
         # Pops with such a trait make resources outside their jobs, which the planner does not count.
         if resources is not None and resources.first_block("produces") is not None:
             trait["produces"] = True
-        if potential is not None:
-            trait["potential"] = triples(potential)
         traits[key] = {name: value for name, value in trait.items() if name == "cost" or value}
 
     return {

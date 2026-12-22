@@ -150,14 +150,14 @@ test('a new draft clears the Ethics red state of the earlier draft', () => {
 });
 
 // Blockers that name the same requirement differ only by the species they rule out.
-test('species conflicts with one cause collapse into one cause and a count', () => {
+test('a pick that requires a species is said once, however many classes it rules out', () => {
   const result = Views.speciesConflicts([
     'Machine Spirit requires a Machine species, which conflicts with Lithoid.',
     'Machine Spirit requires a Machine species, which conflicts with Humanoid.',
     'Corporate Thinktank requires a Necroid species, which conflicts with Humanoid.',
+    'Mammalian species conflicts with Machine Spirit.',
   ]);
-  assert.equal(result.unavailable, 3);
-  assert.deepEqual(result.causes, [
+  assert.deepEqual(result, [
     'Machine Spirit requires a Machine species.',
     'Corporate Thinktank requires a Necroid species.',
   ]);

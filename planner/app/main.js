@@ -1,3 +1,4 @@
+import { Traits } from '../traits.js';
 import { $, button, confirmSheet, copyText, dialog, goBack, notify, takeConfirmed, trail } from './dom.js';
 import { build, blank, entries, filters, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setInspected, setInspectTrail, setLimit, setOriginSort, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
 import { contexts } from './effects.js';
@@ -157,8 +158,9 @@ function render() {
       case 'confirm-yes': return takeConfirmed()?.();
       case 'menu': return $('menu').hidden ? openMenu() : closeMenu();
       case 'about': return inspect('#about', within);
-      case 'set-climate':
-        build.climate = id;
+      case 'set-planet':
+        build.planet = id;
+        build.climate = Traits.climateOf(id) || build.climate;
         break;
       case 'go': return go(id);
       case 'planet-tab':
@@ -299,7 +301,7 @@ function render() {
       }
       case 'copy-build': {
         const lines = Saves.summary(build, id => entries[id]?.name || DATA.traits?.[id]?.name || pretty(id)).split('\n');
-        lines.splice(1, 0, `Species type: ${speciesName(build)}`);
+        lines.splice(1, 0, `Species Class: ${speciesName(build)}`);
         lines.push('Made with Empire Architect');
         return copyText(lines.join('\n'), 'Copied the build summary.');
       }

@@ -270,6 +270,9 @@ class Server(ThreadingHTTPServer):
 
     def picture(self, kind: str, inputs: tuple) -> bytes | None:
         """The WebP of an `art.Art` picture, drawn once."""
+        # A drawn picture is served while another one is being drawn.
+        if (kind, inputs) in self._pictures:
+            return self._pictures[kind, inputs]
         with self._art_lock:
             if (kind, inputs) not in self._pictures:
                 if self._art is None:

@@ -492,9 +492,12 @@ import { Traits } from './traits.js';
 
   // Species choices blocked by one requirement share a cause, so the picker states the
   // requirement once and counts the species it rules out.
+  // A pick that requires a species says why every other class is ruled out, so the lines that only
+  // say which class conflicts with it are left out.
   function speciesConflicts(notes) {
-    const causes = new Set(notes.map(note => note.replace(/, which conflicts with .*\.$/, '.')));
-    return {unavailable: notes.length, causes: [...causes]};
+    const causes = [...new Set(notes.map(note => note.replace(/, which conflicts with .*\.$/, '.')))];
+    const requiring = causes.filter(cause => cause.includes(' requires ')).map(cause => cause.split(' requires ')[0]);
+    return causes.filter(cause => !requiring.some(pick => cause.endsWith(` species conflicts with ${pick}.`)));
   }
 
   // Unspent ethic points are a neutral to-do until the player opens the Ethics step or picks an ethic.

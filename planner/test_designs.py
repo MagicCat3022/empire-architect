@@ -276,7 +276,7 @@ class DesignTests(FixturePlayset):
         self.assertEqual({key: value for key, value in self.build.items() if key != "design"}, {
             "name": "Fixture Empire", "species": "HUM", "origin": "origin_ring",
             "ethics": ["ethic_militarist", "ethic_xenophile"], "authority": "auth_democratic",
-            "civics": ["civic_tankbound", "civic_meritocracy"], "climate": "dry",
+            "civics": ["civic_tankbound", "civic_meritocracy"], "climate": "dry", "planet": "pc_desert",
             "traits": ["trait_organic", "trait_tankbound", "trait_strong"],
         })
 
@@ -288,6 +288,10 @@ class DesignTests(FixturePlayset):
             "ethics": ["ethic_militarist", "ethic_xenophile"], "civics": ["civic_tankbound", "civic_meritocracy"],
             "planet": {"name": "Fixture Prime", "class": "pc_desert"},
         })
+
+    def test_a_name_the_game_generated_shows_no_key(self) -> None:
+        keyed = DESIGN.replace('key="Fixturian"\n\t\t\tliteral=yes', 'key="SPEC_Fixture"', 1)
+        self.assertEqual(designs.summary(designs.read_designs(keyed)[0])["speciesName"], "")
 
     def test_the_portrait_has_the_look_of_the_ruler(self) -> None:
         ruled = DESIGN.replace('\t\tportrait="human_alt"\n\t\ttexture=0', '\t\tportrait="human"\n\t\ttexture=2').replace(

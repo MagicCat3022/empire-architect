@@ -5,11 +5,16 @@ import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
 import { Traits } from '../traits.js';
 import { Views } from '../views.js';
+import { WikiSearch } from '../wiki-search.js';
 
 export const archetypeName = a => pretty(String(a).toLowerCase());
 
 // The text filter, the job filter ("job:<id>" or a modifier key) and the trait whose detail shows under a filtered list.
 let query = '', jobFilter = '', focused = '';
+// The build whose traits the search and the job filter narrow; opening another empire clears both.
+let narrowed = null;
+// The species class last brought into the grid's view.
+let revealed = null;
 export function setTraitQuery(value) { query = value; }
 export function setJobFilter(value) { jobFilter = value === jobFilter ? '' : value; focused = ''; }
 export const filtered = () => !!jobFilter;
@@ -64,8 +69,8 @@ function classGrid() {
       ${id ? picture(portrait) : '<span class="portrait-box"><span class="no-picture">?</span></span>'}<span>${escape(label)}</span></button>`;
   };
   const tiles = option('', 'Automatic') + (DATA.speciesClasses || []).map(c => option(c.id, c.name, c.portrait)).join('');
-  const {unavailable, causes} = Views.speciesConflicts(blocked);
-  const summary = unavailable ? `<div class="choice-note" role="note"><b>${unavailable} species ${unavailable === 1 ? 'is' : 'are'} unavailable.</b>${
+  const causes = Views.speciesConflicts(blocked);
+  const summary = causes.length ? `<div class="choice-note" role="note">${
     causes.map(text => `<p>${escape(text)}</p>`).join('')}</div>` : '';
   return `${summary}<div class="species-classes">${tiles}</div>`;
 }
@@ -87,13 +92,24 @@ function designFacts() {
 // The planet class of the homeworld: the one an origin or civic sets, else the design's or a
 // planet of the build's climate.
 export function homeworld() {
-  const fixed = [build.origin, ...build.civics].flatMap(id => entries[id]?.script || [])
-    .find(([key]) => key === 'habitability_preference' || key === 'homeworld')?.[2];
-  if (fixed) return {planet: fixed, fixed: true};
-  const climate = Object.keys(CLIMATE_GLOBE).find(word => word.toLowerCase() === build.climate);
-  const stated = designFacts().planet;
-  const fits = {wet: ['pc_continental', 'pc_ocean', 'pc_tropical'], dry: ['pc_arid', 'pc_desert', 'pc_savannah'], cold: ['pc_alpine', 'pc_arctic', 'pc_tundra']};
-  return {planet: fits[build.climate].includes(stated) ? stated : CLIMATE_GLOBE[climate], fixed: false};
+  return Traits.homeworld(build);
+}
+
+const planetName = planet => DATA.names?.planetClasses?.[planet] || DATA.homeworlds?.[planet] || pretty(planet.replace(/^pc_/, ''));
+
+// The homeworld, picked by planet class in columns of climate as the game shows it.
+function homeworldPicker() {
+  const home = homeworld();
+  const shown = `<div class="species-home">${globe(home.planet)}<span>Homeworld<b>${escape(planetName(home.planet))}</b></span></div>`;
+  const note = home.by ? `<p class="species-set">${home.fixed ? `Set by ${ref(home.by)}.` : `${ref(home.by)} starts the empire on the ${escape(planetName(home.colony))}.`}</p>` : '';
+  if (home.fixed) return shown + note;
+  const options = Traits.planets(build);
+  const columns = [['Dry', 'dry'], ['Wet', 'wet'], ['Cold', 'cold'], ['Other', undefined]]
+    .map(([label, climate]) => ({label, planets: options.filter(planet => Traits.climateOf(planet) === climate)}))
+    .filter(column => column.planets.length);
+  return `${shown}${note}<div class="species-planets" role="group" aria-label="Homeworld planet class">${columns.map(({label, planets}) =>
+    `<div><span>${label}</span>${planets.map(planet =>
+      `<button data-action="set-planet" data-value="${planet}" aria-pressed="${planet === home.planet}" aria-label="${escape(planetName(planet))}" title="${escape(planetName(planet))}">${globe(planet)}</button>`).join('')}</div>`).join('')}</div>`;
 }
 
 // The founder species in its room, as the Species and Review screens show it. A picture that
@@ -104,16 +120,14 @@ export function scene() {
 }
 
 function who() {
-  const cls = classOf(build.species), design = designFacts(), home = homeworld();
+  const cls = classOf(build.species), design = designFacts();
   return `<section class="species-who" aria-label="Your species">
     <div class="species-scene">
       <div class="species-stage">${scene()}</div>
       <span class="species-caption"><b>${escape(design.species || cls?.name || 'Automatic')}</b>${cls ? `<span>${escape(design.species ? cls.name : archetypeName(cls.archetype))}</span>` : ''}</span></div>
-    <h3>Species class</h3>
+    <h3>Species Class</h3>
     ${classGrid()}
-    <div class="species-home">${globe(home.planet)}<span>Homeworld<b>${escape(DATA.homeworlds?.[home.planet] || pretty(home.planet.replace(/^pc_/, '')))}</b></span></div>
-    ${home.fixed ? '' : `<div class="species-climates" role="group" aria-label="Homeworld climate">${Object.entries(CLIMATE_GLOBE).map(([word, planet]) =>
-      `<button data-action="set-climate" data-value="${word.toLowerCase()}" aria-pressed="${build.climate === word.toLowerCase()}">${globe(planet)}${word}</button>`).join('')}</div>`}
+    ${homeworldPicker()}
   </section>`;
 }
 
@@ -195,11 +209,30 @@ export function traitTip(id) {
     ${trait.desc ? `<p class="flavor-quote">${tokenText(trait.desc)}</p>` : ''}</div>`;
 }
 
+// The jobs a trait names a bonus for, with what each produces unconditionally. A bonus to a whole stratum reaches
+// many rare jobs, so it does not say which resources the trait helps.
+const helpedWords = id => Traits.modifiers(id).flatMap(({key, value, conditional}) => {
+  const target = !conditional && value > 0 && Traits.targets(key);
+  return target && !target.all && !target.categories.length ? target.jobs : [];
+}).filter(job => offeredJob(job) && eligible(job, creation)).flatMap(job => [entries[job].name,
+  ...entries[job].script.flatMap(([key, , block]) => key !== 'resources' ? [] : block.flatMap(([side, , amounts]) =>
+    side !== 'produces' || amounts.some(([name]) => name === 'trigger') ? [] : amounts.map(([resource]) => entries[`resource:${resource}`]?.name || '')))]).join(' ');
+
+// The trait ids whose name, effects, helped jobs or those jobs' produce hold every word of the query, or of its corrected spelling.
+function found(ids) {
+  const spellings = WikiSearch.spellings(query).filter(Boolean).map(spelling => spelling.split(' '));
+  if (!spellings.length) return ids;
+  return ids.filter(id => {
+    const text = ` ${traitName(id)} ${unmark(rowEffects(id).replace(/<[^>]*>/g, ' '))} ${helpedWords(id)}`.toLowerCase();
+    return spellings.some(words => words.every(word => text.includes(` ${word}`)));
+  });
+}
+
 // The rows of the list: the species' own traits first, then those it can take, then the others.
 function rows() {
   const given = Traits.forced(build), chosen = Traits.active(build);
   const offered = Object.keys(DATA.traits).filter(id => !chosen.includes(id) && Traits.offered(creation, id));
-  const needle = query.trim().toLowerCase(), jobs = jobFilter ? filterJobs() : [];
+  const jobs = jobFilter ? filterJobs() : [];
   const info = id => {
     const taken = chosen.includes(id);
     const reason = taken ? '' : Traits.blocked(creation, id);
@@ -208,7 +241,8 @@ function rows() {
   };
   const all = offered.sort((a, b) => traitName(a).localeCompare(traitName(b))).map(info);
   let list = [...chosen.map(info), ...all.filter(row => !row.off), ...all.filter(row => row.off)];
-  if (needle) list = list.filter(({id}) => `${traitName(id)} ${unmark(rowEffects(id).replace(/<[^>]*>/g, ' '))}`.toLowerCase().includes(needle));
+  const matching = new Set(found(list.map(row => row.id)));
+  list = list.filter(row => matching.has(row.id));
   if (jobFilter) list = list.filter(({id}) => bonus(id, jobs)).sort((a, b) => bonus(b.id, jobs) - bonus(a.id, jobs));
   return list;
 }
@@ -286,8 +320,8 @@ function budgetHeader() {
   if (!totals) return '<div class="species-budget"><h2 class="species-title" tabindex="-1">Traits</h2></div>';
   const points = totals.points - totals.spent, picks = totals.picks - totals.used;
   return `<div class="species-budget"><h2 class="species-title" tabindex="-1">Traits</h2>
-    <span>Points left <b class="${points < 0 ? 'bad' : ''}">${points}</b> of ${totals.points}</span>
-    <span>Picks left <b class="${picks < 0 ? 'bad' : ''}">${picks}</b> of ${totals.picks}</span></div>`;
+    <span>Trait Points Left: <b class="${points < 0 ? 'bad' : ''}">${points}</b></span>
+    <span>Trait Picks Left: <b class="${picks < 0 ? 'bad' : ''}">${picks}</b></span></div>`;
 }
 
 function traitsColumn() {
@@ -320,12 +354,15 @@ function jobRows() {
     const from = traits.filter(id => Traits.jobBonus(id, job));
     const total = from.reduce((sum, id) => sum + Traits.jobBonus(id, job), 0);
     return `<li><button class="job-row ${jobFilter === `job:${job}` ? 'is-on' : ''}" data-action="trait-filter" data-value="job:${escape(job)}">
-      ${iconImg(job)}<span>${name(job)}${icons(from)}</span><b>${statAmount('pop_bonus_workforce_mult', total)}</b></button></li>`;
+      ${iconImg(job)}<span>${name(job)}</span>${icons(from)}<b>${statAmount('pop_bonus_workforce_mult', total)}</b></button></li>`;
   });
   for (const key of [...new Set(wide.map(w => w.key))]) {
     const from = wide.filter(w => w.key === key);
     const category = Traits.targets(key).categories[0];
-    list.push(`<li><span class="job-row">${iconImg(category ? `concept:pop_cat_${category}` : 'concept:job')}<span>${key === 'pop_bonus_workforce_mult' ? 'All jobs' : iconize(escape(jobsName(key)))}${icons(from.map(w => w.id))}</span><b>${
+    const label = key === 'pop_bonus_workforce_mult' ? 'All jobs' : iconize(escape(jobsName(key)));
+    // A label whose names carry their own pictures takes no second one in front of it.
+    const lead = label.includes('<img') ? '<span></span>' : iconImg(category ? `concept:pop_cat_${category}` : 'concept:job');
+    list.push(`<li><span class="job-row">${lead}<span>${label}</span>${icons(from.map(w => w.id))}<b>${
       statAmount(key, from.reduce((sum, w) => sum + w.value, 0))}</b></span></li>`);
   }
   return list.join('');
@@ -358,8 +395,18 @@ export function head() { return ''; }
 
 // Redraws keep the scroll places of the lists, so a click on a trait does not jump to the top.
 export function render(body) {
+  if (narrowed !== build) { narrowed = build; query = jobFilter = focused = ''; }
   const places = LISTS.map(selector => body.querySelector(selector)?.scrollTop || 0);
   body.innerHTML = `<div class="species-screen ${build.species ? '' : 'is-automatic'}">${who()}${traitsColumn()}${build.species ? result() : ''}</div>`;
   trimLists(body);
   LISTS.forEach((selector, i) => { const list = body.querySelector(selector); if (list) list.scrollTop = places[i]; });
+  if (revealed !== build.species) { revealed = build.species; reveal(body.querySelector('.species-classes')); }
+}
+
+// Scrolls the grid, and nothing around it, so the chosen class is whole.
+function reveal(grid) {
+  const chosen = grid?.querySelector('.is-chosen');
+  if (!chosen) return;
+  const box = grid.getBoundingClientRect(), tile = chosen.getBoundingClientRect();
+  grid.scrollTop += Math.max(0, tile.bottom - box.bottom) - Math.max(0, box.top - tile.top);
 }

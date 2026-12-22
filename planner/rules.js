@@ -439,7 +439,7 @@ import { Traits } from './traits.js';
       case 'traits': return profile(ctx).traits.has(id) || b.traits?.includes(id) || null;
       case 'species_archetype': case 'species_class': return species(ctx, field, id);
       case 'preferred_planet_class': {
-        const preferred = profile(ctx).preference;
+        const preferred = profile(ctx).preference || ctx.build.planet;
         if (preferred) return preferred === id;
         // The chosen climate holds three of the planet classes; a class of another climate is out.
         const climate = ['wet', 'dry', 'cold'].find(c =>
@@ -2269,7 +2269,10 @@ import { Traits } from './traits.js';
   }
 
   let typesOf, types = [];
-  export const Rules = {
+  // The pick that makes the empire nomadic, or undefined.
+  const nomadic = build => profile({build}).nomadic?.id;
+
+  export const Rules = {nomadic,
     get speciesTypes() {
       if (typesOf !== DATA.speciesClasses) types = (DATA.speciesClasses || []).map(({ id, name }) => ({ id, name }));
       typesOf = DATA.speciesClasses;

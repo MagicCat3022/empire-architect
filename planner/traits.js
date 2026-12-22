@@ -9,10 +9,12 @@ const CLIMATE_PLANETS = {
   dry: ['pc_arid', 'pc_desert', 'pc_savannah'],
   cold: ['pc_alpine', 'pc_arctic', 'pc_tundra'],
 };
-const ORDINARY_PLANETS = new Set(Object.values(CLIMATE_PLANETS).flat());
+// The planet class a climate shows before the player picks one.
+const CLIMATE_DEFAULT = {wet: 'pc_continental', dry: 'pc_desert', cold: 'pc_arctic'};
+const climateOf = planet => Object.keys(CLIMATE_PLANETS).find(climate => CLIMATE_PLANETS[climate].includes(planet));
+const planetName = planet => DATA.names?.planetClasses?.[planet] || DATA.homeworlds?.[planet] || planet;
 const CATEGORY_KEY = /^pop_cat_(\w+?)_bonus_workforce_mult$/;
 const JOB_KEY = /^pop_(\w+?)_bonus_workforce_mult$/;
-const RESEARCHED = new Set(['has_tradition', 'has_active_tradition', 'has_technology', 'has_policy_flag', 'has_ascension_perk', 'has_active_ascension_perk']);
 
 const traitOf = id => DATA.traits?.[id];
 const nameOf = id => traitOf(id)?.name || DATA.entries?.[id]?.name || id;
@@ -72,37 +74,55 @@ function refused(build, id) {
   if (trait.origins && !trait.origins.includes(build.origin)) return `${trait.name} requires the ${either(names(trait.origins))} origin.`;
   if (trait.forbiddenOrigins?.includes(build.origin)) return `${trait.name} conflicts with ${names([build.origin])[0]}.`;
   if (trait.civics && !trait.civics.some(civic => build.civics.includes(civic))) return `${trait.name} requires ${either(names(trait.civics))}.`;
+  const unwanted = trait.forbiddenCivics?.find(civic => build.civics.includes(civic));
+  if (unwanted) return `${trait.name} conflicts with ${names([unwanted])[0]}.`;
   if (trait.ethics && !trait.ethics.some(ethic => build.ethics.includes(ethic))) return `${trait.name} requires ${either(names(trait.ethics))}.`;
   const banned = trait.forbiddenEthics?.find(ethic => build.ethics.includes(ethic));
   if (banned) return `${trait.name} conflicts with ${names([banned])[0]}.`;
-  const climates = planetClimates(build, trait);
-  return climates ? `${trait.name} requires a ${either(climates)} homeworld.` : '';
+  const need = planetNeed(build, trait);
+  return need ? `${trait.name} requires ${need}.` : '';
 }
 
-// The climates a trait asks the homeworld to have, when the build's has none of them. Only the
-// climate of the homeworld is known; a planet class outside the climates comes from an origin.
-function planetClimates(build, trait) {
-  if (!trait.planets?.every(planet => ORDINARY_PLANETS.has(planet))) return null;
-  if (trait.planets.some(planet => CLIMATE_PLANETS[build.climate]?.includes(planet))) return null;
-  return [...new Set(trait.planets.map(planet => Object.keys(CLIMATE_PLANETS).find(climate => CLIMATE_PLANETS[climate].includes(planet))))]
-    .map(climate => climate.replace(/^./, c => c.toUpperCase()));
-}
-
-// species_potential_add asks about the species with the empire as `from`. It also serves gene
-// modding, and the designer offers traits that only a tradition or technology opens there, such as
-// Solitary. So those stay undecided, and only what the empire's picks decide can hide a trait.
-function potential(rows, build) {
-  return rows.flatMap(([key, operator, value]) => {
-    if (key === 'exists' && value === 'from') return [];
-    if (RESEARCHED.has(key)) return [['undecided', '=', 'yes']];
-    if (key === 'from' && Array.isArray(value)) return [['AND', operator, potential(value, build)]];
-    if (key === 'has_trait') return [['always', '=', active(build).includes(value) ? 'yes' : 'no']];
-    if (Object.hasOwn(DATA.triggers, key) && (value === 'yes' || value === 'no')) {
-      const body = [['AND', '=', potential(DATA.triggers[key], build)]];
-      return value === 'yes' ? body : [['NOR', '=', body]];
+// The planet classes the species can prefer: the regular ones, changed by its class and picks.
+function planets(build) {
+  const cls = classOf(build);
+  const removed = new Set(cls?.removedPlanets), added = [...(cls?.addedPlanets || [])];
+  for (const id of [build.origin, ...build.civics])
+    for (const [key, , value] of DATA.entries[id]?.script || []) {
+      if (key === 'removed_planet_types') for (const row of value) removed.add(row[2]);
+      if (key === 'added_planet_types') added.push(...value.map(row => row[2]));
     }
-    return [[key, operator, Array.isArray(value) ? potential(value, build) : value]];
-  });
+  return [...new Set([...Object.values(CLIMATE_PLANETS).flat(), ...added])].filter(planet => !removed.has(planet) || added.includes(planet));
+}
+
+// The planet class the game design of an imported build states.
+const designPlanet = build => build.design?.match(/(?:^|\n)\s*planet_class="([^"]*)"/)?.[1];
+
+// The homeworld of the species: `planet` is the planet class it is at home on, and `colony` the one
+// it starts on. A nomadic empire, or an origin or civic with a preference, fixes it (`by`).
+function homeworld(build) {
+  const nomad = Rules.nomadic(build);
+  if (nomad) return {planet: 'pc_ark', colony: 'pc_ark', by: nomad, fixed: true};
+  let preference, by, colony, settler;
+  for (const id of [build.origin, ...build.civics])
+    for (const [key, , value] of DATA.entries[id]?.script || []) {
+      if (!preference && (key === 'habitability_preference' || key === 'homeworld')) [preference, by] = [value, id];
+      if (!colony && (key === 'starting_colony' || key === 'homeworld')) [colony, settler] = [value, id];
+    }
+  let planet = preference;
+  if (!planet) {
+    const options = planets(build);
+    const usable = id => options.includes(id) && (!climateOf(id) || climateOf(id) === build.climate);
+    planet = [build.planet, designPlanet(build), CLIMATE_DEFAULT[build.climate]].find(usable)
+      || options.find(usable) || options[0];
+  }
+  return {planet, colony: colony || planet, by: by || (colony && settler), fixed: !!preference};
+}
+
+// Why the homeworld rules a trait out: the planet classes it asks for, in the game's words.
+function planetNeed(build, trait) {
+  if (!trait.planets || trait.planets.includes(homeworld(build).planet)) return '';
+  return `one of the following Planet Classes: ${trait.planets.map(planetName).join(', ')}`;
 }
 
 // Whether the empire designer lists the trait for the species.
@@ -110,8 +130,10 @@ function offered(build, id) {
   const trait = traitOf(id), cls = classOf(build);
   if (!trait?.pick || !cls || !fits(build, trait, cls)) return false;
   // Habitability preferences come with the homeworld, not from the list.
-  if (HABITABILITY.test(id)) return false;
-  return !trait.potential || Rules.test(potential(trait.potential, build), build) !== false;
+  if (HABITABILITY.test(id) || Object.values(DATA.classTraits || {}).some(ids => ids.includes(id))) return false;
+  // The designer leaves out a trait that asks for another origin, civic or ethic.
+  return [[trait.origins, value => build.origin === value], [trait.civics, value => build.civics.includes(value)],
+    [trait.ethics, value => build.ethics.includes(value)]].every(([ids, has]) => !ids || ids.some(has));
 }
 
 // The conflicts of the build's traits, as Review shows them. A build without a species class has none.
@@ -145,13 +167,13 @@ function blocked(build, id) {
   const given = forced(build), against = opposites(build, id).map(other => given.get(other) || other);
   const native = against.find(source => source === build.species);
   if (native) return `Conflicts with ${classOf(build).name} species`;
-  const barred = [...new Set([...held(trait.forbiddenOrigins), ...held(trait.forbiddenEthics), ...against])];
+  const barred = [...new Set([...held(trait.forbiddenOrigins), ...held(trait.forbiddenCivics), ...held(trait.forbiddenEthics), ...against])];
   if (barred.length) return `Remove ${barred.map(token).join(' and ')}`;
   for (const [ids, has] of [[trait.origins, value => build.origin === value],
     [trait.civics, value => build.civics.includes(value)], [trait.ethics, value => build.ethics.includes(value)]])
     if (ids && !ids.some(has)) return `Needs ${either(ids.map(token))}`;
-  const climates = planetClimates(build, trait);
-  if (climates) return `Needs a ${either(climates)} homeworld`;
+  const need = planetNeed(build, trait);
+  if (need) return `Requires ${need}`;
   const totals = budget(build), cost = trait.cost || 0;
   if (!totals || !cost) return '';
   if (totals.used >= totals.picks) return 'No picks left';
@@ -191,10 +213,16 @@ function modifiers(id) {
 
 // The modifiers a trait's row or its tooltip lists. A scaled or conditional modifier of a trait
 // with its own sentence is told by that sentence, so the row holds what the trait always does, a
-// drawback included, and the tooltip adds the conditional ones.
+// drawback included. The tooltip adds the conditional ones whose stat the sentence leaves out: a
+// stat is left out when the sentence holds none of the amounts its conditions give it.
 function shown(id, tooltip = false) {
-  const told = traitOf(id)?.tooltip?.length;
-  return modifiers(id).filter(mod => !told || (!mod.scaled && (tooltip || !mod.conditional)));
+  const sentence = traitOf(id)?.tooltip?.join('\n');
+  const rows = modifiers(id);
+  if (!sentence) return rows;
+  const states = value => [Math.abs(value), `${+(Math.abs(value) * 100).toFixed(2)}%`]
+    .some(amount => new RegExp(`(?<![\\d.])${String(amount).replace('.', '\\.')}(?!\\d)`).test(sentence));
+  const told = new Set(rows.filter(mod => mod.conditional && states(mod.value)).map(mod => mod.key));
+  return rows.filter(mod => !mod.scaled && (!mod.conditional || (tooltip && !told.has(mod.key))));
 }
 
 const jobCategory = job => DATA.entries[job]?.script.find(([key]) => key === 'category')?.[2];
@@ -206,4 +234,4 @@ const jobBonus = (id, job) => modifiers(id).reduce((sum, {key, value, conditiona
   return target && applies(target, job) ? sum + value : sum;
 }, 0);
 
-export const Traits = {forced, active, budget, opposites, refused, blocked, offered, errors, targets, modifiers, shown, jobBonus};
+export const Traits = {homeworld, planets, climateOf, climatePlanets: CLIMATE_PLANETS, forced, active, budget, opposites, refused, blocked, offered, errors, targets, modifiers, shown, jobBonus};

@@ -62,7 +62,8 @@ test('a trait with its own sentence still lists what it always does', () => {
   assert.ok(keys.includes('army_damage_mult') && keys.includes('leader_lifespan_add'), keys.join());
 });
 
-test('a modifier the game scales shows no number of its own', () => {
-  const rows = Traits.shown('trait_solar_cells', true);
-  assert.deepEqual(rows.map(mod => [mod.key, mod.value]), [['leader_lifespan_add', 10], ['physicist_jobs_bonus_workforce_mult', 0.15], ['engineer_jobs_bonus_workforce_mult', 0.15]]);
+test('a tooltip adds a condition only for a stat the trait\'s sentence leaves out', () => {
+  // Solar Cells states its +15% Physicist and Engineer jobs; Lithoid's sentence says nothing about Habitability.
+  assert.deepEqual(Traits.shown('trait_solar_cells', true).map(mod => mod.key), ['leader_lifespan_add']);
+  assert.ok(Traits.shown('trait_lithoid', true).some(mod => mod.key === 'pop_environment_tolerance'));
 });

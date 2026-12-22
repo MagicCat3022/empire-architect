@@ -26,7 +26,7 @@ export async function designsApi(title, path, options) {
   sheet(`<h2>${title}</h2><p>${escape(reason)}</p>${hint ? `<p>${hint}</p>` : ''}`, true);
   return null;
 }
-export const pickKinds = {species:'Species type', origin:'Origin', authority:'Authority', ethic:'Ethic', civic:'Civic', trait:'Trait'};
+export const pickKinds = {species:'Species Class', origin:'Origin', authority:'Authority', ethic:'Ethic', civic:'Civic', trait:'Trait'};
 export const inPlayset = (kind, id) => kind === 'species' ? Rules.speciesTypes.some(s => s.id === id)
   : kind === 'trait' ? Boolean(DATA.traits?.[id]) : entries[id]?.kind === kind;
 
@@ -87,9 +87,9 @@ function speciesBlock(species, title) {
 function card(d) {
   const government = governmentsOf(d).map(id => entries[id]?.name || id).join(' or ');
   return `<li><button type="button" class="design-card" data-action="design-pick" data-value="${escape(d.name)}" aria-pressed="${d.name === picked}">
-    <span class="face"><img loading="lazy" data-art="portrait" data-flag="${escape(d.art.flag)}" src="${escape(d.art.portrait)}" alt=""></span>
+    <span class="face"><img loading="lazy" data-art="portrait" data-flag="${escape(d.art.flag)}" data-src="${escape(d.art.portrait)}" alt=""></span>
     <span class="cardtext"><b>${escape(d.name)}</b><span>${escape(government)}</span><span class="muted">${escape(className(d.species))}</span></span>
-    <img loading="lazy" class="cardflag" data-art="flag" src="${escape(d.art.flag)}" alt="">
+    <img loading="lazy" class="cardflag" data-art="flag" data-src="${escape(d.art.flag)}" alt="">
   </button></li>`;
 }
 function cards() {
@@ -116,7 +116,7 @@ function overview(d) {
       <div><h3>Government</h3><ul>${governments.length ? governments.map(id => pickRow('government', id, authority)).join('') : pickRow('authority', d.authority)}</ul>
         ${d.ethics.length ? `<h3>Ethics</h3><ul>${d.ethics.map(id => pickRow('ethic', id)).join('')}</ul>` : ''}
         ${d.civics.length ? `<h3>Civics</h3><ul>${d.civics.map(id => pickRow('civic', id)).join('')}</ul>` : ''}</div>
-      <div>${speciesBlock(d, 'Species')}${d.secondary ? speciesBlock(d.secondary, 'Second species') : ''}</div>
+      <div>${speciesBlock(d, 'Species')}</div>${d.secondary ? `<div>${speciesBlock(d.secondary, 'Second species')}</div>` : ''}
       <div><h3>Origin</h3>${origin?.picture ? `<img class="originpic" src="${escape(origin.picture)}" alt="">` : ''}
         <ul>${d.origin ? pickRow('origin', d.origin) : ''}</ul>${origin?.desc ? `<p class="lore">${tokenText(origin.desc, d.origin)}</p>` : ''}</div>
     </div>
@@ -151,6 +151,19 @@ export function drawImport() {
     </section>
     <section class="overview" aria-label="Overview">${overview(pickedDesign())}</section>`;
   root.querySelector('.cards').scrollTop = scrolled;
+  drawCardArt(root);
+}
+// The server draws one picture at a time and the browser holds few requests open, so the list asks
+// for its pictures after the shown empire has its own.
+async function drawCardArt(root) {
+  await Promise.all([...root.querySelectorAll('.overview img[data-art]')].map(image => image.complete || new Promise(done => {
+    image.addEventListener('load', done, {once: true});
+    image.addEventListener('error', done, {once: true});
+  })));
+  for (const image of root.querySelectorAll('.cards img[data-src]')) {
+    image.src = image.dataset.src;
+    delete image.dataset.src;
+  }
 }
 export function pickDesign(designName) {
   picked = designName;
@@ -160,6 +173,7 @@ export function pickDesign(designName) {
 export function filterDesigns(text) {
   filter = text;
   $('import').querySelector('.cards').innerHTML = cards();
+  drawCardArt($('import'));
 }
 // Enter opens the shown empire, or the one whose card has the focus.
 export function importEnter(target) {

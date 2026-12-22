@@ -121,7 +121,8 @@ def to_build(design: Design, climates: dict[str, str]) -> dict:
         "traits": _traits(species),
         "design": design.text,
     }
-    climate = climates.get(block.first_scalar("planet_class", ""))
+    build["planet"] = block.first_scalar("planet_class", "")
+    climate = climates.get(build["planet"])
     if climate in CLIMATES:
         build["climate"] = climate
     return build
@@ -133,10 +134,11 @@ def _traits(species: Block) -> list[str]:
 
 
 def _shown_name(block: Block, key: str) -> str:
-    """A name the file writes out. A generated name is a template of localisation keys and gives none."""
+    """A name the file writes out. A generated name is a localisation key or a template of them and gives none."""
     name = block.first_block(key)
-    text = unescape(name.first_scalar("key", "")) if name else ""
-    return "" if "%" in text else text
+    if not name or name.first_scalar("literal", "") != "yes":
+        return ""
+    return unescape(name.first_scalar("key", ""))
 
 
 def _species_summary(species: Block) -> dict:
@@ -298,6 +300,7 @@ class TraitRules:
     origins: frozenset[str] | None = None
     forbidden_origins: frozenset[str] = frozenset()
     civics: frozenset[str] | None = None
+    forbidden_civics: frozenset[str] = frozenset()
     ethics: frozenset[str] | None = None
     forbidden_ethics: frozenset[str] = frozenset()
     planets: frozenset[str] | None = None
@@ -711,6 +714,7 @@ def _trait_rules(block: Block) -> TraitRules:
         origins=listed("allowed_origins"),
         forbidden_origins=listed("forbidden_origins") or frozenset(),
         civics=listed("allowed_civics"),
+        forbidden_civics=listed("forbidden_civics") or frozenset(),
         ethics=listed("allowed_ethics"),
         forbidden_ethics=listed("forbidden_ethics") or frozenset(),
         planets=listed("allowed_planet_classes"),
@@ -719,7 +723,7 @@ def _trait_rules(block: Block) -> TraitRules:
 
 # --- Builds to designs --------------------------------------------------------------------------
 
-BUILD_FIELDS = {"name": str, "species": str, "origin": str, "authority": str, "ethics": list, "civics": list, "traits": list, "climate": str, "design": str}
+BUILD_FIELDS = {"name": str, "species": str, "origin": str, "authority": str, "ethics": list, "civics": list, "traits": list, "climate": str, "planet": str, "design": str}
 
 
 def check_build(build: object) -> dict:
@@ -963,9 +967,9 @@ class _Export:
             if trait in needed or trait in lacking:
                 kept_traits.append(trait)
             elif trait in old_forced:
-                self.note(f"Removed the trait {trait}: the build has no pick that adds it.")
+                self.note(f"Removed the trait {trait}: the build has no pick that adds it.", always=True)
             elif (problem := self._trait_problem(trait, archetype, needed)):
-                self.note(f"Removed the trait {trait}: {problem}.")
+                self.note(f"Removed the trait {trait}: {problem}.", always=True)
             else:
                 kept_traits.append(trait)
         for trait in (*playset.classes[cls].traits, *sorted(forced)):
@@ -974,7 +978,7 @@ class _Export:
         for trait in [t for t in kept_traits if t not in needed]:
             if (key := self._ruled_out_by(trait, set(kept_traits))):
                 kept_traits.remove(trait)
-                self.note(f"Removed the trait {trait}: {key} does not allow it.")
+                self.note(f"Removed the trait {trait}: {key} does not allow it.", always=True)
         self._fit_budget(kept_traits, needed, archetype)
         _put_all(block, "trait", kept_traits, SPECIES_ORDER)
         return block
@@ -1062,6 +1066,8 @@ class _Export:
             return f"it does not allow the origin {build['origin']}"
         if rules.civics is not None and not rules.civics & set(build["civics"]):
             return "it needs a civic the build does not have"
+        if rules.forbidden_civics & set(build["civics"]):
+            return "it does not allow the build's civics"
         if (rules.ethics is not None and not rules.ethics & ethics) or rules.forbidden_ethics & ethics:
             return "it does not allow the build's ethics"
         if rules.planets is not None and self._colony() not in rules.planets:
@@ -1116,16 +1122,26 @@ class _Export:
             allowed = [p for p in playset.home_planets if possible(p)] + [p for p in added if p not in playset.home_planets and possible(p)]
             # A class without a climate, such as an origin's, stays while the origin does.
             fits = current in climates and possible(current) and (climate == build["climate"] or climate not in CLIMATES)
+            # The chosen class counts while the build keeps its climate.
+            chosen = build["planet"]
+            if climates.get(chosen) in CLIMATES and climates[chosen] != build["climate"]:
+                chosen = ""
             if preferred in allowed:
                 planet = preferred
                 if current and current != planet:
                     self.note(f"Set the homeworld class to {planet}, the planet preference of {setter}.")
+            elif chosen in allowed:
+                planet = chosen
+                if current and current != planet:
+                    self.note(f"Set the homeworld class to {planet}, the chosen homeworld.")
             elif fits and (current in allowed or not (self.origin_changed or self.was_nomadic)):
                 planet = current
             else:
                 fitting = [p for p in allowed if climates.get(p) == build["climate"]]
                 planet = default_planet if default_planet in (fitting or allowed) else next(iter(fitting or allowed), default_planet)
-                if not fitting:
+                if chosen and chosen != planet:
+                    self.note(f"Set the homeworld class to {planet}: the species type and the picks do not allow {chosen}.", always=True)
+                elif not fitting:
                     self.note(f"Set the homeworld class to {planet}: the species type and the picks allow no {build['climate']} homeworld.", always=True)
                 elif current:
                     self.note(f"Set the homeworld class to {planet} for the {build['climate']} climate.")

@@ -52,3 +52,9 @@ test('Compare lists a conditional modifier apart from the empire modifiers', asy
   await expect(page.getByRole('row', { name: /Upkeep.*Social Concord/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Influence.*Social Concord/ })).toHaveCount(0);
 });
+
+test('Compare tells apart two empires whose homeworlds differ only in planet class', async ({ page }) => {
+  await compareWith(page, { planet: 'pc_ocean' });
+
+  await expect(page.getByRole('region', { name: 'Homeworld' })).toContainText(/Continental World.*Ocean World/s);
+});

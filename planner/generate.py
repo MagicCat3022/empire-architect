@@ -810,7 +810,7 @@ class Icons:
         playset = designs.Playset(self.files)
         renderer = art.Art(self.files)
         room = playset.default.first_scalar("room", "") or "default_room"
-        planets = dict.fromkeys(playset.home_planets)
+        planets = dict.fromkeys((*playset.home_planets, "pc_ark"))
         for pick in playset.picks.values():
             planets.update(dict.fromkeys(name for name in (pick.preference, pick.colony) if name))
         rooms = [("rooms", f"{c['id']}_{planet}", renderer.room, (room, playset.classes[c["id"]].culture, planet))
@@ -3105,6 +3105,8 @@ def species_classes(scripts: Scripts, entries: Entries) -> list[dict]:
             "archetype": archetype,
             "possible": triples(possible) if possible else [],
             **({"portrait": portrait} if portrait else {}),
+            **{key: list(planets) for key, planets in (("removedPlanets", playset.classes[definition.id].removed_planets),
+                                                        ("addedPlanets", playset.classes[definition.id].added_planets)) if planets},
         })
     return sorted(result, key=lambda c: c["archetype"] == "MACHINE")
 

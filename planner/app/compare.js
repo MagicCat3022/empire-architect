@@ -12,7 +12,7 @@ import { Views } from '../views.js';
 import { Saves } from '../saves.js';
 
 const CATEGORIES = [
-  ['species', 'Species class'], ['trait', 'Traits'], ['home', 'Homeworld'], ['origin', 'Origin'],
+  ['species', 'Species Class'], ['trait', 'Traits'], ['home', 'Homeworld'], ['origin', 'Origin'],
   ['authority', 'Authority'], ['ethic', 'Ethics'], ['civic', 'Civics'], ['job', 'Jobs'],
   ['building', 'Buildings'], ['technology', 'Technologies'], ['tradition', 'Traditions'],
 ];
@@ -30,12 +30,10 @@ function speciesItems(b) {
 
 // An origin or civic can set the homeworld. Otherwise the empire has the climate it picked.
 function homeItems(b) {
-  const fixed = [b.origin, ...b.civics].flatMap(id => entries[id]?.script || [])
-    .find(([key]) => key === 'habitability_preference' || key === 'homeworld')?.[2];
-  const planetClass = fixed || { wet: 'pc_continental', dry: 'pc_desert', cold: 'pc_arctic' }[b.climate];
-  const label = fixed ? DATA.homeworlds?.[fixed] || pretty(fixed.replace(/^pc_/, '')) : pretty(b.climate);
-  const globe = DATA.homeworlds?.[planetClass] ? `<img class="globe" src="icons/planets/${escape(planetClass)}.webp" alt="">` : '';
-  return [item(label, `<span class="compare-species">${globe}${escape(label)}</span>`)];
+  const {planet: home} = Traits.homeworld(b);
+  const label = DATA.names?.planetClasses?.[home] || pretty(home.replace(/^pc_/, ''));
+  const globe = DATA.homeworlds?.[home] ? `<img class="globe" src="icons/planets/${escape(home)}.webp" alt="">` : '';
+  return [item(home, `<span class="compare-species">${globe}${escape(label)}</span>`)];
 }
 
 function traitItems(b) {

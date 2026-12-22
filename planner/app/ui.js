@@ -32,7 +32,7 @@ export function renderSheet() {
   </section>`;
   const toStep = (text, step) => button('go', text, step, 'empty-slot');
   const remaining = limits.ethics - check.points;
-  const species = `<section class="sheet-block"><h3>Species type</h3>
+  const species = `<section class="sheet-block"><h3>Species Class</h3>
     <div class="slot-card ${build.species ? '' : 'is-auto'}">
       ${button('go', escape(speciesName(build)), 'species', 'slot-name')}
       ${build.species ? iconButton('pick-species', '×', '', 'slot-remove', 'Use automatic species type') : ''}
