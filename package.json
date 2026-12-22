@@ -4,10 +4,12 @@
   "private": true,
   "description": "Build planner for Stellaris",
   "scripts": {
+    "build": "node tools/build_assets.mjs",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@playwright/test": "^1.66.1",
+    "esbuild": "^0.28.2"
   },
   "type": "module"
 }

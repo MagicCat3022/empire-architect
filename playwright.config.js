@@ -50,7 +50,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `python -X utf8 planner/serve.py --port ${port}`,
+    command: `node tools/build_assets.mjs && python -X utf8 planner/serve.py --port ${port}`,
     url: baseURL,
     reuseExistingServer: false,
     stderr: 'ignore',
