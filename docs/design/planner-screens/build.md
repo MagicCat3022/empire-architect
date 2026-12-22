@@ -137,7 +137,7 @@ earlier layout with rows of icons.
 5. Why can't I take the others, and what would I have to change?
 
 "I play a Politician build. Which civics add Politicians, and which can I still get?" takes a typed
-word and two clicks: "Politician adds" under the field, then "Can be picked".
+word and two clicks: "Politician adds" under the field, then "Possible".
 
 ### The head
 
@@ -145,13 +145,16 @@ One field holds the typed text. Beside it, one segmented control, **Show**. Unde
 category buttons, the picked chips and, from two chips on, **Match: All · Any**. The head takes two
 lines at 1920 and three at 1280 with three chips.
 
-| Show | Lists | Tooltip |
+| Show | Lists | Help text |
 | --- | --- | --- |
-| All (default) | Every civic the game offers at creation | Including ones your picks rule out |
-| Can be picked | What the empire can still get by adding picks, without removing one | You can still get by adding picks, without removing any |
-| Right now | What the empire may add as it stands | Your picks allow as they are |
+| All (default) | Every civic the game offers at creation | Every civic, including the ones your picks rule out. |
+| Possible | What the empire can still get by adding picks, without removing one | The civics you can still get. Some need another pick first, such as an ethic or an authority. You never have to remove a pick. |
+| Available | What the empire may add as it stands | The civics you can add now, with the picks you have. |
 
-Can be picked and Right now count the free civic slots and ethic points. With every slot used they
+An "i" button beside the control shows the three help texts on hover, focus or click. Each setting
+also shows its own text on hover.
+
+Possible and Available count the free civic slots and ethic points. With every slot used they
 list no civic, say "All 3 slots are used. Remove a civic to take another." and offer "Show all".
 
 The ethics are picked on their own screen, so no filter names one. Typed text such as "materialist"
@@ -193,8 +196,8 @@ lists what that filter affects and says so.
   ("Politician: adds Politician jobs through Noble Estates"). Then the civic's own effect lines and
   its drawbacks.
 - **Order:** the civics that do the most for the picked filters first.
-- **Groups:** open civics, then one heading per reason ("Needs Libertarian"). Can be picked keeps
-  the headings; Right now lists none.
+- **Groups:** open civics, then one heading per reason ("Needs Libertarian"). Possible keeps
+  the headings; Available lists none.
 - **No match** says why and offers the step that helps: "Show them" (matches that need another
   pick), "Show all" (matches the picks rule out), "Remove the … filter", or "Clear search".
 

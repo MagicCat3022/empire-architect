@@ -214,11 +214,13 @@ function jumpLinks(box) {
   }
 }
 
-const SHOW = [['all', 'All', 'including ones your picks rule out'],
-  ['reach', 'Can be picked', 'you can still get by adding picks, without removing any'],
-  ['now', 'Right now', 'your picks allow as they are']];
-const segments = (action, label, options, value) => `<div class="pick-segments"><span class="pick-label">${label}</span><div class="pills" role="group" aria-label="${label}">${options.map(([v, text, title]) =>
-  `<button class="${v === value ? 'active' : ''}" data-action="${action}" data-value="${v}" aria-pressed="${v === value}" title="${escape(title)}">${text}</button>`).join('')}</div></div>`;
+const showOptions = kind => [['all', 'All', `Every ${kind}, including the ones your picks rule out.`],
+  ['reach', 'Possible', `The ${kind}s you can still get. Some need another pick first, such as an ethic or an authority. You never have to remove a pick.`],
+  ['now', 'Available', `The ${kind}s you can add now, with the picks you have.`]];
+const showHelp = show => `<span class="pick-help"><button type="button" class="pick-info" aria-label="What All, Possible and Available mean" aria-describedby="show-help">i</button>`
+  + `<dl id="show-help" role="tooltip">${show.map(([, text, meaning]) => `<div><dt>${text}</dt><dd>${meaning}</dd></div>`).join('')}</dl></span>`;
+const segments = (action, label, options, value, help = '') => `<div class="pick-segments"><span class="pick-label">${label}</span><div class="pills" role="group" aria-label="${label}">${options.map(([v, text, title]) =>
+  `<button class="${v === value ? 'active' : ''}" data-action="${action}" data-value="${v}" aria-pressed="${v === value}" title="${escape(title)}">${text}</button>`).join('')}</div>${help}</div>`;
 
 const valueIcon = v => v.icon ? socket(v.icon, '', true)
   : v.art ? `<span class="icon-socket"><img class="game-icon" src="${escape(v.art)}" alt=""></span>` : '<span class="icon-socket"></span>';
@@ -228,8 +230,7 @@ export function head(screen, title, aside = '', extra = '') {
   // Origins add no jobs, so their screen has no Jobs menu.
   const categories = CATEGORIES.filter(([id]) => filter.named('', id).length);
   const listed = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names.join('');
-  const Many = many.replace(/^./, c => c.toUpperCase());
-  const show = SHOW.map(([v, text, which]) => [v, text, v === 'all' ? `Every ${KINDS[screen]}, ${which}.` : `${Many} ${which}.`]);
+  const show = showOptions(KINDS[screen]);
   const chipRow = chips.map(({key, verb}) => {
     const v = filter.get(key);
     if (!v) return '';
@@ -245,7 +246,7 @@ export function head(screen, title, aside = '', extra = '') {
       <button id="clear-query" class="clear-btn" data-action="clear-query" aria-label="Clear search" ${query ? '' : 'hidden'}>×</button>
       <kbd>/</kbd>
     </div>
-      ${segments('show', 'Show', show, shows[screen])}${extra}
+      ${segments('show', 'Show', show, shows[screen], showHelp(show))}${extra}
     </div>
     <div class="pick-filters">
       ${categories.map(([id, label]) => `<button class="pick-category" data-action="filter-menu" data-value="${id}" aria-haspopup="menu" aria-expanded="false">${label} ▾</button>`).join('')}

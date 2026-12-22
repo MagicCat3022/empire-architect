@@ -122,7 +122,7 @@ test('a category menu takes a misspelt name by keyboard and Escape leaves it', a
   await expect(jobs).toBeFocused();
 });
 
-test('Can be picked keeps what more picks unlock and drops what two free points cannot reach', async ({ page }) => {
+test('Possible keeps what more picks unlock and drops what two free points cannot reach', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'ethics');
   for (const ethic of ['ethic_fanatic_materialist', 'ethic_militarist', 'ethic_xenophile']) {
@@ -141,7 +141,7 @@ test('Can be picked keeps what more picks unlock and drops what two free points 
   await expect(row(page, 'civic_mining_guilds')).toBeVisible();
 });
 
-test('with every slot used neither Can be picked nor Right now lists a civic', async ({ page }) => {
+test('with every slot used neither Possible nor Available lists a civic', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'civics');
   const add = page.locator('#stage-body .entry:not(.is-chosen) .pick');
@@ -190,7 +190,7 @@ test('a name in effect text has one icon', async ({ page }) => {
   await expect(page.locator(`#inspector ${wet} + ${wet}`)).toHaveCount(0);
 });
 
-test('Right now lists a civic once the empire may take it', async ({ page }) => {
+test('Available lists a civic once the empire may take it', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'civics');
   await page.click('[data-action="show"][data-value="now"]');
