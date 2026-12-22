@@ -20,7 +20,7 @@ Empire Architect is a build planner for Stellaris: a local web app (`planner/`) 
 - **Build assets:** `npm run build` bundles JS and CSS with esbuild into `planner/dist/` (hashed names, source maps). `serve.py` rebuilds when a planner JS/CSS source is newer than `dist/manifest.json`, so while developing, edit a source file and refresh the page. Check the Network panel or `planner/dist/manifest.json` for the hashed names; never edit `planner/dist/`.
 - **Checks:** `npm run check` runs all three: `npm run check:biome` (`biome check .`, linting JS and CSS), `npm run check:types` (`tsc -p tsconfig.json`, `checkJs` for the browser modules and `planner/globals.d.ts`) and `npm run check:python` (`ruff check .`; install Ruff with `python -m pip install ruff`). `npm run check:biome` uses `biome.json`, `npm run check:types` uses `tsconfig.json` and `npm run check:python` uses `pyproject.toml`. The Biome formatter is off so hand-formatted CSS stays as written.
 - **Tests:**
-  - `node --test planner/*.test.js`
+  - `node --test planner/*.test.js tools/stellaris_lab/*.test.js`
   - `cd planner && python -X utf8 -m unittest test_generate test_designs`
   - `cd desktop/src-tauri && cargo test`
   - `npm run test:e2e` (Playwright, Edge, 1920×1080 only; this is a PC app)

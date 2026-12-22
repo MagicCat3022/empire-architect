@@ -7,6 +7,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { loadPlanner } = require('./compare.js');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const LAB_ROOT = 'C:/Users/Magic/AppData/Local/eac-stellaris-lab/sandbox';
@@ -14,14 +15,6 @@ const DEFAULT_DOC_CANDIDATES = [
   path.join(LAB_ROOT, 'out', 'logs', 'script_documentation'),
   path.join(LAB_ROOT, 'logs', 'script_documentation'),
 ];
-
-function loadPlanner() {
-  const root = path.join(REPO, 'planner');
-  for (const file of ['data.js', 'glossary.js', 'rules.js', 'economy.js', 'connections.js', 'views.js', 'governments.js']) {
-    require(path.join(root, file));
-  }
-  return { DATA: globalThis.DATA, Rules: globalThis.Rules, Views: globalThis.Views, Economy: globalThis.Economy, Governments: globalThis.Governments };
-}
 
 function docNames(file) {
   const names = new Set();

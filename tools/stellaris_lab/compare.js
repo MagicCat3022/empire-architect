@@ -5,10 +5,14 @@ const fs = require('node:fs');
 
 function loadPlanner() {
   const root = path.join(__dirname, '..', '..', 'planner');
-  for (const file of ['data.js', 'glossary.js', 'rules.js', 'economy.js', 'connections.js', 'views.js', 'governments.js']) {
-    require(path.join(root, file));
-  }
-  return { DATA: globalThis.DATA, Rules: globalThis.Rules, Economy: globalThis.Economy, Views: globalThis.Views, Governments: globalThis.Governments };
+  const load = file => require(path.join(root, file));
+  load('data.js');
+  load('glossary.js');
+  const { Rules } = load('rules.js');
+  const { Economy } = load('economy.js');
+  const { Views } = load('views.js');
+  const { Governments } = load('governments.js');
+  return { DATA: globalThis.DATA, Rules, Economy, Views, Governments };
 }
 
 const machine = {
