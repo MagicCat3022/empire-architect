@@ -9,8 +9,8 @@ test('Next and Back move focus to the new step heading', async ({ page }) => {
   await expect(page.locator('#stage-head h2')).toBeFocused();
 
   await page.locator('#stage-foot [data-action="go"]').first().click();
-  await expect(page.locator('#stage-head h2')).toHaveText('Species type');
-  await expect(page.locator('#stage-head h2')).toBeFocused();
+  await expect(page.locator('.species-title')).toHaveText('Traits');
+  await expect(page.locator('.species-title')).toBeFocused();
 });
 
 test('summary disclosures hide the native marker and draw the app chevron', async ({ page }) => {

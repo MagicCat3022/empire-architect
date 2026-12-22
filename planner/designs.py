@@ -118,6 +118,7 @@ def to_build(design: Design, climates: dict[str, str]) -> dict:
         "ethics": [entry.value.value for entry in block.all("ethic") if isinstance(entry.value, Scalar)],
         "authority": block.first_scalar("authority", ""),
         "civics": (block.first_block("civics") or Block()).bare_values(),
+        "traits": _traits(species),
         "design": design.text,
     }
     climate = climates.get(block.first_scalar("planet_class", ""))
@@ -126,16 +127,67 @@ def to_build(design: Design, climates: dict[str, str]) -> dict:
     return build
 
 
+def _traits(species: Block) -> list[str]:
+    """A species' trait ids in the file's order, each once."""
+    return list(dict.fromkeys(entry.value.value for entry in species.all("trait") if isinstance(entry.value, Scalar)))
+
+
+def _shown_name(block: Block, key: str) -> str:
+    """A name the file writes out. A generated name is a template of localisation keys and gives none."""
+    name = block.first_block(key)
+    text = unescape(name.first_scalar("key", "")) if name else ""
+    return "" if "%" in text else text
+
+
+def _species_summary(species: Block) -> dict:
+    return {
+        "species": species.first_scalar("class", ""),
+        "speciesName": _shown_name(species, "species_name"),
+        "traits": _traits(species),
+    }
+
+
 def summary(design: Design) -> dict:
-    """The name and the empire picks of a design, for a list of designs."""
+    """What an overview of a design shows. "government" is "" when the file states none."""
     block = design.block
+    secondary = block.first_block("secondary_species")
     return {
         "name": design.name,
-        "species": (block.first_block("species") or Block()).first_scalar("class", ""),
+        **_species_summary(block.first_block("species") or Block()),
+        "secondary": _species_summary(secondary) if secondary and secondary.first_scalar("class") else None,
         "origin": block.first_scalar("origin", ""),
         "authority": block.first_scalar("authority", ""),
+        "government": block.first_scalar("government", ""),
         "ethics": [entry.value.value for entry in block.all("ethic") if isinstance(entry.value, Scalar)],
         "civics": (block.first_block("civics") or Block()).bare_values(),
+        "planet": {"name": _shown_name(block, "planet_name"), "class": block.first_scalar("planet_class", "")},
+    }
+
+
+def _index(block: Block, key: str) -> int:
+    return _number(block.first_scalar(key, "0")) or 0
+
+
+def appearance(design: Design) -> dict[str, tuple]:
+    """What each picture of a design is drawn from: the arguments of the `art.Art` method of its name.
+
+    The game shows an empire by its ruler, so the portrait has the ruler's colour, clothes and hair.
+    """
+    block = design.block
+    species = block.first_block("species") or Block()
+    ruler = block.first_block("ruler") or Block()
+    person = ruler if ruler.first_scalar("portrait") else species
+    flag = block.first_block("empire_flag") or Block()
+    images = [flag.first_block(key) or Block() for key in ("icon", "background")]
+    colours = (flag.first_block("colors") or Block()).bare_values()
+    return {
+        "portrait": (person.first_scalar("portrait", ""), person.first_scalar("gender", ""),
+                     _index(person, "texture"), _index(person, "clothes"), _index(person, "attachment")),
+        "flag": (*((image.first_scalar("category", ""), image.first_scalar("file", "")) for image in images),
+                 tuple(colours)),
+        "room": (block.first_scalar("room", ""), block.first_scalar("city_graphical_culture", ""),
+                 block.first_scalar("planet_class", "")),
+        "globe": (block.first_scalar("planet_class", ""),),
     }
 
 
@@ -228,6 +280,8 @@ class Pick:
     # The trait points and trait picks the pick adds, as (archetype in lower case, amount).
     trait_points: tuple[tuple[str, int], ...] = ()
     trait_picks: tuple[tuple[str, int], ...] = ()
+    # The budget of each swap_type that has one, with its trigger.
+    trait_swaps: tuple[tuple[Block | None, tuple, tuple], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,6 +291,10 @@ class TraitRules:
     cost: int = 0
     opposites: frozenset[str] = frozenset()
     archetypes: frozenset[str] | None = None
+    # The species classes that can take the trait.
+    classes: frozenset[str] | None = None
+    # The portraits that take the trait whatever their class and archetype.
+    portraits: frozenset[str] = frozenset()
     origins: frozenset[str] | None = None
     forbidden_origins: frozenset[str] = frozenset()
     civics: frozenset[str] | None = None
@@ -583,21 +641,33 @@ def _holds(trigger: Block, values: Collection[str]) -> bool:
     return all(part for entry in trigger.entries if (part := _condition(entry, values)) is not None)
 
 
+def _budget(modifier: Block | None) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
+    """The trait points and trait picks a modifier block adds, each with the archetype it names."""
+    budget: dict[str, list[tuple[str, int]]] = {"points": [], "picks": []}
+    for entry in (modifier or Block()).entries:
+        match = _TRAIT_BUDGET.fullmatch(entry.key or "")
+        if match and isinstance(entry.value, Scalar) and (amount := _number(entry.value.value)) is not None:
+            budget[match.group(2).lower()].append((match.group(1).casefold(), amount))
+    return tuple(budget["points"]), tuple(budget["picks"])
+
+
 def _pick(block: Block) -> Pick:
     secondary = block.first_block("has_secondary_species")
     nomadic = None
     requirements = []
+    swaps = []
+    for entry in block.entries:
+        if entry.key == "swap_type" and isinstance(entry.value, Block):
+            points, picks = _budget(entry.value.first_block("modifier"))
+            if points or picks:
+                swaps.append((entry.value.first_block("trigger"), points, picks))
     for requirement in ("potential", "possible"):
         rules = block.first_block(requirement) or Block()
         rule = rules.first_scalar("is_nomadic")
         if rule in ("yes", "no"):
             nomadic = rule == "yes"
         requirements += [(entry.key, entry.value) for entry in rules.entries if entry.key in REQUIREMENT_FIELDS and isinstance(entry.value, Block)]
-    budget: dict[str, list[tuple[str, int]]] = {"points": [], "picks": []}
-    for entry in (block.first_block("modifier") or Block()).entries:
-        match = _TRAIT_BUDGET.fullmatch(entry.key or "")
-        if match and isinstance(entry.value, Scalar) and (amount := _number(entry.value.value)) is not None:
-            budget[match.group(2).lower()].append((match.group(1).casefold(), amount))
+    points, picks = _budget(block.first_block("modifier"))
     colony = preference = ""
     for entry in block.entries:
         if not isinstance(entry.value, Scalar):
@@ -610,8 +680,9 @@ def _pick(block: Block) -> Pick:
         colony=colony,
         preference=preference,
         requirements=tuple(requirements),
-        trait_points=tuple(budget["points"]),
-        trait_picks=tuple(budget["picks"]),
+        trait_points=points,
+        trait_picks=picks,
+        trait_swaps=tuple(swaps),
         traits=_items(block.first_block("traits"), "trait") + _items(block.first_block("soft_traits"), "trait"),
         secondary=None if secondary is None else _items(secondary.first_block("traits"), "trait"),
         initializers=_items(block.first_block("initializers")),
@@ -635,6 +706,8 @@ def _trait_rules(block: Block) -> TraitRules:
         cost=_number(raw) or 0,
         opposites=frozenset(_items(block.first_block("opposites"))),
         archetypes=listed("allowed_archetypes"),
+        classes=listed("species_class"),
+        portraits=listed("portrait_override") or frozenset(),
         origins=listed("allowed_origins"),
         forbidden_origins=listed("forbidden_origins") or frozenset(),
         civics=listed("allowed_civics"),
@@ -646,7 +719,7 @@ def _trait_rules(block: Block) -> TraitRules:
 
 # --- Builds to designs --------------------------------------------------------------------------
 
-BUILD_FIELDS = {"name": str, "species": str, "origin": str, "authority": str, "ethics": list, "civics": list, "climate": str, "design": str}
+BUILD_FIELDS = {"name": str, "species": str, "origin": str, "authority": str, "ethics": list, "civics": list, "traits": list, "climate": str, "design": str}
 
 
 def check_build(build: object) -> dict:
@@ -856,7 +929,8 @@ class _Export:
             _put(block, "name_list", names.name_list, SPECIES_ORDER)
             _put(block, "gender", _word("not_set"), SPECIES_ORDER)
         elif not kept:
-            self.note(f"Set the species portrait and traits to the {cls} defaults: the build changed the species type.")
+            defaulted = "portrait" if not index and self.build["traits"] else "portrait and traits"
+            self.note(f"Set the species {defaulted} to the {cls} defaults: the build changed the species type.")
         _put(block, "class", cls, SPECIES_ORDER)
         portrait = block.first_scalar("portrait", "")
         if not kept or portrait not in playset.portraits(cls):
@@ -868,12 +942,25 @@ class _Export:
             fallback = self._species_names(cls, 0).name_list
             self.note(f"Replaced the name list {name_list}: the playset has no such name list.")
             _put(block, "name_list", fallback, SPECIES_ORDER)
-        traits = list(_items(block, "trait")) if kept else []
+        current = list(_items(block, "trait"))
+        # The build holds the founder species' traits. An empty list, as in a build saved before
+        # the planner held traits, keeps the design's own.
+        chosen = list(self.build["traits"]) if not index else []
+        lacking = [t for t in current if t not in playset.traits] if chosen else []
+        if chosen:
+            traits = list(dict.fromkeys(chosen))
+            # A trait the playset lacks stays where the design has it.
+            for trait in lacking:
+                traits.insert(min(current.index(trait), len(traits)), trait)
+                self.note(f"Kept the trait {trait}, which the playset lacks.")
+        else:
+            traits = current if kept else []
         archetype = playset.classes[cls].archetype
+        self.portrait = block.first_scalar("portrait", "")
         needed = {*playset.classes[cls].traits, *forced}
         kept_traits = []
         for trait in traits:
-            if trait in needed:
+            if trait in needed or trait in lacking:
                 kept_traits.append(trait)
             elif trait in old_forced:
                 self.note(f"Removed the trait {trait}: the build has no pick that adds it.")
@@ -911,8 +998,11 @@ class _Export:
         if budget is None:
             return
         source = budget.points_from.casefold()
-        points = budget.points + sum(amount for pick in self.picks for key, amount in pick.trait_points if key == source)
-        picks = budget.picks + sum(amount for pick in self.picks for key, amount in pick.trait_picks if key == source)
+        # A pick's swaps state the same budget under different triggers, and the game uses one of them.
+        added = [(pick.trait_points, pick.trait_picks) for pick in self.picks]
+        added += [pick.trait_swaps[0][1:] for pick in self.picks if pick.trait_swaps]
+        points = budget.points + sum(amount for extra, _ in added for key, amount in extra if key == source)
+        picks = budget.picks + sum(amount for _, extra in added for key, amount in extra if key == source)
 
         def cost(trait: str) -> int:
             rules = playset.traits.get(trait)
@@ -960,8 +1050,11 @@ class _Export:
         ethics = set(build["ethics"])
         if rules is None:
             return "the playset has no such trait"
-        if rules.archetypes is not None and archetype not in rules.archetypes:
-            return f"it does not allow the {archetype} archetype"
+        if self.portrait not in rules.portraits:
+            if rules.archetypes is not None and archetype not in rules.archetypes:
+                return f"it does not allow the {archetype} archetype"
+            if rules.classes is not None and self.cls not in rules.classes:
+                return f"it does not allow the {self.cls} species class"
         opposite = next((other for other in sorted(needed) if other in rules.opposites or trait in traits.get(other, TraitRules()).opposites), "")
         if opposite:
             return f"it is the opposite of {opposite}, which the build needs"

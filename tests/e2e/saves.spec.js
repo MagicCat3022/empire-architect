@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
-import { openPlanner } from './helpers.js';
+import { openPlanner, goTo } from './helpers.js';
 
 async function menuAction(page, action) {
   await page.click('#menu-btn');
@@ -11,8 +11,11 @@ const readSaved = page => page.evaluate(() => JSON.parse(localStorage.getItem('e
 
 test('loading an older build file saves a copy and leaves the newer saved empire unchanged', async ({ page }) => {
   await openPlanner(page);
-  await page.fill('#name', 'Save Safety');
   await page.click('[data-action="pick-species"][data-value="MACHINE"]');
+  // The Species, Origin and Civics screens have no empire sheet, so the name is set on Ethics.
+  await goTo(page, 'ethics');
+  await page.fill('#name', 'Save Safety');
+  await goTo(page, 'species');
 
   await menuAction(page, 'save');
   await expect(page.locator('#notice')).toHaveText('Saved "Save Safety"');

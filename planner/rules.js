@@ -1,3 +1,5 @@
+import { Traits } from './traits.js';
+
   const yes = { ok: true }, no = { ok: false }, unknown = { ok: null };
   const lists = new Set(['ethics', 'civics', 'authority', 'origin', 'country_type', 'traits',
     'species_archetype', 'species_class', 'graphical_culture', 'preferred_planet_class', 'ship_categories']);
@@ -408,7 +410,7 @@
       case 'technology': return b.technologies.includes(id) || startsWithTech(ctx, id);
       case 'tradition': return b.traditions.includes(id);
       case 'building': return buildingCount(ctx, id) > 0;
-      case 'traits': return profile(ctx).traits.has(id) || null;
+      case 'traits': return profile(ctx).traits.has(id) || b.traits?.includes(id) || null;
       case 'species_archetype': case 'species_class': return species(ctx, field, id);
       case 'preferred_planet_class': {
         const preferred = profile(ctx).preference;
@@ -1291,10 +1293,13 @@
       ethicsText = `Spend ${ethicsNeeded} more ethic point${ethicsNeeded === 1 ? '' : 's'} on ${where}.`;
       errors.add(ethicsText);
     }
+    // Traits are checked against the picks, so their conflicts do not rule a pick out.
     const blocking = [...errors];
     const slotsFull = civicPoints > civicLimit;
     if (slotsFull) errors.add(`Civics cost ${civicPoints} points. The limit is ${civicLimit}.`);
-    return { errors: [...errors], blocking, slotsFull, unknown: [...unresolved], points, civicPoints, civicLimit, ethicsNeeded, ethicsText, issues };
+    const traitErrors = Traits.errors(build);
+    for (const text of traitErrors) errors.add(text);
+    return { errors: [...errors], blocking, traitErrors, slotsFull, unknown: [...unresolved], points, civicPoints, civicLimit, ethicsNeeded, ethicsText, issues };
   }
 
   // Requirement trees. Every node has `holds`, the truth of the expression

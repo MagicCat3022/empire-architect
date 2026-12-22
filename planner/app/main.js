@@ -1,11 +1,11 @@
 import { $, button, confirmSheet, copyText, dialog, goBack, notify, takeConfirmed, trail } from './dom.js';
-import { build, blank, entries, fields, filters, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setHintDismissed, setInspected, setInspectTrail, setLimit, setOriginSort, setPendingPreset, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, tab, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
+import { build, blank, entries, fields, filters, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setInspected, setInspectTrail, setLimit, setOriginSort, setPendingPreset, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, tab, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
 import { contexts } from './effects.js';
 import { closeMenu, openMenu, stepKey, tooltip, inspect, select, renderInspector, renderLayout, renderNav, renderSheet, closeInspector, inspectBack, openScript } from './ui.js';
 import { holdRow, picked, setPicked } from './list.js';
 import { go, homeOf, setRenderer } from './routing.js';
 import { PRESETS, applyPreset, setTraditionTree, setTraditionVariants, shownTradition } from './planet.js';
-import { gameDesigns, openDesign, exportForm, exportDesign, downloadBuild, pickBuildFile, openBuildFile, stored } from './import.js';
+import { openImport, drawImport, pickDesign, filterDesigns, importEnter, artMissing, openDesign, exportForm, exportDesign, downloadBuild, pickBuildFile, openBuildFile, stored } from './import.js';
 import * as species from './species.js';
 import * as origin from './origin.js';
 import * as ethics from './ethics.js';
@@ -71,7 +71,7 @@ function renderStage() {
     body.removeAttribute('aria-labelledby');
   }
   switch (view) {
-    case 'species': body.innerHTML = species.body(); break;
+    case 'species': species.render(body); break;
     case 'ethics': body.className = 'stage-body wheel-stage'; body.innerHTML = ethics.body(); break;
     case 'review': body.innerHTML = review.body(); break;
     case 'compare': compare.render(); break;
@@ -88,6 +88,14 @@ function render() {
   prepare();
   contexts.clear();
   renderNav();
+  $('import').hidden = view !== 'import';
+  if (view !== 'import') document.querySelector('.nav-import').removeAttribute('aria-current');
+  else {
+    renderLayout();
+    Wiki.hide();
+    drawImport();
+    return;
+  }
   if (view === 'wiki') {
     renderLayout();
     Wiki.show(wikiRoute);
@@ -115,7 +123,9 @@ function render() {
       inspect(`#effects:${jobCard.dataset.jobFocus}`);
       return;
     }
-    const el = target.closest('button');
+    // A click anywhere on a trait row takes or removes the trait; its links keep their own action.
+    const traitRow = /** @type {HTMLElement} */ (target.closest('[data-trait-row]'));
+    const el = target.closest('button') || traitRow?.querySelector('button.trait-name:enabled');
     if (!el) return;
     const {action, value:id, delta} = el.dataset;
     const within = !!el.closest('#inspector');
@@ -125,6 +135,8 @@ function render() {
       $('menu-btn').focus({preventScroll: true});
     }
     if (action === 'inspect' && view === 'wiki') return Wiki.open(id);
+    // The import screen has no inspector: its rows show their game text on hover.
+    if (action === 'inspect' && view === 'import') return;
     // A link in a tooltip opens with the tooltip's trail, so the page keeps its context and a way back.
     const tipTrail = !within && /** @type {HTMLElement} */ (el.closest('.game-tip [data-context]'))?.dataset.context.split(' ');
     if (action === 'inspect' && tipTrail) {
@@ -146,11 +158,9 @@ function render() {
       case 'confirm-yes': return takeConfirmed()?.();
       case 'menu': return $('menu').hidden ? openMenu() : closeMenu();
       case 'about': return inspect('#about', within);
-      case 'dismiss-hint':
-        setHintDismissed(true);
-        saveUi();
-        renderStage();
-        return;
+      case 'set-climate':
+        build.climate = id;
+        break;
       case 'go': return go(id);
       case 'planet-tab':
         go('planet', {tab:id});
@@ -196,10 +206,23 @@ function render() {
         setTraditionVariants(id);
         renderStage();
         return;
-      case 'pick-species':
+      case 'pick-species': {
+        // The traits the old class gave go with it.
+        const given = DATA.classTraits?.[build.species] || [];
+        build.traits = build.traits.filter(trait => !given.includes(trait));
         build.species = id;
-        select(`species:${id}`);
         break;
+      }
+      case 'pick-trait':
+        build.traits = build.traits.includes(id) ? build.traits.filter(trait => trait !== id) : [...build.traits, id];
+        break;
+      case 'trait-filter':
+        species.setJobFilter(id);
+        renderStage();
+        return;
+      case 'rebuild-data':
+        /** @type {any} */ (window).__TAURI__.core.invoke('rebuild_data');
+        return;
       case 'clear-query':
         setQuery('');
         setLimit(50);
@@ -287,7 +310,8 @@ function render() {
         break;
       }
       case 'saved': return stored();
-      case 'game-import': return gameDesigns();
+      case 'game-import': return openImport();
+      case 'design-pick': return pickDesign(id);
       case 'game-open': return openDesign(id);
       case 'game-export-form': return exportForm();
       case 'game-export': return exportDesign();
@@ -308,7 +332,7 @@ function render() {
         });
       }
       case 'copy-build': {
-        const lines = Saves.summary(build, id => entries[id]?.name || pretty(id)).split('\n');
+        const lines = Saves.summary(build, id => entries[id]?.name || DATA.traits?.[id]?.name || pretty(id)).split('\n');
         lines.splice(1, 0, `Species type: ${speciesName(build)}`);
         lines.push('Made with Empire Architect');
         return copyText(lines.join('\n'), 'Copied the build summary.');
@@ -350,10 +374,19 @@ function render() {
 
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
+  document.addEventListener('pointerover', event => {
+    const row = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (event.target).closest('[data-trait-row]'));
+    if (row) species.focusTrait(row.dataset.traitRow);
+  });
+
   document.addEventListener('keydown', event => {
     const target = /** @type {HTMLElement} */ (event.target);
     if (event.key === 'Enter' && target.id === 'design-name') {
       exportDesign();
+      return;
+    }
+    if (event.key === 'Enter' && view === 'import' && !dialog.open && $('menu').hidden && importEnter(target)) {
+      event.preventDefault();
       return;
     }
     if (pickerKeys(event)) return;
@@ -388,9 +421,18 @@ function render() {
     items[to].focus({preventScroll: true});
   });
 
+  // Image errors do not bubble, so the capture phase catches them.
+  document.addEventListener('error', event => {
+    const image = /** @type {HTMLElement} */ (event.target);
+    if (image.matches?.('#import img[data-art]')) artMissing(/** @type {HTMLImageElement} */ (image));
+  }, true);
+
   document.addEventListener('input', event => {
+    const field = /** @type {HTMLInputElement} */ (event.target);
+    if (field.id === 'design-filter') return filterDesigns(field.value);
     const t = /** @type {HTMLInputElement} */ (event.target);
     if (t.id === 'name') { build.name = t.value; persist(); }
+    if (t.id === 'trait-query') { species.setTraitQuery(t.value); species.renderTraitList(); }
     if (t.id === 'query') {
       setQuery(t.value);
       setLimit(50);

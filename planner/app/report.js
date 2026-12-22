@@ -1,4 +1,4 @@
-import { entries, escape, marked, names, ref } from './state.js';
+import { entries, everyName, marked, ref } from './state.js';
 import { plural } from './dom.js';
 import { Rules } from '../rules.js';
 import { Views } from '../views.js';
@@ -53,8 +53,8 @@ export function conditionRows(items,context,parentOp='and') {
       seen.add(key);
       const entry = typeof node.value==='string' && entries[node.value];
       body = entry && entry.id!==context && label.endsWith(entry.name)
-        ? escape(label.slice(0,-entry.name.length)) + ref(entry.id) : names(label,context);
-      if (node.conflict) body += ` (conflicts with ${names(node.conflict,context)})`;
+        ? everyName(label.slice(0,-entry.name.length),context) + ref(entry.id) : everyName(label,context);
+      if (node.conflict) body += ` (conflicts with ${everyName(node.conflict,context)})`;
     } else if (node.op==='if') {
       body = node.branches.map(({when,then},i) =>
         (when ? `${i?'Else if':'If'}${conditionRows(when.items,context)}Then` : 'Otherwise') +

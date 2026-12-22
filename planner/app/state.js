@@ -1,5 +1,6 @@
 import { confirmSheet, notify, plural } from './dom.js';
 import { Rules } from '../rules.js';
+import { Traits } from '../traits.js';
 import { Economy } from '../economy.js';
 import { Connections } from '../connections.js';
 import { Finder } from '../finder.js';
@@ -80,7 +81,7 @@ export const ethicCost = id => {
 };
 export const ethicArt = id => entries[id]?.icon ? iconImg(id, true)
   : `<span class="ethic-node-fallback" aria-hidden="true">${escape(String(entries[id]?.name || pretty(id)).split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase())}</span>`;
-export const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false, disabled:[], design:''});
+export const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], traits:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false, disabled:[], design:''});
 export const speciesName = b => Rules.speciesTypes.find(s=>s.id===b.species)?.name || 'Automatic';
 export const pretty = key => key.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
 export const name = id => escape(entries[id]?.name || pretty(id));
@@ -96,7 +97,9 @@ export const plainNumber = new Intl.NumberFormat('en', {maximumFractionDigits:4}
 export const offTag = (b, id, inline = false) => b.disabled.includes(id) ? `<small class="off-tag">${inline ? ' (off on this planet)' : 'Off on this planet'}</small>` : '';
 export const slotText = c => c.slotsFull ? `${plural(c.civicPoints - c.civicLimit, 'slot')} over` : `${c.civicPoints} of ${plural(c.civicLimit, 'slot')}`;
 export const whole = (label, context) => { const id = exact(label, context); return id ? link(id, label) : escape(label); };
-export const ref = id => entries[id] ? link(id) : whole(modifierLabel(id));
+const traitRef = (id, trait) => `<span class="trait-named" data-trait="${escape(id)}">${
+  trait.icon ? `<img class="trait-icon" src="${escape(trait.icon)}" alt="">` : ''}${escape(trait.name)}</span>`;
+export const ref = id => entries[id] ? link(id) : DATA.traits?.[id] ? traitRef(id, DATA.traits[id]) : whole(modifierLabel(id));
 export const list = (items,context,render=names) => items.length ? `<ul>${items.map(s => `<li>${render(s,context)}</li>`).join('')}</ul>` : '';
 export function resource(key) {
   const id = `resource:${key}`;
@@ -115,6 +118,7 @@ export function normalize(b) {
   b.climate ??= 'wet';
   b.resort ??= false;
   b.disabled ??= [];
+  b.traits ??= [];
   b.design ??= '';
   for (const id of Object.keys(b.jobs)) {
     const base = baseJob(id);
@@ -169,10 +173,14 @@ export function toggle(b, id) {
     return;
   }
   const k = entries[id].kind, field = fields[k], current = b[field];
+  const given = Traits.forced(b);
   if (typeof current === 'string') b[field] = current === id ? '' : id;
   else if (Array.isArray(current)) b[field] = current.includes(id) ? current.filter(x => x !== id) : [...current, id];
   else if (current[id]) delete current[id];
   else current[id] = k === 'job' ? 100 : 1;
+  // A trait a dropped origin, civic or authority gave goes with it.
+  const kept = Traits.forced(b);
+  if (b.traits) b.traits = b.traits.filter(trait => !given.has(trait) || kept.has(trait));
 }
 export function pickWheelEthic(b, id) {
   if (b.ethics.includes(id)) {
@@ -190,20 +198,19 @@ export const STEPS = [
   {id:'species', label:'Species'}, {id:'origin', label:'Origin'}, {id:'ethics', label:'Ethics & authority'},
   {id:'civics', label:'Civics'}, {id:'review', label:'Review'}
 ];
-export const VIEWS = [...STEPS.map(s => s.id), 'planet', 'compare', 'wiki'];
+export const VIEWS = [...STEPS.map(s => s.id), 'planet', 'compare', 'wiki', 'import'];
 export const PLANET_TABS = [['job','Jobs'], ['building','Buildings'], ['technology','Technologies'], ['tradition','Traditions'], ['effects','Civic effects on jobs']];
 export const stepOf = {origin:'origin', ethic:'ethics', authority:'ethics', civic:'civics'};
 export const uiKey = 'eac.planner.ui';
-export let view = 'species', tab = 'job', originSort = 'game', hintDismissed = false;
+export let view = 'species', tab = 'job', originSort = 'game';
 try {
   const ui = JSON.parse(localStorage.getItem(uiKey));
   if (VIEWS.includes(ui?.view)) view = ui.view;
   if (ui?.originSort === 'name') originSort = 'name';
   if (PLANET_TABS.some(([id]) => id === ui?.tab)) tab = ui.tab;
-  hintDismissed = ui?.hintDismissed === true;
 } catch { /* A missing or unreadable record starts on Species. */ }
 export function saveUi() {
-  try { localStorage.setItem(uiKey, JSON.stringify({view, tab, originSort, hintDismissed})); }
+  try { localStorage.setItem(uiKey, JSON.stringify({view, tab, originSort})); }
   catch { /* The build's own save reports storage problems. */ }
 }
 export let query = '', limit = 50, compareIndex = 0;
@@ -251,7 +258,6 @@ export let ethicsSeen = Views.ethicsSeen(false, view);
 export function setView(v) { view = v; }
 export function setTab(v) { tab = v; }
 export function setOriginSort(v) { originSort = v; }
-export function setHintDismissed(v) { hintDismissed = v; }
 export function setQuery(v) { query = v; }
 export function setLimit(v) { limit = v; }
 export function setBaseOutput(v) { baseOutput = v; }

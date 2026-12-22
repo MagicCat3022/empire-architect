@@ -35,6 +35,7 @@ const DEFAULT_BUILD = {
   authority: '',
   origin: '',
   civics: [],
+  traits: [],
   jobs: {},
   buildings: {},
   technologies: [],
@@ -512,7 +513,7 @@ function normalizeBuild(raw) {
   for (const key of Object.keys(DEFAULT_BUILD)) {
     if (raw[key] !== undefined && raw[key] !== null) build[key] = raw[key];
   }
-  for (const key of ['ethics', 'civics', 'technologies', 'traditions', 'disabled']) {
+  for (const key of ['ethics', 'civics', 'traits', 'technologies', 'traditions', 'disabled']) {
     if (!Array.isArray(build[key])) throw new CliError(`Build field "${key}" must be an array.`);
     build[key] = [...build[key]];
   }

@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+import { openPlanner } from './helpers.js';
+
+const openWithAquaticTrait = async page => {
+  await openPlanner(page);
+  await page.evaluate(() => {
+    localStorage.setItem('eac.planner.1', JSON.stringify({saved: [], build: {
+      name: 'Aquatic', species: 'AQUATIC', traits: ['trait_aquatic'], ethics: [], authority: '', origin: '', civics: [],
+      technologies: [], traditions: [], buildings: {}, jobs: {}, months: 12,
+    }}));
+  });
+  await page.reload();
+  return page.locator('[data-trait-row="trait_aquatic"]');
+};
+
+test('a trait row shows its drawbacks, however long its benefits are', async ({ page }) => {
+  await page.setViewportSize({width: 1280, height: 800});
+  const row = await openWithAquaticTrait(page);
+  await expect(row).toBeVisible();
+  // Aquatic costs housing and habitability on worlds that are not Wet.
+  const outside = await row.locator('.trait-effects').evaluate(effects => {
+    const box = effects.getBoundingClientRect();
+    const drawbacks = [...effects.querySelectorAll('b.bad')];
+    return {drawbacks: drawbacks.map(b => b.textContent), hidden: drawbacks.filter(b => {
+      const rect = b.getBoundingClientRect(), clip = b.closest('.fx-good')?.getBoundingClientRect() || box;
+      return !rect.height || rect.bottom > Math.min(box.bottom, clip.bottom) + 2;
+    }).length};
+  });
+  expect(outside.drawbacks).toEqual(['+30%', '-20%']);
+  expect(outside.hidden).toBe(0);
+});
+
+test('a highlighted word in a trait has one picture', async ({ page }) => {
+  const row = await openWithAquaticTrait(page);
+  await expect(row.locator('.term-highlight', {hasText: 'Wet'}).first().locator('img')).toHaveCount(1);
+});

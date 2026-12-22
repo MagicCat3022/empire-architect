@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { Saves } = await import('./saves.js');
 globalThis.Saves = Saves;
 
-const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false});
+const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], traits:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false});
 
 test('saving a draft opened from a saved empire updates that entry', () => {
   const saved = [{...blank(), name:'Other'}, {...blank(), name:'Mine'}];
@@ -153,14 +153,20 @@ test('a build file name leaves out the characters file systems reject', () => {
 });
 
 test('pruning a game design drops the picks the playset lacks and lists them', () => {
-  const playset = new Set(['species:HUM', 'origin:o', 'ethic:e1', 'civic:c1']);
+  const playset = new Set(['species:HUM', 'origin:o', 'ethic:e1', 'civic:c1', 'trait:t2']);
   const known = (kind, id) => playset.has(`${kind}:${id}`);
-  const build = {...blank(), species:'PRE_HUM', origin:'o', authority:'auth_lost', ethics:['e1', 'e2'], civics:['c2', 'c1']};
+  const build = {...blank(), species:'PRE_HUM', origin:'o', authority:'auth_lost', ethics:['e1', 'e2'], civics:['c2', 'c1'], traits:['t1', 't2']};
   const {build: kept, dropped} = Saves.prune(build, known);
-  assert.deepEqual([kept.species, kept.origin, kept.authority, kept.ethics, kept.civics], ['', 'o', '', ['e1'], ['c1']]);
+  assert.deepEqual([kept.species, kept.origin, kept.authority, kept.ethics, kept.civics, kept.traits], ['', 'o', '', ['e1'], ['c1'], ['t2']]);
   assert.deepEqual(dropped, [
     {kind:'species', id:'PRE_HUM'}, {kind:'authority', id:'auth_lost'}, {kind:'ethic', id:'e2'}, {kind:'civic', id:'c2'},
+    {kind:'trait', id:'t1'},
   ]);
+});
+
+test('a build file saved before traits opens with none', () => {
+  const {traits, ...old} = blank();
+  assert.deepEqual(Saves.fromFile(JSON.stringify({version: 1, build: old}), blank()).traits, []);
 });
 
 test('summary lists the build in plain text', () => {

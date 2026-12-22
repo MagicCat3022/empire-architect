@@ -3378,7 +3378,7 @@ class InstalledWikiExportTests(unittest.TestCase):
             "civic": 399, "origin": 76, "ethic": 33, "authority": 9, "government": 214,
             "tradition": 245, "job": 503, "building": 680, "technology": 1035,
             "policy": 68, "decision": 211, "edict": 224, "trait": 108, "resource": 35,
-            "concept": 981,
+            "concept": 983,
         })
         for category in self.wiki["categories"]:
             self.assertTrue((generate.PLANNER / category["icon"]).is_file(), category["icon"])

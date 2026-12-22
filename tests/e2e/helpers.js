@@ -7,7 +7,7 @@ async function openPlanner(page) {
   });
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
-  await expect(page.locator('#stage-head h2')).toHaveText('Species type');
+  await expect(page.locator('.species-title')).toHaveText('Traits');
   return errors;
 }
 

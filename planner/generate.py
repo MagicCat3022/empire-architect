@@ -10,6 +10,7 @@ from functools import cache
 import json
 from pathlib import Path
 import re
+import struct
 import sys
 from typing import Sequence
 
@@ -27,8 +28,11 @@ from eac_wiki.metascript import evaluate_expression, format_number, protect_expr
 from eac_wiki.model import Definition, ExtractionResult, JobVariant, Relation, SourceRef
 from eac_wiki.playset import Mod, PlaysetError, add_playset_arguments, playset_from_args
 from eac_wiki.relationships import infer_relationships
+import art
+import designs
 from eac_wiki import render
 from eac_wiki.render import EntityLinker, _relation_effect_summaries, is_percentage, render_condition
+from traits import trait_data
 
 
 # Top-level script keys that only the "Game script" drawer reads in full. In data.js these rows keep
@@ -784,6 +788,48 @@ class Icons:
         if earlier:
             earlier[1].exception()
         self.saves[destination] = (relative, self.pool.submit(image.save, destination, **options))
+
+    def portraits(self, keys) -> None:
+        """Draws icons/portraits/<key>.webp. The app shows a picture it lacks as missing."""
+        renderer = art.Art(self.files)
+        destination = PLANNER / "icons/portraits"
+        destination.mkdir(parents=True, exist_ok=True)
+        for key in dict.fromkeys(keys):
+            try:
+                image = renderer.portrait(key)
+            except (OSError, ValueError, KeyError, IndexError, struct.error) as exc:
+                self.warnings.append(f"Cannot draw the portrait {key}: {exc}")
+                continue
+            if image:
+                self.save(f"portrait {key}", image, destination / f"{key}.webp", {"quality": 90, "method": 4})
+
+    def homeworlds(self, classes: list[dict]) -> list[str]:
+        """Draws the room of each species class on a homeworld of each climate (icons/rooms/<class>_<planet
+        class>.webp) and the globe of each planet class a homeworld can be (icons/planets/<planet class>.webp),
+        and returns those planet classes."""
+        playset = designs.Playset(self.files)
+        renderer = art.Art(self.files)
+        room = playset.default.first_scalar("room", "") or "default_room"
+        planets = dict.fromkeys(playset.home_planets)
+        for pick in playset.picks.values():
+            planets.update(dict.fromkeys(name for name in (pick.preference, pick.colony) if name))
+        rooms = [("rooms", f"{c['id']}_{planet}", renderer.room, (room, playset.classes[c["id"]].culture, planet))
+                 for c in classes for planet in ("pc_continental", "pc_desert", "pc_arctic")]
+        globes = [("planets", planet, renderer.globe, (planet,)) for planet in planets]
+        drawn = []
+        for folder, name, draw, inputs in rooms + globes:
+            destination = PLANNER / "icons" / folder
+            destination.mkdir(parents=True, exist_ok=True)
+            try:
+                image = draw(*inputs)
+            except (OSError, ValueError, KeyError, IndexError, struct.error) as exc:
+                self.warnings.append(f"Cannot draw {folder} {name}: {exc}")
+                continue
+            if image:
+                self.save(f"{folder} {name}", image, destination / f"{name}.webp", {"quality": 85, "method": 4})
+                if folder == "planets":
+                    drawn.append(name)
+        return drawn
 
     def finish(self) -> None:
         """Waits for every icon file and warns about the files the encoder could not write."""
@@ -3023,7 +3069,11 @@ def start_buildings(scripts: Scripts) -> list[dict]:
 
 
 def species_classes(scripts: Scripts, entries: Entries) -> list[dict]:
-    """Founder species classes the empire creator offers, in game order."""
+    """Founder species classes the empire creator offers, in game order.
+
+    "portrait" names the class's default portrait.
+    """
+    playset = designs.Playset(scripts.files)
     result = []
     for definition in scripts.definitions("species_classes", "species_class").values():
         block = definition.block
@@ -3034,11 +3084,13 @@ def species_classes(scripts: Scripts, entries: Entries) -> list[dict]:
         if archetype not in SPECIES_ARCHETYPES or never:
             continue
         possible = block.first_block("possible")
+        portrait = playset.default_portrait(definition.id)
         result.append({
             "id": definition.id,
             "name": entries.text(definition.id) or humanize_identifier(definition.id),
             "archetype": archetype,
             "possible": triples(possible) if possible else [],
+            **({"portrait": portrait} if portrait else {}),
         })
     return sorted(result, key=lambda c: c["archetype"] == "MACHINE")
 
@@ -5453,6 +5505,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     static_modifiers = scripts.definitions("static_modifiers", "modifier")
     modifiers = {k: triples(d.block, entries.stat_keys) for k, d in static_modifiers.items()
                  if k.endswith(("_add", "_mult"))}
+    trait_rows = trait_data(entries, icons, scripts, {**groups["civic"], **groups["authority"]}, triples)
     render.percentage_flags.update(modifier_percentages(
         scripts, catalog, entries.stat_keys, static_modifiers, scripted_modifiers))
     modifier_names = entries.modifier_names()
@@ -5460,7 +5513,14 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     render.percentage_flags.update(modifier_percentages(
         scripts, catalog, entries.stat_keys, static_modifiers, scripted_modifiers))
     entries.resolve_links(glossary["terms"])
+    classes = species_classes(scripts, entries)
+    icons.portraits(c["portrait"] for c in classes if "portrait" in c)
+    homeworlds = {planet: entries.text(planet) or humanize_identifier(planet) for planet in icons.homeworlds(classes)}
     name_art = name_icons(entries, scripts, catalog, icons)
+    # The game has no icon for a climate, so a planet of that climate stands for it.
+    for climate, planet in (("Wet", "pc_continental"), ("Dry", "pc_desert"), ("Cold", "pc_arctic")):
+        if planet in homeworlds:
+            name_art.setdefault(climate, f"icons/planets/{planet}.webp")
     icons.finish()
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)
@@ -5475,6 +5535,8 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         warnings.append("Missing names: " + ", ".join(sorted(entries.missing)))
     warnings.extend(entries.missing_tooltip_warnings())
     planner_names = planner_name_maps(entries, trigger_rows, groups["policy"], modifier_names, catalog)
+    planner_names["planetClasses"] = {key: entries.text(key) or humanize_identifier(key)
+                                      for key in scripts.definitions("planet_classes", "planet_class")}
     labels = {
         "planetModifier": entries.text("PLANET_MODIFIER_HEADER"),
         "approxJobsProduction": entries.text("APPROX_JOBS_PRODUCTION"),
@@ -5500,7 +5562,9 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         "triggers": trigger_rows, "relations": links, "startBuildings": starts,
         "ascensionGates": ascension_gates(scripts), "jobSwaps": job_swaps(scripts),
         "traditionCategories": tradition_trees,
-        "speciesClasses": species_classes(scripts, entries),
+        "speciesClasses": classes,
+        "homeworlds": homeworlds,
+        **trait_rows,
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "scaleLabels": scale_labels(entries.entries, catalog, scripts),
         "names": planner_names, "labels": labels, "nameIcons": name_art,

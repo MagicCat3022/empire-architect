@@ -11,11 +11,13 @@ new design. The API answers only requests to localhost from localhost.
 import argparse
 import email.utils
 import gzip
+import hashlib
 import io
 import ipaddress
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -23,8 +25,9 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from compression import zstd
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
+import art
 import designs
 from eac_wiki.playset import PlaysetError
 
@@ -86,11 +89,11 @@ class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def end_headers(self):
-        # Hashed build output and copied icons stay cached; source files and data revalidate.
+        # Hashed build output, copied icons and design pictures stay cached; source files and data revalidate.
         path = urlsplit(self.path).path
         if path.startswith("/dist/") and path != "/dist/index.html":
             cache = YEAR
-        elif path.startswith("/icons/"):
+        elif path.startswith(("/icons/", "/api/art/")):
             cache = DAY
         else:
             cache = "no-cache"
@@ -106,6 +109,9 @@ class Handler(SimpleHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path == "/api/designs":
             return self.api(self.list_designs)
+        if url.path.startswith("/api/art/"):
+            query = parse_qs(url.query).get("design", [""])[0]
+            return self.send_art(url.path.removeprefix("/api/art/"), query)
         if url.path == "/api/design":
             return self.api(lambda: self.read_design(parse_qs(url.query).get("name", [""])[0]))
         super().do_GET()
@@ -140,7 +146,7 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 status, body = handle()
             except designs.DesignError as exc:
-                status, body = 400, {"error": str(exc)}
+                status, body = 400, {"error": str(exc), "file": str(self.server.designs_file)}
             except PlaysetError as exc:
                 status, body = 500, {"error": f"Cannot read the playset: {exc}"}
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -156,7 +162,28 @@ class Handler(SimpleHTTPRequestHandler):
         return designs.read_designs(text)
 
     def list_designs(self):
-        return 200, {"file": str(self.server.designs_file), "designs": [designs.summary(d) for d in self.read_file()]}
+        """Every design of the file, newest first: the game adds a new design at the end."""
+        found = [{**designs.summary(design), "art": art_urls(design)} for design in reversed(self.read_file())]
+        return 200, {"file": str(self.server.designs_file), "designs": found}
+
+    def send_art(self, kind, name):
+        """One picture of a design, drawn from the playset's files on first request."""
+        if not self.local():
+            return self.send_error(403)
+        try:
+            found = next((design for design in self.read_file() if design.name == name), None)
+            inputs = designs.appearance(found).get(kind) if found else None
+            picture = self.server.picture(kind, inputs) if inputs else None
+        except (designs.DesignError, PlaysetError) as exc:
+            self.log_error("%s", exc)
+            picture = None
+        if picture is None:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/webp")
+        self.send_header("Content-Length", str(len(picture)))
+        self.end_headers()
+        self.wfile.write(picture)
 
     def read_design(self, name):
         found = next((design for design in self.read_file() if design.name == name), None)
@@ -218,6 +245,14 @@ class Handler(SimpleHTTPRequestHandler):
         return io.BytesIO(body)
 
 
+def art_urls(design: designs.Design) -> dict[str, str]:
+    """The address of each picture, which changes when what it is drawn from changes."""
+    return {
+        kind: f"api/art/{kind}?design={quote(design.name, safe='')}&v={hashlib.sha1(repr(inputs).encode()).hexdigest()[:10]}"
+        for kind, inputs in designs.appearance(design).items()
+    }
+
+
 class Server(ThreadingHTTPServer):
     # Funnel opens many backend connections at once; the socketserver default backlog is 5.
     request_queue_size = 256
@@ -228,6 +263,27 @@ class Server(ThreadingHTTPServer):
         self._read_playset = playset
         self._playset = None
         self._playset_lock = threading.Lock()
+        self._art = None
+        # (kind, inputs) -> WebP bytes, or None for a picture the files cannot make.
+        self._pictures: dict[tuple, bytes | None] = {}
+        self._art_lock = threading.Lock()
+
+    def picture(self, kind: str, inputs: tuple) -> bytes | None:
+        """The WebP of an `art.Art` picture, drawn once."""
+        with self._art_lock:
+            if (kind, inputs) not in self._pictures:
+                if self._art is None:
+                    self._art = art.Art(self.playset().files)
+                try:
+                    image = getattr(self._art, kind)(*inputs)
+                except (OSError, ValueError, KeyError, IndexError, struct.error) as exc:
+                    print(f"Cannot draw the {kind} {inputs}: {exc}", file=sys.stderr, flush=True)
+                    image = None
+                buffer = io.BytesIO()
+                if image:
+                    image.save(buffer, "WEBP", quality=90, method=4)
+                self._pictures[kind, inputs] = buffer.getvalue() or None
+            return self._pictures[kind, inputs]
 
     def playset(self) -> designs.Playset:
         """The playset, by default the active one in the Stellaris user folder, read on first use."""

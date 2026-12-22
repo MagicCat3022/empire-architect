@@ -4,7 +4,8 @@ import { advancedDrawer, authorityVariantFacts, contextBuild, contextNote, conte
 import { amount, baseJob, baseOutput, build, limits, check, displayName, economy, empire, entries, escape, ethicsSeen, fields, iconImg, inspectTrail, inspected, jobAliases, labels, links, matches, modifierLabel, name, planetCheck, pretty, ref, resource, saved, selected, slotText, socket, speciesName, terms, valid, view , setInspected, setInspectTrail, pushInspectTrail, popInspectTrail } from './state.js';
 import { jobEffectRows, traditionFacts, traditionVariantsDrawer } from './planet.js';
 import { mark, report, requirements } from './report.js';
-import { speciesDossier } from './species.js';
+import { filtered, traitTip } from './species.js';
+import { importedBuild } from './import.js';
 import { unlocksHTML } from './review.js';
 import { Economy } from '../economy.js';
 import { Views } from '../views.js';
@@ -77,7 +78,7 @@ export function renderNav() {
   // A step with no picks yet is not an error: it shows an empty circle until something is picked.
   const idle = text => `<span class="nav-dot" aria-hidden="true"></span><span>${escape(text)}</span>`;
   const state = {
-    species: tick(true, speciesName(build)),
+    species: tick(!check.traitErrors?.length, speciesName(build)),
     origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : idle('Not picked'),
     // The game requires minEthics points; more points up to the maximum are optional.
     ethics: remaining < 0 ? tick(false, `${plural(-remaining, 'point')} over`)
@@ -105,12 +106,15 @@ export function renderNav() {
 export function tooltip(id, anchor) {
   // Encyclopedia tips, and the tips opened from them, never read the build.
   if (anchor?.closest('#wiki-view, .wiki-tip')) return WikiEntry.tip(id);
+  // A job-filtered trait list shows the detail under the list instead of a tooltip.
+  if (anchor?.dataset.trait) return filtered() && anchor.hasAttribute('data-trait-row') ? '' : traitTip(anchor.dataset.trait);
   // The inspector already shows the entry it is open on.
   const e = entries[jobAliases.get(id)?.variant || id];
   // The inspector already shows the entry it is open on, and the Origin panel the hovered tile.
   if (!e || e.id === inspected || id === inspected || anchor?.closest('.origin-tile')) return '';
   const chain = [...contextOf(anchor), e.id];
-  const b = contextBuild(chain);
+  const imported = importedBuild(anchor);
+  const b = imported || contextBuild(chain);
   let facts = '';
   if (e.kind==='job' || e.kind==='variant') {
     const row = sampleJob(id, b);
@@ -137,7 +141,7 @@ export function tooltip(id, anchor) {
       facts = `<small>${escape(cost)} ethic point${+cost===1?'':'s'}</small>`;
     }
   }
-  return `<div data-context="${escape(chain.join(' '))}"><div class="tip-title">${e.icon ? iconImg(e.id,true) : ''}<b>${displayName(e.id)}</b></div>${contextNote(b, e.id)}${facts}${requirements(e, b)}${description(e, b)}</div>`;
+  return `<div data-context="${escape(chain.join(' '))}"><div class="tip-title">${e.icon ? iconImg(e.id,true) : ''}<b>${displayName(e.id)}</b></div>${imported ? '' : contextNote(b, e.id)}${facts}${requirements(e, b)}${description(e, b)}</div>`;
 }
 export function dossier(id) {
   // A stub job opens as the variant it stands for; its own replacements still apply.
@@ -191,14 +195,13 @@ export function dossier(id) {
     ].join(''))}`;
 }
 export const inspectorHint = {
-  species: 'Select a species type to see what it allows.',
+  origin: 'Select an origin to read what it does.',
   ethics: 'Select an ethic or authority to read what it does.',
   compare: 'Select an entry to read about it.'
 };
 export const hasDefault = () => view === 'planet' || view === 'review';
 export function inspectLabel(id) {
   if (!id) return isPicker(view) ? entries[defaultPick(view)]?.name : view === 'planet' ? 'Colony balance' : 'Unlocks';
-  if (id.startsWith('species:')) return DATA.speciesClasses?.find(c => c.id === id.slice(8))?.name || 'Automatic';
   if (id.startsWith('#effects:')) return 'Civic effects on jobs';
   if (id === '#about') return 'About Empire Architect';
   return entries[id]?.name || pretty(id);
@@ -210,7 +213,6 @@ export function inspectorBody() {
     if (view === 'review') return unlocksHTML();
     return `<p class="inspector-hint">${inspectorHint[view]}</p>`;
   }
-  if (inspected.startsWith('species:')) return speciesDossier(inspected.slice(8));
   if (inspected.startsWith('#effects:')) {
     const row = jobEffectRows().find(r => r.j.id === inspected.slice(9));
     return row ? jobEffectsDossier(row.j) : '';
@@ -261,8 +263,9 @@ export function renderInspector() {
 }
 export function renderLayout() {
   document.body.dataset.view = view;
-  const spans = view === 'compare' && !inspected;
+  const spans = (view === 'compare' || view === 'species') && !inspected;
   $('workspace').classList.toggle('spans', spans);
+  $('workspace').classList.toggle('species-view', view === 'species');
   $('inspector').hidden = spans;
   $('inspector').classList.toggle('closable', view === 'compare');
 }

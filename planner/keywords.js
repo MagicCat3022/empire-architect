@@ -78,7 +78,10 @@
     function link(id, label) {
       const e = entries[id];
       if (!e) return escape(label);
-      const icon = e.icon ? `<img class="resource-icon" alt="" src="${escape(e.icon)}">` : '';
+      // A concept that stands for a civic or a group of civics ("Chosen") has the civic's art.
+      const art = e.icon || e.kind === 'concept'
+        && Object.values(entries).find(other => (other.kind === 'civic' || other.kind === 'origin') && other.name === e.name)?.icon;
+      const icon = art ? `<img class="resource-icon" alt="" src="${escape(art)}">` : '';
       return `<button type="button" class="term term-${e.kind}" data-action="inspect" data-value="${escape(id)}">${icon}${escape(label || e.name)}</button>`;
     }
     // Other spellings of a plural label: ies -> y, dropped es/s, and the same per word
@@ -199,7 +202,7 @@
         || (own?.length === 1 ? own[0] : undefined)
         || inside(label, context);
       id = pathWord(label, context, before, rest, id);
-      return id ? link(id, label) : `<span class="term-highlight">${escape(label)}</span>`;
+      return id ? link(id, label) : `<span class="term-highlight">${every(label, context)}</span>`;
     }
     // A run of capitalised words links when the whole run names one entry: "+200 Trader jobs".
     // The first word of a sentence may stand outside the name ("Replaces Science Directors").
@@ -214,6 +217,9 @@
         if (!id && rest && /(?:^|[.:!?]\s+|^- )$/.test(text.slice(0, from)) && (id = exact(rest[1], context))) {
           from += label.length - rest[1].length;
           label = rest[1];
+          // The word before the name may name its own entry ("Pre-Sapient Pops").
+          html += every(text.slice(start, from), context);
+          start = from;
         }
         const phrase = (phrases.get(normalize(label).split(/\s+/)[0]) || [])
           .map(pattern => pattern.exec(text.slice(from))?.[0])
@@ -226,6 +232,13 @@
           continue;
         }
         id = pathWord(label, context, text.slice(0, from), text.slice(from + label.length), id);
+        // A name the game shares between entries ("Pre-Sapient", "Entrepreneur Jobs") still has its art.
+        if (!id && label !== 'None' && label !== 'Corporate') id = named(label, context);
+        // A policy option's name holds its policy's ("Mutual Aid Trade Policy").
+        if (!id && / Policy$/.test(label)) {
+          html += escape(text.slice(start, from)) + every(label, context);
+          start = from + label.length;
+        }
         if (!id) continue;
         html += escape(text.slice(start, from)) + link(id, label);
         start = from + label.length;
@@ -260,7 +273,8 @@
     // The game icon a name stands for, or ''.
     const art = label => entries[named(label)]?.icon || pictured(label);
     function every(text, context) {
-      const words = [...text.matchAll(/[\p{L}\p{N}]+(?:['’‑-][\p{L}\p{N}]+)*/gu)];
+      // "non-" is a word of its own, so the name in "non-Artificial Worlds" is found.
+      const words = [...text.matchAll(/[Nn]on[‑-]|[\p{L}\p{N}]+(?:['’‑-][\p{L}\p{N}]+)*/gu)];
       let html = '', start = 0;
       for (let i = 0; i < words.length; i++) {
         if (words[i].index < start || !/^\p{Lu}/u.test(words[i][0])) continue;
@@ -284,7 +298,7 @@
   }
 
   function install(preview) {
-    const selector = '[data-action="inspect"], [data-action="focus"], [data-action="jump"], .ethic-node, .authority-tile, [data-job-focus]';
+    const selector = '[data-action="inspect"], [data-action="focus"], [data-action="jump"], .ethic-node, .authority-tile, [data-job-focus], [data-trait]';
     const lockDelay = 600, crossingDelay = 320, intentDelay = 350;
     const stack = [];
     let pending, timer;

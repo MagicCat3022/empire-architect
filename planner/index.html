@@ -43,6 +43,7 @@
     <button class="nav-page" data-action="go" data-value="compare"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3 6h5v12H3zM16 6h5v12h-5z"/></svg>Compare</button>
     <button class="nav-page" data-action="go" data-value="wiki"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/></svg>Encyclopedia</button>
   </nav>
+  <button class="nav-import" data-action="game-import" title="Open a design from the game's empire designs">Import from game</button>
   <div class="menu-wrap">
     <button id="menu-btn" class="menu-btn" data-action="menu" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">Empire <span aria-hidden="true">▾</span></button>
     <div id="menu" class="menu" role="menu" aria-labelledby="menu-btn" hidden>
@@ -51,7 +52,6 @@
       <button role="menuitem" data-action="saved" title="Open a saved empire or transfer a build">Load</button>
       <button role="menuitem" data-action="new">New</button>
       <hr role="separator" style="border:0;border-top:1px solid var(--hairline);margin:.3rem .2rem">
-      <button role="menuitem" data-action="game-import" title="Open a design from the game's empire designs">Import from game</button>
       <button role="menuitem" data-action="game-export-form" title="Add the open build to the game's empire designs">Export to game</button>
       <button role="menuitem" data-action="download-build" title="Save the open build as a .json file">Download build</button>
       <button role="menuitem" data-action="load-build-file" title="Open a build from a .json file">Load build file</button>
@@ -68,6 +68,8 @@
   <button data-action="toggle-sheet" aria-expanded="false" aria-controls="build">Your empire</button>
   <button data-action="open-inspector" aria-controls="inspector">Details</button>
 </div>
+
+<main id="import" aria-label="Import from game" hidden></main>
 
 <main id="workspace">
   <aside id="build" class="panel build-panel" aria-label="Your empire"></aside>

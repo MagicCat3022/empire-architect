@@ -1,0 +1,81 @@
+/* Import from game: the game file's empires beside an overview of one, laid out like the game's picker */
+.nav-import { align-self: center; flex: none; white-space: nowrap; }
+.nav-import[aria-current="page"] { color: var(--amber); border-color: var(--amber); }
+body[data-view="import"] :is(#workspace, .mobile-bar) { display: none; }
+#import { display: grid; grid-template-columns: clamp(20rem, 22vw, 25rem) minmax(0, 1fr); min-height: 0; }
+#import h2 { font-size: 1.14rem; }
+#import h3 { margin: 0 0 .25rem; font-size: .93rem; font-weight: 600; color: var(--text-3); }
+#import ul { margin: 0; padding: 0; list-style: none; }
+#import li + li { margin-top: 0; }
+#import .lore { margin: .4rem 0 0; font-size: .92rem; color: var(--lore); }
+#import .muted { color: var(--text-3); }
+.import-note { grid-column: 1 / -1; align-self: center; justify-self: center; display: grid; justify-items: center; gap: .75rem; padding: 2rem; text-align: center; }
+
+.design-list { display: flex; flex-direction: column; gap: .7rem; min-height: 0; padding: 1rem; background: var(--rail-bg); }
+#design-filter { flex: none; }
+/* The list ends on a whole card: its height is a multiple of one card and its gap. */
+.cards-box { flex: 1; min-height: 0; container-type: size; }
+#import .cards { --card: 6.5rem; max-height: round(down, 100cqh, var(--card)); overflow-y: auto; scrollbar-gutter: stable; scroll-snap-type: y mandatory; }
+.cards li { height: var(--card); padding-bottom: 3px; scroll-snap-align: start; }
+.design-card { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 2.25rem; grid-template-rows: minmax(0, 1fr); overflow: hidden; gap: .75rem; align-items: center; width: 100%; height: 100%; padding: 0 .6rem 0 0; text-align: left; border-color: transparent; }
+.design-card[aria-pressed="true"] { border-color: var(--amber); background: var(--row-selected); }
+.face { align-self: stretch; min-height: 0; overflow: hidden; }
+.face img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.face.noface { display: grid; place-items: center; }
+.face.noface img { width: 3.6rem; height: 3.6rem; object-fit: contain; }
+.cardtext { display: grid; min-width: 0; font-size: .88rem; font-weight: 400; line-height: 1.3; }
+.cardtext .muted { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A long name takes two lines before it is cut; a government name wraps whole. */
+.cardtext b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 1rem; color: var(--amber); }
+.cardflag { width: 2.25rem; height: 2.25rem; }
+.cards-none { padding: .5rem; color: var(--text-3); }
+
+.overview { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; padding: 1rem 1.5rem; }
+.ov-panel { display: flex; flex-direction: column; gap: .7rem; width: 100%; max-width: 68rem; max-height: 100%; min-height: 0; padding: .8rem 1.25rem; border: 1px solid var(--frame); }
+#import .ov-name { text-align: center; font: 500 1.6rem/1.2 var(--font-title); color: var(--amber); }
+.ov-banner { flex: none; display: grid; grid-template-columns: 11rem minmax(0, 1fr) 11rem; gap: 1rem; align-items: center; height: clamp(11rem, 31vh, 19rem); }
+.ov-flag { justify-self: center; width: 9rem; height: 9rem; }
+/* The room is 952 by 340. As in the game, the portrait stands on its floor left of the middle, clear of the city in the windows. */
+.stage-art { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--row); }
+.stage-frame { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 952 / 340; translate: -50% 0; }
+.stage-frame .room { width: 100%; height: 100%; object-fit: cover; }
+.stage-frame .portrait { position: absolute; bottom: 0; left: 37%; height: 97%; max-width: 100%; object-fit: contain; object-position: bottom; translate: -50% 0; }
+.noart { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .5rem; }
+.noart img { width: 8rem; height: 8rem; }
+.noart p { padding: .25rem .7rem; background: #0a0f0de6; }
+.world { display: grid; justify-items: center; text-align: center; color: var(--text-2); }
+.world .globe { width: 6rem; height: 6rem; object-fit: contain; }
+.world b { color: var(--amber); }
+.ov-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+#import .ov-cols h3:not(:first-child) { margin-top: .5rem; }
+.ov-species { margin: 0; }
+.ov-row { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 1.9rem; padding: .1rem 0; text-align: left; }
+button.ov-row { border: 0; background: none; font-weight: 400; }
+.ov-row:is(:hover, :focus-visible) { background: var(--row-hover); }
+.ov-row img, .ov-row svg { flex: none; width: 1.75rem; height: 1.75rem; object-fit: contain; }
+.ov-row img:is(.ring-good, .ring-bad) { border: 1px solid #2f8f3a; border-radius: 50%; }
+.ov-row img.ring-bad { border-color: #a9463c; }
+.ov-row.is-missing { flex-wrap: wrap; column-gap: .4rem; }
+.ov-row.is-missing code, .ov-row.is-missing span { color: var(--bad); }
+.originpic { width: 100%; max-height: 9rem; margin-bottom: .4rem; object-fit: cover; }
+.ov-actions { display: flex; align-items: center; justify-content: flex-end; gap: 1.25rem; }
+.ov-actions button { padding: .5rem 2.5rem; }
+
+@media (max-width: 1500px) {
+  .ov-panel { padding: .6rem 1rem; }
+  .ov-banner { grid-template-columns: 8rem minmax(0, 1fr) 8rem; }
+  .ov-flag { width: 7rem; height: 7rem; }
+  .ov-cols { font-size: .93rem; }
+}
+@media (max-width: 960px) {
+  #import { display: flex; flex-direction: column; }
+  .cards-box { flex: none; height: 17.25rem; }
+  .overview { padding: .75rem; }
+  .ov-banner { grid-template-columns: 1fr; height: auto; }
+  .ov-flag { display: none; }
+  .stage-art { height: 14rem; }
+  .ov-cols { grid-template-columns: 1fr; overflow: visible; }
+}
+
+/* Shown until the portrait has arrived. */
+.stage-frame:has(.portrait:not(.loaded))::after { content: 'Drawing the portrait\2026'; position: absolute; left: 50%; bottom: .5rem; translate: -50% 0; white-space: nowrap; padding: .15rem .6rem; background: rgb(0 0 0 / .7); color: var(--text-2); }

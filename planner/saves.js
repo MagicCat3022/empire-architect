@@ -136,7 +136,7 @@
   const fileName = build => `${build.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim() || 'Empire'}.json`;
 
   // Splits a build read from a game design into the picks the playset has and those it lacks.
-  // known(kind, id) answers for the kinds species, origin, authority, ethic and civic.
+  // known(kind, id) answers for the kinds species, origin, authority, ethic, civic and trait.
   function prune(build, known) {
     const dropped = [];
     const has = (kind, id) => {
@@ -149,6 +149,7 @@
       ...build,
       species: one('species', build.species), origin: one('origin', build.origin), authority: one('authority', build.authority),
       ethics: build.ethics.filter(id => has('ethic', id)), civics: build.civics.filter(id => has('civic', id)),
+      traits: build.traits.filter(id => has('trait', id)),
     };
     return {build: kept, dropped};
   }
@@ -160,6 +161,7 @@
     if (build.authority) lines.push(`Authority: ${nameOf(build.authority)}`);
     if (build.ethics.length) lines.push(`Ethics: ${names(build.ethics)}`);
     if (build.civics.length) lines.push(`Civics: ${names(build.civics)}`);
+    if (build.traits.length) lines.push(`Traits: ${names(build.traits)}`);
     const jobs = Object.entries(build.jobs);
     if (jobs.length) lines.push(`Planet jobs: ${jobs.map(([id, pops]) => `${nameOf(id)} × ${pops}`).join(', ')}`);
     return lines.join('\n');

@@ -78,7 +78,7 @@ export function reviewStatus() {
 }
 export function summaryHTML() {
   const picks = pickList();
-  if (!picks.length) return `<div class="summary-view">${governmentSummaryHTML()}${ascensionSummaryHTML()}<div class="empty-state">
+  if (!picks.length && !valid.traits.length) return `<div class="summary-view">${governmentSummaryHTML()}${ascensionSummaryHTML()}<div class="empty-state">
     <p>Pick an origin, ethics and civics to see what they add up to.</p>
     ${button('go', 'Choose an origin', 'origin', 'primary')}
   </div></div>`;

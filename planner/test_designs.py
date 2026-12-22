@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 import http.client
+import io
 import json
 from pathlib import Path
 import re
 import shutil
+import struct
 import tempfile
 import threading
 import unittest
 from functools import partial
 
+from PIL import Image
+
+import art
 import designs
 import serve
 from eac_wiki.clausewitz import parse_text
@@ -261,7 +266,8 @@ class FixturePlayset(unittest.TestCase):
         cls.folder.cleanup()
 
     def export(self, name="Fixture Empire", government="", **changes):
-        text, notes = designs.to_design({**self.build, **changes}, name, self.playset, government)
+        # A build without traits keeps the design's, so each test names the traits it chooses.
+        text, notes = designs.to_design({**self.build, "traits": [], **changes}, name, self.playset, government)
         return designs.read_designs(text)[0], notes
 
 
@@ -271,12 +277,34 @@ class DesignTests(FixturePlayset):
             "name": "Fixture Empire", "species": "HUM", "origin": "origin_ring",
             "ethics": ["ethic_militarist", "ethic_xenophile"], "authority": "auth_democratic",
             "civics": ["civic_tankbound", "civic_meritocracy"], "climate": "dry",
+            "traits": ["trait_organic", "trait_tankbound", "trait_strong"],
         })
+
+    def test_a_summary_gives_the_overview_what_the_file_states(self) -> None:
+        self.assertEqual(designs.summary(self.design), {
+            "name": "Fixture Empire", "species": "HUM", "speciesName": "Fixturian",
+            "traits": ["trait_organic", "trait_tankbound", "trait_strong"], "secondary": None,
+            "origin": "origin_ring", "authority": "auth_democratic", "government": "gov_council",
+            "ethics": ["ethic_militarist", "ethic_xenophile"], "civics": ["civic_tankbound", "civic_meritocracy"],
+            "planet": {"name": "Fixture Prime", "class": "pc_desert"},
+        })
+
+    def test_the_portrait_has_the_look_of_the_ruler(self) -> None:
+        ruled = DESIGN.replace('\t\tportrait="human_alt"\n\t\ttexture=0', '\t\tportrait="human"\n\t\ttexture=2').replace(
+            "clothes=0", "clothes=3")
+        design = designs.read_designs(ruled)[0]
+        self.assertEqual(designs.appearance(design)["portrait"], ("human", "male", 2, 3, 0))
 
     def test_an_unchanged_build_exports_its_design_byte_for_byte(self) -> None:
         design, notes = self.export()
         self.assertEqual(design.text, DESIGN)
         self.assertEqual(notes, [])
+
+    def test_the_build_traits_become_the_founder_species_traits(self) -> None:
+        source = self.build["design"].replace('trait="trait_strong"', 'trait="trait_lost"')
+        design, _ = self.export(design=source, traits=["trait_slow", "trait_organic", "trait_tankbound"])
+        self.assertEqual(scalars(design.block.first_block("species"), "trait"),
+                         ["trait_slow", "trait_organic", "trait_lost", "trait_tankbound"])
 
     def test_a_new_build_exports_the_game_defaults(self) -> None:
         design, notes = self.export(
@@ -436,6 +464,108 @@ class QuietHandler(serve.Handler):
         pass
 
 
+def mesh_file(planes, joints=()) -> bytes:
+    """A .mesh file of flat planes: (name, shader, texture, depth, x range, uv range[, y range]).
+
+    "joints" are skeleton joints and animation poses: (name, field, numbers).
+    """
+    def value(name, kind, values):
+        head = b"!" + bytes([len(name)]) + name.encode() + kind.encode() + struct.pack("<i", len(values))
+        if kind == "s":
+            return head + b"".join(struct.pack("<i", len(v) + 1) + v.encode() + b"\0" for v in values)
+        return head + struct.pack(f"<{len(values)}{kind}", *values)
+
+    out = b"@@b@[object\0"
+    for name, shader, texture, depth, (x0, x1), (u0, u1), *high in planes:
+        y0, y1 = high[0] if high else (0, 10)
+        out += b"[[" + name.encode() + b"\0[[[mesh\0"
+        out += value("p", "f", [x0, y0, depth, x1, y0, depth, x1, y1, depth, x0, y1, depth])
+        out += value("u0", "f", [u0, 1, u1, 1, u1, 0, u0, 0])
+        out += value("tri", "i", [0, 1, 2, 0, 2, 3])
+        out += b"[[[[material\0" + value("shader", "s", [shader]) + value("diff", "s", [texture])
+    if joints:
+        out += b"[[skeleton\0"
+        for name, field, numbers in joints:
+            out += b"[[[" + name.encode() + b"\0" + value(field, "f", numbers)
+    return out
+
+
+class PortraitTests(unittest.TestCase):
+    def test_a_portrait_paints_its_planes_back_to_front_in_the_design_colour_and_clothes(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            texts = {
+                "gfx/portraits/portraits/p.txt": """portraits = { fix = { entity = "fix_entity" clothes_selector = "suits"
+                    character_textures = { "gfx/models/blue.dds" "gfx/models/green.dds" } } }""",
+                "gfx/portraits/asset_selectors/s.txt": 'suits = { default = "gfx/models/red.dds" scope = { "gfx/models/white.dds" = { always = yes } } }',
+                "gfx/models/p.asset": 'entity = { name = "fix_entity" pdxmesh = "fix_mesh" }',
+                "gfx/models/p.gfx": 'objectTypes = { pdxmesh = { name = "fix_mesh" file = "gfx/models/fix.mesh" } }',
+            }
+            for relative, text in texts.items():
+                (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                (root / relative).write_text(text, encoding="utf-8")
+            for name, colour in (("blue", (0, 0, 255)), ("green", (0, 255, 0)), ("red", (255, 0, 0)), ("white", (255, 255, 255)),
+                                 ("shared", (9, 9, 9))):
+                Image.new("RGBA", (8, 8), (*colour, 255)).save(root / f"gfx/models/{name}.dds")
+            # The body fills the square and names a texture outside its colours, as a shared mesh does. The clothes, listed first and nearer the camera, cover its right half
+            # and repeat their texture, as coordinates below zero do.
+            (root / "gfx/models/fix.mesh").write_bytes(mesh_file([
+                ("clothes", "PdxMeshPortraitClothes", "red.dds", -1.0, (5, 10), (-1.0, 0.0)),
+                ("body", "PdxMeshPortrait", "shared.dds", 0.0, (0, 10), (0.0, 1.0)),
+            ]))
+            image = art.Art(GameFiles(root, [])).portrait("fix", "female", 1, 1, 0)
+        middle = image.height // 2
+        self.assertEqual([image.getpixel((image.width // 4, middle)), image.getpixel((image.width * 3 // 4, middle))],
+                         [(0, 255, 0, 255), (255, 255, 255, 255)])
+
+
+    def test_a_portrait_ends_at_the_game_frame_floor_of_the_posed_figure(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            texts = {
+                "gfx/portraits/portraits/p.txt": 'portraits = { fix = { entity = "fix_entity" } }',
+                "gfx/models/p.asset": 'entity = { name = "fix_entity" pdxmesh = "fix_mesh" } '
+                                      'animation = { name = "fix_idle" file = "fix.anim" }',
+                "gfx/models/p.gfx": 'objectTypes = { pdxmesh = { name = "fix_mesh" file = "gfx/models/fix.mesh" '
+                                    'animation = { id = "idle" type = "fix_idle" } } }',
+            }
+            for relative, text in texts.items():
+                (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                (root / relative).write_text(text, encoding="utf-8")
+            Image.new("RGBA", (8, 8), (0, 0, 255, 255)).save(root / "gfx/models/blue.dds")
+            # Built 30 units up, held at the origin by the animation: a torso from 30 and a hand below it.
+            bind = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -30, 0]
+            (root / "gfx/models/fix.mesh").write_bytes(mesh_file([
+                ("torso", "PdxMeshPortrait", "blue.dds", 0.0, (0, 10), (0.0, 1.0), (30, 40)),
+                ("hand", "PdxMeshPortrait", "blue.dds", -1.0, (0, 3), (0.0, 1.0), (25, 30)),
+            ], [("root", "tx", [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), ("hips", "tx", bind)]))
+            (root / "gfx/models/fix.anim").write_bytes(
+                b"@@b@[info\0[[hips\0!\x01tf" + struct.pack("<i3f", 3, 0, 0, 0))
+            image = art.Art(GameFiles(root, [])).portrait("fix")
+        # 10 wide, and from the top at 40 down to 30.8, 0.8 above where the pose puts the origin.
+        self.assertAlmostEqual(image.height / image.width, 0.92, delta=0.01)
+
+
+class RoomTests(unittest.TestCase):
+    def test_the_room_window_shows_the_homeworld_with_the_city_of_the_culture_or_its_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("common/graphical_culture", "common/planet_classes", "gfx/portraits/city_sets",
+                         "gfx/portraits/environments"):
+                (root / name).mkdir(parents=True)
+            (root / "common/graphical_culture/c.txt").write_text("raiders = { fallback = toxoid_01 }", encoding="utf-8")
+            (root / "common/planet_classes/p.txt").write_text("pc_paradise = { picture = pc_tropical }", encoding="utf-8")
+            # A room that is all window, a green landscape and a red city standing in the middle of it.
+            Image.new("RGBA", (952, 340), (0, 0, 0, 0)).save(root / "gfx/portraits/city_sets/hall_room.dds")
+            Image.new("RGBA", (80, 40), (0, 255, 0, 255)).save(root / "gfx/portraits/environments/pc_tropical_sky.dds")
+            city = Image.new("RGBA", (80, 40), (0, 0, 0, 0))
+            city.paste((255, 0, 0, 255), (20, 10, 60, 30))
+            city.save(root / "gfx/portraits/city_sets/toxoid_01_city_l03.dds")
+            image = art.Art(GameFiles(root, [])).room("hall_room", "raiders", "pc_paradise")
+        # The view lies behind the right of the room, where its windows are.
+        self.assertEqual([image.getpixel((626, 140)), image.getpixel((900, 300))], [(255, 0, 0), (0, 255, 0)])
+
+
 class ApiTests(FixturePlayset):
     def setUp(self) -> None:
         self.folder = tempfile.TemporaryDirectory()
@@ -468,6 +598,41 @@ class ApiTests(FixturePlayset):
         status, added = self.request("POST", "/api/designs", body, {"Content-Type": "application/json"})
         self.assertEqual([status, added["name"]], [200, "Copy"])
         self.assertEqual([design.name for design in designs.read_designs(self.path.read_text(encoding="utf-8"))], ["Fixture Empire", "Copy"])
+
+    def test_the_api_lists_the_newest_design_first(self) -> None:
+        older = self.path.read_text(encoding="utf-8")
+        self.path.write_text(older + DESIGN.replace("Fixture Empire", "Later Empire") + "\n", encoding="utf-8")
+        _, listed = self.request("GET", "/api/designs")
+        self.assertEqual([design["name"] for design in listed["designs"]], ["Later Empire", "Fixture Empire"])
+
+    def test_the_api_draws_a_design_flag_and_has_no_portrait_it_cannot_draw(self) -> None:
+        game = Path(self.folder.name) / "game"
+        (game / "flags/backgrounds").mkdir(parents=True)
+        (game / "flags/colors.txt").write_text(
+            "colors = { red = { flag = rgb { 200 0 0 } } black = { flag = rgb { 0 0 0 } } }", encoding="utf-8")
+        # The background's red area takes the first colour, its green area the second.
+        background = Image.new("RGBA", (64, 64), (255, 0, 0, 255))
+        background.paste((0, 255, 0, 255), (32, 0, 64, 64))
+        background.save(game / "flags/backgrounds/v.dds")
+        self.server._read_playset = lambda: designs.Playset(GameFiles(game, []))
+        _, listed = self.request("GET", "/api/designs")
+        art = listed["designs"][0]["art"]
+
+        status, kind, body = self.fetch("/" + art["flag"])
+        self.assertEqual((status, kind), (200, "image/webp"))
+        flag = Image.open(io.BytesIO(body)).convert("RGBA")
+        left, right = flag.getpixel((flag.width // 4, flag.height // 2)), flag.getpixel((flag.width * 3 // 4, flag.height // 2))
+        self.assertTrue(left[0] > 180 and right[0] < 20, (left, right))
+        self.assertEqual(flag.getpixel((1, 1))[3], 0, "the corners of the hexagon are cut")
+        self.assertEqual(self.fetch("/" + art["portrait"])[0], 404)
+
+    def fetch(self, path):
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1])
+        connection.request("GET", path, headers={"Host": "localhost"})
+        response = connection.getresponse()
+        body = response.read()
+        connection.close()
+        return response.status, response.getheader("Content-Type"), body
 
     def test_the_api_refuses_requests_through_a_tunnel_or_from_another_site(self) -> None:
         body = json.dumps({"build": self.build, "name": "Copy"})

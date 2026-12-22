@@ -1,4 +1,5 @@
 import { Rules } from './rules.js';
+import { Traits } from './traits.js';
 
   const field = (script, key) => script.find(([k]) => k === key)?.[2];
   const listHas = (list, value) => list.some(([, , item]) => item === value);
@@ -773,6 +774,20 @@ import { Rules } from './rules.js';
     }
   }
 
+  // A trait's triggered blocks act on a pop group, a species or a planet's pop groups. Each counts
+  // as a triggered modifier, so it applies only while its condition holds. Growth and habitability
+  // have no calculation.
+  const TRAIT_TRIGGERED = new Set([
+    'triggered_pop_group_modifier', 'triggered_species_modifier', 'triggered_planet_pop_group_modifier_for_species',
+  ]);
+  function traitEntry(id) {
+    const trait = DATA.traits?.[id];
+    if (!trait?.script) return null;
+    const script = trait.script.map(([name, operator, block]) =>
+      [TRAIT_TRIGGERED.has(name) ? 'triggered_modifier' : name, operator, block]);
+    return { id, kind: 'trait', name: trait.name, script };
+  }
+
   // Civics and the origin named in build.disabled stay in the build but count as absent.
   function calculate(selected) {
     const off = new Set(selected.disabled);
@@ -784,7 +799,8 @@ import { Rules } from './rules.js';
     const notes = [
       `One job runs at full output and upkeep with ${DATA.limits.popUnit} workforce. The plan assumes enough slots and treats selected civics, traditions and buildings as active.`,
       'One colony, settled unless a choice requires a nomadic start. It has no zones, carrier flags or branch office. Trigger checks include starting technologies. Only selected technologies grant modifiers.',
-      'Totals exclude empire base income, pop living costs, automation, stability feedback, trade conversion and one-time costs. Unknown conditions and script values do not count. Species, leaders, events and policies can change the result.',
+      'Totals exclude empire base income, pop living costs, automation, stability feedback, trade conversion and one-time costs. Unknown conditions and script values do not count. Leaders, events and policies can change the result.',
+      'Species traits change job workforce and output. Their habitability, pop growth, happiness, leader and pop upkeep effects are not counted.',
     ];
     const ctx = { build, net: {}, modifiers: new Map(), accounts: new Map() };
     const jobs = [], sources = [];
@@ -825,6 +841,14 @@ import { Rules } from './rules.js';
     }
     for (const id of [...build.ethics, build.authority, build.origin, ...build.civics, ...build.traditions, ...build.technologies]) addSource(id, 1);
     for (const [id, count] of Object.entries(build.buildings)) addSource(id, count);
+    for (const id of Traits.active(build)) {
+      const entry = traitEntry(id);
+      if (!entry) continue;
+      const source = { entry, name: entry.name, scale: 1, notes, prefix: `${entry.name}: `, skips: new Map() };
+      if (DATA.traits[id].produces) notes.push(`${entry.name}: the resources its pops make outside their jobs are not counted.`);
+      sources.push(source);
+      selectEffects(source, ctx);
+    }
     const grouped = new Map();
     const type = empireType(build);
     for (const [id, count] of Object.entries(build.jobs)) {
@@ -874,10 +898,23 @@ import { Rules } from './rules.js';
         else apart.push({ id, stat, value: number(value), trigger, scale, applies });
       }
     }
+    // Every pop is of the founder species, so its traits are empire modifiers too.
+    for (const id of Traits.active(build)) {
+      for (const [name, , block] of traitEntry(id)?.script || []) {
+        if (name !== 'modifier' && name !== 'triggered_modifier') continue;
+        const trigger = field(block, 'potential'), scale = field(block, 'mult');
+        for (const [stat, , raw] of block) {
+          if (stat === 'mult' || Array.isArray(raw) || !Number.isFinite(number(raw))) continue;
+          const applies = scale !== undefined ? null : trigger === undefined ? true : matches(trigger, build);
+          if (applies === true) add(id, stat, number(raw));
+          else apart.push({ id, stat, value: number(raw), trigger, scale, applies });
+        }
+      }
+    }
     return {
       rows: [...rows].map(([stat, sources]) => ({ stat, total: Number(sum(sources).toFixed(6)), sources })),
       conditional: apart,
     };
   }
 
-  export const Economy = { calculate, aliases, rowFor, activeVariant, resolveVariant, civicSwap, summarize, ledger };
+  export const Economy = { describe, calculate, aliases, rowFor, activeVariant, resolveVariant, civicSwap, summarize, ledger };

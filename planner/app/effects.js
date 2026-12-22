@@ -1,6 +1,7 @@
 import { $, button, drawer, plural } from './dom.js';
-import { amount, baseJob, build, check, civicRelations, colored, economy, effectLines, effectText, eligible, empire, entries, escape, fields, link, links, list, lowerIsBetter, marked, modifierLabel, modifiers, name, names, number, paragraphs, percent, plainNumber, pretty, ref, resource, selected, shared, socket, stripBullet, targets, terms, tokenText, unmark, valid, view, whole, relations, limits } from './state.js';
+import { amount, iconImg, baseJob, build, check, civicRelations, colored, economy, effectLines, effectText, eligible, empire, entries, escape, everyName, fields, link, links, list, lowerIsBetter, marked, modifierLabel, modifiers, name, names, number, paragraphs, percent, plainNumber, pretty, ref, resource, selected, shared, socket, stripBullet, targets, terms, tokenText, unmark, valid, view, relations, limits } from './state.js';
 import { conditionRows, requirements } from './report.js';
+import { Traits } from '../traits.js';
 import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
 import { Views } from '../views.js';
@@ -57,9 +58,9 @@ export function resourceLedger(group, job, b) {
       if (kind === 'limit') source = escape(term.name);
       else if (kind === 'base' && !trigger) source = upkeep ? 'Base upkeep' : 'Base production';
       else if (kind === 'base' && id === job.id) source = 'Conditional base';
-      else if (id && entries[id]) {
+      else if (id && (entries[id] || DATA.traits?.[id])) {
         source = ref(id);
-        if (entries[id].kind === 'building' && b.buildings[id] > 1) source += ` × ${b.buildings[id]}`;
+        if (entries[id]?.kind === 'building' && b.buildings[id] > 1) source += ` × ${b.buildings[id]}`;
       } else source = trigger ? 'Conditional effect' : names(term.name,job.id);
       if (workforce) source += `<small>${kind === 'bonus' ? 'Bonus workforce' : 'Workforce'}</small>`;
       const modifier = kind === 'limit' ? `${number(rate * 100)}%`
@@ -102,7 +103,7 @@ export function localLedgerRow(stat) {
     lines.push(`<div class="ledger-line ledger-total"><div>Total</div><span></span><strong>${statAmount(key, total, undefined, label)}</strong></div>`);
   }
   return `<details class="output-resource output-stat">
-    <summary><span class="resource-name">${whole(label)}</span><strong>${statAmount(key, total, undefined, label)}</strong></summary>
+    <summary><span class="resource-name">${everyName(label)}</span><strong>${statAmount(key, total, undefined, label)}</strong></summary>
     <div class="output-ledger"><div class="ledger-line ledger-head"><div>Source</div><span></span><strong>Monthly</strong></div>${lines.join('')}</div>
   </details>`;
 }
@@ -148,7 +149,7 @@ export function effectPartText(part) {
   if (part.kind === 'upkeep') return `Upkeep ${resource(part.key)} ${plainNumber(part.value)}`;
   if (part.kind === 'stat') {
     const label = modifierLabel(part.key);
-    return `${whole(label)} ${statAmount(part.key, part.value, undefined, label)}`;
+    return `${everyName(label)} ${statAmount(part.key, part.value, undefined, label)}`;
   }
   if (part.kind === 'per_pop') return `Jobs per pop ${amount(part.value)}`;
   return names(part.detail, part.civic);
@@ -191,15 +192,16 @@ export function jobEffectsDossier(jobRow) {
     ${view === 'planet' ? '' : button('simulate', 'Test on Planet', jobRow.id, 'wide primary')}
     ${drawer('All civic interactions for this job', evidence(jobRow.id, valid))}`;
 }
-// A requirement's name, tied to its entry so it shows that entry's icon and opens it.
-const token = id => `⟦${id}|${entries[id].name}⟧`;
-const named = node => typeof node.value === 'string' && entries[node.value] ? token(node.value) : node.text;
+// A requirement's name, tied to its entry or species trait so it shows that one's icon.
+const subject = id => entries[id] || DATA.traits?.[id];
+const token = id => `⟦${id}|${subject(id).name}⟧`;
+const named = node => typeof node.value === 'string' && subject(node.value) ? token(node.value) : node.text;
 const capital = text => text.replace(/^./, c => c.toUpperCase());
 // The pick in the build that a leaf's entry stands for. The requirement tree merges entries that
 // share a name, so the pick can be the namesake.
 function heldPick(id) {
-  const picks = [...valid.civics, valid.origin, valid.authority, ...valid.ethics];
-  return picks.includes(id) ? id : picks.find(pick => entries[pick]?.name === entries[id].name);
+  const picks = [...valid.civics, valid.origin, valid.authority, ...valid.ethics, ...valid.traits];
+  return picks.includes(id) ? id : picks.find(pick => subject(pick)?.name === subject(id).name);
 }
 // What a failed condition asks of the build: `need` is false where it forbids what the leaf names.
 // A leaf's `invert` negates its own statement, and NOR and NAND negate what they hold.
@@ -207,7 +209,7 @@ function asks(node, want) {
   if (node.type === 'leaf') {
     if (node.conflict) return {need: false, text: node.conflict, conflict: true};
     const need = want !== node.invert;
-    if (typeof node.value === 'string' && entries[node.value]) {
+    if (typeof node.value === 'string' && subject(node.value)) {
       const held = !need && heldPick(node.value);
       return {need, text: held ? token(held) : named(node), held: !!held};
     }
@@ -372,8 +374,17 @@ export function scriptText(block, pad='') {
   return block.map(([k,op,v]) => `${pad}${k} ${op} ${Array.isArray(v) ? `{\n${scriptText(v, `${pad}  `)}\n${pad}}` : v}`).join('\n');
 }
 export function modifierHTML(stat, context) {
+  // A modifier for a group of jobs shows the group's icon before its name.
+  const [, jobs] = modifierLabel(stat).match(/^Job Efficiency for (.+ [Jj]obs)$/) || [];
+  const targets = jobs && Traits.targets(stat)?.jobs;
+  const job = targets?.find(id => entries[id]?.icon) || targets?.[0];
+  if (job) return `${everyName('Job Efficiency for', context)} <span class="jobfx">${iconImg(job)} ${escape(jobs)}</span>`;
   const linked = DATA.names?.modifierLinks?.[stat];
-  return linked ? tokenText(linked, context) : whole(modifierLabel(stat), context);
+  if (!linked) return everyName(modifierLabel(stat), context);
+  // The game links some names of a label; the words between its links get theirs too.
+  return linked.split(/(⟦[^⟦⟧]*⟧)/).map(part => part.startsWith('⟦')
+    ? part.startsWith('⟦?') ? everyName(part.slice(2, -1), context) : tokenText(part, context)
+    : everyName(part, context)).join('');
 }
 export const percentStats = new Set(DATA.percentStats);
 export const percentStat = stat => percentStats.has(stat) || stat.endsWith('_mult');
@@ -707,7 +718,7 @@ export function conditionalDrawer(e, b, folds) {
       group.count += lines.length;
       group.blocks += `<div class="conditional-effect">${lines.join('')}${effectConditions(trigger, e.id, b)}</div>`;
     }
-    return [...merged].map(([summary, {count, blocks}]) => `<details class="conditional-group"><summary>${names(summary, e.id)} <small>· ${count}</small></summary>${blocks}</details>`).join('');
+    return [...merged].map(([summary, {count, blocks}]) => `<details class="conditional-group"><summary>${everyName(summary, e.id)} <small>· ${count}</small></summary>${blocks}</details>`).join('');
   };
   const all = [...groups.values()];
   const unmet = all.filter(g => g.ok === false);

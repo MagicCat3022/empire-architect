@@ -245,3 +245,20 @@ test('a highlighted list whose last name carries the shared noun links earlier i
     ', ⟦?Mining⟧ and ⟦?Agriculture Districts⟧ become inaccessible.'),
     /data-value="concept:generator_district">Generator<\/button>/);
 });
+
+test('the word before a name links to its own entry',()=>{
+  const guide = KeywordGuide.index({
+    pre_sapient: {id:'pre_sapient', name:'Pre-Sapient', kind:'job', icon:'icons/jobs/job_pre_sapient.webp'},
+    'concept:pop': {id:'concept:pop', name:'Pops', kind:'concept'},
+  }, {}, new Map(), s=>s);
+  const html = guide.names('- Pre-Sapient Pops: +300', 'civic_test');
+  assert.match(html, /data-value="pre_sapient"><img[^>]*>Pre-Sapient<\/button>/);
+});
+
+test('a concept that stands for a civic shows the civic art',()=>{
+  const guide = KeywordGuide.index({
+    civic_chosen: {id:'civic_chosen', name:'Chosen', kind:'civic', icon:'icons/chosen.webp'},
+    'concept:chosen_civics': {id:'concept:chosen_civics', name:'Chosen', kind:'concept'},
+  }, {}, new Map(), s=>s);
+  assert.match(guide.link('concept:chosen_civics', 'Chosen'), /<img[^>]*src="icons\/chosen\.webp"/);
+});

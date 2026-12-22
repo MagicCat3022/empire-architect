@@ -26,6 +26,6 @@ export function go(next, options = {}) {
   renderHook();
   $('stage-body').scrollTop = 0;
   $('inspector').scrollTop = 0;
-  $('stage-head').querySelector('h2')?.focus({preventScroll: true});
+  /** @type {HTMLElement} */ (document.querySelector('#stage-head h2, .species-title'))?.focus({preventScroll: true});
   window.scrollTo(0, 0);
 }
