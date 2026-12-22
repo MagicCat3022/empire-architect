@@ -13,8 +13,15 @@ generated data, the game scripts and the planner's own rules.
 | Civics, two filters picked | [`civics.html`](civics.html) | [`civics.png`](civics.png) | [`civics-1280.png`](civics-1280.png) |
 | Civics, typing with a typo | [`civics-search.html`](civics-search.html) | [`civics-search.png`](civics-search.png) | |
 | Import from game | [`import.html`](import.html) | [`import.png`](import.png) | [`import-1280.png`](import-1280.png) |
-| Import, government note | [`import-government.html`](import-government.html) | [`import-government.png`](import-government.png) | |
+| Import, a civic on hover | [`import-civic.html`](import-civic.html) | [`import-civic.png`](import-civic.png) | |
 | Import, no portrait | [`import-missing.html`](import-missing.html) | [`import-missing.png`](import-missing.png) | |
+
+## All three screens
+
+- A list that is longer than its space shows a scrollbar that stays visible, and ends on a whole
+  row above a bottom edge. The mockups trim the height with a few lines of script.
+- A row the player cannot take has no row fill and a plain-weight name. Its text and icons keep
+  full strength. All text measures at least 4.5:1 (WCAG AA), the lowest being 4.7:1.
 
 ## Species
 
@@ -35,7 +42,7 @@ generated data, the game scripts and the planner's own rules.
   help"), and the trait list. A row has the trait icon, name, job effects with job icons, and the
   cost.
 - **Right, the result.** The chosen traits, then job efficiency per job with the traits that cause
-  it. Jobs the traits do not change share one line.
+  it. Only jobs the traits change are listed, plus the job the player picked.
 
 ### Glance, hover and click
 
@@ -44,8 +51,10 @@ generated data, the game scripts and the planner's own rules.
 - **Hover on a trait:** the game's tooltip: flavour, all effects, cost and opposites.
 - **Click on a trait:** takes it or removes it. Chosen traits move to the top of the list.
 - **Click on a job** (button or job row): the list keeps the traits that change that job, best
-  first. A chip shows the filter and removes it.
-- **No picks or points left:** the header says so once and the other rows dim. No row repeats it.
+  first. A chip shows the filter and removes it. The detail of the focused trait sits under the
+  list, in place of the tooltip.
+- **No picks or points left:** the header says so once and the other rows lose their fill. No row
+  repeats it. A used-up count is a neutral number; only an overdrawn one is red.
 
 ### What goes
 
@@ -61,6 +70,16 @@ type to see what it allows".
 - **No picture for a class:** the tile shows "No picture" and the name. Solarpunk and Spinovore
   have no portrait set in the portrait scripts.
 
+### What a trait's row says
+
+Every trait row shows an effect. The row takes it from the trait script in this order:
+
+1. The trait's `custom_tooltip` or `custom_tooltip_with_modifiers` text, which is the game's own
+   sentence for it (Egg Laying, Existential Iteroparity, Familial). Their modifiers are
+   conditional or placeholders.
+2. Otherwise its `modifier` and triggered modifiers, each named by `DATA.modifierNames` or the
+   `MOD_` localisation key (Docile's `species_empire_size_mult` has no name in `data.js`).
+
 ### Data
 
 | Element | Exists today | Needs |
@@ -73,7 +92,7 @@ type to see what it allows".
 | Points and opposites | `DATA.wiki.entries['concept:trait_x'].points` and `.exclusive` | |
 | Allowed classes, origins, civics, ethics, planets | `planner/designs.py` reads them (`TraitRules`), except `species_class`. Not in `data.js` | Export them |
 | Budget | `designs.py` `archetypes` (organic 2 points, 5 picks; machine 1 and 5) and `Pick.trait_points` | Export both |
-| Trait modifiers | Only as text in the wiki entry `summary` | Export each `modifier` and triggered modifier as key, value and condition |
+| Trait modifiers | Only as text in the wiki entry `summary` | Export each `modifier` and triggered modifier as key, value, name and condition, and the custom tooltip text |
 | Which jobs a group key means | No | Export `common/static_modifiers/24_static_modifiers_jobs.txt` |
 
 The job groups come from the game. `researcher_jobs_bonus_workforce_mult` means Physicists,
@@ -115,9 +134,9 @@ says their numbers leave traits out.
 
 ### One control
 
-One field holds the picked filters and the typed text. Under it are two rows of game icons, "Raises"
-(resources) and "Needs ethic", and the "Can take now" switch. The icons and the typed suggestions
-add the same filters. Filters combine: a civic matches when it meets all of them.
+One field holds the picked filters and the typed text. Under it are two rows of game icons with
+their names, "Raises" (resources) and "Needs ethic", and the "Can take now" switch. The buttons and
+the typed suggestions add the same filters. Filters combine: a civic matches when it meets all of them.
 
 | Filter | Meaning |
 | --- | --- |
@@ -132,16 +151,22 @@ add the same filters. Filters combine: a civic matches when it meets all of them
 offers only jobs an empire in the planner can have, and takes job groups from the game's file, so
 "Researchers" means Physicists, Biologists and Engineers.
 
-**Typing.** The field suggests civics and filters. `WikiSearch.matches` already forgives typos:
-`technocrasy` finds Technocracy, and `sprit` finds Machine Spirit, Crusader Spirit and Spiritual
-Seekers. Filter names need the same scorer, which `wiki-search.js` does not export.
+**Typing.** The list itself follows the text: it shows the civics that match, open ones first, then
+the reason groups, and the right panel shows the first open match. Matching words are marked.
+Filters that match the text sit above the list under "Add as a filter". `WikiSearch.matches`
+already forgives typos: `technocrasy` finds Technocracy, and `sprit` finds Crusader Spirit, Path of
+the Self and Spiritual Seekers. Filter names need the same scorer, which `wiki-search.js` does not
+export.
 
 ### Regions
 
 - **Left, the list.** Picked civics, the civics open to you, then the rest under one heading per
   reason ("Conflicts with Imperial Cult", "Needs Competitive or Fanatic Competitive"). A row has
-  the icon, name, two effect lines with the matching word marked, "+N more" and an add button.
-- **Right, the civic.** Icon, name, lore, all effects, requirements and "Add civic".
+  the icon, name, effect text with game icons and the matching word marked, "+N more" and an add
+  button. A row holds two lines of effect text; a second effect that does not fit counts under
+  "+N more".
+- **Right, the civic.** Icon, name, lore, all effects, requirements and "Add civic". Effects and
+  requirements carry inline game icons and Encyclopedia links, as the Encyclopedia pages do.
 
 The reason is a heading, so the player sees it where they look and no row repeats it. "Can take
 now" hides these groups and ends the list with a link: "Show 14 more that need a change".
@@ -169,7 +194,7 @@ now" hides these groups and ends the list with a link: "Show 14 more that need a
 | Element | Exists today | Needs |
 | --- | --- | --- |
 | Name, icon, lore, effect text | `DATA.entries[id]` `name`, `icon`, `desc`, `effects`, `script` modifiers | |
-| Modifier lines | `DATA.modifierNames`, `percentStats` | A name for `job_*_per_pop` keys |
+| Modifier lines | `DATA.modifierNames`, `percentStats` | A name for `job_*_per_pop` keys; the resource or job a modifier names, for its icon |
 | Raises, jobs, topics | `Finder(DATA, Connections(DATA)).facts` | |
 | Needs ethic | `Rules.requirements` | |
 | Reason | The new sentence in `Rules.check(build).errors` after adding the civic; civics the game withholds at creation are left out | |
@@ -195,16 +220,17 @@ headings. No reason is hover-only. There is no Origin mockup.
 
 - **Left, the list.** A name field, then one card per empire: portrait, name, government, species
   class and flag. Newest first.
-- **Right, the overview**, laid out like the game's picker: name; flag, portrait in its room and
-  homeworld globe; then Government, Ethics and Civics, then Species and Traits, then Origin with
-  its picture. "Open as draft" is at the bottom right.
+- **Right, the overview**, one framed block in the middle of the space, laid out like the game's
+  picker: name; flag, portrait in its room and homeworld globe; then Government, Ethics and Civics,
+  then Species and Traits, then Origin with its picture. "Open as draft" is at the bottom right.
 
 ### Glance, hover and click
 
 - **At a glance:** the list and the whole overview.
 - **Hover:** tooltips on the government, ethics, civics, traits and origin.
 - **Click on a card:** shows its overview. It changes nothing.
-- **Open as draft:** opens the draft on Review. Enter does the same.
+- **Open as draft:** opens the draft on Review. Enter does the same. Review shows the planner's own
+  result, as for any build.
 
 ### Newest first
 
@@ -229,7 +255,7 @@ The images can be made from the player's game folder, as the icons are.
 | Image | Source | How | Cost |
 | --- | --- | --- | --- |
 | Flag | `flags/<category>/<file>.dds`, `flags/backgrounds/<file>.dds`, `flags/colors.txt` | Paint the background's red, green and blue areas with the three colours, add the emblem, cut a hexagon | Small |
-| Room | `gfx/portraits/city_sets/<room>.dds` (952×340) | Convert | Small |
+| Room | `gfx/portraits/city_sets/<room>.dds` (952×340) and `<city culture>_city_l01.dds` | The room's windows are transparent: draw a sky colour, the city, then the room | Small |
 | Homeworld globe | `gfx/interface/icons/planet_type_big_icons.dds`, frames in `interface/planet.gfx` | Cut the frame (76 px) | Small |
 | Origin | Already exported: `DATA.entries[id].picture` | | None |
 | Portrait | A 3D asset: `portraits` → `entity` → `pdxmesh` → `.mesh` and `.dds` | Draw the mesh's flat planes from the front | Medium |
@@ -243,36 +269,32 @@ portraits tried, about a second each. The real exporter has to:
 - draw on demand (the portraits in the design file and the class grid) and cache the files;
 - search the playset's mods, as well as the game folder;
 - pick the colour variant and clothes the design names (the prototype draws the mesh defaults);
+- give a mesh without its own texture the texture its clothes selector names (Mindwarden is
+  invisible without it);
 - copy the flat texture for the static definitions;
 - add `numpy` to the desktop core, or draw with `Pillow` alone.
 
-**When an image is missing:** the portrait slot shows the empire's flag and the overview says "No
-picture for this portrait". A missing room leaves the panel colour. A missing flag emblem leaves
+**When an image is missing:** the empire's flag takes the portrait's place in the room, with "No
+picture for this portrait" under it. A missing room leaves the panel colour. A missing flag emblem leaves
 the coloured hexagon. Some mod portraits have no mesh the prototype can find.
 
-### Which government is right
+### Government
 
-The game gives an empire the government with the highest `weight` among those whose `possible`
-holds. By that rule the planner is right in three of the four designs where it differs from the
-file, and the fourth is a tie:
+The list and the overview show the government the design file states, because the game saved it.
+A design that states none shows the government the planner works out. The screen has no note or
+mark about a difference.
 
-| Case | File says | By the script | Weights |
-| --- | --- | --- | --- |
-| Egalitarian and Fanatic Spiritualist oligarchy | Theocratic Oligarchy | Oligarchic Republic | 100 against 10 |
-| Corporate with Worker Cooperative | Megacorporation | Worker Cooperative | 15000 against 700 |
-| Empty `government=""` | nothing | Noble Aristocracy | 2500 |
-| Direct Democracy with Shared Burdens and Anarchist Ideals | Soviet Republic | Tie: Soviet Republic, Anarcho-Syndicalism | 20000 each |
+`Governments.current` differs from the file in four of the designs checked. By the script, the game
+gives the government with the highest `weight` among those whose `possible` holds:
 
-The overview shows:
+| Case | File says | By the script | Weights | In the game |
+| --- | --- | --- | --- | --- |
+| Egalitarian and Fanatic Spiritualist oligarchy | Theocratic Oligarchy | Oligarchic Republic | 100 against 10 | Not checked |
+| Corporate with Worker Cooperative | Megacorporation | Worker Cooperative | 15000 against 700 | Not checked |
+| Empty `government=""` | nothing | Noble Aristocracy | 2500 | Not checked |
+| Direct Democracy with Shared Burdens and Anarchist Ideals | Soviet Republic | Tie: Soviet Republic, Anarcho-Syndicalism | 20000 each | The picker's list shows Soviet Republic |
 
-- the government the rules give;
-- on a tie, the file's government if it is one of the tied ones (the game's picker showed "Soviet
-  Republic" for the tie);
-- a `?` when the file says something else, with a tooltip that names both.
-
-No game screen for the first three cases was checked. A game run that reads the picker for such a
-design settles it. If the game shows the stored key while it stays possible, the overview should
-show the file's government instead.
+For the build phase: compare these with the game's picker.
 
 ### What goes
 
@@ -294,7 +316,7 @@ details" drawer. The file path moves to the empty and error states.
 | --- | --- | --- |
 | Name, species class, origin, authority, ethics, civics | `/api/designs` (`designs.summary`) | |
 | Order | `read_designs` keeps file order | Reverse it |
-| Government | `Governments.current` | `summary` returns the file's `government` |
+| Government | `Governments.current`, for a design that states none | `summary` returns the file's `government` |
 | Species name, traits, homeworld name and class, room, flag, portrait | In the file and in `Design.block`, not returned | `summary` returns them |
 | Flags, rooms, globes, portraits | No | New export |
 | Trait names and icons | See [Species](#data) | |
