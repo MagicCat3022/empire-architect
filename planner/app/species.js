@@ -36,7 +36,7 @@ const ENTITIES = {'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;'
 const DOUBLED = /<img [^>]*src="([^"]+)"[^>]*> ?(?=<button [^>]*><img [^>]*src="\1")/g;
 
 // Gives a picture to the plain names in a piece of HTML. Links and highlighted words have theirs.
-function iconize(html) {
+export function iconize(html) {
   let linked = 0, highlighted = false;
   return String(html).split(/(<[^>]*>)/).map((part, i) => {
     if (i % 2) {

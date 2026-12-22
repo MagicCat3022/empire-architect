@@ -762,12 +762,15 @@ export function conditionalEffects(e, b) {
     (!group.swap || JSON.stringify(option.trigger ?? []) === activeTrigger));
   // The chosen swap's own drawbacks take the place of the entry's.
   const swapDrawbacks = [];
+  // The texts the build reads, as the game writes them.
+  const stated = [], statedDrawbacks = [];
   for (const group of descriptions.values()) {
     if (group.swap && chosenSwap && !chosen(group)) continue;
     if (chosen(group)) {
       if (group.swap) chosenSwap = true;
       claim(group.text);
       if (group.swap && group.drawback) { swapDrawbacks.push(group.text); continue; }
+      (group.drawback ? statedDrawbacks : stated).push(group.text);
       if (group.swap) replaces = true;
       texts += effectLines(group.text, e.id);
       continue;
@@ -856,8 +859,10 @@ export function conditionalEffects(e, b) {
   const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
   for (const [job, most] of possible) if (!jobs.has(job) && most > 0 && eligible(job, b)) rows.push(row(job, 'Up to ', amount(most)));
   const jobRows = uniqueRows(rows);
-  return {jobs: jobRows, texts, other: conditionalDrawer(e, b, folds), replaces,
-    drawbacks: swapDrawbacks.length ? swapDrawbacks.join('\n') : e.drawbacks || ''};
+  const drawbacks = swapDrawbacks.length ? swapDrawbacks.join('\n') : e.drawbacks || '';
+  const own = replaces ? '' : e.drawbacks ? String(e.effects).slice(0, -e.drawbacks.length) : e.effects;
+  return {jobs: jobRows, texts, other: conditionalDrawer(e, b, folds), replaces, drawbacks,
+    stated: [own, ...stated], statedDrawbacks: [drawbacks, ...statedDrawbacks]};
 }
 export function openLeaves(items) {
   return items.flatMap(item => item.ok === true ? []

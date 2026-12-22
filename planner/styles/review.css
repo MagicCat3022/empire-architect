@@ -25,11 +25,9 @@ body[data-view="review"] .stage-body { display: flex; flex-direction: column; mi
 .rv-glance { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 1.25rem; flex: 1; min-height: 0; }
 .rv-sheet, .rv-verdict { min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 .rv-verdict { padding-right: .3rem; }
-/* Held back stays in view: each list scrolls on its own. */
-.rv-verdict > :is(.rv-good, .rv-held) { display: flex; flex-direction: column; min-height: 6rem; }
-.rv-verdict > .rv-good { flex: 1 1 0; }
-.rv-verdict > .rv-held { flex: 0 1 auto; max-height: 45%; }
-.rv-verdict > :is(.rv-good, .rv-held) > ul { min-height: 0; overflow: auto; align-content: start; }
+.rv-verdict > * { flex: none; }
+.rv-more { display: block; padding: .2rem .6rem; }
+.rv-more[hidden], .rv-verdicts > li[hidden] { display: none; }
 .rv-scene.species-stage .room { left: 0; width: 100%; aspect-ratio: auto; translate: none; }
 .rv-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; margin-bottom: .5rem; }
 .rv-sheet .rv-title h3 { font-size: 1.5rem; color: var(--amber); }
@@ -55,6 +53,13 @@ body[data-view="review"] .stage-body { display: flex; flex-direction: column; mi
 .rv-verdict .rv-verdicts { display: grid; gap: 2px; margin-top: .35rem; }
 .rv-verdicts > li { position: relative; display: grid; grid-template-columns: 2.1rem minmax(0, 1fr) auto auto auto; align-items: center; gap: .6rem; padding: .2rem .6rem; background: var(--row); }
 .rv-verdicts > li:hover { background: var(--row-hover); }
+.rv-verdicts > .rv-stated { align-items: start; }
+.rv-stated > .rv-what { grid-column: 2 / -1; font-size: .86rem; color: var(--text-2); }
+.rv-stated b { color: var(--text); }
+.rv-stated :is(p, ul) { margin: 0; }
+.rv-detail { color: var(--text-3); }
+/* A gain named beside a loss is not marked as one here. */
+.rv-held .rv-stated .good { color: inherit; }
 .rv-verdicts > li > img, .rv-verdicts > li > svg { width: 2.1rem; height: 2.1rem; }
 .rv-what { display: grid; min-width: 0; }
 .rv-what > span, .rv-what small { font-size: .86rem; color: var(--text-2); }

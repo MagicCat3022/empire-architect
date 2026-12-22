@@ -250,3 +250,59 @@ test('research odds leave out a technology whose prerequisites the empire cannot
   const ids = Views.researchOdds(machine, SCRIPTS).map(row => row.id);
   assert.equal(ids.includes('tech_synthetic_workers'), false);
 });
+
+const build = picks => ({...fresh, origin: 'origin_default', authority: 'auth_democratic', ...picks});
+
+// common/inline_scripts/jobs/job_enforcer.txt: an Enforcer takes 25 Crime, raises 1 Defense Army
+// and, with EaC's additional modifiers, gives 1.2 Stability. An Educator takes 20 and raises 0.5.
+test('a job a pick turns into another is compared with the job it replaces', () => {
+  const {rows} = Views.effects(build({ethics: ['ethic_egalitarian'], civics: ['civic_civil_education']}));
+  const changed = Object.fromEntries(rows.filter(row => row.job === 'enforcer--educator' && row.side === 'local')
+    .map(row => [row.stat, [row.without, row.value, row.benefit]]));
+  assert.deepEqual(changed.planet_crime_add, [-25, -20, -1]);
+  assert.deepEqual(changed.planet_defense_armies_add, [1, 0.5, -1]);
+  assert.deepEqual(changed.planet_stability_add, [1.2, 0, -1]);
+});
+
+const closedBy = (picks, policy, option) => Views.policies(build(picks)).closed
+  .find(entry => entry.policy === policy && entry.option === option)?.from;
+
+// common/policies: Covert Only asks for neither Fanatic Xenophobe nor Fanatic Purifiers.
+test('an option two picks each close names those two alone', () => {
+  const from = closedBy({ethics: ['ethic_fanatic_xenophobe', 'ethic_militarist'], authority: 'auth_dictatorial',
+    civics: ['civic_fanatic_purifiers']}, 'policy_enlightenment', 'enlightenment_covert_only');
+  assert.deepEqual(from, ['ethic_fanatic_xenophobe', 'civic_fanatic_purifiers']);
+});
+
+// common/policies: purge_not_allowed is listed for a hive and asks for NOT gestalt.
+test('an option a gestalt empire finds greyed out is closed by the gestalt', () => {
+  const from = closedBy({ethics: ['ethic_gestalt_consciousness'], authority: 'auth_hive_mind'}, 'policy_purge', 'purge_not_allowed');
+  assert.deepEqual(from, ['ethic_gestalt_consciousness']);
+});
+
+// common/technology: these ask for is_spiritualist, or else an ascension perk taken in play.
+test('a technology only the picks open for certain is unlocked by them', () => {
+  const found = unlocked(build({ethics: ['ethic_fanatic_spiritualist']}), 'technology');
+  assert.deepEqual(found.get('tech_holographic_rituals'), ['ethic_fanatic_spiritualist']);
+});
+
+test('what a pick takes is its drawback text, its stated losses, and what a named modifier lists', () => {
+  const lines = Views.drawbackLines(
+    ['Gains Unity\nCannot access the ⟦?Galactic Market⟧\nSubjects cannot have these terms:\nDo not join wars\n\nStarts with a ship'],
+    ['- Homeworld: ⟦concept:doom|Doom⟧ Planetary Modifier'],
+    () => '- This planet will EXPLODE\n\nA tale of the planet.');
+  assert.deepEqual(lines, [
+    {text: '- Homeworld: ⟦concept:doom|Doom⟧ Planetary Modifier', detail: ['- This planet will EXPLODE']},
+    {text: 'Cannot access the ⟦?Galactic Market⟧', detail: []},
+    {text: 'Subjects cannot have these terms:', detail: []},
+    {text: 'Do not join wars', detail: []},
+  ]);
+});
+
+// common/governments/civics: Franchising heads its forbidden terms with a bullet, and a next
+// bullet lists what it gives. Gestalt Consciousness notes that it skips the tutorial.
+test('a list of losses ends at the next bullet, and a note about the tutorial is left out', () => {
+  const lines = Views.drawbackLines(
+    ['Disables Tutorial\n- Subjects cannot have these terms:\nLimited Diplomacy\n- Available Holdings:\nHeadquarters'], []);
+  assert.deepEqual(lines.map(line => line.text), ['- Subjects cannot have these terms:', 'Limited Diplomacy']);
+});

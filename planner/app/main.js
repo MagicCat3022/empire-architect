@@ -67,7 +67,7 @@ function renderStage() {
   switch (view) {
     case 'species': species.render(body); break;
     case 'ethics': body.className = 'stage-body wheel-stage'; body.innerHTML = ethics.body(); break;
-    case 'review': body.innerHTML = review.body(); break;
+    case 'review': body.innerHTML = review.body(); review.fit(body); break;
     case 'compare': compare.render(); break;
     case 'planet': planetScreen.render(); break;
     default: body.classList.add('results-list'); renderResults();

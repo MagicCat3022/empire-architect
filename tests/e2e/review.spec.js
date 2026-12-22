@@ -55,3 +55,45 @@ test('the bonuses of an origin that run out are listed under their years, withou
   await expect(origin).toContainText(/for the first 20 years:\s*Happiness: \+15%/);
   await expect(origin).not.toContainText('Since Unification Day');
 });
+
+const swarm = {
+  species: 'ART', ethics: ['ethic_gestalt_consciousness'], authority: 'auth_hive_mind', origin: 'origin_default',
+  civics: ['civic_hive_devouring_swarm', 'civic_hive_one_mind'],
+};
+
+test('Held back says what a civic forbids in the game’s words', async ({ page }) => {
+  await review(page, swarm);
+  const held = page.locator('.rv-held');
+  await expect(held).toContainText('Cannot engage in Diplomacy with other empires!');
+  await expect(held).toContainText(/Cannot access the\s+Galactic Market/);
+});
+
+// Text boxes of the right column that lie on one another, whether drawn or scrolled out of view.
+const overlaps = page => page.locator('.rv-verdict').evaluate(column => {
+  const boxes = [];
+  const walker = document.createTreeWalker(column, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const box of range.getClientRects()) boxes.push({node, box, text: node.textContent.trim().slice(0, 30)});
+  }
+  return boxes.flatMap((a, i) => boxes.slice(i + 1).filter(b => a.node !== b.node
+    && a.box.left < b.box.right - 2 && b.box.left < a.box.right - 2
+    && a.box.top < b.box.bottom - 4 && b.box.top < a.box.bottom - 4).map(b => `${a.text} / ${b.text}`));
+});
+
+test('the right column scrolls as one, Good at keeps four rows and no text lies on other text', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await review(page, {
+    ethics: ['ethic_materialist', 'ethic_egalitarian', 'ethic_xenophile'], authority: 'auth_democratic',
+    origin: 'origin_broken_shackles', civics: ['civic_environmentalist', 'civic_idealistic_foundation', 'civic_beacon_of_liberty'],
+  });
+  const rows = page.locator('.rv-good li');
+  await expect(rows.nth(3)).toBeVisible();
+  await expect(rows.nth(4)).toBeHidden();
+  expect(await overlaps(page)).toEqual([]);
+  await page.locator('.rv-good').getByRole('button', { name: /^Show \d+ more$/ }).click();
+  await expect(rows.last()).toBeVisible();
+  expect(await overlaps(page)).toEqual([]);
+});

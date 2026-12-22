@@ -1,9 +1,9 @@
 // The Review step's three views: the empire at a glance, what its picks change, and what it
 // starts with. The numbers come from views.js; this module lays them out.
-import { build, check, effectLines, entries, escape, everyName, iconImg, modifierLabel, plainNumber, pretty, ref, resource, speciesName, stepOf, valid, view } from './state.js';
+import { build, check, effectLines, effectText, stripBullet, unmark, entries, escape, everyName, iconImg, modifierLabel, plainNumber, pretty, ref, resource, speciesName, stepOf, valid, view } from './state.js';
 import { button, plural, iconButton } from './dom.js';
-import { effectConditions, governmentTitles, loadScripts, modifierHTML, percentStat, scaleLabel } from './effects.js';
-import { homeworld, scene } from './species.js';
+import { conditionalEffects, effectConditions, governmentTitles, loadScripts, modifierHTML, percentStat, scaleLabel } from './effects.js';
+import { homeworld, iconize, scene } from './species.js';
 import { Views } from '../views.js';
 import { Economy } from '../economy.js';
 import { Governments } from '../governments.js';
@@ -11,6 +11,7 @@ import { Traits } from '../traits.js';
 
 const TABS = [['empire', 'Empire'], ['effects', 'Effects'], ['start', 'Start and unlocks']];
 let tab = 'empire', filter = '', opened = '', allDraws = false, scripts, loading = false;
+let allGood = false;
 let redraw = () => {};
 export function setRedraw(fn) { redraw = fn; }
 
@@ -19,6 +20,7 @@ export function act(action, value) {
   if (action === 'review-filter') { filter = value === filter ? '' : value; opened = ''; }
   if (action === 'review-open') opened = value === opened ? '' : value;
   if (action === 'review-close') opened = '';
+  if (action === 'review-more') allGood = !allGood;
   if (action === 'review-effects') { tab = 'effects'; filter = value; opened = ''; }
   if (action === 'review-draws') allDraws = !allDraws;
 }
@@ -274,6 +276,7 @@ const listed = names => names.length > 2 ? `${names.slice(0, 2).join(', ')} and 
 
 // One row of Good at or Held back.
 function verdictRow(item, held) {
+  if (item.stated) return statedRow(item);
   if (item.closed) {
     // Two policies can name an option alike, such as Outlawed, so those lead with their policy.
     const own = item.closed.map(optionName);
@@ -302,6 +305,29 @@ function verdictRow(item, held) {
     <span class="rv-number">${number}</span>${pickIcons(item.picks)}<span aria-hidden="true">›</span></li>`;
 }
 
+// What each pick takes in words, which no number above says.
+function statedPicks() {
+  const describe = id => entries[id]?.desc;
+  const picks = [valid.origin, ...valid.civics, ...valid.ethics, valid.authority].filter(id => entries[id]).map(id => {
+    const {stated, statedDrawbacks} = conditionalEffects(entries[id], valid);
+    return {stated: id, lines: Views.drawbackLines(stated, statedDrawbacks, describe)};
+  });
+  const traits = [...Traits.active(valid)].filter(id => DATA.traits[id]).map(id =>
+    ({stated: id, lines: Views.drawbackLines(DATA.traits[id].tooltip || [], [], describe)}));
+  return [...picks, ...traits].filter(item => item.lines.length);
+}
+
+// The game's lines run on in one paragraph, so a long list of losses stays one row. A heading
+// that ends in a colon leads the lines after it.
+function statedRow({stated: id, lines}) {
+  const words = line => iconize(effectText(stripBullet(line).trim()));
+  const run = (list, mark, say) => list.reduce((html, line, i) =>
+    `${html}${!i ? '' : /:\s*$/.test(unmark(list[i - 1].text ?? list[i - 1])) ? ' ' : mark}${say(line)}`, '');
+  const text = run(lines, ' · ', ({text, detail}) =>
+    `${words(text)}${detail.length ? ` <span class="rv-detail">(${run(detail, '; ', words)})</span>` : ''}`);
+  return `<li class="rv-stated">${picture(id)}<div class="rv-what"><b>${ref(id)}</b><p>${text}</p></div></li>`;
+}
+
 // Strengths count only the picks no conflict names.
 function strengths(b, effects) {
   const broken = new Set(check.errors.map(text => check.issues?.get(text)?.id).filter(Boolean));
@@ -314,19 +340,40 @@ function strengths(b, effects) {
 const optionName = option => DATA.names?.policyOptions?.[option.option] || pretty(option.option);
 
 function empireView(b, effects) {
-  const {good, held} = strengths(b, effects);
+  const {good, held: numbers} = strengths(b, effects);
+  const held = [...statedPicks(), ...numbers];
   const list = (title, hint, items, isHeld) => `<section class="${isHeld ? 'rv-held' : 'rv-good'}"><h3>${title}</h3><p class="rv-rule">${hint}</p>
-    ${items.length ? `<ul class="rv-verdicts">${items.map(item => verdictRow(item, isHeld)).join('')}</ul>` : '<p class="rv-none">Nothing from your picks</p>'}</section>`;
+    ${items.length ? `<ul class="rv-verdicts">${items.map(item => verdictRow(item, isHeld)).join('')}</ul>
+    ${isHeld ? '' : '<button class="rv-open rv-more" data-action="review-more" hidden></button>'}` : '<p class="rv-none">Nothing from your picks</p>'}</section>`;
   const open = effects.rows.find(row => row.key === opened);
   return `<div class="rv-glance">
     ${sheet(governmentLine())}
     <div class="rv-verdict">
       ${status()}
       ${open ? breakdown(open) : `${list('Good at', 'Numbers your picks move your way.', good, false)}
-      ${list('Held back', 'Numbers they move against you, and choices they close.', held, true)}`}
+      ${list('Held back', 'What they take from you: rules, numbers moved against you, and closed choices.', held, true)}`}
     </div>
   </div>`;
 }
+
+// The right column scrolls as one. Good at folds its last rows away, down to four, when that keeps
+// Held back in sight.
+export function fit(root) {
+  const column = root.querySelector('.rv-verdict'), more = column?.querySelector('.rv-good .rv-more');
+  if (!more) return;
+  const rows = [...column.querySelectorAll('.rv-good li')];
+  for (const row of rows) row.hidden = false;
+  more.hidden = !allGood;
+  more.textContent = 'Show fewer';
+  if (allGood) return;
+  let kept = rows.length;
+  while (kept > 4 && column.scrollHeight > column.clientHeight) {
+    rows[--kept].hidden = true;
+    more.hidden = false;
+    more.textContent = `Show ${rows.length - kept} more`;
+  }
+}
+addEventListener('resize', () => { if (view === 'review') fit(document); });
 
 // ---------- Effects ----------
 

@@ -35,3 +35,13 @@ test('a younger leader recruitment age reads as a gain', () => {
 test('plain text keeps a token\'s label and drops its markup', () => {
   assert.equal(RichText.plain('Produces ⟦resource:unity|Unity⟧ near ⟦?Capital Buildings⟧'), 'Produces Unity near Capital Buildings');
 });
+
+test('a linked upkeep or usage reads by the words the link shows', () => {
+  assert.match(inline('⟦MOD_POP_AMENITIES_USAGE_MULT|Pop Amenities Usage⟧: +15%'), /<b class="bad">\+15%<\/b>/);
+});
+
+test('both ends of a range read by the value they range over', () => {
+  const html = inline('Robot Upkeep: Min: -15%, Max: +5%');
+  assert.match(html, /<b class="good">-15%<\/b>/);
+  assert.match(html, /<b class="bad">\+5%<\/b>/);
+});

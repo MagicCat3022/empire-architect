@@ -111,9 +111,9 @@ import { KeywordGuide } from './keywords.js';
           if (!sign && !/(?:[:;+=] |\(limit )$/.test(prefix)) continue;
           if (calculation[1].toLowerCase() === 'upkeep') direction *= -1;
         } else {
-          // The words are read with the names the tokens stand for.
-          const before = plain(restore(prefix.split(/[,;.!?]/).at(-1)));
-          const after = plain(restore(text.slice(end).split(/[,;.!?]|\band\b/i,1)[0]));
+          // The words a link shows count, not the link's placeholder. "Max:" shares the subject of its "Min:".
+          const before = plain(restore(text.slice(0,index))).split(/[;.!?]|,(?! Max:)/).at(-1);
+          const after = plain(restore(text.slice(end))).split(/[,;.!?]|\band\b/i,1)[0];
           if (!sign) direction = proseChange(before,after);
           if (!direction) continue;
           const sharedExpense = /\band\s*$/i.test(before) && /\b(?:spend|consume|cost)s? [^,;.!?]+$/i.test(plain(restore(text.slice(0,index))));

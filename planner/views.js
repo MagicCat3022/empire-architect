@@ -36,8 +36,6 @@ import { Traits } from './traits.js';
     return e.script.every(([k,,rule]) => k !== 'possible' || Rules.test(rule, build) !== false);
   }
 
-  const barred = (entry, build) => (entry.script || []).some(([key,,rule]) =>
-    accessFields(entry.kind).includes(key) && Array.isArray(rule) && Rules.test(rule, build) === false);
 
   const withoutPicks = (build, picks) => ({
     ...build,
@@ -93,8 +91,8 @@ import { Traits } from './traits.js';
     const base = baseline(build);
     for (const entry of Object.values(entries)) {
       if (!gateKinds.has(entry.kind) || picks.includes(entry.id) || !gated(entry) || hiddenEntry(entry)) continue;
-      if (!holds(entry, build) || !barred(entry, base)) continue;
-      const needed = picks.filter(pick => !GESTALT.has(pick) && barred(entry, without(build, pick)));
+      if (!holds(entry, build) || holds(entry, base)) continue;
+      const needed = picks.filter(pick => !GESTALT.has(pick) && !holds(entry, without(build, pick)));
       const from = needed.length ? needed : picks.filter(pick => !GESTALT.has(pick));
       if (from.length) byKind.get(entry.kind).set(entry.id, from);
     }
@@ -146,8 +144,30 @@ import { Traits } from './traits.js';
   function policies(build) {
     const {entries} = index();
     const picks = pickList(build, entries), base = baseline(build);
+    const own = picks.filter(pick => !GESTALT.has(pick));
+    const bare = {...base, ethics: [], authority: ''};
     const test = (rule, b) => rule === undefined ? true : Rules.test(rule, b);
     const field = (script, key) => script.find(([k]) => k === key)?.[2];
+    // The build with one of the picks alone. A gestalt pick stands on no other, and a greyed
+    // option is closed with any pick while the gestalt stays.
+    const only = (pick, greyed) => {
+      if (GESTALT.has(pick)) return {...bare, ...(pick === build.authority ? {authority: pick} : {ethics: [pick]})};
+      const alone = own.filter(other => other !== pick).reduce(without, build);
+      return greyed ? {...alone, ethics: alone.ethics.filter(id => !GESTALT.has(id)), authority: ''} : alone;
+    };
+    // The picks that each bring about the state, and those the state cannot do without. When
+    // neither is one pick alone, a smallest set that keeps it.
+    const causes = (candidates, state, value, greyed = false) => {
+      const found = candidates.filter(pick => state(only(pick, greyed)) === value || state(without(build, pick)) !== value);
+      if (found.length) return found;
+      let kept = build;
+      return candidates.filter(pick => {
+        const fewer = without(kept, pick);
+        if (state(fewer) !== value) return true;
+        kept = fewer;
+        return false;
+      });
+    };
     const closed = [], opened = [];
     for (const policy of Object.values(entries)) {
       if (policy.kind !== 'policy') continue;
@@ -161,12 +181,14 @@ import { Traits } from './traits.js';
         };
         const now = state(build), before = state(base);
         const option = field(block, 'name');
-        const named = from => ({policy: policy.id, option,
-          from: from.length ? from : picks.filter(pick => !GESTALT.has(pick))});
-        if (now === false && before !== false) {
-          closed.push(named(picks.filter(pick => !GESTALT.has(pick) && state(without(build, pick)) !== false)));
+        // An option the policy screen lists and greys out, which a gestalt empire closes and
+        // another empire could pick.
+        const greyed = now === false && before === false && test(potential, build) !== false
+          && test(field(block, 'potential'), build) !== false && state(bare) !== false;
+        if (now === false && (before !== false || greyed)) {
+          closed.push({policy: policy.id, option, from: causes(greyed ? picks : own, state, false, greyed)});
         } else if (now === true && before === false) {
-          opened.push(named(picks.filter(pick => !GESTALT.has(pick) && state(without(build, pick)) === false)));
+          opened.push({policy: policy.id, option, from: causes(own, state, true)});
         }
       }
     }
@@ -273,35 +295,63 @@ import { Traits } from './traits.js';
     const empty = {...build, buildings: {}, technologies: [], traditions: [], disabled: []};
     // One job to a colony, so that no other job's bonus to its neighbours counts in it.
     const calculated = new Map();
+    const calculate = (b, id) => Economy.calculate({...b, jobs: {[id]: DATA.limits.popUnit}}).jobs[0];
     for (const id of candidateJobs(build, picks)) {
-      const [job] = Economy.calculate({...empty, jobs: {[id]: DATA.limits.popUnit}}).jobs;
+      const job = calculate(empty, id);
       if (job) calculated.set(job.id, job);
     }
-    const chosen = new Set(picks), rows = [];
-    // What every hive or machine empire's jobs do is the job itself, not a change a pick makes.
-    const credit = (id, trigger) => GESTALT.has(id) ? '' : chosen.has(id) ? id : neededFor(trigger, build, picks)[0] || '';
-    for (const job of calculated.values()) {
-      if (!eligible(job.id, build, entries)) continue;
-      const shown = job.variant || job.id;
-      const results = [];
-      for (const {resource, side, lines} of job.breakdown) {
+    const bare = {...baseline(build), buildings: {}, technologies: [], traditions: [], disabled: []};
+    // Every resource and local effect of one job, each as the lines that add up to it.
+    const outputs = (job, credit) => {
+      const results = job.breakdown.map(({resource, side, lines}) => {
         const sign = side === 'upkeep' ? -1 : 1;
-        results.push({stat: resource, side, lines: lines.map(line => ({
+        return {stat: resource, side, lines: lines.map(line => ({
           kind: line.kind, pick: line.kind === 'limit' ? '' : credit(line.id, line.trigger),
           name: line.name, value: line.kind === 'mult' || line.kind === 'bonus' || line.kind === 'workforce' ? line.rate : line.delta * sign,
           change: line.delta * sign,
-        }))});
-      }
+        }))};
+      });
       const local = new Map();
       for (const {key, value, id, trigger} of job.local) {
         if (!local.has(key)) local.set(key, []);
         local.get(key).push({kind: 'flat', pick: credit(id, trigger), value, change: value});
       }
       for (const [stat, lines] of local) results.push({stat, side: 'local', lines});
-      for (const {stat, side, lines} of results) {
-        if (!lines.some(line => line.pick && line.kind !== 'mult')) continue;
-        const before = round(lines.filter(line => !line.pick && !line.kind.includes('mult')).reduce((sum, line) => sum + line.change, 0));
-        const value = round(lines.reduce((sum, line) => sum + line.change, 0));
+      return results;
+    };
+    const total = lines => lines.reduce((sum, line) => sum + line.change, 0);
+    const chosen = new Set(picks), rows = [];
+    // What every hive or machine empire's jobs do is the job itself, not a change a pick makes.
+    const credit = (id, trigger) => GESTALT.has(id) ? '' : chosen.has(id) ? id : neededFor(trigger, build, picks)[0] || '';
+    for (const job of calculated.values()) {
+      if (!eligible(job.id, build, entries)) continue;
+      const shown = job.variant || job.id;
+      let results = outputs(job, credit);
+      // A pick that turns the job into another one is compared with the job it replaces, so what
+      // the old job gave and the new one lacks is a loss.
+      const old = job.variant && calculate(bare, job.id);
+      const swapped = old && (old.variant || '') !== job.variant;
+      const swapper = swapped ? picks.find(pick => !GESTALT.has(pick)
+        && (calculate(without(empty, pick), job.id)?.variant || '') !== job.variant) || '' : '';
+      if (swapper) {
+        const key = output => `${output.side}:${output.stat}`;
+        const now = new Map(results.map(output => [key(output), output]));
+        const then = new Map(outputs(old, () => '').map(output => [key(output), output]));
+        results = [...new Set([...then.keys(), ...now.keys()])].map(id => {
+          const {stat, side} = now.get(id) || then.get(id);
+          const replaced = then.get(id)?.lines || [];
+          const own = now.get(id)?.lines || [];
+          const others = own.filter(line => line.pick);
+          const rest = total(own) - total(others) - total(replaced);
+          return {stat, side, replaced: total(replaced), lines: [...replaced, ...others,
+            ...(round(rest) ? [{kind: 'flat', pick: swapper, name: '', value: rest, change: rest}] : [])]};
+        });
+      }
+      for (const {stat, side, lines, replaced} of results) {
+        if (replaced === undefined && !lines.some(line => line.pick && line.kind !== 'mult')) continue;
+        const before = round(replaced ?? total(lines.filter(line => !line.pick && !line.kind.includes('mult'))));
+        const value = round(total(lines));
+        if (replaced !== undefined && value === before) continue;
         rows.push({
           key: `job:${job.id}:${side}:${stat}`, type: 'job', job: shown, base: baseJob(job.id), stat, side,
           without: before, value, lines,
@@ -353,6 +403,39 @@ import { Traits } from './traits.js';
 
   // Good at holds the numbers the picks move the player's way, by area; Held back those they move
   // against the player, a bonus that only repays a penalty, and the policy options they close.
+  // Words by which the game states a loss in a list of effects, apart from a drawback block.
+  const LOSS = /\b(?:cannot|can not|unable|disables?|loses?|forbids?|is not available|is unavailable|do(?:es)? not (?:appear|spawn)|not generated|\d+%? (?:less|fewer)|less (?:effective|housing))\b/i;
+
+  // What a pick takes, in the game's words: every line of its drawback texts, and the lines of its
+  // other texts that state a loss. A line that names a colony modifier or feature carries what
+  // that modifier's description lists. `describe` gives the description of a concept.
+  function drawbackLines(texts, drawbacks, describe = _concept => '') {
+    const found = new Map();
+    const bare = line => line.replace(/⟦\??(?:[^|⟧]*\|)?([^⟧]*)⟧/g, '$1').trim();
+    const detail = line => [...line.matchAll(/⟦(concept:(?!trait_|pc_)\w+)\|/g)].flatMap(([, concept]) => {
+      const listed = String(describe(concept) || '').split(/\n\s*\n/).filter(part => /^\s*- /m.test(part)).join('\n');
+      return /EXPLODE|-\d/.test(listed) ? listed.split('\n').filter(part => part.trim()) : [];
+    });
+    // The game's note that it skips its tutorial tells a player planning an empire nothing.
+    const add = line => {
+      if (bare(line) && !/tutorial/i.test(line) && !found.has(bare(line))) found.set(bare(line), {text: line, detail: detail(line)});
+    };
+    for (const text of drawbacks) String(text || '').split('\n').forEach(add);
+    for (const text of texts) {
+      // The bullet or plain line that heads a list of losses; the list ends at a blank line, and
+      // at the next bullet when a bullet heads it.
+      let heading = '';
+      for (const line of String(text || '').split('\n')) {
+        if (!line.trim() || (heading.startsWith('-') && bare(line).startsWith('-'))) heading = '';
+        if (heading || LOSS.test(bare(line))) {
+          add(line);
+          if (bare(line).endsWith(':')) heading ||= bare(line);
+        }
+      }
+    }
+    return [...found.values()];
+  }
+
   function summary(rows, closed = []) {
     const good = new Map(), held = new Map();
     for (const row of rows) {
@@ -439,4 +522,4 @@ import { Traits } from './traits.js';
       .filter(([build]) => !(build.savedId === current.savedId && JSON.stringify(build) === JSON.stringify(current)));
   }
 
-  export const Views = {unlocks, effects, effectGroups, summary, policies, startBuildings, researchOdds, goodness, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};
+  export const Views = {unlocks, effects, effectGroups, summary, drawbackLines, policies, startBuildings, researchOdds, goodness, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};
