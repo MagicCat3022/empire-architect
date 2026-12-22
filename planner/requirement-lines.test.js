@@ -139,10 +139,26 @@ test('a fail text gives way to the conditions it refuses on', () => {
     ['Orbital Docks']);
 });
 
-test('a fail text is quoted as what blocks when the conditions cannot be listed', () => {
-  DATA.names.failTexts.not_united = 'Has not unified the faith.';
-  assert.deepEqual(texts([eq('custom_tooltip', [eq('fail_text', 'not_united'), eq('has_country_flag', 'united')])]),
-    ['Blocked with “Has not unified the faith.”']);
+// The line of a fail text whose conditions are unseen: a flag that must be set, or must not be.
+const refused = (sentence, wanted) => {
+  DATA.names.failTexts.why = sentence;
+  const flag = eq('has_country_flag', 'seen');
+  return texts([eq('custom_tooltip', [eq('fail_text', 'why'), wanted ? flag : eq('NOT', [flag])])]);
+};
+
+test('a fail text that states the rule is shown as it is', () => {
+  assert.deepEqual(refused('All Blockers need to be removed', false), ['All Blockers need to be removed']);
+});
+
+test('a fail text that describes the state in the way says so', () => {
+  assert.deepEqual(refused('We have renounced our ambitions.', false), ['Unavailable if: We have renounced our ambitions.']);
+  assert.deepEqual(refused('Has not unified the faith.', true), ['Unavailable if: Has not unified the faith.']);
+  assert.deepEqual(refused('Already Embarking', false), ['Unavailable if: Already Embarking']);
+});
+
+test('a fail text the wording does not settle follows what the script asks for', () => {
+  assert.deepEqual(refused('Has finished the situation', true), ['Has finished the situation']);
+  assert.deepEqual(refused('Has finished the situation', false), ['Unavailable if: Has finished the situation']);
 });
 
 test('an alternative that another condition rules out is not offered', () => {

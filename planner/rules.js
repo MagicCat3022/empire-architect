@@ -1740,17 +1740,54 @@
   const twoClasses = parts => new Set(parts.filter(part => part.node?.key === 'is_planet_class' && !part.node.invert)
     .map(part => part.node.value)).size > 1;
 
-  const blocked = reason => ({ kind: 'leaf', head: '', name: `Blocked with “${reason}”`, exact: false, ids: [] });
+  const blocked = reason => ({ kind: 'leaf', head: '', name: reason, exact: false, ids: [] });
 
-  // A `fail_text` says why a condition fails, so it is never a requirement itself: the conditions are
-  // listed, and the sentence is quoted only for what they leave unsaid.
+  // Whether each condition under a `fail_text` asks for something to be there (true) or absent.
+  // NOT, NOR and an upper limit such as "fewer than 3" ask for absence.
+  function polarities(node, neg = false, found = []) {
+    if (!node) return found;
+    if (node.op === 'if') {
+      for (const { then } of node.branches) polarities(then, neg, found);
+    } else if (node.type === 'group') {
+      if (node.op === 'nor' || node.op === 'nand') found.push(neg);
+      else for (const child of node.items) polarities(child, neg, found);
+    } else if (node.scopeBlock && node.items) {
+      for (const child of node.items) polarities(child, neg !== Boolean(node.invert), found);
+    } else if (Array.isArray(node.value) && !node.key.startsWith('any_') &&
+        node.value.some(row => row[0] === 'NOT' || row[0] === 'NOR')) {
+      found.push(neg);
+    } else if (!node.ai && !node.dlc && node.key !== 'exists') {
+      const bound = node.cmp || (Array.isArray(node.value) ? node.value.find(row => row[0] === 'value')?.[1] : '') ||
+        String(node.value).split(' ')[0];
+      found.push((bound === '<' || bound === '<=') === (Boolean(node.invert) !== neg));
+    }
+    return found;
+  }
+
+  // A `fail_text` either states the rule, shown as it is, or describes the state that blocks. Its
+  // first sentence tells which when it is worded as an obligation; otherwise the script does: a
+  // sentence that is negative where the condition is positive, or the reverse, describes the block.
+  const obligation = /\b(?:requires?|must|needs?|can|cannot|can't|cannon't|only|limit|at (?:most|least))\b/i;
+  const negative = /\b(?:not?|never|without|none|fewer|insufficient)\b|n't\b/i;
+  function refusal(sentence, inner) {
+    const first = sentence.replace(/\([^)]*\)/g, '').split(/(?<=[.!?])\s/)[0];
+    if (obligation.test(first)) return sentence;
+    // Something "already" so is the state in the way.
+    if (/\balready\b/i.test(first) && !negative.test(first)) return `Unavailable if: ${sentence}`;
+    const asked = polarities(inner);
+    const present = asked.every(Boolean) ? true : asked.some(Boolean) ? null : false;
+    const states = present === null ? !negative.test(first) : present !== negative.test(first);
+    return states ? sentence.replace(/\.\.$/, '.') : `Unavailable if: ${sentence}`;
+  }
+
+  // The conditions under a `fail_text` are listed, and its sentence stands for what they leave unsaid.
   function convertRefusal(node, neg, self) {
     const inside = node.inner ? convert(node.inner, neg !== node.negate, self) : HIDDEN;
     // "Unpause the game" is advice about the game, not about the empire.
     if (neg || /^(?:not )?Unpause /.test(node.text)) return inside;
-    const reason = node.text.replace(/^not /, '');
+    const reason = refusal(node.text.replace(/^not /, ''), node.inner);
     if (inside.exact) {
-      const listed = inside.kind === 'true' || inside.kind === 'false' || plainLength(render(inside, self)) <= 150;
+      const listed = inside.kind === 'true' || inside.kind === 'false' || plainLength(render(inside, self)) <= 300;
       return listed ? inside : { ...HIDDEN, reason };
     }
     // Half of the conditions would mislead, so the sentence stands alone.
