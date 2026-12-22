@@ -82,3 +82,14 @@ test('the building list is narrowed by the typed search', async ({ page }) => {
   expect(await rows.count()).toBeLessThan(all);
   expect(errors).toEqual([]);
 });
+
+test('a job row names the edict that changes it, with its amounts, and nothing vague', async ({ page }) => {
+  const errors = await openColony(page);
+  await page.click('[data-action="planet-add"]');
+  await page.locator('#modal [data-action="planet-pick"][data-value="artisan"]').click();
+  const line = page.locator('[data-planet-job="artisan"] .choice');
+  await expect(line).toContainText('Industrial Subsidies');
+  await expect(line.locator('.ricon').first()).toBeVisible();
+  await expect(page.locator('.work')).not.toContainText('depends');
+  expect(errors).toEqual([]);
+});

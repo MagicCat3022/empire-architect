@@ -62,6 +62,15 @@ entry('job', 'host', 'host', eq('category', 'worker'));
 entry('building', 'resort', 'Resort Capital', block('potential', eq('has_modifier', 'resort_colony')),
   block('planet_modifier', eq('job_host_add', '100')));
 
+// A job that makes more under an edict, with a technology, and on a planet with a feature.
+entry('job', 'smith', 'smith', eq('category', 'worker'),
+  block('resources', eq('category', 'planet_jobs'), block('produces', eq('alloys', '2')),
+    block('produces', block('trigger', eq('has_edict', 'forging')), eq('alloys', '1')),
+    block('produces', block('trigger', eq('has_technology', 'tech_anvil')), eq('alloys', '3')),
+    block('produces', block('trigger', block('planet', eq('has_deposit', 'd_ore'))), eq('alloys', '9'))));
+entry('edict', 'forging', 'Forging');
+entry('technology', 'tech_anvil', 'Anvils');
+
 const empire = changes => ({
   species: 'HUM', ethics: [], authority: '', origin: '', civics: [], traits: [], jobs: {}, buildings: {},
   technologies: [], traditions: [], disabled: [], climate: 'wet', resort: false, ...changes,
@@ -145,12 +154,26 @@ test('what more workers add is the change of the balance, with what the colony a
   assert.deepEqual(build.jobs, { physicist: 100 });
 });
 
-test('a condition reads as words, not as a script heading', () => {
-  assert.equal(Colony.conditionWords('Modifier: Unified Purpose'), 'the Unified Purpose modifier');
-  assert.equal(Colony.conditionWords('Planetary feature: Crashed Ships or Without modifier: Luminous Blades'),
-    'the Crashed Ships feature or no Luminous Blades modifier');
+test('a condition reads as words, and another origin\'s own modifier is left out', () => {
+  const row = trigger => ({ conditional: [{ trigger: [], condition: trigger }] });
+  assert.deepEqual(Colony.conditions(empire(), row('Modifier: Unified Purpose')), ['the Unified Purpose modifier']);
 });
 
 test('a job only a colony type the planner does not plan gives is not offered', () => {
   assert.equal(Colony.availability('host', empire()).state, 'no');
+});
+
+test('a job names the picks that would add to it, the strongest first, and nothing the planet decides', () => {
+  const build = empire({ jobs: { smith: 100 } });
+  const found = Colony.choices(build, 'smith', () => true);
+  assert.deepEqual(found.map(pick => [pick.id, pick.net]), [['tech_anvil', { alloys: 3 }], ['forging', { alloys: 1 }]]);
+  assert.deepEqual(Colony.choices(empire({ jobs: { smith: 100 }, technologies: ['tech_anvil'] }), 'smith', () => true)
+    .map(pick => pick.id), ['forging']);
+});
+
+test('a condition many jobs share reads as a sentence', () => {
+  assert.equal(Colony.requirementWords('Not the Mechanical trait or ⟦tech_droid_workers|Artificial Specialists⟧'),
+    'Mechanical pops need ⟦tech_droid_workers|Artificial Specialists⟧');
+  assert.equal(Colony.requirementWords('Citizenship other than: Slaves or Slavery type: Battle Thralls'),
+    'Enslaved pops can work it only as Battle Thralls');
 });

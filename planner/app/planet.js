@@ -72,11 +72,18 @@ function names(ids) {
 const locals = row => Object.entries(Colony.locals(row)).filter(([, value]) => Math.abs(value) > EPS);
 const localHTML = (row, context) => locals(row).map(([key, value]) =>
   `<span>${statAmount(key, value, undefined, modifierLabel(key))} ${modifierHTML(key, context)}</span>`).join('');
-const dependsOn = row => [...new Set((row?.conditional || []).map(item => Colony.conditionWords(item.condition)))];
-// What part of a job's figures waits on, short enough for a row.
-const dependsNote = conditions => !conditions.length ? ''
-  : conditions.length === 1 && conditions[0].length <= 60 ? `Part of this depends on ${conditions[0]}`
-    : 'Part of this depends on conditions';
+// The picks that would change a job's figures, the two strongest, each with what it changes.
+function choiceLines(id, before) {
+  const offered = pick => eligible(pick, valid) && (['edict', 'policy'].includes(entries[pick].kind) || fits(entries[pick]));
+  const picks = memo(`choices ${JSON.stringify([id, build.jobs, build.buildings])}`,
+    () => Colony.choices(colonyBuild(), id, offered, before));
+  return picks.slice(0, 2).map(({id: pick, name: called, kind, net}) => {
+    const values = Object.values(net);
+    const lead = values.every(value => value > 0) ? 'More with' : values.every(value => value < 0) ? 'Less with' : 'With';
+    const what = kind === 'building' ? '' : ` ${kind}`;
+    return `<span class="choice">${lead}${kind === 'building' ? '' : ' the'} ${socket(pick)}${escape(called)}${what}: ${output(net)}</span>`;
+  }).join('');
+}
 
 // The colony's figures, and one entry for each job row in the order the strata list them.
 function colony() {
@@ -143,7 +150,7 @@ function placesHTML(job) {
   return `<b>${job.places || 'None'} in buildings</b>${fit}`;
 }
 
-function jobRow(job, label) {
+function jobRow(job, label, result) {
   const id = shown(job.out) || job.id;
   const icon = entries[id]?.icon ? iconImg(id) : iconImg(job.id);
   const title = `<button class="nm-name" data-action="planet-job" data-value="${escape(job.id)}" data-job-focus="${escape(id)}" aria-expanded="${open === job.id}">${entries[id] ? label(id) : escape(job.id)}</button>`;
@@ -153,8 +160,7 @@ function jobRow(job, label) {
   }
   const out = job.out;
   const made = out && nonzero(out.net).some(([, value]) => value > 0);
-  const depends = dependsNote(dependsOn(out));
-  const facts = `${output(out?.net || {})}${made ? '' : localHTML(out, id)}${depends ? `<span class="depends">${everyName(depends)}</span>` : ''}`;
+  const facts = `${output(out?.net || {})}${made ? '' : localHTML(out, id)}${out ? choiceLines(job.id, result) : ''}`;
   const note = job.state !== 'yes' ? `<span class="reason warn">Not certain your pops can work this. ${marked(job.needs.join(' and '))}</span>` : '';
   return `<li class="job ${open === job.id ? 'is-open' : ''}" data-planet-job="${escape(job.id)}">${icon}<span class="nm">${title}<span class="out">${facts}</span>${note}</span>
     <span class="slot">${placesHTML(job)}</span>
@@ -165,12 +171,12 @@ function jobRow(job, label) {
 const prosperity = () => valid.origin === 'origin_default' && !build.disabled.includes(valid.origin)
   ? `Totals leave out ${socket(valid.origin)}${name(valid.origin)}, which adds 10% to job output for the first 20 years.` : '';
 
-function work({jobs, strata}) {
+function work({jobs, strata, result}) {
   const label = names(jobs.map(job => shown(job.out) || job.id));
   return `<div class="work">
     <p class="work-note"><b>${STEP} workforce is one job.</b> Places are counted in buildings only. District jobs add more, so workers beyond the buildings are not checked. ${prosperity()}</p>
     ${strata.map(stratum => `<section class="stratum"><header><b>${stratum.jobs.reduce((sum, job) => sum + (job.state === 'no' ? 0 : job.count), 0)}</b><span>${stratum.title}</span></header>
-      <ul class="jobs">${stratum.jobs.map(job => jobRow(job, label)).join('')}</ul></section>`).join('')}
+      <ul class="jobs">${stratum.jobs.map(job => jobRow(job, label, result)).join('')}</ul></section>`).join('')}
     ${button('planet-add', '+ Add a job', '', 'add-job')}
   </div>`;
 }
@@ -297,7 +303,7 @@ function detail(view) {
   const from = view.result.slots.filter(slot => slot.job === job.id);
   const slots = from.map(slot => `<li>${link(slot.source)}<span class="r">${slot.value}${slot.perPop ? ' per pop, not counted' : ''}</span></li>`).join('');
   const needs = entries[job.id] ? Rules.lines(job.id).filter(line => !line.implied) : [];
-  const depends = dependsOn(out);
+  const depends = Colony.conditions(valid, out);
   return `<aside class="detail" aria-label="Job details">
     <header>${socket(id)}<h2>${displayName(id)}</h2>${button('planet-job', 'Close', job.id, 'btn')}</header>
     <div class="stack">
@@ -306,7 +312,7 @@ function detail(view) {
       ${depends.length ? `<section><h3>Not counted above, depends on</h3><ul>${depends.map(words => `<li><span>${everyName(words[0].toUpperCase() + words.slice(1))}</span></li>`).join('')}</ul></section>` : ''}
       ${gives ? `<section><h3>These workers also give</h3><div class="gives">${gives}</div></section>` : ''}
       <section><h3>Places in your buildings</h3>${slots ? `<ul>${slots}</ul>` : '<p>No building you have gives this job.</p>'}</section>
-      ${needs.length ? `<section><h3>This job needs</h3><ul>${needs.map(line => `<li><span>${marked(line.text)}</span></li>`).join('')}</ul></section>` : ''}
+      ${needs.length ? `<section><h3>This job needs</h3><ul>${needs.map(line => `<li><span>${marked(Colony.requirementWords(line.text))}</span></li>`).join('')}</ul></section>` : ''}
     </div></aside>`;
 }
 
@@ -372,8 +378,7 @@ function pickerLists() {
   };
   const workable = jobs => jobs.map(job => {
     const gives = `${output(job.net)}${localHTML(job.gives, shown(job.out))}`;
-    const depends = dependsNote(dependsOn(job.out));
-    return `${item(job)}<span class="r">${gives}${depends ? `<span class="depends">${everyName(depends)}</span>` : ''}</span>
+    return `${item(job)}<span class="r">${gives}</span>
       ${button('planet-pick', '+ Add', job.id, 'btn', `Add ${STEP} ${entries[shown(job.out)].name}`)}</li>`;
   }).join('');
   const byName = (a, b) => entries[shown(a.out) || a.id].name.localeCompare(entries[shown(b.out) || b.id].name);

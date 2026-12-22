@@ -362,7 +362,106 @@ function plan(goal, build) {
   return { jobs: result.jobs, net: result.net };
 }
 
+// What a job's condition can ask that the player picks: the condition's key to the kind of pick.
+const CHOICES = { technology: 'technology', tradition: 'tradition', building: 'building',
+  has_edict: 'edict', has_policy_flag: 'policy' };
+
+const leavesOf = node => !node ? [] : node.type === 'leaf' ? [node]
+  : [...(node.items || []), ...(node.branches || []).flatMap(({ when, then }) => [when, then])].flatMap(leavesOf);
+const conditionLeaves = (trigger, build) => leavesOf(Rules.conditions(trigger, build));
+
+// The modifiers only one origin's homeworld has: the ones that origin's text names.
+function otherOrigins(modifier, build) {
+  const owners = Object.values(DATA.entries).filter(entry => entry.kind === 'origin'
+    && String(entry.effects).includes(`concept:${modifier}|`));
+  return owners.length > 0 && !owners.some(origin => origin.id === build.origin);
+}
+
+// The conditions a job's figures wait on, in words. A modifier another origin's homeworld has
+// cannot come to this colony, so it is left out.
+function conditions(build, row) {
+  const open = (row?.conditional || []).filter(item => !conditionLeaves(item.trigger, build)
+    .some(leaf => leaf.key === 'has_modifier' && !leaf.invert && otherOrigins(leaf.value, build)));
+  return [...new Set(open.map(item => conditionWords(item.condition)))];
+}
+
+// The triggers of a job's outputs and upkeeps.
+const outputTriggers = id => (DATA.entries[id]?.script || []).filter(([key]) => key === 'resources')
+  .flatMap(([,, block]) => block).filter(([key]) => key === 'produces' || key === 'upkeep')
+  .flatMap(([,, block]) => block.filter(([key]) => key === 'trigger').map(([,, trigger]) => trigger));
+
+// The entry of a pick a condition names, and what the player calls it.
+function pickOf(key, value, build) {
+  if (key !== 'has_policy_flag') return DATA.entries[value] && { id: value, name: DATA.entries[value].name };
+  const policy = Object.values(DATA.entries).find(entry => entry.kind === 'policy' && JSON.stringify(entry.script).includes(`"${value}"`));
+  const option = Economy.describe([[key, '=', value]], build).match(/\(([^()]+)\)/)?.[1];
+  return policy && { id: policy.id, name: option || policy.name };
+}
+
+// What an edict or a policy option adds to the job: the amounts that wait on it alone.
+function awaited(build, row, key, value) {
+  const net = {};
+  for (const item of row.conditional || []) {
+    const tree = Rules.conditions(item.trigger, build);
+    const holds = chosen => Economy.judge(tree, leaf => leaf.key === key && leaf.value === value ? chosen : null);
+    if (holds(true) !== true || holds(false) === true) continue;
+    net[item.resource] = (net[item.resource] || 0) + (item.side === 'produces' ? item.value : -item.value);
+  }
+  return net;
+}
+
+const strength = net => Object.values(net).reduce((sum, value) => sum + Math.abs(value), 0);
+
+// What picks the player has not made would change about a job's monthly figures, the strongest
+// first. `offered` says whether the empire can make a pick; `before` is the colony as it is.
+function choices(build, id, offered, before = calculate(build)) {
+  const row = before.jobs.find(job => job.id === id);
+  if (!row) return [];
+  const asked = new Map();
+  for (const trigger of [...outputTriggers(id), ...(row.variant ? outputTriggers(row.variant) : [])]) {
+    for (const leaf of conditionLeaves(trigger, build)) {
+      if (CHOICES[leaf.key]) asked.set(`${leaf.key} ${leaf.value}`, leaf);
+    }
+  }
+  const found = new Map();
+  for (const { key, value } of asked.values()) {
+    const kind = CHOICES[key];
+    const chosen = kind === 'building' ? build.buildings[value] > 0
+      : kind === 'technology' ? build.technologies.includes(value) : kind === 'tradition' && build.traditions.includes(value);
+    const pick = !chosen && pickOf(key, value, build);
+    if (!pick || found.has(pick.id) || !offered(pick.id)) continue;
+    // The calculation counts an edict's own modifiers when it is listed with the picks; a policy
+    // option's amounts are only those the job waits on.
+    const next = kind === 'building' ? { ...build, buildings: { ...build.buildings, [value]: 1 } }
+      : kind === 'tradition' ? { ...build, traditions: [...build.traditions, value] }
+        : kind === 'policy' ? build : { ...build, technologies: [...build.technologies, value] };
+    const net = next === build ? {} : difference(calculate(next).jobs.find(job => job.id === id)?.net || {}, row.net);
+    if (kind === 'edict' || kind === 'policy') {
+      for (const [resource, amount] of Object.entries(awaited(build, row, key, value))) net[resource] = (net[resource] || 0) + amount;
+    }
+    if (strength(net) > EPS) found.set(pick.id, { ...pick, kind, net });
+  }
+  return [...found.values()].sort((a, b) => strength(b.net) - strength(a.net));
+}
+
+// A job's condition as the player would say it, for the forms many jobs share.
+const REQUIREMENTS = [
+  [/^Not the Mechanical trait or \((.+) and Policy other than: Artificial Intelligence \(Outlawed\)\)$/,
+    'Mechanical pops need $1, and Artificial Intelligence must not be outlawed'],
+  [/^Not the Mechanical trait or (⟦[^⟧]+⟧)$/, 'Mechanical pops need $1'],
+  [/^(?:Citizenship other than: Slaves|Not enslaved) or Slavery type: (.+)$/, 'Enslaved pops can work it only as $1'],
+  [/^Citizenship other than: (.+)$/, 'Not for pops with this citizenship: $1'],
+  [/^Citizenship: (.+)$/, 'Only for pops with this citizenship: $1'],
+  [/^Military service other than: Exempt$/, 'Not for pops exempt from military service'],
+  [/^Not (the .+ traits?)$/, 'Not for pops with $1'],
+  [/^Not robotic$/, 'Not for robotic pops'],
+  [/^Planet type other than: (.+)$/, 'Not on a $1'],
+  [/^Slavery type: (.+)$/, 'Only for enslaved pops set to $1'],
+  [/^Living standard: (.+)$/, 'Needs this living standard: $1'],
+];
+const requirementWords = text => REQUIREMENTS.reduce((words, [form, said]) => words === text ? words.replace(form, said) : words, text);
+
 export const Colony = {
   WORKFORCE_STEP, GOALS, GOAL_WORKFORCE, category, stratum, assignedByGame, availability, rows, setCount, removeJob,
-  counted, calculate, added, locals, conditionWords, places, shortages, workableMakers, fix, plan,
+  counted, calculate, added, locals, conditions, choices, requirementWords, places, shortages, workableMakers, fix, plan,
 };
