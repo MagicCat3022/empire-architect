@@ -102,3 +102,9 @@ test('a closed policy option is named with its policy', async ({ page }) => {
   await review(page, swarm);
   await expect(page.locator('.rv-held')).toContainText('Diplomatic Stance: Cooperative');
 });
+
+// common/governments/civics: Remnants sets starting_colony = pc_relic.
+test('the homeworld is the world the empire starts on', async ({ page }) => {
+  await review(page, { ...vaskari, origin: 'origin_remnants' });
+  await expect(page.locator('.rv-world')).toContainText('Relic World');
+});

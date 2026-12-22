@@ -306,3 +306,11 @@ test('a list of losses ends at the next bullet, and a note about the tutorial is
     ['Disables Tutorial\n- Subjects cannot have these terms:\nLimited Diplomacy\n- Available Holdings:\nHeadquarters'], []);
   assert.deepEqual(lines.map(line => line.text), ['- Subjects cannot have these terms:', 'Limited Diplomacy']);
 });
+
+// EaC_civics, 00_origins and 03_corporate_civics give these four; the game's names say which way
+// each cuts. A specimen's "selling cost" is what the empire is paid for it.
+test('disapproval, conversion time, rift failure and a selling price are read the right way round', () => {
+  assert.deepEqual(['faction_demands_unmet_mult', 'specialist_subject_conversion_time_mult',
+    'country_astral_rift_fail_mult', 'country_specimen_selling_cost_mult'].map(stat => Views.goodness(stat, 1)),
+  [-1, -1, -1, 1]);
+});

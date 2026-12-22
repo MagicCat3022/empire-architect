@@ -95,13 +95,14 @@ export function homeworld() {
   return Traits.homeworld(build);
 }
 
-const planetName = planet => DATA.names?.planetClasses?.[planet] || DATA.homeworlds?.[planet] || pretty(planet.replace(/^pc_/, ''));
+export const planetName = planet => DATA.names?.planetClasses?.[planet] || DATA.homeworlds?.[planet] || pretty(planet.replace(/^pc_/, ''));
 
 // The homeworld, picked by planet class in columns of climate as the game shows it.
 function homeworldPicker() {
   const home = homeworld();
   const shown = `<div class="species-home">${globe(home.planet)}<span>Homeworld<b>${escape(planetName(home.planet))}</b></span></div>`;
-  const note = home.by ? `<p class="species-set">${home.fixed ? `Set by ${ref(home.by)}.` : `${ref(home.by)} starts the empire on the ${escape(planetName(home.colony))}.`}</p>` : '';
+  const elsewhere = home.colony !== home.planet ? ` The empire starts on the ${escape(planetName(home.colony))}.` : '';
+  const note = home.by ? `<p class="species-set">${home.fixed ? `Set by ${ref(home.by)}.${elsewhere}` : `${ref(home.by)} starts the empire on the ${escape(planetName(home.colony))}.`}</p>` : '';
   if (home.fixed) return shown + note;
   const options = Traits.planets(build);
   const columns = [['Dry', 'dry'], ['Wet', 'wet'], ['Cold', 'cold'], ['Other', undefined]]

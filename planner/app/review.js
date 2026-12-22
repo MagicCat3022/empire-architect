@@ -3,7 +3,7 @@
 import { build, check, effectLines, effectText, stripBullet, unmark, entries, escape, everyName, iconImg, modifierLabel, plainNumber, pretty, ref, resource, speciesName, stepOf, valid, view } from './state.js';
 import { button, plural, iconButton } from './dom.js';
 import { conditionalEffects, effectConditions, governmentTitles, loadScripts, modifierHTML, percentStat, scaleLabel } from './effects.js';
-import { homeworld, iconize, scene } from './species.js';
+import { homeworld, iconize, planetName, scene } from './species.js';
 import { Views } from '../views.js';
 import { Economy } from '../economy.js';
 import { Governments } from '../governments.js';
@@ -187,12 +187,12 @@ const pickLine = id => `<li>${ref(id)}</li>`;
 
 function banner() {
   const cls = DATA.speciesClasses?.find(c => c.id === valid.species);
-  const home = homeworld();
+  // The world the empire starts on, which an origin may set apart from the species' own.
+  const {colony} = homeworld();
   const design = build.design?.match(/^"(.*)"=/)?.[1];
-  const name = DATA.homeworlds?.[home.planet] || pretty(home.planet.replace(/^pc_/, ''));
   return `<div class="rv-banner">
     ${cls ? `<div class="rv-scene species-stage">${scene()}${design ? `<img class="rv-flag" data-portrait src="api/art/flag?design=${encodeURIComponent(design)}" alt="Empire flag">` : ''}</div>` : ''}
-    <div class="rv-world">${DATA.homeworlds?.[home.planet] ? `<img src="icons/planets/${escape(home.planet)}.webp" alt="">` : ''}<span>Homeworld<b>${escape(name)}</b></span></div>
+    <div class="rv-world">${DATA.homeworlds?.[colony] ? `<img src="icons/planets/${escape(colony)}.webp" alt="">` : ''}<span>Homeworld<b>${escape(planetName(colony))}</b></span></div>
   </div>`;
 }
 
