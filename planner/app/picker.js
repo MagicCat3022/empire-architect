@@ -2,7 +2,7 @@
 // "Can take now" switch, the reason groups and the detail panel.
 import { $, button, stageTitle } from './dom.js';
 import { amount, artOf, limits, ref, targets, blank, build, candidate, candidateBuild, check, creationOptions, effectText, entries, everyName, escape, filters, finder, inspected, link, name, originSort, query, shows, socket, stepOf, stripBullet, tokenText, paragraphs, baseJob, valid, view } from './state.js';
-import { blockReason, councilorPositions, effects, jobChanges, jobImpact, startBuildings } from './effects.js';
+import { blockReason, conditionalEffects, councilorPositions, effects, jobChanges, jobImpact, startBuildings } from './effects.js';
 import { conditionRows } from './report.js';
 import { jobTags } from './list.js';
 import { Filters, positiveEthics } from '../filters.js';
@@ -264,6 +264,11 @@ export function detail(id) {
 const lineCache = new Map();
 // What the text takes away: a number in red, or something the empire can no longer do.
 const isDrawback = line => line.includes('class="bad"') || Views.LOSS.test(line.replace(/<[^>]*>/g, ''));
+const plain = html => {
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  return box.textContent.replace(/^[\s-]+/, '').replace(/\s+/g, ' ').trim();
+};
 function textLines(html, context) {
   const box = document.createElement('div');
   box.innerHTML = iconized(html, context);
@@ -293,7 +298,10 @@ export function effectRows(e) {
     const harm = textLines(drawbacks, e.id);
     if (!lines.length && !harm.length) lines = textLines(councilorPositions(e, valid), e.id);
     if (!lines.length && !harm.length && e.desc) lines = [iconized(effectText(e.desc.split('\n')[0], e.id), e.id)];
-    lineCache.set(e.id, {good: lines.filter(line => !isDrawback(line)), bad: [...lines.filter(isDrawback), ...harm]});
+    // The items of a list of losses, such as agreement terms a subject cannot have, state no loss themselves.
+    const losses = new Set(Views.drawbackLines(conditionalEffects(e, valid).stated, []).map(({text}) => plain(effectText(text, e.id))));
+    const taken = line => isDrawback(line) || losses.has(plain(line));
+    lineCache.set(e.id, {good: lines.filter(line => !taken(line)), bad: [...lines.filter(taken), ...harm]});
   }
   return lineCache.get(e.id);
 }

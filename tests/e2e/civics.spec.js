@@ -36,8 +36,9 @@ test('a civic row shows its drawbacks before the civic is added', async ({ page 
   await openPlanner(page);
   await goTo(page, 'civics');
   await expect(row(page, 'civic_entropy_drinkers').locator('.fx-drawbacks')).toContainText('Research Speed -10%');
-  // A loss the game states in words, without a number.
-  await expect(row(page, 'civic_feudal_realm').locator('.fx-drawbacks')).toContainText('Expansion Prohibited');
+  // A list of losses the game states in words, without a number.
+  const terms = row(page, 'civic_feudal_realm').locator('.fx-drawbacks');
+  for (const term of ['Expansion Prohibited', 'Do not join subject wars', 'Limited Diplomacy']) await expect(terms).toContainText(term);
 });
 
 test('the panel shows the civic just added', async ({ page }) => {
