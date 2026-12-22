@@ -76,6 +76,27 @@ test('a condition the entry type already implies is marked', () => {
   assert.deepEqual(lines(
     [eq('ethics', [eq('NOT', [value('ethic_gestalt_consciousness')])])], { types: ['standard'] },
   ), [{ text: 'Not ⟦ethic_gestalt_consciousness|Gestalt Consciousness⟧', implied: true }]);
+  assert.deepEqual(lines(
+    [eq('authority', [eq('NOT', [value('auth_corporate')])])], { types: ['standard'] },
+  ), [{ text: 'Not auth corporate', implied: true }]);
+});
+
+test('a type line is not hidden when the types do not imply it', () => {
+  assert.deepEqual(lines(
+    [eq('authority', [eq('NOT', [value('auth_corporate')])])], { types: ['standard', 'corporate'] },
+  ), [{ text: 'Not auth corporate' }]);
+  assert.deepEqual(lines(
+    [eq('ethics', [eq('NOT', [value('ethic_gestalt_consciousness')])])], { types: ['standard', 'corporate', 'hive'] },
+  ), [{ text: 'Not ⟦ethic_gestalt_consciousness|Gestalt Consciousness⟧' }]);
+  assert.deepEqual(lines(
+    [eq('authority', [eq('NOT', [value('auth_corporate')])])], { types: [] },
+  ), [{ text: 'Not auth corporate' }]);
+  assert.deepEqual(lines(
+    [eq('species_archetype', [eq('NOT', [value('MACHINE')])])], { types: ['standard'] },
+  ), [{ text: 'A non-Machine species' }]);
+  assert.deepEqual(lines(
+    [eq('species_archetype', [eq('NOT', [value('MACHINE')])])], { types: ['hive'] },
+  ), [{ text: 'A non-Machine species', implied: true }]);
 });
 
 test('an exclusion the cannot-be-taken-with list shows is not repeated', () => {

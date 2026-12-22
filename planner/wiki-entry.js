@@ -9,9 +9,19 @@
   // empire effects are flat modifiers and carry no such unit.
   const perPops = () => `per ${DATA.limits.popUnit} Pops`;
   const KIND_NAMES = {trait: 'species trait', variant: 'job', tradition_variant: 'tradition', authority_variant: 'authority variant'};
-  // Types say something only about picks that depend on the authority.
-  const TYPED = new Set(['civic', 'origin', 'authority', 'government']);
+  // Types appear on picks and authorities.
+  const TYPED = new Set(['civic', 'origin', 'ethic', 'authority', 'government']);
   const TYPE_NAMES = {standard: 'Standard', corporate: 'Corporate', hive: 'Hive Mind', machine: 'Machine Intelligence'};
+  const ALL_TYPES = ['standard', 'corporate', 'hive', 'machine'];
+  const typeNames = types => {
+    if (ALL_TYPES.every(type => types.includes(type))) return 'Any-type';
+    const names = types.map(type => TYPE_NAMES[type] || type);
+    if (!names.length) return '';
+    const sentence = [names[0], ...names.slice(1).map(name => name[0].toLowerCase() + name.slice(1))];
+    return sentence.length === 1 ? sentence[0]
+      : sentence.length === 2 ? `${sentence[0]} and ${sentence[1]}`
+      : `${sentence.slice(0, -1).join(', ')} and ${sentence[sentence.length - 1]}`;
+  };
   const MODIFIERS = ['modifier', 'country_modifier', 'planet_modifier'];
   const TRIGGERED = ['triggered_modifier', 'triggered_country_modifier', 'triggered_planet_modifier'];
   // Keys of a modifier block that are not stats.
@@ -422,7 +432,7 @@
   // The kind and source line under the title, such as "Standard civic from Ethics and Civics Classic".
   function kindLine(e, w, kind) {
     const noun = KIND_NAMES[kind] || kind;
-    const types = TYPED.has(kind) && w.types ? w.types.map(t => TYPE_NAMES[t]).join(' and ') : '';
+    const types = TYPED.has(kind) && w.types ? typeNames(w.types) : '';
     const lead = TYPED.has(kind) && w.types && !w.types.length ? `${pretty(noun)} not for players,`
       : types ? `${types} ${noun}` : pretty(noun);
     const mod = w.source?.mod || (String(e.source || '').startsWith('vanilla:') ? 'Base game' : String(e.source || '').split(':')[0]);

@@ -34,6 +34,17 @@ test('a type filter keeps the rows that carry that type, shared ones included', 
   assert.deepEqual(names('type=none'), ['Cult']);
 });
 
+test('an entry all four kinds can take shows Any and matches every type filter', () => {
+  const any = {id: 'any', name: 'Any', kind: 'civic', wiki: civic(['standard', 'corporate', 'hive', 'machine'], 'base')};
+  const anyConfig = WikiCatalog.configure('civic');
+  const typeColumn = anyConfig.columns.find(column => column.id === 'type');
+  assert.equal(typeColumn.cell(any), 'Any');
+  for (const type of ['standard', 'corporate', 'hive', 'machine']) {
+    const state = WikiCatalog.readState(new URLSearchParams(`type=${type}`), anyConfig);
+    assert.equal(WikiCatalog.select([any], state, anyConfig).length, 1, type);
+  }
+});
+
 test('facets and text narrow the table together', () => {
   assert.deepEqual(names('type=corporate&source=eac'), ['Brand Loyalty']);
   assert.deepEqual(names('source=eac', new Set(['anarchist', 'apostle'])), ['Apostle Network']);

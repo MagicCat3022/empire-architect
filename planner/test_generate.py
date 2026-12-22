@@ -802,9 +802,9 @@ class ExclusiveFilterTests(unittest.TestCase):
         types = {
             "civic_playable_locked": ["corporate"],
             "civic_npc_locked": [],
-            "civic_other": ["standard"],
+            "civic_other": ["standard", "corporate"],
             "civic_twin": ["standard"],
-            "civic_twin_other": ["corporate"],
+            "civic_twin_other": ["standard"],
         }
         conflicts = {entry_id: [] for entry_id in visible}
         for a, b in (("civic_playable_locked", "civic_other"),
@@ -812,44 +812,40 @@ class ExclusiveFilterTests(unittest.TestCase):
                      ("civic_twin", "civic_twin_other")):
             conflicts[a].append(b)
             conflicts[b].append(a)
-        allows_type = lambda entry_id, target: (entry_id in ("civic_other", "civic_twin")
-                                                and target == "corporate")
-        result = generate.wiki_exclusive_conflicts(conflicts, visible, types, allows_type)
+        result = generate.wiki_exclusive_conflicts(conflicts, visible, types)
         self.assertEqual(result["civic_playable_locked"], {"civic_other"})
         self.assertEqual(result["civic_other"], {"civic_playable_locked"})
         self.assertNotIn("civic_npc_locked", result)
         self.assertEqual(result["civic_twin"], {"civic_twin_other"})
         self.assertEqual(result["civic_twin_other"], {"civic_twin"})
 
-    def test_disjoint_types_drop_unless_a_standard_entry_allows_the_other_type(self) -> None:
+    def test_pairs_with_disjoint_types_drop_and_unknown_types_keep(self) -> None:
         visible = {
             "civic_standard": {"kind": "civic"},
-            "civic_standard_ok": {"kind": "civic"},
+            "civic_mixed": {"kind": "civic"},
             "civic_corporate": {"kind": "civic"},
             "civic_hive": {"kind": "civic"},
             "origin_any": {"kind": "origin"},
         }
         types = {
             "civic_standard": ["standard"],
-            "civic_standard_ok": ["standard"],
+            "civic_mixed": ["standard", "corporate"],
             "civic_corporate": ["corporate"],
             "civic_hive": ["hive"],
             "origin_any": [],
         }
         conflicts = {entry_id: [] for entry_id in visible}
         for a, b in (("civic_standard", "civic_corporate"),
-                     ("civic_standard_ok", "civic_corporate"),
+                     ("civic_mixed", "civic_corporate"),
                      ("civic_standard", "civic_hive"),
                      ("civic_corporate", "civic_hive"),
                      ("origin_any", "civic_hive")):
             conflicts[a].append(b)
             conflicts[b].append(a)
-        allows_type = lambda entry_id, target: (entry_id == "civic_standard_ok"
-                                                and target == "corporate")
-        result = generate.wiki_exclusive_conflicts(conflicts, visible, types, allows_type)
+        result = generate.wiki_exclusive_conflicts(conflicts, visible, types)
         self.assertEqual(result["civic_standard"], set())
-        self.assertEqual(result["civic_standard_ok"], {"civic_corporate"})
-        self.assertEqual(result["civic_corporate"], {"civic_standard_ok"})
+        self.assertEqual(result["civic_mixed"], {"civic_corporate"})
+        self.assertEqual(result["civic_corporate"], {"civic_mixed"})
         self.assertEqual(result["civic_hive"], {"origin_any"})
         self.assertEqual(result["origin_any"], {"civic_hive"})
 
@@ -863,6 +859,7 @@ class WikiTypeDerivationTests(unittest.TestCase):
         individual_machine = [
             ("potential", "=", [
                 ("species_archetype", "=", [("value", "=", "MACHINE")]),
+                ("authority", "=", [("NOT", "=", [("value", "=", "auth_corporate")])]),
                 ("NOT", "=", [("has_ethic", "=", "ethic_gestalt_consciousness")]),
             ]),
         ]
@@ -876,6 +873,31 @@ class WikiTypeDerivationTests(unittest.TestCase):
         ])]
         self.assertEqual(generate.wiki_entry_types(
             "civic", corporate, "civic_corporate_machine", "", {}, triggers, is_dlc, {}),
+            ["corporate"])
+        open_standard = [("potential", "=", [
+            ("NOT", "=", [("has_ethic", "=", "ethic_gestalt_consciousness")]),
+        ])]
+        self.assertEqual(generate.wiki_entry_types(
+            "civic", open_standard, "civic_open_standard", "", {}, triggers, is_dlc, {}),
+            ["standard", "corporate"])
+        standard_authority = [("possible", "=", [
+            ("authority", "=", [("NOR", "=", [("value", "=", "auth_dictatorial"),
+                                                ("value", "=", "auth_imperial")])]),
+        ])]
+        self.assertEqual(generate.wiki_entry_types(
+            "civic", standard_authority, "civic_standard_authority", "", {}, triggers, is_dlc, {}),
+            ["standard", "corporate", "hive", "machine"])
+        referenced = {
+            "civic_reference": ["corporate"],
+        }
+        by_reference = [("potential", "=", [
+            ("OR", "=", [
+                ("authority", "=", [("value", "=", "auth_corporate")]),
+                ("civics", "=", [("value", "=", "civic_reference")]),
+            ]),
+        ])]
+        self.assertEqual(generate.wiki_entry_types(
+            "civic", by_reference, "civic_referring", "", {}, triggers, is_dlc, {}, referenced),
             ["corporate"])
         nested_machine = [("potential", "=", [
             ("NOT", "=", [("is_gestalt", "=", "yes")]),
@@ -896,7 +918,18 @@ class WikiTypeDerivationTests(unittest.TestCase):
             ["hive", "machine"])
         self.assertEqual(generate.wiki_entry_types(
             "ethic", [], "ethic_egalitarian", "", {}, triggers, is_dlc, {}),
-            ["standard"])
+            ["standard", "corporate"])
+        self.assertEqual(generate.wiki_entry_types(
+            "authority", [], "auth_corporate", "", {}, triggers, is_dlc, {}),
+            ["corporate"])
+        self.assertEqual(generate.wiki_entry_types(
+            "authority", [("potential", "=", [
+                ("country_type", "=", [("value", "=", "ai_empire")]),
+            ])], "auth_ancient_machine_intelligence", "", {}, triggers, is_dlc, {}),
+            [])
+        self.assertEqual(generate.wiki_entry_types(
+            "origin", [], "origin_open", "", {}, triggers, is_dlc, {}),
+            ["standard", "corporate", "hive", "machine"])
 
 
 class ConceptIconTests(unittest.TestCase):
@@ -2289,7 +2322,7 @@ class GlossaryLinkTests(unittest.TestCase):
         export = self.wiki
         entry = export["entries"]["zz_civic_plural"]
         self.assertEqual(entry["kind"], "civic")
-        self.assertEqual(entry["types"], ["standard"])
+        self.assertEqual(entry["types"], ["standard", "corporate", "hive", "machine"])
         self.assertIn("⟦zz_hero|Heroes⟧ and produce ⟦resource:unity|Unity⟧",
                       " ".join(line["text"] for line in entry["summary"]))
         resource = export["entries"]["resource:unity"]
@@ -3303,7 +3336,7 @@ class InstalledWikiExportTests(unittest.TestCase):
 
     def test_technocracy_exports_its_types_links_and_job_unlocks(self) -> None:
         entry = self.entry("civic_technocracy")
-        self.assertEqual(entry["types"], ["standard"])
+        self.assertEqual(entry["types"], ["standard", "corporate"])
         self.assertEqual(entry["source"], {"mod": "Ethics and Civics Classic"})
         self.assertEqual(len(entry["exclusive"]), 17)
         self.assertNotIn("ethic_gestalt_consciousness", entry["exclusive"])
@@ -3384,16 +3417,24 @@ class InstalledWikiExportTests(unittest.TestCase):
                          "civic_individual_machine_replication",
                          "civic_individual_machine_warbots",
                          "civic_machine_anglers",
-                         "civic_machine_cult_machine",
                          "civic_toxic_baths_individual_machine",
                          "policy_artificial_intelligence_policy",
                          "policy_disconnected_drones"):
             self.assertEqual(self.entry(entry_id)["types"], ["standard"], entry_id)
+        self.assertEqual(self.entry("civic_machine_cult_machine")["types"], ["standard", "corporate"])
         for entry_id, entry in self.entries.items():
             if entry["kind"] != "ethic":
                 continue
-            expected = ["hive", "machine"] if entry_id == "ethic_gestalt_consciousness" else ["standard"]
+            expected = ["hive", "machine"] if entry_id == "ethic_gestalt_consciousness" else ["standard", "corporate"]
             self.assertEqual(entry["types"], expected, entry_id)
+        for entry_id in ("origin_default", "origin_remnants"):
+            self.assertEqual(self.entry(entry_id)["types"],
+                             ["standard", "corporate", "hive", "machine"], entry_id)
+        self.assertEqual(self.entry("origin_life_seeded")["types"], ["standard", "corporate", "hive"])
+        self.assertEqual(self.entry("origin_wilderness")["types"], ["hive"])
+        self.assertEqual(self.entry("auth_ancient_machine_intelligence")["types"], [])
+        self.assertEqual(self.entry("civic_media_conglomerate")["types"], ["corporate"])
+        self.assertEqual(self.entry("civic_galactic_sovereign_megacorp")["types"], ["corporate"])
 
     def test_fanatic_purifiers_drops_hive_machine_and_corporate_civics(self) -> None:
         purifiers = self.entry("civic_fanatic_purifiers")["exclusive"]

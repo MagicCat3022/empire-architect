@@ -1959,20 +1959,19 @@
     if (!leaf) return false;
     const { key, value, invert } = leaf;
     if (key === 'species_archetype' && value === 'MACHINE') {
-      return invert ? !types.includes('machine') : types.length === 1 && types[0] === 'machine';
+      return invert ? types.length === 1 && types[0] === 'hive' : types.length === 1 && types[0] === 'machine';
     }
     if (key === 'authority') {
       const type = { auth_corporate: 'corporate', auth_hive_mind: 'hive', auth_machine_intelligence: 'machine' }[value];
-      return Boolean(type) && (invert ? !types.includes(type) : types.length === 1 && types[0] === type);
+      if (type) return invert ? types.length > 0 && !types.includes(type) : types.length === 1 && types[0] === type;
+      if (invert && typeof value === 'string' && value.startsWith('auth_')) {
+        return types.length > 0 && !types.includes('standard');
+      }
+      return false;
     }
     if (key === 'ethics' && value === 'ethic_gestalt_consciousness') {
-      return invert ? !types.includes('hive') && !types.includes('machine')
+      return invert ? types.length > 0 && !types.includes('hive') && !types.includes('machine')
         : types.length > 0 && types.every(type => type === 'hive' || type === 'machine');
-    }
-    if (key === 'civics' && !invert) {
-      const own = DATA.wiki?.entries?.[value]?.types || ['standard'];
-      const standard = list => list.length === 1 && list[0] === 'standard';
-      return own.length > 0 && own.every(type => types.includes(type)) && !standard(own) && !standard(types);
     }
     return false;
   };

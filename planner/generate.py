@@ -3867,8 +3867,34 @@ def wiki_dlc_checker(triggers: dict):
     return trigger_dlc
 
 
-def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_trigger) -> bool:
+def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_trigger,
+                            sections=("potential", "possible", "playable", "allow"),
+                            types_by_id: dict | None = None) -> bool:
     """Whether authority and Gestalt conditions allow an empire of the target type."""
+
+    def referenced_result(entry_id: str) -> bool | None:
+        if not types_by_id or entry_id not in types_by_id:
+            return None
+        return None if target in (types_by_id.get(entry_id) or []) else False
+
+    def authority_result(value: str) -> bool | None:
+        if value == "auth_corporate":
+            return target == "corporate"
+        if value == "auth_hive_mind":
+            return target == "hive"
+        if value == "auth_machine_intelligence":
+            return target == "machine"
+        if value == "auth_ancient_machine_intelligence":
+            return False
+        if value.startswith("auth_"):
+            return None if target == "standard" else False
+        return None
+
+    def authority_value(value: str, neg: bool) -> bool | None:
+        result = authority_result(value)
+        if result is None:
+            return None
+        return not result if neg else result
 
     def eval_rows(rows, neg: bool = False, field: str | None = None, seen: tuple[str, ...] = ()) -> bool | None:
         if not isinstance(rows, (list, tuple)):
@@ -3883,7 +3909,8 @@ def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_tr
             if key in ("NOR", "OR", "AND"):
                 if not isinstance(value, (list, tuple)):
                     return None
-                values = [eval_rows(child, neg, field, seen) for child in value if isinstance(child, (list, tuple))]
+                values = [eval_rows(child, neg, field, seen) for child in value
+                          if isinstance(child, (list, tuple)) and child[0] not in ("text", "fail_text", "custom_tooltip")]
                 if key == "OR":
                     if any(result is True for result in values):
                         return True
@@ -3897,12 +3924,26 @@ def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_tr
                 return True if values and all(result is True for result in values) else None
             if key in ("authority", "has_authority"):
                 if isinstance(value, str):
-                    ok = AUTHORITY_TYPES.get(value, "standard") == target
-                    return ok if not neg else not ok
+                    return authority_value(value, neg)
                 return eval_rows(value, neg, "authority", seen)
             if key == "value" and field == "authority" and isinstance(value, str):
-                ok = AUTHORITY_TYPES.get(value, "standard") == target
-                return ok if not neg else not ok
+                return authority_value(value, neg)
+            if key in ("civics", "has_civic", "has_valid_civic", "has_corporate_civic"):
+                if isinstance(value, str):
+                    result = referenced_result(value)
+                    return None if result is None else (not result if neg else result)
+                return eval_rows(value, neg, "civic", seen)
+            if key == "value" and field == "civic" and isinstance(value, str):
+                result = referenced_result(value)
+                return None if result is None else (not result if neg else result)
+            if key in ("origin", "has_origin"):
+                if isinstance(value, str):
+                    result = referenced_result(value)
+                    return None if result is None else (not result if neg else result)
+                return eval_rows(value, neg, "origin", seen)
+            if key == "value" and field == "origin" and isinstance(value, str):
+                result = referenced_result(value)
+                return None if result is None else (not result if neg else result)
             if key in ("ethics", "has_ethic"):
                 if isinstance(value, str):
                     if value == "ethic_gestalt_consciousness":
@@ -3961,22 +4002,22 @@ def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_tr
                 if isinstance(value, (list, tuple)):
                     return eval_rows(triggers[key], neg, field, (*seen, key))
             return None
-        values = [eval_rows(child, neg, field, seen) for child in rows if isinstance(child, (list, tuple))]
+        values = [eval_rows(child, neg, field, seen) for child in rows
+                  if isinstance(child, (list, tuple)) and child[0] not in ("text", "fail_text", "custom_tooltip")]
         if any(result is False for result in values):
             return False
         return True if values and all(result is True for result in values) else None
 
     for row in script or []:
-        if row[0] in ("potential", "possible", "playable", "allow") and isinstance(row[2], (list, tuple)):
+        if row[0] in sections and isinstance(row[2], (list, tuple)):
             if eval_rows(row[2]) is False:
                 return False
     return True
 
 
 def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: dict,
-                     triggers: dict, is_dlc_trigger, definitions: dict) -> list[str]:
-    if kind == "authority":
-        return [AUTHORITY_TYPES.get(entry_id, "standard")]
+                     triggers: dict, is_dlc_trigger, definitions: dict,
+                     types_by_id: dict | None = None) -> list[str]:
     if kind == "government":
         definition = (groups.get("government") or {}).get(entry_id)
         authority = government_authority(entry_id, definition.block) if definition else ""
@@ -3987,15 +4028,17 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
 
     def branch_values(rows) -> list[str]:
         found: list[str] = []
-        if not isinstance(rows, list):
+        if not isinstance(rows, (list, tuple)):
             return found
         for row in rows:
             if not isinstance(row, (list, tuple)) or len(row) < 3:
                 continue
             key, _, value = row[0], row[1], row[2]
+            if key in ("NOT", "NOR", "NAND"):
+                continue
             if key in ("value", "country_type", "is_country_type") and isinstance(value, str):
                 found.append(value)
-            elif isinstance(value, list):
+            elif isinstance(value, (list, tuple)):
                 found.extend(branch_values(value))
         return found
 
@@ -4008,7 +4051,7 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
         if key in ("NOT", "NOR", "NAND"):
             return False
         if key in ("OR", "AND"):
-            if not isinstance(value, list) or not value:
+            if not isinstance(value, (list, tuple)) or not value:
                 return False
             checks = [nondefault_row(child, neg) for child in value
                       if isinstance(child, (list, tuple))]
@@ -4021,7 +4064,7 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
         return False
 
     def nondefault_required(rows, neg: bool = False) -> bool:
-        if not isinstance(rows, list) or neg:
+        if not isinstance(rows, (list, tuple)) or neg:
             return False
         for row in rows:
             if isinstance(row, (list, tuple)) and nondefault_row(row):
@@ -4030,7 +4073,7 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
 
     def walk(rows, neg: bool = False, field: str | None = None, seen: tuple[str, ...] = ()) -> None:
         nonlocal machine_archetype
-        if not isinstance(rows, list):
+        if not isinstance(rows, (list, tuple)):
             return
         for row in rows:
             if not isinstance(row, (list, tuple)) or len(row) < 3:
@@ -4073,20 +4116,36 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
                     continue
                 if isinstance(value, str):
                     walk(triggers[key], neg ^ (value in ("no", "false")), field, (*seen, key))
-                elif isinstance(value, list):
+                elif isinstance(value, (list, tuple)):
                     walk(triggers[key], neg, field, (*seen, key))
-            elif isinstance(value, list):
+            elif isinstance(value, (list, tuple)):
                 walk(value, neg, field, seen)
 
     nondefault_country = False
     for section in ("potential", "possible", "playable", "allow"):
         for row in script or []:
-            if row[0] == section and isinstance(row[2], list):
+            if row[0] == section and isinstance(row[2], (list, tuple)):
                 walk(row[2])
                 if not nondefault_country and nondefault_required(row[2]):
                     nondefault_country = True
     if nondefault_country:
         return []
+    if kind == "authority":
+        own = AUTHORITY_TYPES.get(entry_id, "standard")
+        return [own] if wiki_script_allows_type(
+            script, own, triggers, is_dlc_trigger, ("potential", "possible"), types_by_id) else []
+    if kind == "ethic":
+        candidates = ("hive", "machine") if entry_id == "ethic_gestalt_consciousness" else ("standard", "corporate")
+        return [candidate for candidate in WIKI_TYPE_ORDER
+                if candidate in candidates and wiki_script_allows_type(
+                    script, candidate, triggers, is_dlc_trigger, ("potential", "possible"), types_by_id)]
+    if kind == "civic" and (entry_id == "civic_galactic_sovereign_megacorp"
+                            or (("megacorp" in entry_id and (desc or "").startswith("This Megacorporation")))):
+        return ["corporate"]
+    if kind in ("civic", "origin"):
+        return [candidate for candidate in WIKI_TYPE_ORDER
+                if wiki_script_allows_type(script, candidate, triggers, is_dlc_trigger,
+                                           ("potential", "possible"), types_by_id)]
     mapped = {AUTHORITY_TYPES.get(authority, "standard") for authority in authorities}
     if mapped:
         allowed = {kind for kind in mapped if wiki_script_allows_type(script, kind, triggers, is_dlc_trigger)}
@@ -4094,11 +4153,6 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
             return [kind for kind in WIKI_TYPE_ORDER if kind in allowed]
     if machine_archetype and wiki_script_allows_type(script, "machine", triggers, is_dlc_trigger):
         return ["machine"]
-    if kind == "ethic" and entry_id == "ethic_gestalt_consciousness":
-        return ["hive", "machine"]
-    if (kind == "civic" and (entry_id == "civic_galactic_sovereign_megacorp"
-                             or (("megacorp" in entry_id and (desc or "").startswith("This Megacorporation"))))):
-        return ["corporate"]
     return ["standard"]
 
 
@@ -4335,7 +4389,7 @@ def wiki_collect_conflicts(visible: dict, triggers: dict, is_dlc_trigger) -> dic
     return {entry_id: sorted(values) for entry_id, values in conflicts.items()}
 
 
-def wiki_exclusive_conflicts(conflicts: dict, visible: dict, types_by_id: dict, allows_type=None) -> dict[str, set[str]]:
+def wiki_exclusive_conflicts(conflicts: dict, visible: dict, types_by_id: dict) -> dict[str, set[str]]:
     """Pick-to-pick exclusions for the Encyclopedia's Can't be taken with lists."""
     picks = {
         entry_id for entry_id, entry in visible.items()
@@ -4346,14 +4400,7 @@ def wiki_exclusive_conflicts(conflicts: dict, visible: dict, types_by_id: dict, 
     def types_can_meet(first: str, second: str) -> bool:
         first_types = types_by_id.get(first) or []
         second_types = types_by_id.get(second) or []
-        if not first_types or not second_types or set(first_types) & set(second_types):
-            return True
-        if allows_type:
-            if first_types == ["standard"] and any(allows_type(first, kind) for kind in second_types):
-                return True
-            if second_types == ["standard"] and any(allows_type(second, kind) for kind in first_types):
-                return True
-        return False
+        return not first_types or not second_types or bool(set(first_types) & set(second_types))
 
     result: dict[str, set[str]] = {entry_id: set() for entry_id in picks}
     for entry_id in picks:
@@ -4775,22 +4822,20 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
 
     is_dlc_trigger = wiki_dlc_checker(entries.triggers)
     types_by_id: dict[str, list[str]] = {}
-    for entry_id, entry in visible.items():
-        types_by_id[entry_id] = wiki_entry_types(
-            entry.get("kind", ""), entry.get("script", []), entry_id, entry.get("desc", ""),
-            groups, entries.triggers, is_dlc_trigger, groups)
-    for term_id in term_ids:
-        types_by_id[term_id] = ["standard"]
+    for _ in range(8):
+        updated_types: dict[str, list[str]] = {}
+        for entry_id, entry in visible.items():
+            updated_types[entry_id] = wiki_entry_types(
+                entry.get("kind", ""), entry.get("script", []), entry_id, entry.get("desc", ""),
+                groups, entries.triggers, is_dlc_trigger, groups, types_by_id)
+        for term_id in term_ids:
+            updated_types[term_id] = ["standard"]
+        if updated_types == types_by_id:
+            break
+        types_by_id = updated_types
 
     conflicts = wiki_collect_conflicts(visible, entries.triggers, is_dlc_trigger)
-
-    def wiki_entry_allows_type(entry_id: str, target: str) -> bool:
-        entry = visible.get(entry_id) or {}
-        if entry.get("kind") == "ethic" and target in ("hive", "machine"):
-            return False
-        return wiki_script_allows_type(entry.get("script", []), target, entries.triggers, is_dlc_trigger)
-
-    low = wiki_exclusive_conflicts(conflicts, visible, types_by_id, wiki_entry_allows_type)
+    low = wiki_exclusive_conflicts(conflicts, visible, types_by_id)
 
     def trait_points(definition) -> int | float | None:
         cost = definition.block.first("cost")

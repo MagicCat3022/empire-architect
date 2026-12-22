@@ -6,6 +6,7 @@
   const PAGE = 50;
   const TYPES = [['standard', 'Standard'], ['corporate', 'Corporate'], ['hive', 'Hive Mind'], ['machine', 'Machine Intelligence'], ['none', 'Not for players']];
   const TYPE_LABEL = Object.fromEntries(TYPES);
+  const ALL_TYPES = ['standard', 'corporate', 'hive', 'machine'];
   const SOURCE_LABEL = {base: 'Base game', eac: 'EAC', giga: 'Gigastructures'};
   const count = new Intl.NumberFormat('en').format;
   const compare = new Intl.Collator('en', {numeric: true, sensitivity: 'base'}).compare;
@@ -13,6 +14,8 @@
   const plain = text => RichText.plain(text);
 
   const typesOf = row => row.wiki.types?.length ? row.wiki.types : ['none'];
+  const isAny = types => ALL_TYPES.every(type => types.includes(type));
+  const typeLabel = types => isAny(types) ? 'Any' : types.map(type => TYPE_LABEL[type] || type).join(', ');
   const typeRank = row => TYPES.findIndex(([id]) => id === typesOf(row)[0]);
   const sourceTag = row => row.wiki.tags?.findLast(tag => !(tag in TYPE_LABEL)) || row.wiki.source?.mod || '';
   const sourceLabel = row => SOURCE_LABEL[sourceTag(row)] || row.wiki.source?.mod || '';
@@ -62,7 +65,7 @@
     requires: {label: 'Requires', width: 'minmax(0, 1.1fr)', cell: requiresCell, className: 'wiki-req'},
     type: {
       label: 'Type', width: 'var(--wiki-type)', className: 'wiki-secondary',
-      sort: row => typeRank(row), cell: row => escape(typesOf(row).map(type => TYPE_LABEL[type] || type).join(', '))
+      sort: row => typeRank(row), cell: row => escape(typeLabel(typesOf(row)))
     },
     source: {label: 'Source', width: 'var(--wiki-source)', className: 'wiki-dim', sort: sourceLabel, cell: row => escape(sourceLabel(row))}
   };
