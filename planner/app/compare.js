@@ -1,5 +1,5 @@
 import { $, button, drawer, stageTitle } from './dom.js';
-import { amount, build, compareIndex, conditional, economy, entries, escape, fields, modifierLabel, modifiers, name, offTag, planet, pretty, ref, resource, saved, selected, setCompareIndex, unavailable } from './state.js';
+import { amount, atCreation, build, compareIndex, conditional, economy, entries, escape, fields, modifierLabel, modifiers, name, offTag, planet, pretty, ref, resource, saved, selected, setCompareIndex, unavailable } from './state.js';
 import { description, modifierHTML, statAmount } from './effects.js';
 import { selectField } from './list.js';
 import { verdict } from './report.js';
@@ -181,9 +181,10 @@ export function renderCompare() {
   const apart = split(...summaries.map(s => s.conditional.map(row => conditionalItem(row, s.live))));
   const conditionalDiffers = apart.mine.length || apart.theirs.length;
 
-  // A conflict or an unverified requirement decides between two empires, whether or not they differ.
-  const checks = builds.map(b => Rules.check(b, true));
-  const troubled = checks.some(result => { const { conflicts, unknown } = Views.tally(result); return conflicts.length || unknown.length; });
+  // A conflict decides between two empires, whether or not they differ. These are the conflicts the
+  // step header counts, and a requirement the planner cannot check is not one of them.
+  const checks = builds.map(b => ({ ...Rules.check(atCreation(b), true), unknown: [] }));
+  const troubled = checks.some(result => Views.tally(result).conflicts.length);
   const equal = !differing.length && !modifierRows.differing.length && !resourceRows.differing.length && !conditionalDiffers;
   const anyOff = builds.some(b => [b.origin, ...b.civics].some(id => b.disabled.includes(id)));
 

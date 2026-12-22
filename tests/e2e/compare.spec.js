@@ -7,11 +7,12 @@ const FORGE = {
   jobs: {}, buildings: {}, technologies: [], traditions: [], climate: 'wet', disabled: [], design: '',
 };
 
-// Opens Compare with Forge as the open empire and one saved empire that differs as `changes` says.
-async function compareWith(page, changes) {
+// Opens Compare with Forge as the open empire, changed as `open` says, and one saved empire that
+// differs from Forge as `changes` says.
+async function compareWith(page, changes, open = {}) {
   await openPlanner(page);
   await page.evaluate(state => localStorage.setItem('eac.planner.1', JSON.stringify(state)),
-    { build: FORGE, saved: [{ ...FORGE, name: 'Rival', savedId: 'rival', ...changes }] });
+    { build: { ...FORGE, ...open }, saved: [{ ...FORGE, name: 'Rival', savedId: 'rival', ...changes }] });
   await page.reload();
   await goTo(page, 'compare');
 }
@@ -42,6 +43,18 @@ test('Compare says that two empires with the same picks are the same', async ({ 
 
   await expect(page.getByText('These two empires are the same.')).toBeVisible();
   await expect(page.locator('.compare-row, .compare-table:visible')).toHaveCount(0);
+});
+
+// The buildings are the Mechanist's starting ones, as Planet adds them. With an automatic species
+// class the planner cannot check that Mechanist's species is no machine.
+test('Compare lists only real conflicts under Conflicts', async ({ page }) => {
+  await compareWith(page, { civics: ['civic_hive_natural_design'] }, {
+    species: '', traits: [], buildings: { building_capital: 1, building_robot_assembly_plant: 1 },
+  });
+
+  const conflicts = page.getByRole('region', { name: 'Conflicts' });
+  await expect(conflicts).toContainText(/Valid.*1 conflict/s);
+  await expect(conflicts).not.toContainText(/to verify|Robot Assembly/);
 });
 
 // Social Concord's Unity bonus holds only at peace, which the planner cannot know.

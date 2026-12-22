@@ -204,6 +204,8 @@ export const filters = {civics: [], origin: []};
 export let inspected = '', inspectTrail = [];
 export let baseOutput = false;
 export let check, planetCheck, shared, economy, valid, creation;
+// The empire as it starts, without what the Planet page plans for later.
+export const atCreation = b => ({...b, technologies:[], buildings:{}, traditions:[]});
 export const shows = {origin:'all', civics:'all'};
 export const checks = new Map(), search = new Map(), usable = new Map();
 // The build with a pick taken.
@@ -267,7 +269,7 @@ export function prepare() {
   const missing = unavailable(build);
   valid = missing.length ? structuredClone(build) : build;
   for (const id of missing) toggle(valid, id);
-  creation = {...valid, technologies:[], buildings:{}, traditions:[]};
+  creation = atCreation(valid);
   check = Views.deferEthics(Rules.check(creation, true), {seen: ethicsSeen, ethicsCount: build.ethics.length});
   const unavailableError = `Remove unavailable entries: ${missing.join(', ')}`;
   if (missing.length) check.errors.push(unavailableError);
