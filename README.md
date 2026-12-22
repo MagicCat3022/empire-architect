@@ -31,7 +31,7 @@ The **Empire** menu saves the build, saves a copy, opens saved empires, starts a
 
 The planner autosaves the open draft to browser storage as you edit. Saved empires use the same storage. The desktop app keeps this storage in its browser profile under `%LOCALAPPDATA%\local.empire-architect`, beside the planner data, settings and logs. **Download build** writes a `.json` file where you choose. **Export to game** adds the build to the game's `user_empire_designs_v3.4.txt` and writes a timestamped `.bak` copy of the file first.
 
-The desktop window has its own **Planner** menu. It holds **Rebuild the data from the playset**, **Choose the Stellaris folder…**, **Choose the Stellaris user folder…**, **Open the data folder**, **About** (F1) and **Exit**. The **View** menu holds **Reload** and **Full screen** (F11).
+The desktop window has a `⋯` menu in its header. It holds **Rebuild the data from the playset**, the choice of the Stellaris folder and user folder, **Open the data folder**, **Check for updates**, **About** (F1), **Reload**, **Full screen** (F11) and **Exit**. The app looks for a new version once a day and installs it when you choose **Update and restart**.
 
 ## Run from source
 
