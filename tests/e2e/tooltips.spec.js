@@ -38,12 +38,17 @@ test('wheel and authority tips show the lock bar, grow it and lock like every ot
   await goTo(page, 'ethics');
 
   const tip = page.locator('.game-tip');
-  // The bar is the tip's ::before; two samples a few frames apart show it growing.
-  const barGrowth = () => tip.evaluate(async el => {
-    const scale = () => new DOMMatrix(getComputedStyle(el, '::before').transform).a;
-    const early = scale();
-    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
-    return {early, later: scale()};
+  // The bar is the tip's ::before. Seeking its animation reads the growth at fixed points, whatever the frame rate.
+  const barGrowth = () => tip.evaluate(el => {
+    const bar = el.getAnimations({subtree: true}).find(animation => animation.animationName === 'tip-lock');
+    const now = bar.currentTime, {duration} = bar.effect.getTiming();
+    const scaleAt = part => {
+      bar.currentTime = duration * part;
+      return new DOMMatrix(getComputedStyle(el, '::before').transform).a;
+    };
+    const growth = {early: scaleAt(.25), later: scaleAt(.75)};
+    bar.currentTime = now;
+    return growth;
   });
   const checkLock = async anchor => {
     await anchor.hover();
