@@ -1,7 +1,7 @@
 import { $, iconButton } from './dom.js';
 import { build, effectText, entries, escape, inspected, name, offTag, originSort, query } from './state.js';
 import { RichText } from '../richtext.js';
-import { defaultPick, emptyNote, detail, head as pickerHead, mark, moreLink, openHeading, reasonHeading, explain, sections, suggestions, tagNote, warm } from './picker.js';
+import { canBePicked, conflictsOf, defaultPick, emptyNote, detail, head as pickerHead, mark, moreLink, openHeading, reasonLine, explain, sections, suggestions, tagNote, warm } from './picker.js';
 import { namesakes, rowObserver, selectField, setPageRows } from './list.js';
 
 export function head() {
@@ -25,7 +25,8 @@ export function render() {
         <span class="origin-name">${mark(name(e.id), words)}${note ? `<small>${effectText(note, e.id, escape)}</small>` : ''}${offTag(build, e.id)}</span>
       </button>
       ${explain('origin', state, e.id).why}
-      ${reason ? '' : iconButton('toggle', on ? '×' : '+', e.id, `pick ${on ? 'is-remove' : ''}`, `${on ? 'Remove' : 'Add'} ${entries[e.id].name}`)}
+      ${on ? conflictsOf(e).map(text => reasonLine(text, 'span', 'fx bad')).join('') : ''}
+      ${reason && !canBePicked(e) ? '' : iconButton('toggle', on ? '×' : '+', e.id, `pick ${on ? 'is-remove' : ''}`, `${on ? 'Remove' : 'Add'} ${entries[e.id].name}`)}
     </li>`;
   };
   const group = (title, list, reason = '') => list.length ? `${title}<ul class="origin-grid">${list.map(e => tile(e, reason)).join('')}</ul>` : '';
@@ -36,10 +37,10 @@ export function render() {
   const room = $('stage-body').clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const columns = Math.max(1, Math.floor((room + .8 * rem) / (11.3 * rem)));
   const reasons = blocked.map(([reason, list]) =>
-    `<section style="grid-column: span ${Math.min(list.length, columns)}; --cols: ${Math.min(list.length, columns)}">${group(reasonHeading(reason), list, reason)}</section>`).join('');
+    `<section style="grid-column: span ${Math.min(list.length, columns)}; --cols: ${Math.min(list.length, columns)}">${group(reasonLine(reason), list, reason)}</section>`).join('');
   const matches = tagNote(state)
     + openHeading(state)
-    + group('<h3>Open to you</h3>', open)
+    + group('<h3>Available</h3>', open)
     + (reasons ? `<div class="origin-reasons" style="--cols: ${columns}">${reasons}</div>` : '')
     + (!open.length && !blocked.length && (state.filtered || state.hidden) ? emptyNote('origin') : moreLink(state.hidden));
   const yours = group('<h3>Your origin</h3>', chosen);

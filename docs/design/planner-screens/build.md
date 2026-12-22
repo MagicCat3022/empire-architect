@@ -148,8 +148,13 @@ lines at 1920 and three at 1280 with three chips.
 | Show | Lists | Help text |
 | --- | --- | --- |
 | All (default) | Every civic the game offers at creation | Every civic, including the ones your picks rule out. |
-| Possible | What the empire can still get by adding picks, without removing one | The civics you can still get. Some need another pick first, such as an ethic or an authority. You never have to remove a pick. |
-| Available | What the empire may add as it stands | The civics you can add now, with the picks you have. |
+| Possible | What the empire can still get by adding picks, without removing one | The civics you can still get without removing a pick. Some need another pick too, such as an ethic or an authority. You can pick those in any order. |
+| Available | What the empire may add as it stands | The civics that need nothing more than the picks you have. |
+
+Every Possible civic and origin has a "+". A pick that lacks something says so until another pick
+supplies it: "Needs Spiritualist" in its row and panel, "Needed by 1 pick" under the Ethics step,
+"Still needed" in the Ethics step's left column, and a dashed line around each ethic and authority
+that would supply it. Possible leaves out what cannot be combined with those needs.
 
 An "i" button beside the control shows the three help texts on hover, focus or click. Each setting
 also shows its own text on hover.
@@ -196,7 +201,7 @@ lists what that filter affects and says so.
   ("Politician: adds Politician jobs through Noble Estates"). Then the civic's own effect lines and
   its drawbacks.
 - **Order:** the civics that do the most for the picked filters first.
-- **Groups:** open civics, then one heading per reason ("Needs Libertarian"). Possible keeps
+- **Groups:** "Available", then one heading per reason ("Needs Libertarian"). Possible keeps
   the headings; Available lists none.
 - **No match** says why and offers the step that helps: "Show them" (matches that need another
   pick), "Show all" (matches the picks rule out), "Remove the … filter", or "Clear search".

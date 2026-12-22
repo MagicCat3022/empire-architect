@@ -1,5 +1,6 @@
-import { entries, everyName, marked, ref } from './state.js';
+import { check, creation, entries, everyName, marked, ref } from './state.js';
 import { plural } from './dom.js';
+import { Possible } from '../possible.js';
 import { Rules } from '../rules.js';
 import { Views } from '../views.js';
 
@@ -110,10 +111,32 @@ export function addToGroup(groups, text, issues, pending) {
     for (const item of issue.tree.items) if (!item.ok) group.add(item);
   } else group.add({type:'leaf',text,ok:pending ? null : false});
 }
+// What the picks still need: whether more picks can supply all of it, and each missing ethic or
+// authority with the picks that ask for it.
+let needs, needsFor;
+export function openNeeds() {
+  if (needsFor === check) return needs;
+  const by = new Map();
+  const collect = (node, pick) => {
+    if (node.ok !== false) return;
+    if (node.type === 'leaf') {
+      if (!node.invert && ['ethics', 'authority'].includes(node.key)) by.set(node.value, [...new Set([...by.get(node.value) || [], pick])]);
+    } else if (node.op === 'and' || node.op === 'or') for (const item of node.items) collect(item, pick);
+  };
+  const conflicts = Views.tally(check).conflicts;
+  if (conflicts.length) {
+    for (const id of [creation.origin, creation.authority, ...creation.civics].filter(Boolean)) {
+      for (const section of Rules.requirements(id, creation)) if (section.ok === false) collect(section.tree, id);
+    }
+  }
+  needsFor = check;
+  needs = {by, fillable: conflicts.length > 0 && !check.traitErrors.length && Possible.fillable(creation, new Set())};
+  return needs;
+}
 export function report(result) {
   const {conflicts, unknown} = Views.tally(result);
   if (!conflicts.length && !unknown.length) return '';
-  const summary = conflicts.length ? `${conflicts.length} conflict${conflicts.length===1?'':'s'}` : `${plural(unknown.length, 'requirement')} the app cannot verify`;
+  const summary = conflicts.length && result === check && openNeeds().fillable ? 'Still needed' : conflicts.length ? `${conflicts.length} conflict${conflicts.length===1?'':'s'}` : `${plural(unknown.length, 'requirement')} the app cannot verify`;
   return `<details class="report-box ${conflicts.length?'is-bad':'is-warn'}" ${conflicts.length?'open':''}><summary>${summary}</summary>${reportBody({...result, errors: conflicts})}</details>`;
 }
 export function verdict(result) {

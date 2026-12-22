@@ -1221,6 +1221,13 @@ import { Traits } from './traits.js';
   const ethicCost = (id, entry = DATA.entries[id]) => Number(get(entry?.script || [], 'cost')) || 0;
   const ethicAxis = entry => get(entry?.script || [], 'category');
 
+  // Every check lists the ethics, and the entries number in the thousands.
+  const ethicLists = new WeakMap();
+  function ethicEntries() {
+    if (!ethicLists.has(DATA.entries)) ethicLists.set(DATA.entries, Object.values(DATA.entries).filter(entry => entry.kind === 'ethic'));
+    return ethicLists.get(DATA.entries);
+  }
+
   // Ethics that can be picked next without going over the limit. A pick replaces any ethic on its axis.
   function ethicOptions(ethics = []) {
     const max = DATA.limits.ethics;
@@ -1232,8 +1239,8 @@ import { Traits } from './traits.js';
       if (axis) axes.set(axis, id);
     }
     const options = [];
-    for (const entry of Object.values(DATA.entries)) {
-      if (entry.kind !== 'ethic' || chosen.has(entry.id)) continue;
+    for (const entry of ethicEntries()) {
+      if (chosen.has(entry.id)) continue;
       const cost = ethicCost(entry.id, entry);
       // Absolute ethics cost the whole budget and have no wheel node.
       if (cost <= 0 || cost >= max) continue;

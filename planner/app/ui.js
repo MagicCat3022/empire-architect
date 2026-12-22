@@ -1,9 +1,9 @@
 import { $, button, dialog, drawer, iconButton, plural, sheet } from './dom.js';
-import { canAdd, defaultPick, detail, inspectedPick, isPicker } from './picker.js';
+import { canBePicked, defaultPick, detail, inspectedPick, isPicker } from './picker.js';
 import { advancedDrawer, authorityVariantFacts, contextBuild, contextNote, contextOf, description, evidence, governmentDossier, modifierHTML, preview, renderSourceBreakdown, sampleJob, statAmount } from './effects.js';
 import { amount, baseJob, baseOutput, build, limits, check, displayName, economy, empire, entries, escape, ethicsSeen, fields, iconImg, inspectTrail, inspected, jobAliases, labels, links, matches, modifierLabel, name, pretty, ref, resource, saved, selected, slotText, socket, speciesName, terms, valid, view , setInspected, setInspectTrail, pushInspectTrail, popInspectTrail } from './state.js';
 import { traditionFacts, traditionVariantsDrawer } from './tradition-facts.js';
-import { mark, report, requirements } from './report.js';
+import { mark, openNeeds, report, requirements } from './report.js';
 import { filtered, traitTip } from './species.js';
 import { importedBuild } from './import.js';
 import { Economy } from '../economy.js';
@@ -57,6 +57,8 @@ export function renderNav() {
   const {conflicts, short: needed} = Views.tally(check);
   const morePoints = `${needed} more point${needed === 1 ? '' : 's'}`;
   const tone = Views.ethicsTone(check, {seen: ethicsSeen});
+  const {by, fillable} = openNeeds();
+  const asking = [...new Set([...by.values()].flat())].map(id => entries[id].name);
   const tick = (ok, text, title = '') => `<img class="condition-mark" src="icons/text_icons/trigger_${ok ? 'yes' : 'no'}.png" alt=""><span${title ? ` title="${escape(title)}"` : ''}>${escape(text)}</span>`;
   const count = text => `<span>${escape(text)}</span>`;
   // A step with no picks yet is not an error: it shows an empty circle until something is picked.
@@ -66,13 +68,15 @@ export function renderNav() {
     origin: build.origin ? tick(true, entries[build.origin]?.name || 'Unavailable') : idle('Not picked'),
     // The game requires minEthics points; more points up to the maximum are optional.
     ethics: remaining < 0 ? tick(false, `${plural(-remaining, 'point')} over`)
+      : asking.length ? tick(false, `Needed by ${plural(asking.length, 'pick')}`, asking.join(', '))
       : tone.points === 'note' ? idle(`Spend ${plural(needed, 'point')}`)
       : needed > 0 ? tick(false, `Spend ${morePoints}`, check.ethicsText || '')
       : build.authority ? tick(true, 'Done') : count('No authority'),
     civics: check.slotsFull ? tick(false, slotText(check))
       : check.civicPoints === check.civicLimit ? tick(true, slotText(check))
       : count(slotText(check)),
-    review: conflicts.length ? tick(false, `${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}`)
+    review: conflicts.length && fillable ? tick(false, `${conflicts.length} still needed`)
+      : conflicts.length ? tick(false, `${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'}`)
       : needed > 0 && tone.points === 'note' ? idle('Not finished')
       : needed > 0 ? tick(false, `Spend ${morePoints}`, check.ethicsText || '')
       : check.unknown.length ? `${mark(null)}<span>${plural(check.unknown.length, 'requirement')} to verify</span>`
@@ -156,7 +160,7 @@ export function dossier(id) {
     ${requirements(e, b)}
 
     <div class="row" style="gap:.5rem">
-      ${fields[kind] && (chosen || !['civic', 'origin'].includes(kind) || canAdd(entries[pick])) ? button('toggle', addLabel, pick, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
+      ${fields[kind] && (chosen || !['civic', 'origin'].includes(kind) || canBePicked(entries[pick])) ? button('toggle', addLabel, pick, `wide ${chosen ? 'btn-danger' : 'primary'}`) : ''}
       ${job && view !== 'planet' ? button('simulate', 'Add to Planet', pick, 'wide') : ''}
     </div>
 

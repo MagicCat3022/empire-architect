@@ -223,9 +223,30 @@ test('an origin the empire cannot take says why', async ({ page }) => {
   await expect(page.locator('#inspector .pick-reason')).toContainText('Hive Mind');
 });
 
-test('a civic the empire cannot take has no way to add it', async ({ page }) => {
+test('a civic picked before its ethic says what it needs on every step until the ethic is picked', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'civics');
+  await row(page, 'civic_exalted_priesthood').getByRole('button', { name: 'Add Theocracy' }).click();
+  await expect(row(page, 'civic_exalted_priesthood')).toContainText('Needs Spiritualist');
+  await expect(page.locator('#nav [data-value="ethics"]')).toContainText('Needed by 1 pick');
+
+  await goTo(page, 'ethics');
+  await expect(page.locator('#build .report-box')).toContainText('Still needed');
+  await expect(page.locator('#build .report-box')).toContainText('Theocracy');
+  const spiritualist = page.locator('.ethic-node[data-value="ethic_spiritualist"]');
+  await expect(spiritualist).toHaveAccessibleName(/Needed by Theocracy/);
+  await spiritualist.click();
+  await expect(page.locator('#build .report-box')).toHaveCount(0);
+  await expect(page.locator('.is-needed')).toHaveCount(0);
+});
+
+test('a civic whose ethic opposes what a pick still needs has no way to add it', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  const add = row(page, 'civic_technocracy').getByRole('button', { name: 'Add Technocracy' });
+  await expect(add).toBeVisible();
+  await row(page, 'civic_exalted_priesthood').getByRole('button', { name: 'Add Theocracy' }).click();
+  await expect(add).toHaveCount(0);
   await page.click('#stage-body .item[data-value="civic_technocracy"]');
   await expect(page.locator('#inspector .pick-reason')).toContainText('Materialist');
   await expect(page.locator('#inspector .pick-add')).toHaveCount(0);

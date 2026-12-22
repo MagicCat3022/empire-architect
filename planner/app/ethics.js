@@ -1,5 +1,6 @@
 import { ETHIC_AXIS, GESTALT_ID, WHEEL_SPOKES, build, candidate, check, creationOptions, entries, escape, ethicArt, ethicCost, iconImg, limits, name, pretty, } from './state.js';
 import { button, plural, stageTitle } from './dom.js';
+import { openNeeds } from './report.js';
 
 export function ethicPips(used, total) {
   const count = Math.max(total, used);
@@ -7,6 +8,8 @@ export function ethicPips(used, total) {
 }
 export function wheelHTML() {
   const selectedSet = new Set(build.ethics);
+  const {by: needs} = openNeeds();
+  const neededBy = id => needs.has(id) ? `Needed by ${needs.get(id).map(pick => entries[pick].name).join(', ')}` : '';
   const maxEthics = limits.ethics;
   const minEthics = limits.minEthics ?? 0;
   const rangeText = minEthics < maxEthics ? `${minEthics} to ${maxEthics}` : `${maxEthics}`;
@@ -38,12 +41,13 @@ export function wheelHTML() {
       const held = heldOn(s.axis);
       const extra = cost - (held && !sel ? ethicCost(held) : 0);
       const canPick = sel || check.points + extra <= maxEthics;
-      const note = `${itemName(id)} — ${plural(cost, 'ethic point')}`;
+      const need = neededBy(id);
+      const note = `${itemName(id)} — ${plural(cost, 'ethic point')}${need ? `. ${need}` : ''}`;
       const unavailable = `Unavailable: would put you over ${maxEthics} points`;
       if (sel) {
         activeRays.push(`<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke-width="2" stroke-linecap="round"/>`);
       }
-      nodes.push(`<button class="ethic-node ${tier==='fanatic'?'is-fanatic':''} ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
+      nodes.push(`<button class="ethic-node ${tier==='fanatic'?'is-fanatic':''} ${need?'is-needed':''} ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
         style="left:${(x/348*100).toFixed(2)}%;top:${(y/348*100).toFixed(2)}%"
         data-action="wheel-ethic" data-value="${id}"
         title="${escape(canPick ? note : `${note}. ${unavailable}`)}"
@@ -58,9 +62,10 @@ export function wheelHTML() {
     const sel = isGestalt;
     const cost = ethicCost(GESTALT_ID);
     const canPick = sel || check.points + cost <= maxEthics;
-    const note = `${itemName(GESTALT_ID)} — ${plural(cost, 'ethic point')}. Can share the wheel with a 1-point ethic`;
+    const need = neededBy(GESTALT_ID);
+    const note = `${itemName(GESTALT_ID)} — ${plural(cost, 'ethic point')}. Can share the wheel with a 1-point ethic${need ? `. ${need}` : ''}`;
     const unavailable = `Unavailable: would put you over ${maxEthics} points`;
-    nodes.push(`<button class="ethic-node is-gestalt ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
+    nodes.push(`<button class="ethic-node is-gestalt ${need?'is-needed':''} ${sel?'is-selected':''} ${canPick?'':'is-unavailable is-dimmed'}"
       style="left:50%;top:50%"
       data-action="wheel-ethic" data-value="${GESTALT_ID}"
       title="${escape(canPick ? note : `${note}. ${unavailable}`)}"
@@ -76,16 +81,17 @@ export function wheelHTML() {
   const authTiles = authorities.map(a => {
     const sel = build.authority === a.id;
     const reason = sel ? '' : candidate(a.id).blocking.find(text => !known.has(text)) || '';
-    return `<button class="authority-tile ${sel?'is-selected':''} ${reason?'is-conflict':''}"
-      data-action="wheel-authority" data-value="${a.id}"
-      aria-label="${name(a.id)}${reason ? ` — ${escape(reason)}` : ''}" aria-pressed="${sel}">
+    const need = neededBy(a.id);
+    return `<button class="authority-tile ${need?'is-needed':''} ${sel?'is-selected':''} ${reason?'is-conflict':''}"
+      data-action="wheel-authority" data-value="${a.id}"${need ? ` title="${escape(need)}"` : ''}
+      aria-label="${name(a.id)}${reason ? ` — ${escape(reason)}` : ''}${need ? `. ${escape(need)}` : ''}" aria-pressed="${sel}">
       ${iconImg(a.id, true)}
       <span>${name(a.id)}</span>
     </button>`;
   }).join('');
 
 
-  const legend = `Inner ring 1 point, outer ring (Fanatic) 2 points${entries[GESTALT_ID] ? `, centre ${ethicCost(GESTALT_ID)} points` : ''}.`;
+  const legend = `Inner ring 1 point, outer ring (Fanatic) 2 points${entries[GESTALT_ID] ? `, centre ${ethicCost(GESTALT_ID)} points` : ''}.${needs.size ? ' A dashed line marks what your picks still need.' : ''}`;
 
   return `
     <p class="wheel-legend">${escape(legend)}</p>

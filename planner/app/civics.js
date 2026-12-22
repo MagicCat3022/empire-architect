@@ -1,6 +1,6 @@
 import { $, button, iconButton } from './dom.js';
 import { build, entries, escape, inspected, name, offTag, query, socket } from './state.js';
-import { conflictsOf, defaultPick, emptyNote, effectRows, explain, fullNotice, iconized, slotsBlock, slotsUsedUp, head as pickerHead, mark, moreLink, openHeading, reasonHeading, sections, slotsUsed, suggestions, tagNote, trimList, warm } from './picker.js';
+import { canBePicked, conflictsOf, defaultPick, emptyNote, effectRows, explain, fullNotice, slotsUsedUp, head as pickerHead, mark, moreLink, openHeading, reasonLine, sections, slotsUsed, suggestions, tagNote, trimList, warm } from './picker.js';
 import { namesakes, rowObserver, setPageRows } from './list.js';
 
 export function head() {
@@ -62,12 +62,12 @@ export function render() {
   const shown = inspected || defaultPick('civics', state);
   const row = (e, kind) => {
     const on = kind === 'on', note = notes.get(e.id);
-    const conflict = on && conflictsOf(e)[0];
+    const conflicts = on ? conflictsOf(e) : [];
     return `<li class="entry civic ${on ? 'is-chosen' : kind === 'off' ? 'is-conflict' : ''} ${e.id === shown ? 'current' : ''}">
       ${socket(e.id, 'is-round')}
       ${button('focus', `<b>${mark(name(e.id), words)}</b>${note ? `<small>${escape(note)}</small>` : ''}${offTag(build, e.id)}`, e.id, 'item')}
-      <span class="pick-effects">${conflict ? `${explain('civics', state, e.id).why}<span class="fx bad">${iconized(escape(conflict), e.id)}</span>` : rowText(state, e)}</span>
-      ${kind === 'off' || !on && slotsBlock(e) ? '' : iconButton('toggle', on ? '×' : '+', e.id, `pick ${on ? 'is-remove' : ''}`, `${on ? 'Remove' : 'Add'} ${entries[e.id].name}`)}
+      <span class="pick-effects">${conflicts.length ? explain('civics', state, e.id).why + conflicts.map(text => reasonLine(text, 'span', 'fx bad')).join('') : rowText(state, e)}</span>
+      ${!on && !canBePicked(e) ? '' : iconButton('toggle', on ? '×' : '+', e.id, `pick ${on ? 'is-remove' : ''}`, `${on ? 'Remove' : 'Add'} ${entries[e.id].name}`)}
     </li>`;
   };
   const group = (title, list, kind) => list.length ? `${title}<ul class="pick-list">${list.map(e => row(e, kind)).join('')}</ul>` : '';
@@ -75,8 +75,8 @@ export function render() {
   const full = slotsUsedUp(), none = !open.length && !blocked.length && (state.filtered || state.hidden);
   const matches = tagNote(state)
     + (full ? none ? '' : `<h3>${fullNotice()}</h3>` : openHeading(state))
-    + group(full ? '' : '<h3>Open to you</h3>', open, 'open')
-    + blocked.map(([reason, list]) => group(reasonHeading(reason), list, 'off')).join('')
+    + group(full ? '' : '<h3>Available</h3>', open, 'open')
+    + blocked.map(([reason, list]) => group(reasonLine(reason), list, 'off')).join('')
     + (none ? emptyNote('civics') : moreLink(state.hidden));
   const yours = group('<h3>Your civics</h3>', chosen, 'on');
   // Typed text brings its matches to the top; the picks follow them.

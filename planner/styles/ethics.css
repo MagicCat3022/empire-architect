@@ -73,6 +73,8 @@
 .ethic-node:hover { scale: 1.1; z-index: 3; }
 .ethic-node:active { scale: 1; }
 .ethic-node:focus-visible { outline-offset: 5px; z-index: 4; }
+.ethic-node.is-needed:not(:focus-visible) { outline: 2px dashed var(--amber); outline-offset: 4px; }
+.authority-tile.is-needed:not(:focus-visible) { outline: 2px dashed var(--amber); outline-offset: -2px; }
 
 .authority-section { padding: .85rem var(--gutter) 1rem; background: var(--rail-bg); }
 .authority-grid {

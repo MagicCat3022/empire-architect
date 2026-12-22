@@ -137,4 +137,11 @@ import { Rules } from './rules.js';
   }
 
 
-  export const Possible = { complete };
+  // Whether more choices alone can give the build's picks everything they require. Errors listed
+  // in `known` do not count.
+  function fillable(build, known) {
+    const held = [build.origin, build.authority, ...build.civics, ...build.ethics].find(Boolean);
+    return !held || complete(build, held, known) !== null;
+  }
+
+  export const Possible = { complete, fillable };

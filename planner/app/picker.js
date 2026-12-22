@@ -46,24 +46,30 @@ export function obstacle(e) {
 export const slotsBlock = e => e.kind === 'civic' && candidate(e.id).slotsFull;
 export const slotsUsedUp = () => check.civicPoints >= check.civicLimit;
 export const fullNotice = () => `All ${check.civicLimit} slots are used. Remove a civic to take another.`;
-export const canAdd = e => obstacle(e) === null && !slotsBlock(e);
-// What the build's own checks say against a picked entry.
-export const conflictsOf = e => check.errors.filter(text => text.startsWith(`${e.name} `));
+const canAdd = e => obstacle(e) === null && !slotsBlock(e);
+// What a picked entry still needs, and what else the build's own checks say against it.
+export const conflictsOf = e => check.errors.filter(text => text.startsWith(`${e.name} `))
+  .map(text => escape(text).replace(`${escape(e.name)} requires `, 'Needs ').replace(/\.$/, ''));
 
 // The empire that takes an entry by adding picks and removing none, or null. Origins replace
 // the picked one, as in the game.
 const reached = new Map(), blankReached = new Map();
-let reachedFor, ownErrors;
+let reachedFor, knownErrors;
 export function reachBuild(id) {
   if (reachedFor !== check) {
     reached.clear();
     reachedFor = check;
-    ownErrors = new Set(Rules.check(creation).errors);
+    knownErrors = new Map();
   }
   if (!reached.has(id)) {
-    const origin = entries[id].kind === 'origin';
-    const choices = origin ? {...creation, origin: ''} : creation;
-    reached.set(id, Possible.complete(choices, id, origin ? new Set(Rules.check(choices).errors) : ownErrors));
+    const kind = entries[id].kind;
+    const choices = kind === 'origin' ? {...creation, origin: ''} : creation;
+    if (!knownErrors.has(kind)) {
+      // The empire must also supply what the picks still need, unless they rule each other out.
+      const {errors, traitErrors} = Rules.check(choices), traits = new Set(traitErrors);
+      knownErrors.set(kind, Possible.fillable(choices, traits) ? traits : new Set(errors));
+    }
+    reached.set(id, Possible.complete(choices, id, knownErrors.get(kind)));
   }
   return reached.get(id);
 }
@@ -198,10 +204,11 @@ export function iconized(html, context) {
   return box.innerHTML;
 }
 
-// The heading of a reason group. A name in it opens the step where that pick is made.
-export function reasonHeading(reason) {
-  const box = document.createElement('h3');
-  box.className = 'pick-why';
+// The heading of a reason group, or a line of a row. A name in it opens the step where that pick
+// is made.
+export function reasonLine(reason, tag = 'h3', cls = 'pick-why') {
+  const box = document.createElement(tag);
+  box.className = cls;
   box.innerHTML = iconized(reason);
   jumpLinks(box);
   return box.outerHTML;
@@ -215,8 +222,8 @@ function jumpLinks(box) {
 }
 
 const showOptions = kind => [['all', 'All', `Every ${kind}, including the ones your picks rule out.`],
-  ['reach', 'Possible', `The ${kind}s you can still get. Some need another pick first, such as an ethic or an authority. You never have to remove a pick.`],
-  ['now', 'Available', `The ${kind}s you can add now, with the picks you have.`]];
+  ['reach', 'Possible', `The ${kind}s you can still get without removing a pick. Some need another pick too, such as an ethic or an authority. You can pick those in any order.`],
+  ['now', 'Available', `The ${kind}s that need nothing more than the picks you have.`]];
 const showHelp = show => `<span class="pick-help"><button type="button" class="pick-info" aria-label="What All, Possible and Available mean" aria-describedby="show-help">i</button>`
   + `<dl id="show-help" role="tooltip">${show.map(([, text, meaning]) => `<div><dt>${text}</dt><dd>${meaning}</dd></div>`).join('')}</dl></span>`;
 const segments = (action, label, options, value, help = '') => `<div class="pick-segments"><span class="pick-label">${label}</span><div class="pills" role="group" aria-label="${label}">${options.map(([v, text, title]) =>
@@ -515,7 +522,7 @@ export function detail(id) {
   const reason = picked ? null : obstacle(e);
   const conflicts = picked ? conflictsOf(e) : [];
   const action = picked ? button('toggle', `Remove ${e.kind}`, id, 'btn-danger pick-add')
-    : reason !== null ? ''
+    : reason !== null && !canBePicked(e) ? ''
     : slotsBlock(e) ? `<button class="primary pick-add" disabled>Add ${e.kind}</button>`
     : button('toggle', `Add ${e.kind}`, id, 'primary pick-add');
   const {stats, attunement, description, drawbacks} = effects(e, valid);
@@ -527,7 +534,7 @@ export function detail(id) {
     ${e.kind === 'origin' ? `<img class="origin-hero" src="${escape(e.picture)}" alt="" width="220" height="115">` : ''}
     <div class="dossier-header">${socket(id, 'is-hero', true)}<h2>${name(id)}</h2></div>
     ${reason === null ? '' : reasonHtml(e, reason) + (slotsBlock(e) ? `<p class="pick-reason">${fullNotice()}</p>` : '')}
-    ${conflicts.map(text => `<p class="pick-reason">${iconized(escape(text), id)}</p>`).join('')}
+    ${conflicts.map(text => reasonHtml(e, text)).join('')}
     ${e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc, id, tokenText)}</div>` : ''}
     ${body ? `<h3>Effects</h3>${iconized(body, id)}` : ''}
     ${jobLines(e)}
@@ -605,7 +612,7 @@ export function emptyNote(screen) {
   return offer('clear-query', ['', 'Clear search'], `No ${kind} matches “${escape(query.trim())}”.`);
 }
 export const moreLink = hidden => hidden ? button('show', `Show ${hidden} more that need a change`, 'all', 'link pick-more') : '';
-export const openHeading = state => !state.open.length && state.blocked.length ? '<h3>None can be taken now</h3>' : '';
+export const openHeading = state => !state.open.length && state.blocked.length ? '<h3>None available</h3>' : '';
 
 // A list longer than its space ends on a whole row above its bottom edge.
 export function trimList() {
