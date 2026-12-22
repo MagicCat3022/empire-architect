@@ -31,6 +31,7 @@ import { RichText } from './richtext.js';
 
   // Ids such as resource:unity stay readable; only characters that end a path segment are encoded.
   const segment = text => String(text).replace(/[%/?#\s]/g, encodeURIComponent);
+  /** @param {{kind?: string, id?: string, section?: string, params?: URLSearchParams|string|Record<string, string>}} [route] */
   function href({kind = '', id = '', section = '', params} = {}) {
     const path = [kind, id, id && section].filter(Boolean).map(part => `/${segment(part)}`).join('');
     const query = String(new URLSearchParams(params || ''));
@@ -178,7 +179,7 @@ import { RichText } from './richtext.js';
       else {
         // A typed address is a new step: it drops the entries ahead of the one it left.
         write('replaceState', location.href, {depth: at + 1, scroll: 0});
-        try { sessionStorage.setItem(maxKey, at); }
+        try { sessionStorage.setItem(maxKey, String(at)); }
         catch { /* Forward stays disabled. */ }
       }
       render();

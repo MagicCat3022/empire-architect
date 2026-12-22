@@ -45,7 +45,7 @@ export function renderCompare() {
   const anyOff = [build, other].some(b => [b.origin, ...b.civics].some(id => b.disabled.includes(id)));
   const when = b => new Date(Saves.savedAt(b)).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'medium'});
   const againstOptions = choices.map(([b, i]) => [String(i), saved.some(o => o !== b && o.name === b.name) ? `${b.name} · ${when(b)}` : b.name]);
-  head.innerHTML = stageTitle('Compare', '') + `<div class="filter-row">${selectField('against', 'With', againstOptions, String(compareIndex))}</div>`;
+  head.innerHTML = `${stageTitle('Compare', '')}<div class="filter-row">${selectField('against', 'With', againstOptions, String(compareIndex))}</div>`;
   body.innerHTML = `
     <div class="compare-view">
     <div class="dossier-section">

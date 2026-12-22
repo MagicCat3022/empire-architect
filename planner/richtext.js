@@ -5,7 +5,7 @@ import { KeywordGuide } from './keywords.js';
   // Text outside the tokens stays plain, so lore and prose never gain links.
   const TOKEN = /⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g;
   export const escape = str => String(str ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  const plain = text => String(text ?? '').replace(TOKEN, (m, guess, a, b) => guess ? a : (b ?? a));
+  const plain = text => String(text ?? '').replace(TOKEN, (_m, guess, a, b) => guess ? a : (b ?? a));
 
   // An entry the game has no picture for shows a line drawing of its kind.
   const GLYPHS = {

@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 if (!globalThis.DATA) {
   for (const selector of ['#nav', '#build', '#inspector', '.menu-wrap', '.mobile-bar']) {
-    const el = document.querySelector(selector);
+    const el = /** @type {HTMLElement} */ (document.querySelector(selector));
     if (el) el.style.display = 'none';
   }
   $('workspace').style.gridTemplateColumns = 'minmax(0, 1fr)';

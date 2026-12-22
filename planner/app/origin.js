@@ -1,5 +1,5 @@
 import { $, iconButton, stageTitle } from './dom.js';
-import { build, check, creation, creationOptions, effectText, entries, escape, inspected, name, offTag, originSort, possible, query, shows, selected } from './state.js';
+import { build, check, creation, creationOptions, effectText, escape, inspected, name, offTag, originSort, possible, query, shows, selected } from './state.js';
 import { candidate } from './state.js';
 import { Possible } from '../possible.js';
 import { blockReason } from './effects.js';

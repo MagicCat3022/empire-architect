@@ -5,11 +5,17 @@
   "description": "Build planner for Stellaris",
   "scripts": {
     "build": "node tools/build_assets.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check": "npm run check:biome && npm run check:types && npm run check:python",
+    "check:biome": "biome check .",
+    "check:types": "tsc -p tsconfig.json",
+    "check:python": "ruff check ."
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.1",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
   },
   "type": "module"
 }

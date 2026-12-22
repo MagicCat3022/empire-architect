@@ -1,5 +1,5 @@
 import { $ } from './dom.js';
-import { entries, ethicsSeen, planet, query, saveUi, setEthicsSeen, setInspected, setInspectTrail, setLimit, setPlannerView, setQuery, setTab, setView, setWikiRoute, stepOf, view, wikiRoute } from './state.js';
+import { entries, ethicsSeen, planet, saveUi, setEthicsSeen, setInspected, setInspectTrail, setLimit, setQuery, setTab, setView, setWikiRoute, stepOf, } from './state.js';
 import { setTraditionTree } from './planet.js';
 import { Views } from '../views.js';
 

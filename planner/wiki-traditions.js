@@ -146,9 +146,9 @@ import { WikiCatalog } from './wiki-catalog.js';
   }
 
   globalThis.document?.addEventListener('click', event => {
-    const button = event.target.closest('.wt-mini [data-wt-as]');
+    const button = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (event.target).closest('.wt-mini [data-wt-as]'));
     if (!button) return;
-    const box = button.closest('.wt-mini');
+    const box = /** @type {HTMLElement} */ (button.closest('.wt-mini'));
     box.outerHTML = miniHtml(box.dataset.wtId, button.dataset.wtAs);
   });
 

@@ -1,4 +1,4 @@
-import { build, check, checks, creation, escape, hintDismissed, inspected, list, pretty, unavailable } from './state.js';
+import { build, check, checks, creation, escape, hintDismissed, inspected, pretty, } from './state.js';
 import { button, stageTitle } from './dom.js';
 import { report } from './report.js';
 import { Rules } from '../rules.js';

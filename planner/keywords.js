@@ -1,7 +1,10 @@
-import { Economy } from './economy.js';
+
+
+/** @typedef {Map<string, any> & {ids?: Set<string>}} WordMap */
 
   // Indexes entry names and aliases word by word, for whole-name lookups.
   function index(entries, aliases, links, escape) {
+    /** @type {WordMap} */
     const roots = new Map();
     const phrases = new Map();
     const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -66,7 +69,7 @@ import { Economy } from './economy.js';
         (node.ids ??= new Set()).add(e.id);
         if (parts.length > 1) {
           const list = phrases.get(parts[0]) || [];
-          list.push(new RegExp('^' + escapeRegex(label.trim()).replace(/\s+/g, '\\s+') + '(?![\\p{L}\\p{N}])', 'iu'));
+          list.push(new RegExp(`^${escapeRegex(label.trim()).replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, 'iu'));
           phrases.set(parts[0], list);
         }
       }
@@ -88,7 +91,7 @@ import { Economy } from './economy.js';
       let combos = [''];
       for (const word of label.split(/\s+/)) {
         const options = [];
-        if (/ies$/i.test(word) && word.length > 3) options.push(word.slice(0, -3) + 'y');
+        if (/ies$/i.test(word) && word.length > 3) options.push(`${word.slice(0, -3)}y`);
         if (/es$/i.test(word) && word.length > 2) options.push(word.slice(0, -2));
         if (/s$/i.test(word) && word.length > 2 && !/ss$/i.test(word)) options.push(word.slice(0, -1));
         if (!options.length) options.push(word);
@@ -329,7 +332,7 @@ import { Economy } from './economy.js';
       const layer = {anchor, tip};
       stack.push(layer);
       tip.addEventListener('toggle', event => {
-        if (event.target.matches('details') && tip.isConnected) place(layer, stack[depth-1]);
+        if (/** @type {HTMLElement} */ (event.target).matches('details') && tip.isConnected) place(layer, stack[depth-1]);
       }, true);
       anchor.setAttribute('aria-describedby', tip.id);
       tip.showPopover();
@@ -401,7 +404,8 @@ import { Economy } from './economy.js';
     // The document's click handler opens the full entry from the original button.
     window.addEventListener('click', event => {
       clicked = event.detail ? {x: event.clientX, y: event.clientY} : null;
-      if (!event.target.closest('.game-tip') || event.target.closest(selector)) hide();
+      const target = /** @type {HTMLElement} */ (event.target);
+      if (!target.closest('.game-tip') || target.closest(selector)) hide();
     });
     document.addEventListener('scroll', event => {
       const depth = stack.findIndex(layer => layer.tip === event.target) + 1;
@@ -411,7 +415,7 @@ import { Economy } from './economy.js';
       // Tab can scroll the focused link into view after focusin.
       if (layer.anchor.matches(':focus-visible')) {
         const box = layer.anchor.getBoundingClientRect();
-        const view = event.target === document ? null : event.target.getBoundingClientRect();
+        const view = event.target === document ? null : /** @type {HTMLElement} */ (event.target).getBoundingClientRect();
         if (box.bottom > (view?.top ?? 0) && box.top < (view?.bottom ?? innerHeight)) {
           place(layer, stack[depth-1]);
           return;

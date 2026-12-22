@@ -1,6 +1,6 @@
-import { build, check, conditional, entries, escape, ethicsSeen, labels, list, modifierLabel, modifiers, names, pretty, ref, socket, valid } from './state.js';
+import { build, check, conditional, entries, escape, ethicsSeen, labels, modifierLabel, modifiers, pretty, ref, socket, valid } from './state.js';
 import { button, drawer, plural, stageTitle } from './dom.js';
-import { contexts, effectConditions, governmentTitles, modifierHTML, modifierRows, scaleLabel, sharedEffects, statAmount, uniqueRows } from './effects.js';
+import { effectConditions, governmentTitles, modifierHTML, scaleLabel, sharedEffects, statAmount, uniqueRows } from './effects.js';
 import { mark, report } from './report.js';
 import { namesakes } from './list.js';
 import { Economy } from '../economy.js';

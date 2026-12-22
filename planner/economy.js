@@ -75,7 +75,7 @@ import { Rules } from './rules.js';
     for (const entry of Object.values(entries)) {
       if (entry.kind !== 'variant' || !entry.base) continue;
       const stub = entries[field(entry.script, 'name')];
-      if (!stub || stub.kind !== 'job' || stub.id === entry.base || found.has(stub.id) ||
+      if (stub?.kind !== 'job' || stub.id === entry.base || found.has(stub.id) ||
           stub.script.some(([key]) => key === 'resources' || key === 'overlord_resources')) continue;
       found.set(stub.id, { job: entry.base, variant: entry.id });
     }
@@ -514,10 +514,10 @@ import { Rules } from './rules.js';
 
   function localLedgerAbsorb(parts) {
     const sets = parts.map(part => new Set(localLedgerConjuncts(part.text)));
-    return parts.filter((part, i) => {
+    return parts.filter((_part, i) => {
       const mine = sets[i];
       if (mine.size < 2) return true;
-      return !parts.some((otherPart, j) => {
+      return !parts.some((_otherPart, j) => {
         if (i === j) return false;
         const other = sets[j];
         if (other.size >= mine.size) return false;
@@ -563,7 +563,7 @@ import { Rules } from './rules.js';
   function localLedgerSource(tree, chosen) {
     const direct = new Set(), indirect = new Set();
     function visit(node, scripted) {
-      if (!node || !node.holds || node.invert || node.op === 'nor' || node.op === 'nand') return;
+      if (!node?.holds || node.invert || node.op === 'nor' || node.op === 'nand') return;
       if (node.type === 'leaf') {
         if (typeof node.value === 'string' && chosen.has(node.value) && DATA.entries[node.value]) {
           (scripted ? indirect : direct).add(node.value);

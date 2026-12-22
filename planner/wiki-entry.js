@@ -2,7 +2,6 @@
 // Nothing here reads the open build. Conditions are worded against an empty one.
 import { RichText } from './richtext.js';
 import { Rules } from './rules.js';
-import { Traditions } from './traditions.js';
 import { Wiki } from './wiki.js';
 import { WikiTraditions } from './wiki-traditions.js';
 
@@ -265,7 +264,7 @@ import { WikiTraditions } from './wiki-traditions.js';
   const facet = (value, kind) => value && value.toLowerCase() !== kind && value.toLowerCase() !== `${kind}s` ? escape(value) : '';
   const treeName = tree => DATA.traditionCategories.find(c => c.id === tree)?.name;
 
-  function kindFacts(id, e, w, kind) {
+  function kindFacts(_id, e, w, kind) {
     const rows = [];
     if (kind === 'technology') {
       rows.push(fact('Area', w.area && pretty(w.area)), fact('Tier', w.tier), fact('Research cost', number(w.cost)),
@@ -383,13 +382,14 @@ import { WikiTraditions } from './wiki-traditions.js';
   // Ids the effect text names, by token or by a highlighted name the keyword index knows.
   function namedIds(id, e) {
     const out = [];
-    for (const [, guess, a, b] of String(e.effects || '').matchAll(/⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g)) {
+    for (const [, guess, a] of String(e.effects || '').matchAll(/⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g)) {
       const found = guess ? RichText.exact(a, id) : a;
       if (found && found !== id && entryOf(found)) out.push(found);
     }
     return out;
   }
 
+  /** @type {[string, string, string[]][]} */
   const RELATED = [['buildings', 'Buildings', ['building']], ['technologies', 'Technologies', ['technology']],
     ['policies', 'Policies', ['policy']], ['edicts', 'Edicts', ['edict']], ['traditions', 'Traditions', ['tradition']],
     ['resources', 'Resources', ['resource']], ['concepts', 'Concepts', ['concept']]];

@@ -29,7 +29,7 @@
   }
 
   const withoutId = ({savedId, ...rest}) => rest;
-  const canonical = value => JSON.stringify(value, (key, val) =>
+  const canonical = value => JSON.stringify(value, (_key, val) =>
     val && typeof val === 'object' && !Array.isArray(val)
       ? Object.fromEntries(Object.keys(val).sort().map(k => [k, val[k]]))
       : val);
@@ -139,7 +139,11 @@
   // known(kind, id) answers for the kinds species, origin, authority, ethic and civic.
   function prune(build, known) {
     const dropped = [];
-    const has = (kind, id) => known(kind, id) || (dropped.push({kind, id}), false);
+    const has = (kind, id) => {
+    if (known(kind, id)) return true;
+    dropped.push({kind, id});
+    return false;
+  };
     const one = (kind, id) => id && has(kind, id) ? id : '';
     const kept = {
       ...build,

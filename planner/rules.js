@@ -20,7 +20,7 @@
   const titleWords = text => text.replaceAll('_', ' ').split(/\s+/).filter(Boolean)
     .map((word, i) => i && smallWords.has(word.toLowerCase()) ? word.toLowerCase() : word[0].toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
-  const conceptName = id => typeof GLOSSARY === 'undefined' ? undefined : GLOSSARY.terms?.['concept:' + id]?.name;
+  const conceptName = id => typeof GLOSSARY === 'undefined' ? undefined : GLOSSARY.terms?.[`concept:${id}`]?.name;
   const unscope = id => {
     const parts = id.split('.');
     while (parts.length > 1 && scopes.has(parts[0].toLowerCase())) parts.shift();
@@ -40,7 +40,7 @@
   const planetClass = id => {
     const direct = DATA.entries[id]?.name || DATA.names?.gameNames?.[id] || conceptName(id);
     if (direct) return direct;
-    const mutations = conceptName('trait_auto_' + id + '_preference');
+    const mutations = conceptName(`trait_auto_${id}_preference`);
     if (mutations) return mutations.replace(/ Mutations$/, '');
     if (id.endsWith('_habitable')) {
       const base = id.slice(0, -'_habitable'.length);
@@ -131,7 +131,7 @@
     return typeof key === 'string' ? requirementTextLabel(key) : '';
   };
   const withThe = text => /^the\b/i.test(text) ? text : `the ${text}`;
-  const resourceName = id => GLOSSARY.terms?.['resource:' + id]?.name || titleWords(String(id));
+  const resourceName = id => GLOSSARY.terms?.[`resource:${id}`]?.name || titleWords(String(id));
   const depositName = id => mapName('deposits', id) || DATA.entries[id]?.name || conceptName(id) || titleWords(String(id).replace(/^d_/, ''));
   const shipCategoryName = id => mapName('shipCategories', id) || titleWords(String(id));
   const comparisonNames = {
@@ -139,7 +139,7 @@
     years_passed: 'years passed', planet_stability: 'planet stability', planet_crime: 'planet crime',
     free_amenities: 'free amenities', free_housing: 'free housing', free_jobs: 'free jobs',
     free_district_slots: 'free district slots', free_building_slots: 'free building slots',
-    pop_amount: 'pop amount', planet_size: 'planet size', num_starbases: 'starbases',
+    pop_amount: 'pop amount', planet_size: 'planet size',
     num_owned_systems: 'owned systems', num_uncleared_blockers: 'uncleared blockers', num_starbases: 'starbases', num_ships: 'ships', num_colonies: 'colonies', num_pops: 'pops',
   };
   const comparisonName = key => {
@@ -314,7 +314,7 @@
   };
   const districtName = id => {
     const base = id.replace(/^district_/, '');
-    return mapName('districts', id) || DATA.entries[id]?.name || conceptName(id) || conceptName(base + '_district') || titleWords(base);
+    return mapName('districts', id) || DATA.entries[id]?.name || conceptName(id) || conceptName(`${base}_district`) || titleWords(base);
   };
   const zoneName = id => {
     const base = id.replace(/^zone_/, '');
@@ -329,6 +329,7 @@
   // species mentioned inside an alternative need not be the founder species.
   function profile(ctx) {
     if (ctx.profile) return ctx.profile;
+    /** @type {{traits: Set<string>, flags: Set<string>, species: Map<string, any>, nomadic?: string, settled?: string, preference?: any}} */
     const p = ctx.profile = { traits: new Set(), flags: new Set(), species: new Map() };
     const b = ctx.build;
     for (const id of [b.origin, b.authority, ...b.civics]) {
@@ -771,7 +772,7 @@
     if (scope) {
       if (unscope(key) === 'ruler' && /^is (?:not )?/.test(scope)) return `Ruler ${scope}`;
       const prefix = issue.scopePhrase || scopePhrase(key, issue.scopeCtx);
-      if (scope.toLowerCase().startsWith(prefix.toLowerCase() + ': ')) return scope;
+      if (scope.toLowerCase().startsWith(`${prefix.toLowerCase()}: `)) return scope;
       return `${prefix}: ${scope}`;
     }
     const failText = issue.failText || ((key === 'custom_tooltip' || key === 'custom_tooltip_fail') && typeof value === 'string'
@@ -1975,14 +1976,14 @@
     // Cases with nothing to meet leave the others as something needed only at times.
     const always = texts.every(Boolean);
     // A chain too long to state case by case lists what the cases need.
-    let cases = branches.filter((branch, i) => texts[i])
+    let cases = branches.filter((_branch, i) => texts[i])
       .map(({ source }) => source ? convert(source, neg, { ...self, structural: true }) : NEEDED)
       .map(then => then.kind === 'and' ? then.items : [then]);
     // What every case needs is needed outright.
     let common = [];
     if (always) {
       const worded = cases.map(items => items.map(item => render(item, self)));
-      common = cases[0].filter((item, i) => worded.every(list => list.includes(worded[0][i])));
+      common = cases[0].filter((_item, i) => worded.every(list => list.includes(worded[0][i])));
       const stated = new Set(common.map(item => render(item, self)));
       cases = cases.map(items => items.filter(item => !stated.has(render(item, self))));
     }
@@ -2038,7 +2039,7 @@
     return out;
   }
 
-  const plainLength = text => text.replace(/⟦\??([^|⟦⟧]*)(?:\|([^⟦⟧]*))?⟧/g, (all, id, shown) => shown ?? id).length;
+  const plainLength = text => text.replace(/⟦\??([^|⟦⟧]*)(?:\|([^⟦⟧]*))?⟧/g, (_all, id, shown) => shown ?? id).length;
 
   function builtOrBuilding(kind, items) {
     const building = kind === 'or' && items.find(item => item.head === 'Under construction');
@@ -2101,7 +2102,7 @@
     return false;
   };
 
-  const sentence = text => text.replace(/^(\(*(?:⟦[^|⟦⟧]*\|)?)(\p{Ll})/u, (all, open, first) => open + first.toUpperCase());
+  const sentence = text => text.replace(/^(\(*(?:⟦[^|⟦⟧]*\|)?)(\p{Ll})/u, (_all, open, first) => open + first.toUpperCase());
 
   const linesOf = new WeakMap();
   function lines(id) {
@@ -2205,7 +2206,7 @@
     // "Not X" and "not under construction: X" are one rule.
     const absent = groups.find(group => group.part.head === 'Not');
     const unbuilt = groups.find(group => group.part.head === valueHeads.has_building_construction[1]);
-    if (absent && unbuilt && unbuilt.part.names.every(name => absent.part.names.includes(name))) {
+    if (absent && unbuilt?.part.names.every(name => absent.part.names.includes(name))) {
       absent.part.names = absent.part.names.map(name => unbuilt.part.names.includes(name) ? `${name}, built or under construction` : name);
       groups.splice(groups.indexOf(unbuilt), 1);
     }

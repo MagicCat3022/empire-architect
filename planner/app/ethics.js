@@ -1,4 +1,4 @@
-import { ETHIC_AXIS, GESTALT_ID, WHEEL_SPOKES, build, candidate, check, creationOptions, entries, escape, ethicArt, ethicCost, iconImg, limits, name, pretty, unavailable } from './state.js';
+import { ETHIC_AXIS, GESTALT_ID, WHEEL_SPOKES, build, candidate, check, creationOptions, entries, escape, ethicArt, ethicCost, iconImg, limits, name, pretty, } from './state.js';
 import { button, plural, stageTitle } from './dom.js';
 
 export function ethicPips(used, total) {
@@ -78,7 +78,7 @@ export function wheelHTML() {
     const reason = sel ? '' : candidate(a.id).blocking.find(text => !known.has(text)) || '';
     return `<button class="authority-tile ${sel?'is-selected':''} ${reason?'is-conflict':''}"
       data-action="wheel-authority" data-value="${a.id}"
-      aria-label="${name(a.id)}${reason ? ' — ' + escape(reason) : ''}" aria-pressed="${sel}">
+      aria-label="${name(a.id)}${reason ? ` — ${escape(reason)}` : ''}" aria-pressed="${sel}">
       ${iconImg(a.id, true)}
       <span>${name(a.id)}</span>
     </button>`;

@@ -1,6 +1,6 @@
-import { $, button, dialog, drawer, iconButton, pills, plural, sheet } from './dom.js';
+import { $, button, dialog, drawer, iconButton, plural, sheet } from './dom.js';
 import { advancedDrawer, authorityVariantFacts, contextBuild, contextNote, contextOf, description, evidence, governmentDossier, jobEffectsDossier, modifierHTML, preview, projectionHTML, renderSourceBreakdown, sampleJob, statAmount } from './effects.js';
-import { amount, baseJob, baseOutput, build, limits, check, displayName, economy, empire, entries, escape, ethicsSeen, fields, iconImg, inspectTrail, inspected, jobAliases, labels, links, matches, modifierLabel, name, names, originSort, planet, planetCheck, pretty, query, ref, resource, saved, selected, shows, slotText, socket, speciesName, tab, terms, toggle, valid, view , setInspected, setInspectTrail, pushInspectTrail, popInspectTrail } from './state.js';
+import { amount, baseJob, baseOutput, build, limits, check, displayName, economy, empire, entries, escape, ethicsSeen, fields, iconImg, inspectTrail, inspected, jobAliases, labels, links, matches, modifierLabel, name, planetCheck, pretty, ref, resource, saved, selected, slotText, socket, speciesName, terms, valid, view , setInspected, setInspectTrail, pushInspectTrail, popInspectTrail } from './state.js';
 import { jobEffectRows, traditionFacts, traditionVariantsDrawer } from './planet.js';
 import { mark, report, requirements } from './report.js';
 import { speciesDossier } from './species.js';
@@ -99,7 +99,7 @@ export function renderNav() {
   }
   $('menu-save').title = build.savedId && saved.some(b => b.savedId === build.savedId) ? 'Update the saved empire' : 'Add to saved empires';
   const toggle = document.querySelector('[data-action="toggle-sheet"][aria-expanded]');
-  toggle.setAttribute('aria-expanded', document.body.classList.contains('show-build'));
+  toggle.setAttribute('aria-expanded', String(document.body.classList.contains('show-build')));
 }
 export function tooltip(id, anchor) {
   // Encyclopedia tips, and the tips opened from them, never read the build.
@@ -286,8 +286,8 @@ export function inspectBack() {
 }
 export function markCurrent() {
   const id = inspected.replace(/^#effects:/, '');
-  for (const el of document.querySelectorAll('#stage-body .current')) el.classList.remove('current');
-  for (const el of document.querySelectorAll('#stage-body [data-value], #stage-body [data-job-focus]')) {
+  for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#stage-body .current'))) el.classList.remove('current');
+  for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#stage-body [data-value], #stage-body [data-job-focus]'))) {
     if ((el.dataset.value || el.dataset.jobFocus) === id) (el.closest('.entry, .job-impact-card') || el).classList.add('current');
   }
 }

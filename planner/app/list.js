@@ -1,5 +1,5 @@
 import { $, pills } from './dom.js';
-import { aliases, baseJob, build, civicRelations, eligible, entries, finder, jobAliases, labels, limit, links, list, modifierName, name, names, originSort, escape, pretty, query, search, selected, setLimit, shows, shared, tab, targets, unmark, usable, valid, view } from './state.js';
+import { aliases, baseJob, build, civicRelations, eligible, entries, finder, jobAliases, labels, limit, links, modifierName, originSort, escape, pretty, query, search, setLimit, shows, tab, targets, unmark, usable, valid, view } from './state.js';
 import { failingLeaves } from './effects.js';
 import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
@@ -20,7 +20,7 @@ export function subjectLabels(keys) {
   for (const [name, group] of groups) {
     const jobs = group.map(key => finder.subjects.get(key)).every(s => s.kind === 'job' && entries[s.id])
       ? jobLabels(group.map(key => entries[finder.subjects.get(key).id])) : [];
-    group.forEach((key, i) => labels.set(key, group.length > 1 && jobs[i] && jobs[i] !== 'Standard' ? `${jobs[i]} ${name}` : name));
+    group.forEach((key, i) => { labels.set(key, group.length > 1 && jobs[i] && jobs[i] !== 'Standard' ? `${jobs[i]} ${name}` : name); });
   }
   return labels;
 }

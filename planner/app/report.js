@@ -1,4 +1,4 @@
-import { entries, escape, list, marked, names, ref } from './state.js';
+import { entries, escape, marked, names, ref } from './state.js';
 import { plural } from './dom.js';
 import { Rules } from '../rules.js';
 import { Views } from '../views.js';
@@ -20,10 +20,10 @@ export function conditionRows(items,context,parentOp='and') {
     if (node.type !== 'group' || node.op === 'if') { flat.push({node, ok: override ?? node.ok}); return; }
     if (!node.items.length) return;
     if (node.items.length === 1 && !node.tip) { add(node.items[0], override ?? node.ok); return; }
-    if (node.op === parentOp && override === undefined && !node.tip) { node.items.forEach(child => add(child)); return; }
+    if (node.op === parentOp && override === undefined && !node.tip) { node.items.forEach(child => { add(child); }); return; }
     flat.push({node, ok: override ?? node.ok});
   };
-  items.forEach(node => add(node));
+  items.forEach(node => { add(node); });
   const merged = [];
   for (const item of flat) {
     const prev = merged.at(-1);

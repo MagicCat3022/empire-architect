@@ -2,7 +2,7 @@
   'use strict';
   // The desktop app injects window.__TAURI__. The plain web page has no desktop chrome.
   const tauri = window.__TAURI__;
-  if (!tauri || !tauri.core || typeof tauri.core.invoke !== 'function') return;
+  if (!tauri?.core || typeof tauri.core.invoke !== 'function') return;
   const { invoke } = tauri.core;
 
   const CHECK_KEY = 'empireArchitect.updateCheckedAt';

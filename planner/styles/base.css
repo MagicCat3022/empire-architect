@@ -41,6 +41,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 * { scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+/* biome-ignore lint/complexity/noImportantStyles: hidden elements must stay hidden over component display rules */
 [hidden] { display: none !important; }
 body, h1, h2, h3, h4, p, pre { margin: 0; }
 body {

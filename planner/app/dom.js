@@ -1,12 +1,13 @@
 
 import { escape } from '../richtext.js';
 
+/** @param {string} id @returns {any} */
 export const $ = id => document.getElementById(id);
 export const button = (action, text, value='', cls='', title='') => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(title)}">${text}</button>`;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const iconButton = (action, symbol, value, cls, label) => `<button class="${cls}" data-action="${action}" data-value="${escape(value)}" title="${escape(label)}" aria-label="${escape(label)}">${symbol}</button>`;
 export const drawer = (title, body, open=false) => body ? `<details class="drawer" ${open?'open':''}><summary>${title}</summary><div class="drawer-body">${body}</div></details>` : '';
-export const dialog = $('modal');
+export const dialog = /** @type {HTMLDialogElement} */ ($('modal'));
 export const trail = [];
 export function sheet(html, follow=false) {
   const body = $('sheet');
@@ -19,7 +20,7 @@ export function sheet(html, follow=false) {
   body.innerHTML = html;
   body.scrollTop = 0;
   if (!dialog.open) dialog.showModal();
-  dialog.querySelector('.modal-close').focus({preventScroll:true});
+  /** @type {HTMLElement} */ (dialog.querySelector('.modal-close')).focus({preventScroll:true});
 }
 export function goBack() {
   const previous = trail.pop();
@@ -43,7 +44,7 @@ export function confirmSheet(title, text, label, run) {
   confirmed = run;
   sheet(`<h2>${title}</h2><p>${text}</p>
     <div class="saved-actions">${button('confirm-yes', label, '', 'btn-danger')}${button('confirm-no', 'Cancel')}</div>`, true);
-  dialog.querySelector('[data-action="confirm-no"]').focus({preventScroll:true});
+  /** @type {HTMLElement} */ (dialog.querySelector('[data-action="confirm-no"]')).focus({preventScroll:true});
 }
 dialog.addEventListener('close', () => { confirmed = null; });
 export function pills(action, label, options, value) {

@@ -186,7 +186,7 @@ function loadData() {
 }
 
 function loadRules() {
-  const data = loadData();
+  loadData();
   if (!loadedRules) {
     loadedRules = require(path.join(PLANNER_DIR, 'rules.js')).Rules;
   }
@@ -194,7 +194,7 @@ function loadRules() {
 }
 
 function loadEconomy() {
-  const data = loadData();
+  loadData();
   loadRules();
   if (!loadedEconomy) {
     loadedEconomy = require(path.join(PLANNER_DIR, 'economy.js')).Economy;

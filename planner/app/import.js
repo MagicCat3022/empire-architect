@@ -3,7 +3,7 @@ import { Saves } from '../saves.js';
 import { Views } from '../views.js';
 import { Rules } from '../rules.js';
 import { $, button, dialog, notify, plural, sheet } from './dom.js';
-import { blank, build, check, entries, escape, link, name, offTag, openDraft, ref, saved, speciesName, unavailable } from './state.js';
+import { blank, build, check, entries, escape, name, offTag, openDraft, ref, saved, speciesName, unavailable } from './state.js';
 import { go } from './routing.js';
 
 export async function designsApi(title, path, options) {
@@ -80,7 +80,7 @@ export async function exportDesign() {
     return notify('Name the design first.');
   }
   // One click or Enter adds one design: the button stays off until the server answers.
-  const control = dialog.querySelector('[data-action="game-export"]');
+  const control = /** @type {HTMLButtonElement} */ (dialog.querySelector('[data-action="game-export"]'));
   if (control.disabled) return;
   control.disabled = true;
   const {savedId, ...plain} = build;
@@ -139,10 +139,10 @@ export function stored() {
       ${(parts => parts.length ? `<div class="saved-parts">${parts.map(part => `<span>${part}</span>`).join('')}</div>` : '<small>Blank draft</small>')(
         [b.species && escape(speciesName(b)), ...[b.origin, b.authority, ...b.civics].filter(Boolean).map(id => ref(id) + offTag(b, id, true))].filter(Boolean))}
       <div class="saved-actions">
-        ${button('load', 'Open', i, 'primary')}
-        ${button('against', 'Compare', i)}
-        ${button('copy', 'Save as copy', i)}
-        ${button('delete', 'Delete', i, 'btn-danger')}
+        ${button('load', 'Open', String(i), 'primary')}
+        ${button('against', 'Compare', String(i))}
+        ${button('copy', 'Save as copy', String(i))}
+        ${button('delete', 'Delete', String(i), 'btn-danger')}
       </div>
     </div>`).join('') : '<p>No saved empires in this browser.</p>'));
 }

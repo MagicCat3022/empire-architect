@@ -317,7 +317,7 @@ import { Wiki } from './wiki.js';
     return (from ? '…' : '') + marked(text, ranges, icons, from);
   }
 
-  function mount(input, {api}) {
+  function mount(input, {_api}) {
     const field = input.closest('.wiki-search');
     const hint = field.querySelector('kbd');
     const root = input.closest('#wiki-view');
@@ -441,14 +441,14 @@ import { Wiki } from './wiki.js';
     panel.addEventListener('mousedown', event => event.preventDefault());
     panel.addEventListener('click', event => {
       if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      if (event.target.closest('a')) leave();
+      if (/** @type {HTMLElement} */ (event.target).closest('a')) leave();
     });
 
     document.addEventListener('keydown', event => {
       if (root.hidden || event.defaultPrevented || event.altKey || document.querySelector('dialog[open]')) return;
       const command = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k';
       const slash = event.key === '/' && !event.ctrlKey && !event.metaKey
-        && !event.target.closest?.('input, textarea, select, [contenteditable]');
+        && !/** @type {HTMLElement} */ (event.target).closest?.('input, textarea, select, [contenteditable]');
       if (!command && !slash) return;
       event.preventDefault();
       if (document.activeElement === input) input.select();

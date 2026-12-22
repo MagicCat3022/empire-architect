@@ -1,5 +1,5 @@
 import { $ } from './dom.js';
-import { EFFECT_WEIGHT, FINDER_EFFECTS, SUBJECT_KINDS, build, candidate, check, creation, creationOptions, effectText, entries, escape, fields, finder, finderEffects, finderEffectsOpen, finderKeys, inspected, limit, list, modifierLabel, name, names, offTag, playableCivics, possible, pretty, query, resource, selected, shared, shows, socket, slotText, toggle } from './state.js';
+import { EFFECT_WEIGHT, FINDER_EFFECTS, SUBJECT_KINDS, build, candidate, check, creation, creationOptions, effectText, entries, escape, fields, finder, finderEffects, finderEffectsOpen, finderKeys, inspected, limit, modifierLabel, name, names, offTag, playableCivics, possible, pretty, query, selected, shared, shows, socket, slotText, } from './state.js';
 import { button, iconButton, plural, stageTitle } from './dom.js';
 import { blockReason, percentStat } from './effects.js';
 import { Possible } from '../possible.js';

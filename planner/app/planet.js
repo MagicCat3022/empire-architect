@@ -1,8 +1,8 @@
 import { $, button, drawer, iconButton, notify, pills, plural, stageTitle } from './dom.js';
-import { PLANET_TABS, amount, baseJob, build, catalog, effectRows, effectText, eligible, entries, escape, fields, iconImg, inspected, labels, limit, limits, link, list, name, offTag, pendingPreset, pretty, query, ref, resource, selected, setEffectRows, shows, socket, tab, toggle, valid, view } from './state.js';
+import { PLANET_TABS, amount, baseJob, build, catalog, effectRows, effectText, eligible, entries, escape, fields, iconImg, inspected, limit, limits, link, name, offTag, pendingPreset, pretty, query, ref, resource, selected, setEffectRows, shows, socket, tab, toggle, valid, view } from './state.js';
 import { conditionRows, mark } from './report.js';
 import { description, getAffectedJobs } from './effects.js';
-import { filterRow, fits, jobLabels, namesakes, pageRows, planetRows, rowObserver, searchable, setPageRows, swapOf, watchRows } from './list.js';
+import { filterRow, fits, jobLabels, namesakes, planetRows, rowObserver, searchable, setPageRows, swapOf, watchRows } from './list.js';
 import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
 import { Traditions } from '../traditions.js';
@@ -96,7 +96,7 @@ export function jobEffectsHTML() {
   const labels = new Map();
   for (const group of byName.values()) {
     if (group.length < 2) continue;
-    jobLabels(group.map(j => entries[j.id])).forEach((label, i) => labels.set(group[i].id, label === 'Standard' ? '' : label));
+    jobLabels(group.map(j => entries[j.id])).forEach((label, i) => { labels.set(group[i].id, label === 'Standard' ? '' : label); });
   }
   const jobName = id => {
     const label = labels.get(id), e = entries[id];

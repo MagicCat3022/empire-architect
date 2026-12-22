@@ -1,7 +1,6 @@
 import { $, button, drawer, plural } from './dom.js';
-import { amount, baseJob, build, check, civicRelations, colored, economy, effectLines, effectText, eligible, empire, entries, escape, fields, labels, link, links, list, lowerIsBetter, marked, modifierLabel, modifiers, name, names, number, paragraphs, percent, plainNumber, planet, possible, pretty, ref, resource, selected, shared, socket, stripBullet, targets, terms, tokenText, unmark, valid, view, whole, relations, limits } from './state.js';
+import { amount, baseJob, build, check, civicRelations, colored, economy, effectLines, effectText, eligible, empire, entries, escape, fields, link, links, list, lowerIsBetter, marked, modifierLabel, modifiers, name, names, number, paragraphs, percent, plainNumber, pretty, ref, resource, selected, shared, socket, stripBullet, targets, terms, tokenText, unmark, valid, view, whole, relations, limits } from './state.js';
 import { conditionRows, requirements } from './report.js';
-import { tooltip } from './ui.js';
 import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
 import { Views } from '../views.js';
@@ -161,11 +160,11 @@ export function sharedEffects() {
         <div class="source-row-head">${ref(civic)}</div>
         <div style="font-size:.82rem">${parts.map(effectPartText).join(', ')}</div>
       </div>`).join('');
-  return pairs.length ? drawer(`Shared effects between your civics (${pairs.length})`, '<p class="inspector-hint">Jobs and modifiers that two or more of your civics change.</p>' + pairs.map(pair => `<div class="shared-item">
+  return pairs.length ? drawer(`Shared effects between your civics (${pairs.length})`, `<p class="inspector-hint">Jobs and modifiers that two or more of your civics change.</p>${pairs.map(pair => `<div class="shared-item">
       <div class="source-row-head"><b>${ref(pair.key)}</b>${entries[pair.key]?.kind === 'job' ? button('simulate', 'Test on Planet', pair.key, 'link') : ''}</div>
       <span>${pair.civics.map(ref).join(', ')}</span>
       ${jobEffects(pair.effects)}
-    </div>`).join('') + overlapping) : overlapping;
+    </div>`).join('')}${overlapping}`) : overlapping;
 }
 export function jobEffectsDossier(jobRow) {
   const e = entries[jobRow.variant || jobRow.id];
@@ -306,7 +305,7 @@ export const loadScripts = () => fullScripts ??= new Promise((resolve, reject) =
   document.head.append(tag);
 });
 export function scriptText(block, pad='') {
-  return block.map(([k,op,v]) => `${pad}${k} ${op} ${Array.isArray(v) ? `{\n${scriptText(v, pad+'  ')}\n${pad}}` : v}`).join('\n');
+  return block.map(([k,op,v]) => `${pad}${k} ${op} ${Array.isArray(v) ? `{\n${scriptText(v, `${pad}  `)}\n${pad}}` : v}`).join('\n');
 }
 export function modifierHTML(stat, context) {
   const linked = DATA.names?.modifierLinks?.[stat];
@@ -602,7 +601,7 @@ export function effects(e, b) {
   const allRows = uniqueRows([...rows, ...jobs]);
   const heading = e.kind === 'building' && labels.planetModifier
     ? `<p class="effect-heading">${escape(labels.planetModifier)}</p>` : '';
-  const stats = allRows.length ? heading + `<div class="stat-grid">${allRows.join('')}</div>` : '';
+  const stats = allRows.length ? `${heading}<div class="stat-grid">${allRows.join('')}</div>` : '';
   const jobEffects = buildingJobEffects(e, b);
   const edictHead = e.kind === 'edict' && labels.effects
     ? `<p class="effect-heading">${escape(labels.effects)}</p>` : '';
@@ -805,8 +804,8 @@ export function evidence(id, b) {
 export function failingLeaves(node, out) {
   if (node.ok !== false) return out;
   if (node.type === 'leaf') out.push(node);
-  else if (node.op === 'if') node.branches.forEach(({then}) => failingLeaves(then, out));
-  else node.items.forEach(item => failingLeaves(item, out));
+  else if (node.op === 'if') node.branches.forEach(({then}) => { failingLeaves(then, out); });
+  else node.items.forEach(item => { failingLeaves(item, out); });
   return out;
 }
 export function preview(id) {
@@ -942,14 +941,14 @@ export function civicJobPreview(id, ctx) {
   </div>`;
 }
 document.addEventListener('toggle', event => {
-  const drawer = event.target;
+  const drawer = /** @type {HTMLDetailsElement} */ (event.target);
   if (!drawer.matches?.('.lazy-job-effects') || !drawer.open || drawer.dataset.filled) return;
   drawer.dataset.filled = 'yes';
   drawer.querySelector('.drawer-body').innerHTML = civicJobPreview(drawer.dataset.value, contextBuild(drawer.dataset.chain.split(' ')))
     || '<small>No job changes for this empire.</small>';
 }, true);
 document.addEventListener('toggle', event => {
-  const drawer = event.target;
+  const drawer = /** @type {HTMLDetailsElement} */ (event.target);
   if (!drawer.matches?.('.lazy-script') || !drawer.open || drawer.dataset.filled) return;
   drawer.dataset.filled = 'yes';
   const pre = drawer.querySelector('pre');
@@ -977,7 +976,7 @@ export function councilorPositions(e, b) {
   }).join('');
   return `<div class="councilors">${rows}</div>`;
 }
-export function technologyUnlocks(e, b) {
+export function technologyUnlocks(e) {
   if (e.kind !== 'technology' || !e.unlocks?.length) return '';
   return e.unlocks.map(row => {
     const line = row.name !== undefined
@@ -993,7 +992,7 @@ export function description(e, b, extra = '') {
   const {stats, attunement, replaces} = effects(e, b);
   const more = flavor + extra;
   return entryResources(e, b) + stats + startBuildings(e, b)
-    + (term ? paragraphs(e.desc,e.id) : replaces ? '' : effectLines(e.effects,e.id)) + technologyUnlocks(e, b) + attunement
+    + (term ? paragraphs(e.desc,e.id) : replaces ? '' : effectLines(e.effects,e.id)) + technologyUnlocks(e) + attunement
     + councilorPositions(e, b)
     + (e.lock ? `<p class="bad">${escape(e.lock)}</p>` : '')
     + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');

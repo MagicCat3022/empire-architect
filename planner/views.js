@@ -1,7 +1,6 @@
 import { Connections } from './connections.js';
 import { Economy } from './economy.js';
 import { Rules } from './rules.js';
-import { Traditions } from './traditions.js';
 
   // Unlock kinds in the order the Unlocks view lists them.
   const unlockKinds = ['variant','job','building','policy','edict','decision','tradition','technology'];

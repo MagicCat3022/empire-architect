@@ -1,7 +1,7 @@
 // A shared target is evidence for investigation, not proof that both effects fire.
 import { Economy } from './economy.js';
 
-export const Connections = function ({entries, relations, categories, modifierGroups}) {
+export const Connections = ({entries, relations, categories, modifierGroups}) => {
   const links = new Map(), targets = new Map(), sources = new Map();
   const modifiers = new Map(), conditional = new Map(), scopeJobs = new Map(), directJobs = new Map();
   const workforce = new Map(), resourceKeys = new Set();

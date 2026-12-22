@@ -1,5 +1,5 @@
 import { $, button, confirmSheet, copyText, dialog, goBack, notify, takeConfirmed, trail } from './dom.js';
-import { build, blank, entries, entries as entryMap, fields, finderEffects, finderEffectsOpen, finderKeys, inspected, limit, matches, openShared, originSort, pendingPreset, persist, prepare, query, saved, selected, setBaseOutput, setCompareIndex, setFinderEffectsOpen, setFinderKeys, setHintDismissed, setInspected, setInspectTrail, setLimit, setOriginSort, setPendingPreset, setQuery, setTab, setView, shows, speciesName, toggle, toggle as togglePick, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, tab, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
+import { build, blank, entries, fields, finderEffects, finderEffectsOpen, finderKeys, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setFinderEffectsOpen, setFinderKeys, setHintDismissed, setInspected, setInspectTrail, setLimit, setOriginSort, setPendingPreset, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, tab, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
 import { contexts } from './effects.js';
 import { closeMenu, openMenu, stepKey, tooltip, inspect, select, renderInspector, renderLayout, renderNav, renderSheet, closeInspector, inspectBack, openScript } from './ui.js';
 import { holdRow, picked, setPicked } from './list.js';
@@ -21,8 +21,6 @@ import '../wiki-search.js';
 import '../wiki-entry.js';
 import { KeywordGuide } from '../keywords.js';
 import { Saves } from '../saves.js';
-import { Views } from '../views.js';
-import { Rules } from '../rules.js';
 
 function stageHead() {
   switch (view) {
@@ -69,6 +67,9 @@ function renderStage() {
     case 'compare': compare.render(); break;
     case 'planet':
       if (tab === 'effects') { body.innerHTML = planetScreen.effectsBody(); break; }
+      body.classList.add('results-list');
+      planetScreen.render();
+      break;
     default: body.classList.add('results-list'); renderResults();
   }
 }
@@ -92,18 +93,19 @@ function render() {
 }
 
   document.addEventListener('click', event => {
-    if (event.target.closest('.skip-link')) {
+    const target = /** @type {HTMLElement} */ (event.target);
+    if (target.closest('.skip-link')) {
       event.preventDefault();
       $(view === 'wiki' ? 'wiki-view' : 'stage').focus({preventScroll: true});
       return;
     }
-    if (!event.target.closest('.menu-wrap')) closeMenu();
-    const jobCard = event.target.closest('[data-job-focus]');
-    if (jobCard && !event.target.closest('button')) {
+    if (!target.closest('.menu-wrap')) closeMenu();
+    const jobCard = /** @type {HTMLElement} */ (target.closest('[data-job-focus]'));
+    if (jobCard && !target.closest('button')) {
       inspect(`#effects:${jobCard.dataset.jobFocus}`);
       return;
     }
-    const el = event.target.closest('button');
+    const el = target.closest('button');
     if (!el) return;
     const {action, value:id, delta} = el.dataset;
     const within = !!el.closest('#inspector');
@@ -114,7 +116,7 @@ function render() {
     }
     if (action === 'inspect' && view === 'wiki') return Wiki.open(id);
     // A link in a tooltip opens with the tooltip's trail, so the page keeps its context and a way back.
-    const tipTrail = !within && el.closest('.game-tip [data-context]')?.dataset.context.split(' ');
+    const tipTrail = !within && /** @type {HTMLElement} */ (el.closest('.game-tip [data-context]'))?.dataset.context.split(' ');
     if (action === 'inspect' && tipTrail) {
       inspect(id);
       for (const x of tipTrail.filter(x => x !== id)) pushInspectTrail(x);
@@ -126,7 +128,7 @@ function render() {
       case 'base-output':
         setBaseOutput(!baseOutput);
         for (const tip of document.querySelectorAll('.tip-stats')) tip.classList.toggle('show-base', baseOutput && !!tip.querySelector('.tip-toggle'));
-        for (const toggle of document.querySelectorAll('.tip-toggle')) toggle.setAttribute('aria-pressed', baseOutput);
+        for (const toggle of document.querySelectorAll('.tip-toggle')) toggle.setAttribute('aria-pressed', String(baseOutput));
         return;
       case 'close-modal': dialog.close(); return;
       case 'back': return goBack();
@@ -151,7 +153,7 @@ function render() {
       }
       case 'toggle-sheet': {
         const open = document.body.classList.toggle('show-build');
-        document.querySelector('[data-action="toggle-sheet"][aria-expanded]').setAttribute('aria-expanded', open);
+        document.querySelector('[data-action="toggle-sheet"][aria-expanded]').setAttribute('aria-expanded', String(open));
         return;
       }
       case 'open-inspector': document.body.classList.add('show-inspector'); return;
@@ -212,11 +214,11 @@ function render() {
         else finderEffects.add(id);
         setLimit(50);
         renderStage();
-        document.querySelector(`[data-action="finder-effect"][data-value="${id}"]`)?.focus({preventScroll: true});
+        /** @type {HTMLElement} */ (document.querySelector(`[data-action="finder-effect"][data-value="${id}"]`))?.focus({preventScroll: true});
         return;
       case 'finder-toggle':
         setFinderEffectsOpen(!finderEffectsOpen);
-        el.setAttribute('aria-expanded', finderEffectsOpen);
+        el.setAttribute('aria-expanded', String(finderEffectsOpen));
         $('finder-effects').hidden = !finderEffectsOpen;
         return;
       case 'show':
@@ -346,18 +348,19 @@ function render() {
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
   document.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && event.target.id === 'design-name') {
+    const target = /** @type {HTMLElement} */ (event.target);
+    if (event.key === 'Enter' && target.id === 'design-name') {
       exportDesign();
       return;
     }
-    if (event.key === 'Enter' && event.target.id === 'query') {
-      const first = document.querySelector('#finder [data-action="finder-add"]');
+    if (event.key === 'Enter' && target.id === 'query') {
+      const first = /** @type {HTMLElement} */ (document.querySelector('#finder [data-action="finder-add"]'));
       if (first && query) first.click();
       return;
     }
-    const planetTab = event.target.closest('[role="tab"]');
+    const planetTab = /** @type {HTMLElement} */ (target.closest('[role="tab"]'));
     if (planetTab) {
-      const tabs = [...planetTab.parentElement.children];
+      const tabs = /** @type {HTMLElement[]} */ ([...planetTab.parentElement.children]);
       const to = stepKey(event.key, tabs.indexOf(planetTab), tabs.length, ['ArrowLeft', 'ArrowRight']);
       if (to < 0) return;
       event.preventDefault();
@@ -365,7 +368,7 @@ function render() {
       return;
     }
     if ($('menu').hidden) {
-      if (event.target.id !== 'menu-btn' || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+      if (target.id !== 'menu-btn' || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
       event.preventDefault();
       openMenu(event.key === 'ArrowUp');
       return;
@@ -386,7 +389,8 @@ function render() {
     items[to].focus({preventScroll: true});
   });
 
-  document.addEventListener('input', ({target:t}) => {
+  document.addEventListener('input', event => {
+    const t = /** @type {HTMLInputElement} */ (event.target);
     if (t.id === 'name') { build.name = t.value; persist(); }
     if (t.id === 'query') {
       setQuery(t.value);
@@ -396,13 +400,15 @@ function render() {
     }
   });
 
-  document.addEventListener('change', ({target:t}) => {
+  document.addEventListener('change', event => {
+    const t = /** @type {HTMLInputElement} */ (event.target);
     if (t.id === 'build-file') {
       if (t.files.length) openBuildFile(t.files[0]);
       return;
     }
     if (t.id==='climate' || t.id==='resort') {
-      build[t.id] = t.id==='resort' ? t.checked : t.value;
+      if (t.id === 'resort') build.resort = t.checked;
+      else build.climate = t.value;
       persist();
       render();
       return;
