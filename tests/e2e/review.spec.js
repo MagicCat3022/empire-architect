@@ -97,3 +97,8 @@ test('the right column scrolls as one, Good at keeps four rows and no text lies 
   await expect(rows.last()).toBeVisible();
   expect(await overlaps(page)).toEqual([]);
 });
+
+test('a closed policy option is named with its policy', async ({ page }) => {
+  await review(page, swarm);
+  await expect(page.locator('.rv-held')).toContainText('Diplomatic Stance: Cooperative');
+});

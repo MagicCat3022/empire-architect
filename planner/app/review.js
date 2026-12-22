@@ -278,10 +278,7 @@ const listed = names => names.length > 2 ? `${names.slice(0, 2).join(', ')} and 
 function verdictRow(item, held) {
   if (item.stated) return statedRow(item);
   if (item.closed) {
-    // Two policies can name an option alike, such as Outlawed, so those lead with their policy.
-    const own = item.closed.map(optionName);
-    const names = item.closed.map((option, index) => escape(own.indexOf(own[index]) === own.lastIndexOf(own[index])
-      ? own[index] : `${entryName(option.policy)}: ${own[index]}`));
+    const names = item.closed.map(option => escape(`${entryName(option.policy)}: ${optionName(option)}`));
     return `<li>${picture(item.closed[0].policy)}<div class="rv-what">${button('review-tab', 'Policy options', 'start', 'rv-open')}
       <span>${listed(names)} ${names.length === 1 ? 'is' : 'are'} closed.</span></div>
       <b class="bad">${names.length} closed</b>${pickIcons(item.picks)}<span aria-hidden="true">›</span></li>`;
@@ -357,21 +354,31 @@ function empireView(b, effects) {
 }
 
 // The right column scrolls as one. Good at folds its last rows away, down to four, when that keeps
-// Held back in sight.
+// Held back in sight, and the column ends above a row it would cut in half.
 export function fit(root) {
-  const column = root.querySelector('.rv-verdict'), more = column?.querySelector('.rv-good .rv-more');
-  if (!more) return;
-  const rows = [...column.querySelectorAll('.rv-good li')];
-  for (const row of rows) row.hidden = false;
-  more.hidden = !allGood;
-  more.textContent = 'Show fewer';
-  if (allGood) return;
-  let kept = rows.length;
-  while (kept > 4 && column.scrollHeight > column.clientHeight) {
-    rows[--kept].hidden = true;
-    more.hidden = false;
-    more.textContent = `Show ${rows.length - kept} more`;
+  const column = root.querySelector('.rv-verdict');
+  if (!column) return;
+  column.style.maxHeight = '';
+  const more = column.querySelector('.rv-good .rv-more');
+  if (more) {
+    const rows = [...column.querySelectorAll('.rv-good li')];
+    for (const row of rows) row.hidden = false;
+    more.hidden = !allGood;
+    more.textContent = 'Show fewer';
+    let kept = rows.length;
+    while (!allGood && kept > 4 && column.scrollHeight > column.clientHeight) {
+      rows[--kept].hidden = true;
+      more.hidden = false;
+      more.textContent = `Show ${rows.length - kept} more`;
+    }
   }
+  const {top, bottom} = column.getBoundingClientRect();
+  // The first row of a list stays, however tall, so that each heading keeps a row under it.
+  const cut = [...column.querySelectorAll('li + li:not([hidden])')].find(row => {
+    const box = row.getBoundingClientRect();
+    return box.top < bottom && box.bottom > bottom + 1;
+  });
+  if (cut) column.style.maxHeight = `${cut.getBoundingClientRect().top - top}px`;
 }
 addEventListener('resize', () => { if (view === 'review') fit(document); });
 
