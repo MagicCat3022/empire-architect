@@ -2,6 +2,7 @@
 // jobs, boost Unity, or grant a job that helps slaves. A subject is a job, a stratum, a
 // resource or a topic. A fact is one effect of a civic or origin on one or more subjects.
 import { Economy } from './economy.js';
+import { Rules } from './rules.js';
 
 export const Finder = ({entries, relations}, {reach, modifiers, conditional, resourceKeys, GENERIC_REACH}) => {
   /** @type {[string, string, RegExp][]} */
@@ -63,10 +64,20 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
     return lowerIsBetter.test(key) ? -Math.sign(n) : Math.sign(n);
   };
 
+  // `when` lists the conditions under which a fact holds, any one set of which is enough; null
+  // for a fact that always does.
+  const either = (a, b) => a && b ? [...a, ...b] : null;
+  const asked = triggers => triggers?.length ? [triggers] : null;
+
   function record(civic, fact, keys, seen) {
     const id = [fact.effect, fact.job, fact.via, fact.variant, fact.stat, fact.resource, fact.side].join('|');
-    if (seen.has(id) || !keys.length) return;
-    seen.add(id);
+    if (!keys.length) return;
+    if (seen.has(id)) {
+      const known = seen.get(id);
+      known.when = either(known.when, fact.when);
+      return;
+    }
+    seen.set(id, fact);
     fact.subjects = new Set(keys);
     for (const key of fact.subjects) subjects.get(key).civics.add(civic);
     if (!facts.has(civic)) facts.set(civic, []);
@@ -97,21 +108,23 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
   }
 
   const seenFor = new Map();
-  const seenOf = civic => seenFor.get(civic) || seenFor.set(civic, new Set()).get(civic);
+  const seenOf = civic => seenFor.get(civic) || seenFor.set(civic, new Map()).get(civic);
   const granted = new Map();
-  function grant(civic, job, via) {
+  function grant(civic, job, via, when) {
     if (!granted.has(civic)) granted.set(civic, new Map());
-    if (!granted.get(civic).has(job)) granted.get(civic).set(job, via);
+    const jobs = granted.get(civic);
+    if (!jobs.has(job)) jobs.set(job, {via, when});
+    else jobs.get(job).when = either(jobs.get(job).when, when);
   }
 
   for (const r of relations) {
     if (r.relation === 'mentions' || r.confidence === 'textual' || !entries[r.job] || !PICKS.has(entries[r.civic]?.kind)) continue;
-    const job = canonical(r.job), base = {job, via: entries[r.via] ? r.via : '', conditional: !!r.condition};
+    const job = canonical(r.job), base = {job, via: entries[r.via] ? r.via : '', conditional: !!r.condition, when: asked(r.triggers)};
     const seen = seenOf(r.civic), output = !['adds', 'provides-via', 'removes', 'converts', 'gates', 'changes-weight'].includes(r.relation);
     const keys = jobSubjects(job, !output);
     if (r.relation === 'adds' || r.relation === 'provides-via') {
       record(r.civic, {...base, effect: 'jobs'}, keys, seen);
-      grant(r.civic, job, base.via);
+      grant(r.civic, job, base.via, base.when);
     } else if (r.relation === 'removes') {
       record(r.civic, {...base, effect: 'penalty', removes: true}, keys, seen);
     } else if (r.relation === 'converts') {
@@ -140,13 +153,14 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
     for (const [civic, list] of source) {
       if (!PICKS.has(entries[civic]?.kind)) continue;
       const seen = seenOf(civic);
-      for (const {stat, value} of list) {
+      for (const {stat, value, trigger} of list) {
+        const when = trigger ? [[trigger]] : null;
         const count = stat.match(jobCount)?.[1];
         if (count && entries[count]?.kind === 'job') {
           const job = canonical(count);
           if (Number(value) > 0 || !Number.isFinite(Number(value))) {
-            record(civic, {effect: 'jobs', job, stat, value, conditional: conditionalStat}, jobSubjects(job), seen);
-            grant(civic, job, '');
+            record(civic, {effect: 'jobs', job, stat, value, conditional: conditionalStat, when}, jobSubjects(job), seen);
+            grant(civic, job, '', when);
           }
           continue;
         }
@@ -157,7 +171,7 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
         if (reached.size && reached.size < GENERIC_REACH) {
           for (const job of reached) keys.push(subject(`job:${canonical(job)}`, 'job', canonical(job)));
         }
-        record(civic, {effect: direction > 0 ? 'boost' : 'penalty', stat, value, conditional: conditionalStat}, keys, seen);
+        record(civic, {effect: direction > 0 ? 'boost' : 'penalty', stat, value, conditional: conditionalStat, when}, keys, seen);
       }
     }
   }
@@ -166,12 +180,27 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
   // Slave Masters raise slave output.
   for (const [civic, jobs] of granted) {
     const seen = seenOf(civic);
-    for (const [job, via] of jobs) {
+    for (const [job, {via, when}] of jobs) {
       for (const effect of effectsOf(job)) {
         const keys = effect.stat ? statSubjects(effect.stat) : [subject(`resource:${effect.resource}`, 'resource', effect.resource)];
-        record(civic, {...effect, effect: 'via', job, via}, keys, seen);
+        record(civic, {...effect, effect: 'via', job, via, when}, keys, seen);
       }
     }
+  }
+
+  // Whether pops of the build can work a job: gestalts employ drones, everyone else no drones.
+  const DRONES = new Set(['simple_drone', 'complex_drone', 'maintenance_drone']);
+  const CASTES = new Set(['ruler', 'specialist', 'worker']);
+  const GESTALT = [['is_gestalt', '=', 'yes']];
+  function works(job, build) {
+    const stratum = stratumOf(job);
+    if ((DRONES.has(stratum) || CASTES.has(stratum)) && DRONES.has(stratum) !== Rules.allows(GESTALT, build)) return false;
+    return (entries[job]?.script || []).every(([key, , rule]) => key !== 'possible' || Rules.allows(rule, build));
+  }
+  // Whether a fact can hold for an empire with these picks.
+  function applies(fact, build) {
+    if (fact.job && entries[fact.job] && !works(fact.job, build)) return false;
+    return !fact.when || fact.when.some(triggers => triggers.every(trigger => Rules.allows(trigger, build)));
   }
 
   // Civics whose facts meet every subject, each through a fact of an allowed effect.
@@ -184,5 +213,5 @@ export const Finder = ({entries, relations}, {reach, modifiers, conditional, res
     return found;
   }
 
-  return {subjects, facts, search};
+  return {subjects, facts, search, applies};
 };

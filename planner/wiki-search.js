@@ -14,7 +14,26 @@ import { Wiki } from './wiki.js';
   const idWords = id => id.toLowerCase().split(/[_:-]+/);
   const unique = (list, joiner = ', ') => [...new Set(list.filter(Boolean))].join(joiner);
   // Words players type for an entry that the glossary has no alias for.
-  const EXTRA_ALIASES = {auth_machine_intelligence: ['Robot']};
+  const EXTRA_ALIASES = {auth_machine_intelligence: ['Robot'], civic_slaver_guilds: ['Slavery'], origin_imperial_vassal: ['Vassal']};
+  // The game names some families of civics in a concept that lists them ("Genocidal Civics
+  // consist of"): each listed civic answers to that name too.
+  function familyAliases(entries, terms) {
+    const named = new Map();
+    for (const [id, entry] of Object.entries(entries)) {
+      if (entry.kind === 'civic' || entry.kind === 'origin') named.set(entry.name, [...named.get(entry.name) || [], id]);
+    }
+    const found = new Map();
+    for (const term of Object.values(terms)) {
+      const list = String(term.desc || '').match(/^.+ Civics consist of:?\n((?:- .*\n?)+)/);
+      if (!list) continue;
+      for (const line of list[1].split('\n')) {
+        for (const id of named.get(RichText.plain(line).replace(/^- /, '').trim()) || []) {
+          found.set(id, [...found.get(id) || [], term.name]);
+        }
+      }
+    }
+    return found;
+  }
   const TOKEN = /⟦(\?)?([^|⟦⟧]*?)(?:\|([^⟦⟧]*))?⟧/g;
 
   const normalize = text => String(text ?? '').normalize('NFKD').toLowerCase()
@@ -90,11 +109,13 @@ import { Wiki } from './wiki.js';
     const rail = new Map([...categories].sort((a, b) => a.order - b.order).map((c, i) => [c.kind, {...c, at: i}]));
     const vocabulary = new Set();
     const docs = [];
+    const families = familyAliases(data.entries, glossary.terms);
     for (const [id, listed] of Object.entries(entries)) {
       const entry = data.entries[id] || glossary.terms[id];
       if (!entry || !rail.has(listed.kind)) continue;
       const name = normalize(entry.name);
-      const aliases = [...(glossary.aliases[id] || []), ...(EXTRA_ALIASES[id] || [])].map(normalize).filter(a => a && a !== name);
+      const aliases = [...(glossary.aliases[id] || []), ...(EXTRA_ALIASES[id] || []), ...(families.get(id) || [])]
+        .map(normalize).filter(a => a && a !== name);
       const {effects, prose} = textLines(entry, listed);
       const hay = lines => ` ${lines.map(line => normalize(RichText.plain(line))).join(' \n ')} `;
       const doc = {id, kind: listed.kind, title: entry.name, name, aliases, lines: [...effects, ...prose],

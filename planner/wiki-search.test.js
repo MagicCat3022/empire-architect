@@ -38,6 +38,12 @@ test('an alias finds its entry', () => {
   assert.ok(found(real, 'robot').includes('auth_machine_intelligence'));
 });
 
+test('a player\'s word for a civic or origin finds it', () => {
+  assert.ok(found(real, 'slavery').includes('civic_slaver_guilds'));
+  assert.ok(found(real, 'genocid').includes('civic_fanatic_purifiers'));
+  assert.ok(found(real, 'vassal').includes('origin_imperial_vassal'));
+});
+
 test('a misspelt name finds the entry', () => {
   assert.equal(found(real, 'technocrasy')[0], 'civic_technocracy');
 });

@@ -108,11 +108,25 @@ test('a picked ethic keeps unspent ethic points red before the Ethics step is op
 // One tally counts conflicts, unverifiable requirements and the ethic shortfall that the
 // nav, sidebar, Review and Compare share. The ethic shortfall is not a conflict.
 test('a tally keeps the ethic shortfall out of the conflict count', () => {
-  const raw = Rules.check(organic, true);
+  // A dry climate leaves the homeworld's class open.
+  const raw = Rules.check({...organic, climate: 'dry'}, true);
   const {conflicts, unknown, short} = Views.tally(raw);
   assert.deepEqual(conflicts, ['Agrarian Idyll requires Pacifist or Fanatic Pacifist.']);
   assert.deepEqual(unknown, ['Agrarian Idyll requires not a volcanic homeworld.']);
   assert.equal(short, 1);
+});
+
+test('a wet climate rules out a volcanic homeworld', () => {
+  assert.deepEqual(Views.tally(Rules.check(organic, true)).unknown, []);
+});
+
+test('an origin only an event hands out is not offered', () => {
+  // Under One Rule is picked as one origin; the game swaps in the others after its events.
+  assert.equal(Rules.offered('origin_legendary_leader'), true);
+  assert.equal(Rules.offered('origin_legendary_leader_death'), false);
+  assert.equal(Rules.offered('origin_legendary_leader_imperial'), false);
+  // Corporate only forbids primitive countries.
+  assert.equal(Rules.offered('auth_corporate'), true);
 });
 
 // Replacing the draft clears the Ethics red state so a blank New or Load draft starts neutral.

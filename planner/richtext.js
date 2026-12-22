@@ -23,7 +23,7 @@ import { KeywordGuide } from './keywords.js';
   const GLYPH_KIND = {variant: 'job', tradition_variant: 'tradition', authority: 'government', authority_variant: 'government', policy: 'decision', edict: 'decision'};
 
   const number = new Intl.NumberFormat('en', {maximumFractionDigits:4, signDisplay:'exceptZero'}).format;
-  const lowerIsBetter = /\b(?:upkeep|costs?|fees?|usage|crime|deviancy|empire size|war exhaustion|cooldown|penalty|damage taken|border friction|devastation|negative (?:leader )?traits|negative effects|negative opinion|speed loss|trust required|purchases from|planet(?:ary)? (?:orbital )?bombardment damage|clear blocker time|mia time|windup|winddown|(?:starting|recruitment) age|difficulty|spends?|consumes?)\b/i;
+  const lowerIsBetter = /\b(?:upkeep|costs?|fees?|usage|crime|deviancy|empire size|war exhaustion|cooldown|penalty|damage taken|border friction|devastation|negative (?:leader )?traits|negative (?:cycle )?effects|test subjects (?:death|lost)|negative opinion|speed loss|trust required|purchases from|planet(?:ary)? (?:orbital )?bombardment damage|clear blocker time|mia time|windup|winddown|(?:starting|recruitment) age|difficulty|spends?|consumes?)\b/i;
   const colored = (label, benefit) => `<b class="${benefit > 0 ? 'good' : benefit < 0 ? 'bad' : ''}">${label}</b>`;
   function amount(n, inverse=false, suffix='') {
     const text = number(n);
@@ -111,11 +111,12 @@ import { KeywordGuide } from './keywords.js';
           if (!sign && !/(?:[:;+=] |\(limit )$/.test(prefix)) continue;
           if (calculation[1].toLowerCase() === 'upkeep') direction *= -1;
         } else {
-          const before = prefix.split(/[,;.!?]/).at(-1);
-          const after = text.slice(end).split(/[,;.!?]|\band\b/i,1)[0];
+          // The words are read with the names the tokens stand for.
+          const before = plain(restore(prefix.split(/[,;.!?]/).at(-1)));
+          const after = plain(restore(text.slice(end).split(/[,;.!?]|\band\b/i,1)[0]));
           if (!sign) direction = proseChange(before,after);
           if (!direction) continue;
-          const sharedExpense = /\band\s*$/i.test(before) && /\b(?:spend|consume|cost)s? [^,;.!?]+$/i.test(text.slice(0,index));
+          const sharedExpense = /\band\s*$/i.test(before) && /\b(?:spend|consume|cost)s? [^,;.!?]+$/i.test(plain(restore(text.slice(0,index))));
           if (sharedExpense || lowerIsBetter.test(before) || lowerIsBetter.test(after)) direction *= -1;
         }
         html += render(restore(prefix),context) + colored(label,direction);

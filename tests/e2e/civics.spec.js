@@ -2,6 +2,65 @@ import { test, expect } from '@playwright/test';
 import { openPlanner, goTo } from './helpers.js';
 
 const row = (page, id) => page.locator(`#stage-body .entry:has(.item[data-value="${id}"])`);
+const tile = (page, id) => page.locator(`#stage-body .origin-face[data-value="${id}"]`);
+const title = page => page.locator('#inspector .pick-detail h2');
+
+test('a blocked origin names the pick it needs, and a met need reports no conflict', async ({ page }) => {
+  await openPlanner(page);
+  await page.click('[data-action="pick-species"][data-value="MAM"]');
+  await goTo(page, 'origin');
+  await tile(page, 'origin_lithoid').click();
+  await expect(page.locator('#inspector .pick-reason').first()).toContainText('Needs a Lithoid species');
+  // The nomadic origin makes the empire nomadic itself, so only its ethic is missing.
+  await tile(page, 'origin_sacred_path').click();
+  await expect(page.locator('#inspector .pick-reason')).toHaveText('Needs Spiritualist');
+  await tile(page, 'origin_endbringers').click();
+  const needs = page.locator('#inspector .conditions').first();
+  await expect(needs).toContainText('A non-Machine species');
+  await expect(needs).not.toContainText('conflicts with');
+});
+
+test('a civic row shows its drawbacks before the civic is added', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await expect(row(page, 'civic_entropy_drinkers').locator('.fx-drawbacks')).toContainText('Research Speed -10%');
+});
+
+test('the panel shows the civic just added', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await page.click('#stage-body .item[data-value="civic_anglers"]');
+  await page.getByRole('button', { name: 'Add Entropy Drinkers' }).click();
+  await expect(title(page)).toHaveText('Entropy Drinkers');
+});
+
+test('Origin opens on its first tile and returns to it after the pointer crosses others', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'origin');
+  await expect(page.locator('#stage-body .origin-tile').first()).toHaveClass(/\bcurrent\b/);
+  await expect(title(page)).toHaveText('Prosperous Unification');
+  await tile(page, 'origin_lost_colony').hover();
+  await expect(title(page)).toHaveText('Lost Colony');
+  await page.locator('#inspector').hover();
+  await expect(title(page)).toHaveText('Prosperous Unification');
+});
+
+test('a word that only a filter knows lists the civics of that filter', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await page.fill('#query', 'clerk');
+  await expect(page.locator('#stage-body .empty-state')).toContainText('Raises Clerk jobs');
+  await expect(page.locator('#stage-body .entry.civic').first()).toBeVisible();
+});
+
+test('a name in effect text has one icon', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await page.click('#stage-body .item[data-value="civic_anglers"]');
+  const wet = 'img[src$="pc_continental.webp"]';
+  await expect(page.locator(`#inspector ${wet}`).first()).toBeAttached();
+  await expect(page.locator(`#inspector ${wet} + ${wet}`)).toHaveCount(0);
+});
 
 test('Can take now lists a civic once the empire may take it', async ({ page }) => {
   await openPlanner(page);

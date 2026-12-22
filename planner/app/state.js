@@ -20,21 +20,7 @@ export const finder = Finder(DATA, connections);
 export const jobAliases = Economy.aliases();
 export const baseJob = id => jobAliases.get(id)?.job || (entries[id]?.kind === 'variant' ? entries[id].base : id);
 export const catalog = Object.values(entries).filter(e=>!jobAliases.has(e.id) && !e.glossaryOnly).sort((a,b) => a.name.localeCompare(b.name));
-export const creationOptions = catalog.filter(e => {
-  if (!['authority','origin','civic'].includes(e.kind)) return false;
-  for (const [key,,block] of e.script) {
-    if ((key!=='playable' && key!=='potential') || !Array.isArray(block)) continue;
-    for (const [gate,,value] of block) {
-      if (gate==='always' && value==='no') return false;
-      if (!Array.isArray(value) || value.length!==1 || value[0][0]!=='value') continue;
-      const required = value[0][2];
-      if (gate==='country_type' && required!=='default') return false;
-      // Some event civics require the empire to already have that civic.
-      if (gate==='civics' && required===e.id) return false;
-    }
-  }
-  return true;
-});
+export const creationOptions = catalog.filter(e => ['authority','origin','civic'].includes(e.kind) && Rules.offered(e.id));
 export const civicRelations = new Map();
 for (const r of relations) {
   if (!r.civic) continue;
@@ -219,13 +205,19 @@ export let baseOutput = false;
 export let check, planetCheck, shared, economy, valid, creation;
 export const shows = {origin:'all', civics:'all'};
 export const checks = new Map(), search = new Map(), usable = new Map();
-export function candidate(id) {
-  if (!checks.has(id)) {
+// The build with a pick taken.
+const candidates = new Map();
+export function candidateBuild(id) {
+  if (!candidates.has(id)) {
     const next = {...creation};
     if (entries[id].kind==='ethic') pickWheelEthic(next,id);
     else toggle(next, id);
-    checks.set(id, Rules.check(next));
+    candidates.set(id, next);
   }
+  return candidates.get(id);
+}
+export function candidate(id) {
+  if (!checks.has(id)) checks.set(id, Rules.check(candidateBuild(id)));
   return checks.get(id);
 }
 export let foldedModifierNames;
@@ -269,6 +261,7 @@ export function loadBuild(next) {
 }
 export function prepare() {
   checks.clear();
+  candidates.clear();
   usable.clear();
   const missing = unavailable(build);
   valid = missing.length ? structuredClone(build) : build;

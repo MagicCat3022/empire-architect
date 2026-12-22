@@ -10,7 +10,6 @@
 .pill-note { flex-basis: 100%; margin-top: -.3rem; text-align: right; color: var(--text-3); font-size: .82rem; }
 .conditional-effect { display: grid; gap: .2rem; margin-block: .5rem; padding-left: .6rem; border-left: 2px solid var(--hairline); }
 .conditional-group > summary { cursor: pointer; padding-block: .25rem; }
-.conditional-group > summary small { color: var(--text-3); }
 .conditional-unmet { padding-left: .8rem; }
 .conditional-effect > small { color: var(--text-3); }
 

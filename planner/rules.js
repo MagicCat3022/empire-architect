@@ -327,6 +327,30 @@ import { Traits } from './traits.js';
   // A species_class operand that names another scope's species, not a class.
   const scoped = /^(?:FROM|ROOT|THIS|PREV)(?:\.|$)|[$.]/;
 
+  const gates = entry => entry?.script.filter(([key, , block]) => (key === 'potential' || key === 'possible') && Array.isArray(block)) || [];
+  // 'yes' for an entry that demands a nomadic empire, 'no' for one that demands a settled one.
+  const nomadDemand = id => gates(DATA.entries[id]).flatMap(([, , block]) => block).find(([field]) => field === 'is_nomadic')?.[2];
+
+  const listsSelf = (block, id) => block.some(([key, , value]) => !/^(?:not|nor)$/i.test(key) &&
+    (Array.isArray(value) ? listsSelf(value, id) : value === id));
+  // Whether the empire designer lets a player take an entry. Entries the game only hands out later
+  // (events, fallen empires, an origin that requires itself, ethics that cost every point) are not.
+  function offered(id) {
+    const entry = DATA.entries[id];
+    if (entry?.kind === 'ethic') return ethicCost(id) < DATA.limits.ethics;
+    if (!['authority', 'origin', 'civic'].includes(entry?.kind)) return true;
+    for (const [key, , block] of entry.script) {
+      if (key === 'pickable_at_start' && block === 'no') return false;
+      if ((key !== 'playable' && key !== 'potential') || !Array.isArray(block)) continue;
+      for (const [gate, , value] of block) {
+        if (gate === 'always' && value === 'no') return false;
+        if ((gate === 'civics' || gate === 'origin') && Array.isArray(value) && listsSelf(value, id)) return false;
+        if (gate === 'country_type' && Array.isArray(value) && value.length === 1 && value[0][0] === 'value' && value[0][2] !== 'default') return false;
+      }
+    }
+    return true;
+  }
+
   // Only unconditional requirements can establish a fact for other choices. A
   // species mentioned inside an alternative need not be the founder species.
   function profile(ctx) {
@@ -414,7 +438,11 @@ import { Traits } from './traits.js';
       case 'species_archetype': case 'species_class': return species(ctx, field, id);
       case 'preferred_planet_class': {
         const preferred = profile(ctx).preference;
-        return preferred ? preferred === id : null;
+        if (preferred) return preferred === id;
+        // The chosen climate holds three of the planet classes; a class of another climate is out.
+        const climate = ['wet', 'dry', 'cold'].find(c =>
+          DATA.triggers[`ideal_planet_is_${c}`]?.[0][2].some(([, , planet]) => planet === id));
+        return climate && ctx.build.climate && climate !== ctx.build.climate ? false : null;
       }
       default: return null;
     }
@@ -453,7 +481,12 @@ import { Traits } from './traits.js';
     return compare(count, value[1], substitute(ctx, value[2]));
   }
 
+  // Conditions the player's picks settle. The rest is state of a running game.
+  const pickKeys = new Set(['always', 'ethics', 'authority', 'civics', 'origin', 'country_type', 'traits',
+    'species_archetype', 'species_class', 'is_nomadic']);
+
   function atom(ctx, result, invert, key, value, cmp) {
+    if (ctx.picksOnly && !pickKeys.has(key)) result = null;
     if (invert && result !== null) result = !result;
     if (!ctx.explain) return result ? yes : result === null ? unknown : no;
     return { ok: result, key, value, invert, ...(cmp ? { cmp } : {}), ...(ctx.scope ? { scopeCtx: ctx } : {}) };
@@ -606,6 +639,7 @@ import { Traits } from './traits.js';
     if (list) {
       const result = atom(ctx, matches(ctx, list, value), invert, list, value);
       if (ctx.explain && !invert && (list === 'civics' || list === 'origin') && ctx.design === value) result.self = true;
+      if (ctx.explain && !ctx.lines && !invert && result.ok === false && ['ethics', 'authority', 'civics', 'origin'].includes(list) && !offered(value)) result.never = true;
       if (ctx.explain && result.ok === false && (list === 'species_archetype' || list === 'species_class')) {
         result.conflict = ctx.build.species && chosenClass(ctx.build) ? ctx.build.species : profile(ctx).species.get(list).id;
       }
@@ -618,7 +652,10 @@ import { Traits } from './traits.js';
       case 'is_ai': case 'is_primitive': case 'has_branch_office': result = false; break;
       case 'is_nomadic': {
         const p = profile(ctx);
-        result = p.nomadic && p.settled ? null : Boolean(p.nomadic);
+        // Taking an entry that demands one kind of empire makes the empire that kind.
+        const own = ctx.design && !ctx.lines ? nomadDemand(ctx.design) : undefined;
+        const nomadic = p.nomadic || own === 'yes', settled = p.settled || own === 'no';
+        result = nomadic && settled ? null : Boolean(nomadic);
         break;
       }
       case 'has_climate': return atom(ctx, ctx.build.climate ? ctx.build.climate === value : null, invert, key, value);
@@ -699,7 +736,7 @@ import { Traits } from './traits.js';
   }
 
   function unavailable(issue) {
-    if (!issue.parts) return issue.key === 'always' || issue.key === 'country_type';
+    if (!issue.parts) return issue.key === 'always' || issue.key === 'country_type' || Boolean(issue.never);
     return issue.any ? issue.parts.every(unavailable) : issue.parts.some(unavailable);
   }
 
@@ -1376,6 +1413,7 @@ import { Traits } from './traits.js';
       });
       if (leaf.invert) leaf.self = false;
       leaf.permanent = false;
+      delete leaf.never;
       return leaf;
     }
     if (wantFalse && items.length === 1 && items[0].type === 'group' && negatedOp[items[0].op] && !tip) {
@@ -1446,6 +1484,7 @@ import { Traits } from './traits.js';
     if (atom.blockText) node.blockText = atom.blockText;
     if (atom.conflict) node.conflict = name(atom.conflict);
     if (atom.self) node.self = true;
+    if (atom.never) node.never = true;
     if (atom.playable) node.playable = true;
     if (atom.failText) node.failText = atom.failText;
     if (atom.items) node.items = atom.items;
@@ -2233,5 +2272,8 @@ import { Traits } from './traits.js';
       typesOf = DATA.speciesClasses;
       return types;
     },
-    check, ethicChoices, conditions, requirements, lines, test: (script, build, flags) => group({ build, flags }, script).ok,
+    check, ethicChoices, conditions, requirements, lines, offered, nomadDemand,
+    test: (script, build, flags) => group({ build, flags }, script).ok,
+    // False only when the build's picks rule a condition out; state of a running game stays open.
+    allows: (script, build) => group({ build, picksOnly: true }, script).ok !== false,
   };

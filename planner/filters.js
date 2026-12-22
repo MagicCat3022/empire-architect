@@ -58,14 +58,15 @@ export const Filters = ({kind, options, entries, finder, modifierGroups, modifie
   const ethicsOf = new Map(options.map(e => [e.id, needs(e.id)]));
   const filters = new Map();
 
-  // The entries with a fact of an allowed effect on one of the subjects, scored for ranking.
+  // The entries with a fact of an allowed effect on one of the subjects, with those facts.
   function met(keys, effects, counts = () => true) {
     const has = new Map();
     for (const key of keys) {
       for (const [id, facts] of finder.search([key], effects)) {
         const counted = facts.filter(counts);
         if (!ids.has(id) || !counted.length) continue;
-        has.set(id, (has.get(id) || 0) + counted.reduce((sum, f) => sum + WEIGHT[f.effect], 0));
+        if (!has.has(id)) has.set(id, []);
+        has.get(id).push(...counted);
       }
     }
     return has;
@@ -82,7 +83,7 @@ export const Filters = ({kind, options, entries, finder, modifierGroups, modifie
       icon: `resource:${resource}`, has: met([`resource:${resource}`], RAISING, gives)});
   }
   for (const id of ETHICS) {
-    const has = new Map([...ethicsOf].filter(([, needed]) => needed.has(id)).map(([option]) => [option, 1]));
+    const has = new Map([...ethicsOf].filter(([, needed]) => needed.has(id)).map(([option]) => [option, []]));
     const name = entries[id]?.name;
     const short = id === 'ethic_gestalt_consciousness' ? 'Gestalt' : name;
     if (name) add({key: `ethic:${id}`, group: 'ethic', short, label: `Needs ${name}`, words: [name], icon: id, has});
@@ -161,13 +162,22 @@ export const Filters = ({kind, options, entries, finder, modifierGroups, modifie
       .slice(0, 6);
   }
 
-  // The entries that meet every picked filter, scored by how much they do for them.
-  function meeting(keys) {
+  // The entries that meet every picked filter, scored by how much they do for them. `applies`
+  // says whether a fact holds for the empire that takes the entry.
+  /** @param {string[]} keys @param {(id: string, fact: any) => boolean} [applies] */
+  function meeting(keys, applies = () => true) {
     const picked = keys.map(key => filters.get(key)).filter(Boolean);
     if (!picked.length) return null;
     const found = new Map();
     for (const id of ids) {
-      if (picked.every(f => f.has.has(id))) found.set(id, picked.reduce((sum, f) => sum + f.has.get(id), 0));
+      if (!picked.every(f => f.has.has(id))) continue;
+      const scores = picked.map(f => {
+        const facts = f.has.get(id), held = facts.filter(fact => applies(id, fact));
+        // A filter without facts, such as a needed ethic, is met by the requirement itself.
+        if (!facts.length) return 1;
+        return held.reduce((sum, fact) => sum + WEIGHT[fact.effect], 0);
+      });
+      if (scores.every(Boolean)) found.set(id, scores.reduce((sum, score) => sum + score, 0));
     }
     return found;
   }

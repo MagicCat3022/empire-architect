@@ -266,7 +266,7 @@ export function inspectBack() {
   $('inspector').scrollTop = 0;
 }
 export function markCurrent() {
-  const id = inspected;
+  const id = inspected || (isPicker(view) ? defaultPick(view) : '');
   for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#stage-body .current'))) el.classList.remove('current');
   for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#stage-body [data-value], #stage-body [data-job-focus]'))) {
     if ((el.dataset.value || el.dataset.jobFocus) === id) (el.closest('.entry') || el).classList.add('current');

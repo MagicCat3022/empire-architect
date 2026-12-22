@@ -54,7 +54,8 @@ export function conditionRows(items,context,parentOp='and') {
       const entry = typeof node.value==='string' && entries[node.value];
       body = entry && entry.id!==context && label.endsWith(entry.name)
         ? everyName(label.slice(0,-entry.name.length),context) + ref(entry.id) : everyName(label,context);
-      if (node.conflict) body += ` (conflicts with ${everyName(node.conflict,context)})`;
+      // The species that rules a condition out is named only where the condition does not hold.
+      if (node.conflict && ok === false) body += ` (conflicts with ${everyName(node.conflict,context)})`;
     } else if (node.op==='if') {
       body = node.branches.map(({when,then},i) =>
         (when ? `${i?'Else if':'If'}${conditionRows(when.items,context)}Then` : 'Otherwise') +

@@ -1,7 +1,7 @@
 import { $, iconButton } from './dom.js';
 import { build, effectText, entries, escape, filters, inspected, name, offTag, originSort, query, shows } from './state.js';
 import { RichText } from '../richtext.js';
-import { emptyNote, detail, head as pickerHead, mark, moreLink, openHeading, reasonHeading, sections, suggestions } from './picker.js';
+import { defaultPick, emptyNote, detail, head as pickerHead, mark, moreLink, openHeading, reasonHeading, sections, suggestions, tagNote } from './picker.js';
 import { namesakes, rowObserver, selectField, setPageRows } from './list.js';
 
 export function head() {
@@ -12,17 +12,15 @@ export function render() {
   const clear = $('clear-query');
   if (clear) clear.hidden = !query;
   const state = sections('origin');
-  const {chosen, words} = state;
-  // The game's order or by name, unless the typed text ranks the matches.
-  const order = list => query.trim() ? list : [...list].sort(originSort === 'game' ? (a, b) => a.order - b.order : (a, b) => a.name.localeCompare(b.name));
-  const open = order(state.open);
-  const blocked = state.blocked.map(([reason, list]) => [reason, order(list)]);
+  const {chosen, open, blocked, words} = state;
+  // The tile the panel describes.
+  const shown = inspected || defaultPick('origin', state);
   const notes = namesakes([...chosen, ...open, ...blocked.flatMap(([, list]) => list)]);
   const tile = (e, reason = '') => {
     const on = e.id === build.origin, note = notes.get(e.id);
     const label = `${e.name}${note ? `, ${note}` : ''}${on ? ', picked' : ''}${reason ? `. ${RichText.plain(reason)}` : ''}`;
-    return `<li class="origin-tile ${e.id === inspected ? 'current' : ''} ${on ? 'is-chosen' : ''} ${reason ? 'is-conflict' : ''}">
-      <button class="origin-face" data-action="focus" data-value="${escape(e.id)}" aria-label="${escape(label)}" ${e.id === inspected ? 'aria-current="true"' : ''}>
+    return `<li class="origin-tile ${e.id === shown ? 'current' : ''} ${on ? 'is-chosen' : ''} ${reason ? 'is-conflict' : ''}">
+      <button class="origin-face" data-action="focus" data-value="${escape(e.id)}" aria-label="${escape(label)}" ${e.id === shown ? 'aria-current="true"' : ''}>
         <img class="origin-picture" src="${escape(e.picture)}" alt="" width="220" height="115" loading="lazy">
         <span class="origin-name">${mark(name(e.id), words)}${note ? `<small>${effectText(note, e.id, escape)}</small>` : ''}${offTag(build, e.id)}</span>
       </button>
@@ -39,7 +37,8 @@ export function render() {
   const columns = Math.max(1, Math.floor((room + .8 * rem) / (11.3 * rem)));
   const reasons = blocked.map(([reason, list]) =>
     `<section style="grid-column: span ${Math.min(list.length, columns)}; --cols: ${Math.min(list.length, columns)}">${group(reasonHeading(reason), list, reason)}</section>`).join('');
-  const matches = openHeading(state)
+  const matches = tagNote(state)
+    + openHeading(state)
     + group('<h3>Open to you</h3>', open)
     + (takeable ? moreLink(state.hidden) : reasons ? `<div class="origin-reasons" style="--cols: ${columns}">${reasons}</div>` : '')
     + (!open.length && !blocked.length && (state.filtered || filters.origin.length) ? emptyNote('origin') : '');
@@ -51,15 +50,17 @@ export function render() {
   rowObserver?.disconnect();
 }
 
-// The panel shows the origin under the pointer or the focus, then the chosen one again.
+// The panel shows the origin under the pointer or the focus. Off the tiles it shows the clicked
+// or chosen one again, so its button adds that one whatever the pointer crossed on the way.
 let hovered = '';
 function preview(id) {
   if (id === hovered) return;
   hovered = id;
-  const shown = id || inspected || build.origin;
   // A followed link keeps the panel on the entry it opened: only the origin detail changes.
   const current = $('inspector').querySelector('.pick-detail');
-  if (!shown || !current) return;
+  if (!current) return;
+  const shown = id || inspected || defaultPick('origin');
+  if (!shown) return;
   const box = document.createElement('div');
   box.innerHTML = detail(shown);
   current.replaceWith(box.firstElementChild);

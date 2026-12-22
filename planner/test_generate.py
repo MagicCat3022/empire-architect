@@ -2195,6 +2195,10 @@ GLOSSARY_LOCALISATION = """l_english:
  zz_civic_swap_desc:0 "A civic with a conditional swap."
  zz_swap_positive:0 "Positive swap line."
  zz_swap_negative:0 "Negative swap effect line."
+ zz_civic_cost:0 "Cost Civic"
+ zz_civic_cost_desc:0 "A civic with a drawback."
+ zz_gain_list:0 "Can be combined with:\\n- Plain Civic"
+ zz_loss:0 "Cannot enslave a ['concept_zz_hero']."
  zz_ethic_green:0 "Green Ethic"
  zz_ethic_green_desc:0 "A green ethic."
  zz_civic_tip:0 "Tip Civic"
@@ -2221,6 +2225,11 @@ GLOSSARY_CIVICS = """
 zz_civic_concept = { potential = { always = yes } }
 zz_civic_combo = { potential = { always = yes } }
 zz_civic_alias = { potential = { always = yes } }
+zz_civic_cost = {
+    potential = { always = yes }
+    description = zz_gain_list
+    negative_description = zz_loss
+}
 zz_civic_plain = { potential = { always = yes } }
 zz_civic_plural = { potential = { always = yes } }
 zz_civic_swap = {
@@ -2332,6 +2341,12 @@ class GlossaryLinkTests(unittest.TestCase):
 
     def test_an_ethic_tags_block_links_its_tag_names_in_effects(self) -> None:
         self.assertIn("⟦zz_hero|Hero⟧", self.entries.entries["zz_ethic_green"]["effects"])
+
+    def test_a_drawback_stands_apart_from_the_lists_above_it(self) -> None:
+        entry = self.entries.entries["zz_civic_cost"]
+        loss = "Cannot enslave a ⟦concept:zz_hero|Hero⟧."
+        self.assertEqual(entry["drawbacks"], loss)
+        self.assertEqual(entry["effects"], f"Can be combined with:\n- Plain Civic\n\n{loss}")
 
     def test_a_swap_type_includes_its_negative_description(self) -> None:
         texts = [item["text"] for item in self.entries.entries["zz_civic_swap"]["triggeredDescs"]]

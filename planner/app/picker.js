@@ -1,7 +1,7 @@
 // What the Civics and Origin screens share: the one field with its filters and typed search, the
 // "Can take now" switch, the reason groups and the detail panel.
 import { $, button, stageTitle } from './dom.js';
-import { amount, artOf, limits, ref, targets, blank, build, candidate, check, creationOptions, effectText, entries, everyName, escape, filters, finder, inspected, link, name, query, shows, socket, stepOf, tokenText, paragraphs, effectLines, baseJob, valid, view } from './state.js';
+import { amount, artOf, limits, ref, targets, blank, build, candidate, candidateBuild, check, creationOptions, effectText, entries, everyName, escape, filters, finder, inspected, link, name, originSort, query, shows, socket, stepOf, stripBullet, tokenText, paragraphs, baseJob, valid, view } from './state.js';
 import { blockReason, councilorPositions, effects, jobChanges, jobImpact, startBuildings } from './effects.js';
 import { conditionRows } from './report.js';
 import { jobTags } from './list.js';
@@ -52,14 +52,22 @@ export const conflictsOf = e => check.errors.filter(text => text.startsWith(`${e
 export function sections(screen) {
   const filter = filtersFor(screen), kind = KINDS[screen];
   const keys = filters[screen];
-  const typed = query.trim() ? filter.text(query) : null;
-  const met = filter.meeting(keys);
+  const met = filter.meeting(keys, (id, fact) => finder.applies(fact, candidateBuild(id)));
+  let typed = query.trim() ? filter.text(query) : null;
+  // A word only a tag knows lists the entries of that tag.
+  const tag = typed && !typed.ids.length ? filter.suggest(query, keys)[0] : undefined;
+  const tagged = tag && filter.meeting([tag.key], (id, fact) => finder.applies(fact, candidateBuild(id)));
+  if (tagged) typed = {ids: [...tagged].sort((a, b) => b[1] - a[1]).map(([id]) => id), words: typed.words};
   const chosen = new Set(screen === 'civics' ? build.civics : build.origin ? [build.origin] : []);
   const all = creationOptions.filter(e => e.kind === kind);
   const place = typed && new Map(typed.ids.map((id, i) => [id, i]));
   const rows = all.filter(e => !chosen.has(e.id) && (!typed || place.has(e.id)) && (!met || met.has(e.id)));
   if (typed) rows.sort((a, b) => place.get(a.id) - place.get(b.id));
   else if (met) rows.sort((a, b) => met.get(b.id) - met.get(a.id));
+  // The Origin grid keeps the game's order or goes by name, unless typed text ranks it.
+  if (screen === 'origin' && !query.trim()) {
+    rows.sort(originSort === 'game' ? (a, b) => a.order - b.order : (a, b) => a.name.localeCompare(b.name));
+  }
   const open = [], groups = new Map();
   for (const e of rows) {
     const reason = obstacle(e);
@@ -73,8 +81,13 @@ export function sections(screen) {
     chosen: all.filter(e => chosen.has(e.id)), open, blocked, words,
     hidden: blocked.reduce((sum, [, list]) => sum + list.length, 0),
     filtered: !!(typed || met),
+    // What to say when the entries listed are a tag's and not the typed word's.
+    tag: tagged && open.length + blocked.length ? tag : undefined,
   };
 }
+// The line above a tag's entries, shown when no name or text holds the typed word.
+export const tagNote = state => state.tag
+  ? `<p class="empty-state">Nothing is named “${escape(query.trim())}”. These match ${escape(state.tag.label)}.</p>` : '';
 
 const specials = /[.*+?^${}()|[\]\\]/g;
 // Marks the words that matched, leaving tags and entities alone.
@@ -103,6 +116,12 @@ export function iconized(html, context) {
   for (const link of box.content.querySelectorAll('button.term:not(:has(img))')) {
     const picture = artOf(link.textContent);
     if (picture) link.insertAdjacentHTML('afterbegin', `<img class="resource-icon" alt="" src="${escape(picture)}">`);
+  }
+  // A name pictured twice, by its text and by its link, keeps one picture.
+  for (const img of box.content.querySelectorAll('img')) {
+    let before = img.previousSibling || (img.parentElement?.matches('button') ? img.parentElement.previousSibling : null);
+    while (before?.nodeType === 3 && !before.textContent.trim()) before = before.previousSibling;
+    if (before?.nodeName === 'IMG' && /** @type {HTMLImageElement} */ (before).getAttribute('src') === img.getAttribute('src')) before.remove();
   }
   return box.innerHTML;
 }
@@ -158,9 +177,9 @@ export function suggestions(screen) {
 }
 
 // The id the panel shows when nothing was clicked: the first open match.
-export function defaultPick(screen) {
-  const {chosen, open, blocked} = sections(screen);
-  return (screen === 'origin' && !query && chosen[0] || open[0] || blocked[0]?.[1][0] || chosen[0])?.id || '';
+export function defaultPick(screen, state = sections(screen)) {
+  const {chosen, open, blocked} = state;
+  return (!query.trim() && chosen[0] || open[0] || blocked[0]?.[1][0] || chosen[0])?.id || '';
 }
 
 // The step where another pick lifts a reason that names no pick itself.
@@ -178,7 +197,7 @@ function reasonHtml(e, reason) {
   box.innerHTML = iconized(reason, e.id);
   jumpLinks(box);
   const step = !box.querySelector('button') && reasonStep(reason);
-  if (step) box.insertAdjacentHTML('beforeend', ` ${button('go', `Go to ${step[1]}`, step[0], 'link')}`);
+  if (step && step[0] !== view) box.insertAdjacentHTML('beforeend', ` ${button('go', `Go to ${step[1]}`, step[0], 'link')}`);
   return box.outerHTML;
 }
 
@@ -221,9 +240,9 @@ export function detail(id) {
     : reason !== null ? ''
     : slotsBlock(e) ? `<button class="primary pick-add" disabled>Add ${e.kind}</button>`
     : button('toggle', `Add ${e.kind}`, id, 'primary pick-add');
-  const {stats, attunement, replaces} = effects(e, valid);
+  const {stats, attunement, description, drawbacks} = effects(e, valid);
   const open = attunement.replace('<details class="drawer" >', '<details class="drawer" open>');
-  const body = stats + startBuildings(e, valid) + (replaces ? '' : effectLines(e.effects, e.id)) + open
+  const body = stats + startBuildings(e, valid) + description + drawbacks + open
     + councilorPositions(e, valid) + (e.lock ? `<p class="bad">${escape(e.lock)}</p>` : '');
   const needs = Rules.requirements(e, valid).flatMap(s => s.granted ? [] : s.tree.items);
   return `<div class="pick-detail" data-context="${escape(id)}">
@@ -239,9 +258,28 @@ export function detail(id) {
   </div>`;
 }
 
-// The first lines of an entry's effects for its row: the game's text, then the modifiers it does
-// not spell out. Conditional drawers stay in the panel.
+// The lines of an entry's effects for its row: the game's text, then the modifiers it does
+// not spell out. Conditional drawers stay in the panel. Drawbacks come apart from the rest.
 const lineCache = new Map();
+// What the text takes away: a number in red, or something the empire can no longer do.
+const isDrawback = line => line.includes('class="bad"') || /^\s*Cannot\b/.test(line.replace(/<[^>]*>/g, ''));
+function textLines(html, context) {
+  const box = document.createElement('div');
+  box.innerHTML = iconized(html, context);
+  for (const drawer of box.querySelectorAll('details')) drawer.remove();
+  // The row is one control; its links stay clickable and leave the tab order.
+  for (const link of box.querySelectorAll('button')) link.setAttribute('tabindex', '-1');
+  const lines = [];
+  for (const node of box.querySelectorAll('li, p:not(.effect-heading, .councilor-name), .stat-row')) {
+    const own = /** @type {HTMLElement} */ (node.cloneNode(true));
+    for (const nested of own.querySelectorAll('ul')) nested.remove();
+    // A stat's name and number sit in separate elements.
+    if (own.matches('.stat-row')) lines.push([...own.children].map(part => part.outerHTML).join(' '));
+    else for (const line of own.innerHTML.split(/<br>/)) if (line.trim()) lines.push(stripBullet(line));
+  }
+  return lines;
+}
+/** @returns {{good: string[], bad: string[]}} */
 let cachedFor;
 export function effectRows(e) {
   if (cachedFor !== check) {
@@ -249,21 +287,12 @@ export function effectRows(e) {
     cachedFor = check;
   }
   if (!lineCache.has(e.id)) {
-    const {stats, replaces} = effects(e, valid);
-    const box = document.createElement('div');
-    box.innerHTML = iconized((replaces ? '' : effectLines(e.effects, e.id)) + stats, e.id);
-    for (const drawer of box.querySelectorAll('details')) drawer.remove();
-    if (!box.textContent.trim()) box.innerHTML = iconized(councilorPositions(e, valid), e.id);
-    // The row is one control; its links stay clickable and leave the tab order.
-    for (const link of box.querySelectorAll('button')) link.setAttribute('tabindex', '-1');
-    const lines = [];
-    for (const node of box.querySelectorAll('li, p:not(.effect-heading, .councilor-name), .stat-row')) {
-      const own = /** @type {HTMLElement} */ (node.cloneNode(true));
-      for (const nested of own.querySelectorAll('ul')) nested.remove();
-      for (const line of own.innerHTML.split(/<br>/)) if (line.trim()) lines.push(line);
-    }
-    if (!lines.length && e.desc) lines.push(iconized(effectText(e.desc.split('\n')[0], e.id), e.id));
-    lineCache.set(e.id, lines);
+    const {stats, description, drawbacks} = effects(e, valid);
+    let lines = textLines(description + stats, e.id);
+    const harm = textLines(drawbacks, e.id);
+    if (!lines.length && !harm.length) lines = textLines(councilorPositions(e, valid), e.id);
+    if (!lines.length && !harm.length && e.desc) lines = [iconized(effectText(e.desc.split('\n')[0], e.id), e.id)];
+    lineCache.set(e.id, {good: lines.filter(line => !isDrawback(line)), bad: [...lines.filter(isDrawback), ...harm]});
   }
   return lineCache.get(e.id);
 }

@@ -1737,7 +1737,7 @@ class Entries:
             if "⟦" in text:
                 self.modifier_links[key] = resolve(text)
         for entry in self.entries.values():
-            for field in ("desc", "effects"):
+            for field in ("desc", "effects", "drawbacks"):
                 if "⟦" in entry.get(field, ""):
                     entry[field] = resolve(entry[field])
             for item in entry.get("triggeredDescs", []):
@@ -2470,9 +2470,11 @@ class Entries:
                     "path": meta["path"], "choice": meta["choice"], "flag": flag, "source": meta["source"],
                 }
         effects = [self.linked(e.value.value) for e in block.entries
-                   if e.key in ("description", "negative_description", "custom_tooltip_with_modifiers", "custom_tooltip")
+                   if e.key in ("description", "custom_tooltip_with_modifiers", "custom_tooltip")
                    and isinstance(e.value, Scalar)]
         effects += self.nested_tooltips(block)
+        drawbacks = [self.linked(e.value.value) for e in block.all("negative_description")
+                     if isinstance(e.value, Scalar)]
         # A triggered_desc with a trigger applies only to some owners; the planner tests it per build.
         conditional = [{"text": text, "trigger": triples(trigger)}
                        for e in block.all("triggered_desc") if isinstance(e.value, Block)
@@ -2495,8 +2497,9 @@ class Entries:
                 rows = triples(trigger)
                 for field in ("description", "negative_description", "custom_tooltip_with_modifiers"):
                     text = self.linked(e.value.first_scalar(field, ""))
-                    if text and text not in effects:
-                        conditional.append({"text": text, "trigger": rows})
+                    if text and text not in effects and text not in drawbacks:
+                        conditional.append({"text": text, "trigger": rows}
+                                           | ({"drawback": True} if field == "negative_description" else {}))
         if conditional:
             extra["triggeredDescs"] = conditional
         # A triggered modifier can name its effects in a custom tooltip, which can hold
@@ -2559,6 +2562,12 @@ class Entries:
         # A scripted tooltip can include a whole second tooltip by reference.
         parts = dict.fromkeys(t for t in effects if t and t != name and t not in desc)
         effect_text = "\n".join(t for t in parts if not any(t != other and t in other for other in parts))
+        # The game lists drawbacks as their own block: a blank line keeps them out of the lists above.
+        drawback_text = "\n".join(dict.fromkeys(
+            t for t in drawbacks if t and t != name and t not in desc and t not in effect_text))
+        if drawback_text:
+            extra["drawbacks"] = drawback_text
+            effect_text = "\n\n".join(filter(None, [effect_text, drawback_text]))
         if kind in ("decision", "edict"):
             ops = self.effect_ops(block)
             ops = [op for op in ops
@@ -2729,6 +2738,7 @@ class Entries:
                 scan(entry["desc"])
             if isinstance(entry.get("effects"), str):
                 scan(entry["effects"])
+            scan(entry.get("drawbacks"))
             scan(entry.get("triggeredDescs"))
             scan(entry.get("modifierTips"))
             scan(entry.get("councilors"))

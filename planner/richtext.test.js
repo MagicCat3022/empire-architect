@@ -23,6 +23,11 @@ test('a rise in an upkeep reads as a cost', () => {
   assert.match(inline('+0.1 Pop upkeep'), /<b class="bad">\+0\.1<\/b>/);
 });
 
+test('less crime or a weaker negative cycle reads as a gain', () => {
+  assert.match(inline('⟦?Crime⟧ per 100 Enforcers -5.'), /<b class="good">-5<\/b>/);
+  assert.match(inline('Negative ⟦?Cycle⟧ Effects: -13%'), /<b class="good">-13%<\/b>/);
+});
+
 test('a younger leader recruitment age reads as a gain', () => {
   assert.match(inline('-15 Leader Recruitment Age'), /<b class="good">-15<\/b>/);
 });

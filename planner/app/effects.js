@@ -164,18 +164,19 @@ function heldPick(id) {
   const picks = [...valid.civics, valid.origin, valid.authority, ...valid.ethics, ...valid.traits];
   return picks.includes(id) ? id : picks.find(pick => subject(pick)?.name === subject(id).name);
 }
+const SPECIES_KEYS = new Set(['species_archetype', 'species_class']);
 // What a failed condition asks of the build: `need` is false where it forbids what the leaf names.
 // A leaf's `invert` negates its own statement, and NOR and NAND negate what they hold.
+// `never` marks a pick a player cannot take.
 function asks(node, want) {
   if (node.type === 'leaf') {
-    if (node.conflict) return {need: false, text: node.conflict, conflict: true};
     const need = want !== node.invert;
     if (typeof node.value === 'string' && subject(node.value)) {
       const held = !need && heldPick(node.value);
-      return {need, text: held ? token(held) : named(node), held: !!held};
+      return {need, id: node.value, text: held ? token(held) : named(node), held: !!held, never: need && node.never};
     }
     // The leaf's own text already states it the way round its parent wants, when that is true.
-    if (want) return {need: true, text: node.text, phrase: true};
+    if (want) return {need: true, text: node.text, phrase: !SPECIES_KEYS.has(node.key)};
     return node.text.startsWith('not ') ? {need: true, text: node.text.slice(4)} : {need: false, text: node.text};
   }
   return null;
@@ -183,36 +184,45 @@ function asks(node, want) {
 const childWant = (op, want) => op === 'and' || op === 'or' ? want : !want;
 // Whether every child has to reach its state, or one is enough.
 const needsAll = (op, want) => op === 'and' || op === 'nand' ? op === 'and' === want : op === 'or' !== want;
-const either = list => list.length > 3 ? `${list.slice(0, 3).join(', ')} or another` : [list.slice(0, -1).join(', '), list.at(-1)].filter(Boolean).join(' or ');
+const joined = list => [list.slice(0, -1).join(', '), list.at(-1)].filter(Boolean).join(' or ');
+// The choices a slot names, every one of them. A stronger ethic is left out beside its weaker form,
+// which names both, and species share one noun: "a Fungoid or Plantoid species".
+function either(atoms) {
+  const ids = new Set(atoms.map(x => x.id));
+  const texts = [...new Set(atoms.filter(x => !(x.id?.startsWith('ethic_fanatic_') && ids.has(x.id.replace('fanatic_', '')))).map(x => x.text))];
+  const species = texts.map(text => text.match(/^(an?) (.+) species$/));
+  if (texts.length > 1 && species.every(Boolean)) return `${species[0][1]} ${joined(species.map(match => match[2]))} species`;
+  return joined(texts);
+}
 // One reason from single conditions of which any one would do.
 function anyOf(atoms) {
   const unique = [...new Map(atoms.map(x => [`${x.need} ${x.text}`, x])).values()];
-  const of = test => unique.filter(test).map(x => x.text);
   const needed = unique.filter(x => x.need);
-  const removed = of(x => !x.need && !x.conflict && x.held), barred = of(x => !x.need && !x.conflict && !x.held);
-  const conflicts = of(x => x.conflict);
+  const removed = unique.filter(x => !x.need && x.held), barred = unique.filter(x => !x.need && !x.held);
   const parts = [];
   if (needed.length === 1 && needed[0].phrase && unique.length === 1) return capital(needed[0].text);
-  if (needed.length) parts.push(`needs ${either(needed.map(x => x.text))}`);
+  if (needed.length) parts.push(`needs ${either(needed)}`);
   if (removed.length) parts.push(`remove ${either(removed)}`);
   if (barred.length) parts.push(`not with ${either(barred)}`);
-  if (conflicts.length) parts.push(`conflicts with ${either(conflicts)}`);
   return capital(parts.join(', or '));
 }
 // The reason from a list of options. An option is a list of slots that all have to be met, and a
 // slot a list of conditions of which one would do.
 function sentence(options) {
-  // An option the build rules out is no way forward when another one is open.
-  const open = options.filter(option => !option.some(slot => slot.every(x => x.conflict)));
-  const list = open.length ? open : options;
+  // A choice no player can take is no way forward.
+  const list = options.map(option => option.map(slot => slot.filter(x => !x.never)))
+    .filter(option => option.every(slot => slot.length));
+  if (!list.length) return '';
   if (list.every(option => option.length === 1)) return anyOf(list.flatMap(option => option[0]));
   const lower = text => text.replace(/^./, c => c.toLowerCase());
   if (list.every(option => option.every(slot => slot.every(x => x.need && !x.phrase)))) {
-    return `Needs ${either([...new Set(list.map(option => option.map(slot => either([...new Set(slot.map(x => x.text))])).join(' with ')))])}`;
+    return `Needs ${joined([...new Set(list.map(option => option.map(either).join(' with ')))])}`;
   }
-  const texts = [...new Set(list.map(option => [...new Set(option.map(anyOf))].map((text, i) => i ? lower(text) : text).join(' and ')))];
-  return texts.slice(0, 3).map((text, i) => i ? lower(text) : text).join(', or ');
+  return [...new Set(list.map(option => [...new Set(option.map(anyOf))].map((text, i) => i ? lower(text) : text).join(' and ')))]
+    .map((text, i) => i ? lower(text) : text).join(', or ');
 }
+const speciesOnly = node => node.type === 'leaf' ? SPECIES_KEYS.has(node.key)
+  : node.items.length > 0 && node.items.every(speciesOnly);
 // The options that would bring a failed node to the state `want`; empty when nothing can be said.
 // At the top the first condition that does not hold is the reason; inside an alternative every one
 // that does not hold belongs to it.
@@ -222,19 +232,29 @@ function options(node, want, nested) {
   const state = childWant(node.op, want);
   const failed = node.items.filter(child => child.holds !== null && child.holds !== state);
   if (!needsAll(node.op, want)) return failed.flatMap(child => options(child, state, true));
-  if (!nested) return failed.length ? options(failed[0], state, false) : [];
+  // The species settles the most, so it is named before the other picks.
+  if (!nested) return failed.length ? options(failed.find(speciesOnly) || failed[0], state, false) : [];
   const together = failed.flatMap(child => {
     const choices = options(child, state, true);
     return choices.length > 1 && choices.every(option => option.length === 1) ? [choices.flatMap(option => option[0])] : choices[0] || [];
   });
   return together.length ? [together] : [];
 }
+// A pick that demands the other kind of empire, nomadic or settled.
+function nomadClash(e) {
+  const demand = Rules.nomadDemand(e.id);
+  if (!demand) return '';
+  return [e.kind === 'origin' ? '' : valid.origin, valid.authority, ...valid.civics]
+    .find(pick => pick && pick !== e.id && ![undefined, demand].includes(Rules.nomadDemand(pick))) || '';
+}
 export function blockReason(e, result) {
+  const clash = nomadClash(e);
+  if (clash) return `Remove ${token(clash)}`;
   for (const section of Rules.requirements(e, valid)) {
     if (section.granted) continue;
     if (section.tree.holds !== false) continue;
-    const found = options(section.tree, true, false);
-    if (found.length) return sentence(found);
+    const text = sentence(options(section.tree, true, false));
+    if (text) return text;
   }
   const known = new Set([...check.errors, check.ethicsText]);
   const text = result.blocking.find(line => !known.has(line)) || result.blocking[0] || '';
@@ -633,7 +653,9 @@ export function effects(e, b) {
     });
   });
   const labels = DATA.labels || {};
-  const {jobs, other, texts, replaces} = conditionalEffects(e, b);
+  const {jobs, other, texts, replaces, drawbacks} = conditionalEffects(e, b);
+  // The drawback block ends the effects text. A swap's own description replaces the rest of it.
+  const described = e.drawbacks ? e.effects.slice(0, -e.drawbacks.length).trim() : e.effects;
   const allRows = uniqueRows([...rows, ...jobs]);
   const heading = e.kind === 'building' && labels.planetModifier
     ? `<p class="effect-heading">${escape(labels.planetModifier)}</p>` : '';
@@ -644,7 +666,8 @@ export function effects(e, b) {
   const edictLasts = e.kind === 'edict' && e.lasts ? `<p class="edict-lasts">${escape(e.lasts)}</p>` : '';
   const edictHint = e.kind === 'edict' && labels.edictHint ? `<p class="edict-hint">${escape(labels.edictHint)}</p>` : '';
   return {stats: edictHead + edictLasts + effectBlock(e, b) + stats + jobEffects + texts + other + edictHint,
-    attunement:drawer('Attunement',attunement.join('')), replaces};
+    attunement:drawer('Attunement',attunement.join('')),
+    description: replaces ? '' : effectLines(described, e.id), drawbacks: effectLines(drawbacks, e.id)};
 }
 export const TRIGGER_META = new Set(['potential', 'trigger', 'mult', 'fix_key', 'should_mult_desc', 'show_if_trigger_false',
   'show_trigger_if_false', 'trigger_false_key_override', 'trigger_true_key_override', 'custom_tooltip', 'description']);
@@ -674,20 +697,19 @@ export function conditionalDrawer(e, b, folds) {
       const open = [...new Set(trigger ? openLeaves(Rules.conditions(trigger, b).items) : [])];
       const summary = open.length ? open.slice(0, 3).join(', ') + (open.length > 3 ? ` and ${open.length - 3} more` : '') : 'Met by this empire';
       const label = summary.charAt(0).toUpperCase() + summary.slice(1);
-      if (!merged.has(label)) merged.set(label, {count: 0, blocks: ''});
-      const group = merged.get(label);
-      group.count += lines.length;
-      group.blocks += `<div class="conditional-effect">${lines.join('')}${effectConditions(trigger, e.id, b)}</div>`;
+      merged.set(label, `${merged.get(label) || ''}<div class="conditional-effect">${lines.join('')}${effectConditions(trigger, e.id, b)}</div>`);
     }
-    return [...merged].map(([summary, {count, blocks}]) => `<details class="conditional-group"><summary>${everyName(summary, e.id)} <small>· ${count}</small></summary>${blocks}</details>`).join('');
+    return [...merged].map(([summary, blocks]) => `<details class="conditional-group"><summary>${everyName(summary, e.id)}</summary>${blocks}</details>`).join('');
   };
   const all = [...groups.values()];
   const unmet = all.filter(g => g.ok === false);
-  const unmetCount = unmet.reduce((n, g) => n + g.lines.length, 0);
   // Effects this empire cannot get fold into their own section, so the effects it might get lead.
-  const body = render(all.filter(g => g.ok === true)) + render(all.filter(g => g.ok === null))
-    + (unmet.length ? `<details class="conditional-group"><summary>Not met by this empire <small>· ${unmetCount}</small></summary><div class="conditional-unmet">${render(unmet)}</div></details>` : '');
-  return drawer(`Conditional effects (${kept.length})`, body);
+  // What a pick of this empire already gives stands in the open, as in the game.
+  const given = ['civic', 'origin', 'authority', 'ethic'].includes(e.kind) ? all.filter(g => g.ok === true) : [];
+  const folded = all.filter(g => !given.includes(g));
+  const body = render(folded.filter(g => g.ok === true)) + render(folded.filter(g => g.ok === null))
+    + (unmet.length ? `<details class="conditional-group"><summary>Not met by this empire</summary><div class="conditional-unmet">${render(unmet)}</div></details>` : '');
+  return given.flatMap(g => g.lines).join('') + drawer('Conditional effects', body);
 }
 export function conditionalEffects(e, b) {
   if (e.kind === 'job' || e.kind === 'variant') {
@@ -703,7 +725,7 @@ export function conditionalEffects(e, b) {
       const trigger = get('potential') ?? get('trigger');
       folds.push({trigger, ok: trigger ? Rules.test(trigger, b) : true, html: effectLines(tip, e.id)});
     }
-    return {jobs: [], other: conditionalDrawer(e, b, folds), texts: '', replaces: false};
+    return {jobs: [], other: conditionalDrawer(e, b, folds), texts: '', replaces: false, drawbacks: e.drawbacks || ''};
   }
   const hidden = e.script.some(([key,,value]) => key === 'hide_modifiers' && value === 'yes');
   const civic = e.kind === 'civic' || e.kind === 'origin' ? Economy.civicSwap(e, b) : { active: null, swaps: [] };
@@ -717,9 +739,9 @@ export function conditionalEffects(e, b) {
   // trigger holds, and the game takes the first swap in script order. Identical texts across
   // alternatives appear once; an unsettled swap adds only its lines beyond the base text.
   const descriptions = new Map();
-  for (const {text, trigger} of e.triggeredDescs || []) {
+  for (const {text, trigger, drawback} of e.triggeredDescs || []) {
     const html = effectLines(text, e.id), key = visibleRow(html);
-    if (!descriptions.has(key)) descriptions.set(key, {text, swap: false, options: []});
+    if (!descriptions.has(key)) descriptions.set(key, {text, swap: false, drawback, options: []});
     const group = descriptions.get(key);
     group.swap ||= swapTriggers.includes(JSON.stringify(trigger ?? []));
     group.options.push({trigger, ok: Rules.test(trigger, b)});
@@ -729,12 +751,16 @@ export function conditionalEffects(e, b) {
   let texts = '', replaces = false, chosenSwap = false;
   const chosen = group => group.options.some(option => option.ok === true &&
     (!group.swap || JSON.stringify(option.trigger ?? []) === activeTrigger));
+  // The chosen swap's own drawbacks take the place of the entry's.
+  const swapDrawbacks = [];
   for (const group of descriptions.values()) {
-    if (group.swap && chosenSwap) continue;
+    if (group.swap && chosenSwap && !chosen(group)) continue;
     if (chosen(group)) {
-      if (group.swap) { chosenSwap = true; replaces = true; }
-      texts += effectLines(group.text, e.id);
+      if (group.swap) chosenSwap = true;
       claim(group.text);
+      if (group.swap && group.drawback) { swapDrawbacks.push(group.text); continue; }
+      if (group.swap) replaces = true;
+      texts += effectLines(group.text, e.id);
       continue;
     }
     const open = group.options.find(option => option.ok === null);
@@ -821,7 +847,8 @@ export function conditionalEffects(e, b) {
   const rows = [...jobs].filter(([, count]) => count).map(([job, count]) => row(job, '', amount(count)));
   for (const [job, most] of possible) if (!jobs.has(job) && most > 0 && eligible(job, b)) rows.push(row(job, 'Up to ', amount(most)));
   const jobRows = uniqueRows(rows);
-  return {jobs: jobRows, texts, other: conditionalDrawer(e, b, folds), replaces};
+  return {jobs: jobRows, texts, other: conditionalDrawer(e, b, folds), replaces,
+    drawbacks: swapDrawbacks.length ? swapDrawbacks.join('\n') : e.drawbacks || ''};
 }
 export function openLeaves(items) {
   return items.flatMap(item => item.ok === true ? []
@@ -1031,10 +1058,10 @@ export function technologyUnlocks(e) {
 export function description(e, b, extra = '') {
   const term = !!terms[e.id];
   const flavor = !term && e.desc && e.desc !== e.effects ? `<div class="flavor-quote">${paragraphs(e.desc,e.id,tokenText)}</div>` : '';
-  const {stats, attunement, replaces} = effects(e, b);
+  const {stats, attunement, description, drawbacks} = effects(e, b);
   const more = flavor + extra;
   return entryResources(e, b) + stats + startBuildings(e, b)
-    + (term ? paragraphs(e.desc,e.id) : replaces ? '' : effectLines(e.effects,e.id)) + technologyUnlocks(e) + attunement
+    + (term ? paragraphs(e.desc,e.id) : description + drawbacks) + technologyUnlocks(e) + attunement
     + councilorPositions(e, b)
     + (e.lock ? `<p class="bad">${escape(e.lock)}</p>` : '')
     + (more ? `<details class="more-details"><summary>More details</summary>${more}</details>` : '');

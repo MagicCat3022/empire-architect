@@ -52,7 +52,8 @@ body:is([data-view="civics"], [data-view="origin"]) .stage-body { overflow-y: sc
 .civic.is-conflict .item b { font-weight: 400; color: var(--text-2); }
 .civic.is-chosen .item b { color: var(--amber); }
 .pick-effects { display: flex; flex-direction: column; min-width: 0; color: var(--text-2); font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
-.pick-effects .stat-row { display: inline; padding: 0; }
+.fx-given { display: flex; flex-direction: column; }
+.fx-drawbacks { display: flex; flex-wrap: wrap; column-gap: 1.1em; }
 .pick-effects button.term { position: relative; z-index: 1; }
 .pick-rest { white-space: nowrap; color: var(--text-3); font-size: .84rem; }
 .civic > .pick { position: relative; z-index: 1; }
@@ -83,6 +84,7 @@ mark { background: none; color: var(--amber); font-weight: 700; }
 
 body:is([data-view="civics"], [data-view="origin"]) .inspector-panel { overflow-y: scroll; scrollbar-width: auto; scrollbar-color: var(--text-3) var(--rail-bg); }
 .fx-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fx-given:has(+ .fx-drawbacks) .fx-clamp { -webkit-line-clamp: 1; }
 /* A name with a picture and no page sits in the line like a linked one. */
 :is(.pick-detail, .pick-effects, .pick-why) img.resource-icon { display: inline; width: 1.05em; height: 1.05em; margin-right: .25em; vertical-align: -.18em; object-fit: contain; }
 /* Groups that share a row align their headings and tiles. */

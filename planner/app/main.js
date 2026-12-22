@@ -249,7 +249,10 @@ function render() {
         if (entries[id]?.kind==='ethic') pickWheelEthic(build,id);
         else toggle(build, id);
         if (!isPicker(view)) break;
-        // The pick moves to another group; the list keeps its scroll and the keyboard its button.
+        // The panel shows the pick just added or removed. The pick moves to another group; the
+        // list keeps its scroll and the keyboard its button.
+        setInspected(id);
+        setInspectTrail([]);
         persist();
         render();
         /** @type {HTMLElement} */ (document.querySelector(`${within ? '#inspector' : '#stage-body'} [data-action="toggle"][data-value="${CSS.escape(id)}"]`))?.focus({preventScroll: true});
