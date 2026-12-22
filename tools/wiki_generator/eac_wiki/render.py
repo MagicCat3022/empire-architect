@@ -880,7 +880,7 @@ def _resource_rows(
 # built-in stats it shows as percentages: experience gain, happiness, political power and others.
 percentage_flags: dict[str, bool] = {}
 _PERCENT_PATTERN = re.compile(
-    r"_mult$|_exp_gain$|happiness$|political_power$|_attraction$|research_speed$|weapon_damage$|survey_speed$"
+    r"_mult$|_exp_gain$|happiness$|^(?!pop_cat_).*political_power$|_attraction$|research_speed$|weapon_damage$|survey_speed$"
     r"|army_(?:health|morale)$|habitability|_chance(?:_add)?$|_perc$|environment_tolerance$"
     r"|trade_(?:attractiveness|fee)$|purge_speed$|insult_efficiency$|progress_speed$|action_speed$"
     r"|integration_speed_add$|faction_approval$|_(?:hardening|penetration)_add$|trust_growth$|bombardment_damage$"

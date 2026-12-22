@@ -34,6 +34,9 @@ class PercentageTests(unittest.TestCase):
     def test_naval_capacity_is_flat(self) -> None:
         self.assertFalse(is_percentage("country_naval_cap_add"))
 
+    def test_political_power_of_a_stratum_is_flat(self) -> None:
+        self.assertFalse(is_percentage("pop_cat_ruler_political_power"))
+
 
 class ReadableRenderingTests(unittest.TestCase):
     def test_flat_localization_list_is_nested_under_its_heading(self) -> None:
