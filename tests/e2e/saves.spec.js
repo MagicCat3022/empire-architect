@@ -1,6 +1,6 @@
-const { test, expect } = require('@playwright/test');
-const fs = require('node:fs');
-const { openPlanner } = require('./helpers');
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import { openPlanner } from './helpers.js';
 
 async function menuAction(page, action) {
   await page.click('#menu-btn');

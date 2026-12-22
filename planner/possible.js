@@ -1,5 +1,4 @@
-(() => {
-  'use strict';
+import { Rules } from './rules.js';
 
   const SECTIONS = new Set(['potential', 'possible', 'playable', 'allow']);
   const get = (script, key) => script.find(row => row[0] === key)?.[2];
@@ -138,5 +137,4 @@
 
   const canTake = (build, id) => DATA.entries[id]?.kind === 'civic' && complete(build, id) !== null;
 
-  globalThis.Possible = { canTake, complete };
-})();
+  export const Possible = { canTake, complete };

@@ -1,7 +1,9 @@
 // Indexes what each civic does, so a player can ask which civics add Politician jobs, boost
 // Unity, or grant a job that helps slaves. A subject is a job, a stratum, a resource or a
 // topic. A fact is one effect of a civic on one or more subjects.
-globalThis.Finder = function ({entries, relations}, {reach, modifiers, conditional, resourceKeys, GENERIC_REACH}) {
+import { Economy } from './economy.js';
+
+export const Finder = function ({entries, relations}, {reach, modifiers, conditional, resourceKeys, GENERIC_REACH}) {
   const TOPICS = [
     ['slaves', 'Slaves', /slave|enslav|chattel|thrall/],
     ['robots', 'Robots', /robot|mechanical|droid/],

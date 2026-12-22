@@ -1,7 +1,7 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 
 const eq = (key, value) => [key, '=', value];
 const entries = {};
@@ -33,10 +33,14 @@ const relations = [
 ];
 
 globalThis.DATA = { entries, relations, categories: { planet_jobs: [] }, modifierGroups: {}, limits: { popUnit: 100 } };
-require('./rules.js');
-require('./economy.js');
-require('./connections.js');
-require('./finder.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { Economy } = await import('./economy.js');
+globalThis.Economy = Economy;
+const { Connections } = await import('./connections.js');
+globalThis.Connections = Connections;
+const { Finder } = await import('./finder.js');
+globalThis.Finder = Finder;
 const finder = Finder(DATA, Connections(DATA));
 const civics = (keys, effects) => [...finder.search(keys, new Set(effects)).keys()].sort();
 

@@ -1,5 +1,7 @@
-(() => {
-  'use strict';
+import { Connections } from './connections.js';
+import { Economy } from './economy.js';
+import { Rules } from './rules.js';
+import { Traditions } from './traditions.js';
 
   // Unlock kinds in the order the Unlocks view lists them.
   const unlockKinds = ['variant','job','building','policy','edict','decision','tradition','technology'];
@@ -220,5 +222,4 @@
       .filter(([build]) => !(build.savedId === current.savedId && JSON.stringify(build) === JSON.stringify(current)));
   }
 
-  globalThis.Views = {unlocks, sharedEffects, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};
-})();
+  export const Views = {unlocks, sharedEffects, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};

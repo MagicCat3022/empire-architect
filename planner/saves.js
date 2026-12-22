@@ -1,6 +1,3 @@
-(() => {
-  'use strict';
-
   const prefix = '#build=';
   const climates = ['wet', 'dry', 'cold'];
   const makeId = used => {
@@ -164,5 +161,4 @@
     return lines.join('\n');
   }
 
-  globalThis.Saves = {ensureIds, save, duplicate, keepDraft, savedAt, shape, isLink, encode, decode, toFile, fromFile, fileName, prune, summary};
-})();
+  export const Saves = {ensureIds, save, duplicate, keepDraft, savedAt, shape, isLink, encode, decode, toFile, fromFile, fileName, prune, summary};

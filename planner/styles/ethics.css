@@ -1,0 +1,113 @@
+/* Ethics wheel, authority tiles and ethics step details */
+/* Ethics wheel: the dial and its SVG share a square inside the space above the authorities. */
+.stage-body.wheel-stage { display: flex; flex-direction: column; padding-bottom: 0; }
+.wheel-stage > * { flex-shrink: 0; }
+.wheel-card {
+  --header: 2.65rem;
+  container-type: size;
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--header) minmax(0, 1fr);
+  align-items: center;
+  flex: 1 0 min(23rem, 100cqw + var(--header));
+}
+.wheel-header, .wheel-points { display: flex; align-items: center; gap: .8rem; }
+.wheel-header { position: relative; justify-content: space-between; padding: .3rem var(--gutter) 0; }
+.wheel-header h3 { font-size: 1.06rem; }
+.wheel-points { white-space: nowrap; }
+.wheel-points .link { padding: .4rem 0; }
+.wheel-canvas {
+  position: relative;
+  justify-self: center;
+  width: min(100cqw, 100cqh - var(--header));
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.wheel-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wheel-svg > circle { vector-effect: non-scaling-stroke; }
+.wheel-svg > circle:nth-of-type(1) { r: 159px; stroke: var(--frame); stroke-dasharray: none; }
+.wheel-svg > circle:nth-of-type(2) { stroke: var(--frame); }
+.wheel-svg > circle:nth-of-type(3) { stroke: var(--frame); }
+.wheel-svg > circle:nth-of-type(4) { fill: var(--rail-bg); stroke: var(--frame); }
+.wheel-svg > g { stroke: var(--frame); }
+.wheel-svg > line { stroke: var(--frame); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.wheel-svg > line[stroke-linecap="round"] { stroke: var(--amber); stroke-width: 2px; }
+.ethic-node {
+  position: absolute;
+  translate: -50% -50%;
+  width: 10.8%;
+  aspect-ratio: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--frame);
+  background: var(--rail-bg);
+  box-shadow: 0 0 0 2px var(--ground);
+  transition: scale 140ms ease-out;
+}
+.ethic-node img { width: 80%; height: 80%; object-fit: contain; pointer-events: none; }
+.ethic-node.is-fanatic { width: 11.9%; border-color: var(--text-3); }
+.ethic-node.is-gestalt { width: 15.4%; border-color: var(--text-2); }
+.ethic-node.is-dimmed:not(:hover, :focus-visible) { filter: brightness(.65) saturate(.6); }
+.ethic-node:hover {
+  z-index: 1;
+  border-color: var(--text);
+  background: var(--row-selected);
+}
+.ethic-node.is-selected {
+  z-index: 2;
+  border-color: var(--amber);
+  background: var(--row-selected);
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--amber);
+}
+.ethic-node.is-selected::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  width: 18%;
+  aspect-ratio: 1;
+  background: var(--amber);
+  rotate: 45deg;
+}
+.ethic-node:hover { scale: 1.1; z-index: 3; }
+.ethic-node:active { scale: 1; }
+.ethic-node:focus-visible { outline-offset: 5px; z-index: 4; }
+
+.authority-section { padding: .85rem var(--gutter) 1rem; background: var(--rail-bg); }
+.authority-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .28rem;
+  margin-top: .45rem;
+}
+.authority-tile {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .25rem .32rem;
+  color: var(--text-2);
+  text-align: left;
+  font-size: .94rem;
+  line-height: 1.22;
+}
+.authority-tile img { flex: none; width: 2.35rem; height: 2.35rem; }
+.authority-tile.is-conflict:not(:hover, :focus-visible) { color: var(--text-3); }
+.authority-tile.is-conflict:not(:hover, :focus-visible) img { opacity: .64; }
+
+/* Ethics step: ring legend, point advice, labelled fallback nodes and a wheel that fits the step. */
+.wheel-legend { margin: .15rem var(--gutter) 0; max-width: none; color: var(--text-3); font-size: .8rem; line-height: 1.35; }
+.wheel-stage > .ethics-step { flex: 1 1 0; min-height: 0; }
+.ethics-step .ethic-node.is-unavailable { cursor: not-allowed; }
+.ethics-step .ethic-node.is-unavailable,
+.ethics-step .ethic-node.is-unavailable:hover,
+.ethics-step .ethic-node.is-unavailable:focus-visible { filter: brightness(.65) saturate(.6); }
+.ethics-step .ethic-node.is-unavailable:hover { scale: 1; border-color: var(--frame); background: var(--rail-bg); box-shadow: 0 0 0 2px var(--ground); }
+.ethic-node-fallback { color: var(--text); font-size: clamp(9px, 1.8cqw, 15px); font-weight: 700; line-height: 1; letter-spacing: -.02em; pointer-events: none; }
+.ethics-step .ethic-node.is-gestalt .ethic-node-fallback { font-size: clamp(10px, 2.4cqw, 20px); }
+@container (max-width: 37rem) {
+  .ethics-authority .authority-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 30rem) {
+  .ethics-authority .authority-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

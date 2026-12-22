@@ -1,10 +1,13 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-require('./data.js');
-require('./glossary.js');
-require('./keywords.js');
-require('./richtext.js');
-require('./wiki-search.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+await import('./data.js');
+await import('./glossary.js');
+const { KeywordGuide } = await import('./keywords.js');
+globalThis.KeywordGuide = KeywordGuide;
+const { RichText } = await import('./richtext.js');
+globalThis.RichText = RichText;
+const { WikiSearch } = await import('./wiki-search.js');
+globalThis.WikiSearch = WikiSearch;
 
 // A small Encyclopedia: rail order is civics, then jobs, then concepts.
 function search(list) {

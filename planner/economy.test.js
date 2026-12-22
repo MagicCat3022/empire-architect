@@ -1,7 +1,7 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 
 // Relevant excerpts from common/pop_jobs, inline_scripts/output/foundry_output,
 // economic_categories and static_modifiers/24_static_modifiers_jobs.txt.
@@ -56,8 +56,10 @@ globalThis.DATA = {
   },
   modifierNames: { planet_amenities_add: 'Amenities' },
 };
-require('./rules.js');
-require('./economy.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { Economy } = await import('./economy.js');
+globalThis.Economy = Economy;
 
 entry('job', 'miner', 'Miner', eq('category', 'worker'),
   block('resources', eq('category', 'planet_miners'),

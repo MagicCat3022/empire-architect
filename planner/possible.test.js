@@ -1,7 +1,7 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 const eq = (key, value) => [key, '=', value];
 const value = id => eq('value', id);
 const entry = (kind, name, ...script) => ({ kind, name, script });
@@ -50,8 +50,10 @@ globalThis.DATA = {
   },
   triggers: {},
 };
-require('./rules.js');
-require('./possible.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { Possible } = await import('./possible.js');
+globalThis.Possible = Possible;
 
 const build = patch => ({ ...empire, ...patch });
 const can = (patch, id) => Possible.canTake(build(patch), id);

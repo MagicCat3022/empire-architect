@@ -1,0 +1,52 @@
+/* Origin tile grid and origin hero */
+/* Origin tiles: the designer's picture grid */
+.origin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+  gap: .8rem;
+  padding: .4rem var(--gutter) 1.2rem;
+}
+.origin-tile {
+  position: relative;
+  display: flex;
+  background: var(--row);
+  border: 1px solid var(--hairline);
+}
+.origin-face, .origin-face:hover {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: .5rem;
+  padding: 0 0 .65rem;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text-2);
+  text-align: center;
+}
+.origin-face:hover, .origin-tile:focus-within .origin-face { color: var(--text); }
+.origin-picture { display: block; width: 100%; height: auto; aspect-ratio: 220 / 115; object-fit: cover; }
+.origin-name { display: grid; gap: .1rem; padding-inline: .5rem; font-weight: 500; line-height: 1.25; }
+.origin-tile:hover { border-color: var(--frame); }
+.origin-tile.current { border-color: var(--text-3); box-shadow: 0 0 0 1px var(--text-3); }
+.origin-tile.is-chosen { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
+.origin-tile.is-chosen .origin-face { color: var(--amber); }
+.origin-tile.is-conflict:not(:hover, :focus-within) .origin-face { color: var(--text-3); }
+.origin-tile.is-conflict:not(:hover, :focus-within) .origin-picture { filter: grayscale(.9) brightness(.5); }
+.origin-tile > .pick {
+  position: absolute;
+  top: .35rem;
+  right: .35rem;
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.3rem;
+  line-height: 1;
+  background: #0d1311d9;
+  border: 1px solid var(--frame);
+}
+.origin-tile > .pick:hover { background: var(--row-selected); }
+.origin-tile > .pick.is-remove { border-color: var(--amber); }
+#origin-sort { width: 8.6rem; }
+.origin-hero { display: block; width: 100%; height: auto; aspect-ratio: 220 / 115; object-fit: cover; border: 1px solid var(--frame); }
+.results-list > .wide { width: calc(100% - var(--gutter) * 2); margin: 1rem var(--gutter); }

@@ -1,0 +1,123 @@
+/* Three-column workspace: build panel, stage, inspector and the species step chrome */
+/* One grid on every view */
+#workspace { display: grid; grid-template-columns: var(--left) minmax(0, 1fr) var(--right); min-height: 0; }
+#workspace.spans .stage-panel { grid-column: 2 / -1; }
+.panel { min-width: 0; min-height: 0; overflow: auto; background: var(--rail-bg); overflow-wrap: break-word; }
+.stage-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-inline: 1px solid var(--hairline);
+  background: var(--ground);
+  container-type: inline-size;
+}
+.stage-head { display: grid; flex: none; gap: .5rem; padding: .85rem var(--gutter) .7rem; }
+.stage-title { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; }
+.stage-title h2 { font: 500 1.35rem/1.23 var(--font-title); letter-spacing: .02em; }
+.stage-hint { margin: 0; color: var(--text-3); font-size: .94rem; }
+.stage-body { flex: 1; min-height: 0; overflow: auto; padding-bottom: 1rem; scrollbar-gutter: stable; }
+/* On a wide stage the content keeps a readable width: the extra room becomes side padding, so the scrollbar stays at the edge. */
+.stage-head, .stage-body, .stage-foot { --gutter: max(var(--gutter-page), calc((100cqw - 58rem) / 2)); }
+.stage-foot { display: flex; flex: none; justify-content: space-between; gap: .8rem; padding: .7rem var(--gutter); background: var(--rail-bg); }
+.stage-foot button { min-width: 7rem; }
+
+/* Your empire */
+.capital-hero {
+  display: flex;
+  align-items: end;
+  min-height: 5.5rem;
+  padding: .7rem var(--gutter) .25rem;
+  /* A flat scrim keeps the empire name readable over any capital picture. */
+  background:
+    linear-gradient(#0d1311b3, #0d1311b3),
+    url('../icons/capital.webp') center / cover no-repeat;
+}
+#name {
+  width: 100%;
+  padding: .28rem 1.5rem .28rem 0;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c6c6c6' stroke-width='1.6'%3E%3Cpath d='M4 20l1-5L17 3l4 4L9 19zM14 6l4 4'/%3E%3C/svg%3E") right center / 1.05rem no-repeat;
+  box-shadow: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  font: 600 clamp(1.3rem, 1.5vw, 1.6rem)/1.25 var(--font-body);
+  text-shadow: 0 2px 4px var(--ground);
+  text-overflow: ellipsis;
+}
+#name:hover { border-color: var(--frame); }
+#name:focus { border-color: var(--amber); background-image: none; padding-right: 0; }
+.sheet-body { display: grid; gap: 1rem; padding: .7rem var(--gutter) 1.25rem; }
+.sheet-block { display: grid; gap: .15rem; }
+.sheet-block h3 { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; font-size: .95rem; color: var(--text-3); }
+.slot-counter { font: 500 .9rem/1.35 var(--font-body); color: var(--text-3); }
+.slot-counter.is-over { color: var(--bad); }
+.pips { display: inline-flex; flex-wrap: wrap; gap: .42rem; padding-inline: .1rem; }
+.pip { width: .51rem; height: .51rem; rotate: 45deg; border: 1px solid var(--frame); background: var(--ground); }
+.pip.filled { border-color: var(--amber); background: var(--amber); }
+.pip.over { border-color: var(--bad); background: var(--bad); }
+.slot-card { display: flex; align-items: center; gap: .4rem; min-height: 2.15rem; }
+.slot-name { display: flex; flex: 1; align-items: center; gap: .55rem; min-width: 0; padding: .15rem 0; text-align: left; }
+.slot-name > span:not(.icon-socket) { min-width: 0; }
+.slot-name:hover { color: var(--amber); background: none; }
+.slot-card.is-auto .slot-name { color: var(--text-3); }
+.empty-slot { padding: .3rem 0; }
+.icon-socket { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; }
+.icon-socket img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.icon-socket.is-lg { width: 2.25rem; height: 2.25rem; }
+.icon-socket.is-hero { width: 3rem; height: 3rem; }
+.icon-socket.is-hero img { width: 100%; height: 100%; }
+.icon-socket.is-round img, .ethic-node img { filter: brightness(1.14) saturate(1.08); }
+.kind-glyph { width: 62%; height: 62%; fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ethic-node .kind-glyph { width: 56%; height: 56%; }
+.slot-remove, .pick, .clear-btn, .modal-close, .sheet-close, .inspector-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+  font-size: 1.32rem;
+  line-height: 1;
+  color: var(--text-3);
+}
+.slot-remove { margin-right: -.4rem; }
+.slot-card:has(:is(.qty-stepper, .power)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .4rem; }
+.slot-card:has(:is(.qty-stepper, .power)) .slot-remove { grid-area: 1 / 2; }
+.qty-stepper { display: flex; grid-column: 1; margin-left: 2.55rem; }
+.qty-stepper button { padding: 0; width: 2.2rem; height: 2.15rem; color: var(--text); }
+.qty-stepper input {
+  width: 4.4rem;
+  text-align: center;
+  padding: .2rem;
+  border-color: var(--hairline);
+  appearance: textfield;
+}
+.qty-stepper input::-webkit-inner-spin-button { appearance: none; }
+.power {
+  grid-column: 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin-left: 2.55rem;
+  white-space: nowrap;
+  padding: .15rem 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  font-size: .85rem;
+  font-weight: 400;
+  color: var(--text-2);
+  text-align: left;
+}
+.power:hover { background: none; color: var(--text); }
+.power[aria-pressed='false'] { color: var(--text-3); }
+.power .switch { position: relative; flex: none; width: 1.7rem; height: .95rem; background: var(--ground); border: 1px solid var(--frame); }
+.power .switch::after { content: ''; position: absolute; top: 1px; left: 1px; width: .7rem; height: .7rem; background: var(--text-3); transition: translate 120ms ease-out; }
+.power[aria-pressed='true'] .switch { background: var(--row-selected); border-color: var(--amber); }
+.power[aria-pressed='true'] .switch::after { translate: .75rem 0; background: var(--amber); }
+.slot-card.is-disabled .slot-name { color: var(--text-3); text-decoration: line-through; }
+.slot-card.is-disabled .icon-socket { opacity: .45; filter: grayscale(1); }
+.about-link { justify-self: start; font-size: .88rem; color: var(--text-3); }
+.sheet-close, .inspector-close { display: none; position: absolute; top: .5rem; right: .5rem; z-index: 2; width: 2.6rem; height: 2.6rem; font-size: 1.6rem; color: var(--text); }
+.sheet-close { background: var(--ground); }

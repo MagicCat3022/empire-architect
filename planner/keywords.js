@@ -1,5 +1,4 @@
-(() => {
-  'use strict';
+import { Economy } from './economy.js';
 
   // Indexes entry names and aliases word by word, for whole-name lookups.
   function index(entries, aliases, links, escape) {
@@ -423,5 +422,4 @@
     window.addEventListener('resize', hide);
     window.addEventListener('blur', hide);
   }
-  globalThis.KeywordGuide = {index, install};
-})();
+  export const KeywordGuide = {index, install};

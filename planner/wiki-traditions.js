@@ -1,7 +1,9 @@
 // The Traditions category as trees or a table, and the small tree on a tradition's page. The trees
 // come from the Traditions module. Nothing here reads the open build.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
+import { Traditions } from './traditions.js';
+import { Wiki } from './wiki.js';
+import { WikiCatalog } from './wiki-catalog.js';
 
   const escape = text => RichText.escape(text);
   const TILE = 5.5, GAP = 1.25;
@@ -150,6 +152,5 @@
     box.outerHTML = miniHtml(box.dataset.wtId, button.dataset.wtAs);
   });
 
-  globalThis.Wiki?.register('category:tradition', render);
-  globalThis.WikiTraditions = {mini, shown, types, board};
-})();
+  Wiki?.register('category:tradition', render);
+  export const WikiTraditions = {mini, shown, types, board};

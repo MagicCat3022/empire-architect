@@ -1,7 +1,9 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-require('./keywords.js');
-require('./richtext.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { KeywordGuide } = await import('./keywords.js');
+globalThis.KeywordGuide = KeywordGuide;
+const { RichText } = await import('./richtext.js');
+globalThis.RichText = RichText;
 
 globalThis.Wiki = {register() {}, category: () => ({name: 'Civics'}), href: ({kind, id, section}) => [kind, id, section].filter(Boolean).join('/')};
 const civic = (types, source, extra = {}) => ({kind: 'civic', types, tags: [...(types.length ? types : ['none']), source], source: {mod: source}, ...extra});
@@ -21,9 +23,11 @@ const not = value => ['ethics', '=', [['NOT', '=', [['value', '=', value]]]]];
 requiring('brand', not('ethic_gestalt_consciousness'), ['ethics', '=', [['value', '=', 'ethic_materialist']]],
   ['is_nomadic', '=', 'no'], not('ethic_pacifist'));
 requiring('apostle', ['authority', '=', [['NOT', '=', [['value', '=', 'auth_corporate']]]]]);
-require('./rules.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
 RichText.init({entries: DATA.entries});
-require('./wiki-catalog.js');
+const { WikiCatalog } = await import('./wiki-catalog.js');
+globalThis.WikiCatalog = WikiCatalog;
 
 const config = WikiCatalog.configure('civic');
 const rows = WikiCatalog.rowsFor('civic', config);

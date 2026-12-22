@@ -1,6 +1,3 @@
-(() => {
-  'use strict';
-
   const yes = { ok: true }, no = { ok: false }, unknown = { ok: null };
   const lists = new Set(['ethics', 'civics', 'authority', 'origin', 'country_type', 'traits',
     'species_archetype', 'species_class', 'graphical_culture', 'preferred_planet_class', 'ship_categories']);
@@ -2224,7 +2221,7 @@
   }
 
   let typesOf, types = [];
-  globalThis.Rules = {
+  export const Rules = {
     get speciesTypes() {
       if (typesOf !== DATA.speciesClasses) types = (DATA.speciesClasses || []).map(({ id, name }) => ({ id, name }));
       typesOf = DATA.speciesClasses;
@@ -2232,4 +2229,3 @@
     },
     check, ethicChoices, conditions, requirements, lines, test: (script, build, flags) => group({ build, flags }, script).ok,
   };
-})();

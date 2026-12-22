@@ -1,7 +1,7 @@
 // Encyclopedia search: the index, the ranking, the grouped dropdown under the field in the top
 // strip and its keyboard handling. Nothing here reads the open build.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
+import { Wiki } from './wiki.js';
 
   // How a name can match, best first. A match found only after correcting a typo ranks TYPO lower.
   const [EXACT, PREFIX, WORD, PART, ALIAS, ALIAS_PREFIX, ALIAS_PART, LETTERS, EFFECT, TEXT, TYPO] = [0,1,2,3,4,5,6,7,8,9,10];
@@ -265,8 +265,7 @@
   // Ids of one category that match a filter query, or null when the query filters nothing.
   const matches = (query, kind) => normalize(query) ? current().rank(query, kind).map(hit => hit.doc.id) : null;
 
-  globalThis.WikiSearch = {index, matches};
-  if (!globalThis.Wiki) return;
+  export const WikiSearch = {index, matches};
 
   const {escape} = RichText;
   const count = new Intl.NumberFormat('en').format;
@@ -464,4 +463,3 @@
   }
 
   Wiki.register('search', mount);
-})();

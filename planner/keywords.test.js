@@ -1,7 +1,8 @@
 'use strict';
-const {test} = require('node:test');
-const assert = require('node:assert/strict');
-require('./keywords.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const { KeywordGuide } = await import('./keywords.js');
+globalThis.KeywordGuide = KeywordGuide;
 
 const names = KeywordGuide.index({
   building_food_processing_facility: {id:'building_food_processing_facility', name:'Food Processing Facilities', kind:'building'},

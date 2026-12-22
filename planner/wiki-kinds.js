@@ -1,7 +1,8 @@
 // The column, facet and section config of each Encyclopedia category other than Civics.
 // Nothing here reads the open build.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
+import { Wiki } from './wiki.js';
+import { WikiCatalog } from './wiki-catalog.js';
 
   const escape = text => RichText.escape(text);
   const plain = text => RichText.plain(text);
@@ -347,5 +348,4 @@
     sections: conceptGroups.sections
   });
 
-  globalThis.WikiKinds = {amounts, ethics, related, usedFor};
-})();
+  export const WikiKinds = {amounts, ethics, related, usedFor};

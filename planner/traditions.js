@@ -1,5 +1,4 @@
-(() => {
-  'use strict';
+import { Rules } from './rules.js';
 
   // Tradition trees as the traditions screen draws them: each category holds an adoption
   // tradition, five traditions placed on a grid, and a finishing tradition. A tradition can have
@@ -88,7 +87,7 @@
     });
   }
 
-  globalThis.Traditions = {
+  export const Traditions = {
     trees: visible,
     tree: id => categories().find(category => category.id === id),
     // The tree a tradition or one of its swaps belongs to.
@@ -96,4 +95,3 @@
     available: (category, build) => holds(category.potential, build),
     description, variants, ids, links, grid, paths,
   };
-})();

@@ -1,7 +1,10 @@
 // Entry pages: what an entry does, needs and conflicts with, and what it touches.
 // Nothing here reads the open build. Conditions are worded against an empty one.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
+import { Rules } from './rules.js';
+import { Traditions } from './traditions.js';
+import { Wiki } from './wiki.js';
+import { WikiTraditions } from './wiki-traditions.js';
 
   const escape = str => RichText.escape(str);
   const EMPTY_BUILD = {civics: [], ethics: [], traits: [], technologies: [], traditions: [], perks: [], edicts: [], decisions: [], buildings: {}, jobs: {}, policies: {}};
@@ -34,8 +37,8 @@
   const nameOf = id => entryOf(id)?.name || pretty(String(id).replace(/^\w+:/, ''));
   // An entry without a game icon keeps an empty slot, so the names in a list still line up.
   const icon = id => entryOf(id)?.icon ? `<img src="${escape(entryOf(id).icon)}" alt="">` : '<span class="no-icon"></span>';
-  const route = id => ({kind: globalThis.Wiki?.categoryOf(id) || meta(id).kind || entryOf(id)?.kind || '', id});
-  const href = id => globalThis.Wiki?.href(route(id)) || `#/wiki/${route(id).kind}/${id}`;
+  const route = id => ({kind: Wiki.categoryOf(id) || meta(id).kind || entryOf(id)?.kind || '', id});
+  const href = id => Wiki.href(route(id)) || `#/wiki/${route(id).kind}/${id}`;
   const ref = (id, label = nameOf(id)) => entryOf(id)
     ? `<a class="wiki-ref" href="${escape(href(id))}">${icon(id)}${escape(label)}</a>` : escape(label);
   const block = (script, key) => (script || []).filter(([k, , v]) => k === key && Array.isArray(v)).map(([, , v]) => v);
@@ -445,7 +448,7 @@
     const w = meta(id);
     const kind = DATA.entries[id]?.kind || w.kind || e.kind;
     const flavor = kind === 'resource' || kind === 'concept' || kind === 'trait' ? '' : e.desc;
-    const tree = kind === 'tradition' || kind === 'tradition_variant' ? globalThis.WikiTraditions?.mini(id) || '' : '';
+    const tree = kind === 'tradition' || kind === 'tradition_variant' ? WikiTraditions.mini(id) || '' : '';
     const effects = effectsHTML(id, e, w, kind);
     return `<article class="wiki-entry">
       <div class="entry-main">
@@ -486,6 +489,5 @@
     if (at.section) requestAnimationFrame(() => element.querySelector(`#wiki-${CSS.escape(at.section)}`)?.scrollIntoView());
   }
 
-  globalThis.Wiki?.register('entry', render);
-  globalThis.WikiEntry = {page, tip, civicJobs, jobCivics, conditionText, kindLine, exclusiveIds, statLine};
-})();
+  Wiki?.register('entry', render);
+  export const WikiEntry = {page, tip, civicJobs, jobCivics, conditionText, kindLine, exclusiveIds, statLine};

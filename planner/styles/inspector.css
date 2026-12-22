@@ -1,0 +1,100 @@
+/* Inspector, remediation trail, validation, requirement lists and dossier */
+/* Inspector and validation */
+.inspector-panel, .modal-body, .empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem var(--gutter) 1.5rem;
+}
+.inspector-panel { position: relative; }
+.inspector-panel > *, .modal-body > * { flex-shrink: 0; }
+.inspector-panel.closable .inspector-close { display: grid; }
+.back-link { align-self: flex-start; }
+.inspector-hint { color: var(--text-3); }
+.dossier-header { display: flex; align-items: center; gap: .8rem; }
+.dossier-header > div { display: flex; flex-direction: column; gap: .2rem; }
+.dossier-header h2 { font-size: 1.45rem; }
+.flavor-quote { color: var(--lore); white-space: pre-line; }
+.report-box { font-size: .95rem; }
+.verdicts { display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
+.verdict { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; }
+.verdict:not(.is-bad, .is-warn) { color: var(--good); }
+.dossier-header h2 { color: var(--amber); }
+.report-owner { display: block; margin-top: .4rem; color: var(--text-2); }
+.in-game-checks { margin-top: .4rem; }
+.in-game-checks > summary { color: var(--text-2); cursor: pointer; }
+.in-game-checks > p { margin: .3rem 0; color: var(--text-3); font-size: .9rem; }
+.requirements { margin-block: .5rem; font-size: .95rem; }
+.requirements > summary, .conditions summary { color: var(--text); }
+.requirements > summary { display: flex; align-items: center; gap: .4rem; }
+.conditions {
+  margin: .35rem 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.38;
+  color: var(--text-2);
+}
+.conditions li {
+  display: grid;
+  grid-template-columns: 1.1em minmax(0, 1fr);
+  gap: .4em;
+  align-items: start;
+  margin: .25rem 0;
+}
+.condition-mark {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  object-fit: contain;
+  vertical-align: middle;
+  text-align: center;
+  font-weight: 700;
+}
+li > .condition-mark { margin-top: .13em; }
+.interaction + .interaction { margin-top: .6rem; }
+.report-box summary, .drawer > summary, .summary-row > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  list-style: none;
+  font-weight: 500;
+}
+summary::-webkit-details-marker { display: none; }
+summary::marker { content: ''; }
+details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  list-style: none;
+}
+.requirements > summary { justify-content: flex-start; }
+details > summary::after {
+  content: '';
+  flex: none;
+  width: .48rem;
+  height: .48rem;
+  margin: 0 .3rem .2rem 0;
+  border-bottom: 1.5px solid;
+  border-right: 1.5px solid;
+  rotate: 45deg;
+}
+details[open] > summary::after { rotate: 225deg; margin-bottom: -.2rem; }
+.report-box summary:hover, .drawer > summary:hover { color: var(--amber); }
+.report-box ul { font-size: .91rem; }
+.report-box li::marker { color: var(--text-3); }
+.dossier-section, .overlap-card, .source-breakdown, .drawer-body, .saved-card {
+  display: flex;
+  flex-direction: column;
+  gap: .72rem;
+}
+.dossier-section, .overlap-card { margin-top: .4rem; }
+.stat-row { display: flex; align-items: baseline; gap: .75rem; padding: .35rem 0; color: var(--text-2); }
+.stat-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.stat-row::after { content: ''; flex: 1 1 .5rem; min-width: .5rem; border-bottom: 1px dotted var(--frame); }
+.stat-row b { order: 1; white-space: nowrap; }
+.drawer > summary { padding: .7rem 0; }
+.drawer[open] > summary { color: var(--text); }
+.drawer-body { padding-bottom: .8rem; }
+.shared-item { display: grid; gap: .1rem; }

@@ -1,0 +1,116 @@
+/* Shared base: design tokens, reset, typography, buttons, fields, notices */
+@font-face {
+  font-family: 'Orbitron';
+  src: url('../Orbitron.ttf') format('truetype');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+/* The game's colours: surfaces sampled from its panels, text roles from interface/fonts.gfx (docs/design/encyclopedia.md, "Visual language"). */
+:root {
+  --ground: #0d1311;
+  --rail-bg: #0a0f0d;
+  --row: #141d1a;
+  --row-hover: #1b2924;
+  --row-selected: #21322b;
+  --frame: #2e5745;
+  --hairline: #1a2621;
+  --text: #eef2ee;
+  --text-2: #c6c6c6;
+  --text-3: #93a09a;
+  --disabled: #4d5a54;
+  --lore: #c3b091;
+  --amber: #fbaa29;
+  --cyan: #1fe0ca;
+  --good: #29e126;
+  --bad: #fc5646;
+  --font-body: 'Segoe UI', Tahoma, sans-serif;
+  --font-title: 'Orbitron', var(--font-body);
+  --font-mono: Consolas, monospace;
+  --gutter-page: clamp(.85rem, 1.24vw, 1.5rem);
+  --gutter: var(--gutter-page);
+  --left: clamp(16.5rem, 20vw, 18.5rem);
+  --right: clamp(19rem, 27vw, 25rem);
+  font: clamp(93.75%, 1.05vw, 100%)/1.45 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--ground);
+  accent-color: var(--amber);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, h4, p, pre { margin: 0; }
+body {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 120rem);
+  justify-content: center;
+}
+
+.starfield, #notice:empty { display: none; }
+h1, h2, h3 { font: 600 1.45rem/1.23 var(--font-body); text-wrap: balance; }
+h3 { font-size: 1.14rem; }
+h4, b, strong { font-weight: 600; }
+p, ul { color: var(--text-2); }
+p { white-space: pre-line; max-width: 72ch; }
+ul { padding-left: 1.25em; margin: .55rem 0 0; }
+li + li { margin-top: .35rem; }
+small { font-size: .88rem; color: var(--text-3); }
+pre, code { font-family: var(--font-mono); }
+pre {
+  padding: .85rem 1rem;
+  white-space: pre-wrap;
+  font-size: .875rem;
+  color: var(--text-2);
+  background: var(--ground);
+}
+
+button, input, select {
+  min-width: 0;
+  padding: .43rem .8rem;
+  border: 1px solid var(--hairline);
+  border-radius: 0;
+  background: var(--row);
+  color: inherit;
+  font: inherit;
+  line-height: 1.35;
+  font-variant-numeric: inherit;
+}
+button, select, summary { cursor: pointer; touch-action: manipulation; }
+button { font-weight: 500; }
+button:hover, select:hover { background-color: var(--row-hover); color: var(--text); }
+button:active, button[aria-expanded="true"] { background-color: var(--row-selected); }
+input, select { background: var(--ground); }
+input::placeholder { color: var(--text-3); }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.primary { color: var(--amber); border-color: var(--amber); font-weight: 600; }
+.primary:hover { color: var(--amber); }
+.btn-danger { color: var(--bad); }
+.btn-danger:hover, .slot-remove:hover, .pick.is-remove:hover { color: var(--ground); background: var(--bad); }
+.wide { width: 100%; padding: .57rem .8rem; }
+.link, .workspace-nav button, .subtabs button, .menu button, .slot-name, .slot-remove, .pick, .clear-btn,
+.modal-close, .modal-back, .sheet-close, .inspector-close, .authority-tile, .item, .choice, .empty-slot {
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.link, .empty-slot {
+  padding: 0;
+  color: var(--cyan);
+  text-align: left;
+  line-height: inherit;
+}
+.link:hover, .empty-slot:hover { background: none; color: var(--text); text-decoration: underline; text-underline-offset: .18em; }
+.good { color: var(--good); }
+.bad, .is-bad { color: var(--bad); }
+.warn, .is-warn { color: var(--text-2); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.row > * { min-width: 0; }
+.row > small { min-width: min-content; }
+.row:has(> .wide) { align-items: stretch; }
+.row:empty { display: none; }

@@ -1,5 +1,4 @@
-(() => {
-  'use strict';
+import { Rules } from './rules.js';
 
   const field = (script, key) => script.find(([k]) => k === key)?.[2];
   const listHas = (list, value) => list.some(([, , item]) => item === value);
@@ -881,5 +880,4 @@
     };
   }
 
-  globalThis.Economy = { calculate, aliases, rowFor, activeVariant, resolveVariant, civicSwap, summarize, ledger };
-})();
+  export const Economy = { calculate, aliases, rowFor, activeVariant, resolveVariant, civicSwap, summarize, ledger };

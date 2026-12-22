@@ -1,7 +1,7 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 
 const eq = (key, value) => [key, '=', value];
 const entries = {};
@@ -29,9 +29,12 @@ const categories = {
   planet_researchers: [eq('parent', 'planet_jobs')],
 };
 globalThis.DATA = { entries, relations: [], categories, modifierGroups: {}, limits: { popUnit: 100 } };
-require('./rules.js');
-require('./economy.js');
-require('./connections.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { Economy } = await import('./economy.js');
+globalThis.Economy = Economy;
+const { Connections } = await import('./connections.js');
+globalThis.Connections = Connections;
 const { matches } = Connections(DATA);
 
 test('a civic that boosts every job is no synergy partner', () => {

@@ -1,7 +1,8 @@
 // The Encyclopedia's category pages: a filter row and a sortable table that loads 50 rows at a time.
 // The filter, sort and query state lives in the route. Nothing here reads the open build.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
+import { Rules } from './rules.js';
+import { Wiki } from './wiki.js';
 
   const PAGE = 50;
   const TYPES = [['standard', 'Standard'], ['corporate', 'Corporate'], ['hive', 'Hive Mind'], ['machine', 'Machine Intelligence'], ['none', 'Not for players']];
@@ -286,10 +287,9 @@
     fill(el, table, (history.state?.wiki?.scroll || 0) + el.clientHeight);
   }
 
-  globalThis.WikiCatalog = {
+  export const WikiCatalog = {
     // Sets one category's noun, columns, facets, sections, rows or default sort.
     kind: (kind, config) => configs.set(kind, config),
     render, configure, readState, writeState, select, rowsFor, effectCount, cells: {effects: effectsCell, requires: requiresCell}
   };
-  globalThis.Wiki?.register('category', render);
-})();
+  Wiki?.register('category', render);
