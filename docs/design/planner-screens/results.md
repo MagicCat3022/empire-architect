@@ -33,16 +33,14 @@ The page drops the build sidebar: the empire summary shows the same picks. Four 
 
 **Empire** (questions 1 to 4). Left: the game's empire summary. It has the name, government, authority and ruler title, a short banner with flag, portrait and homeworld, and then Government, Ethics, Species, Civics and Origin with icons. The origin shows its effects, the colony modifier of the first 20 years included. Right: a status line, "Good at" and "Held back". Each row shows the pick icons that cause it and ends in ›, as every row that opens something does. The status line says how many ethic points are free (this empire spends 3 of 5; the minimum is 3).
 
-**How picks combine** (question 5). One table. A row reads left to right: the value without ethics and civics, each pick's share, the result. Additions come before percentages, so Priest Unity reads 3, +1, +0.5, +20%, 5.4. Job output per 100 workforce, extra jobs as pops grow and empire-wide stats are separate groups, because their units differ. The last row names all five closed policy options.
+**How picks combine** (question 5). One table. A row reads left to right: the value without ethics and civics, each pick's share, the result. Additions come before percentages, so Priest Unity reads 3, +1, +0.5, +20%, 5.4. Job output per 100 workforce, extra jobs as pops grow and empire-wide stats are separate groups, because their units differ. Upkeep is written as a cost (2, +0.5, 2.5). Each closed policy option has its own row.
 
 **Modifiers** (question 6). Two columns of groups by what the modifier affects: research and unity, jobs, pops and stability, government and leaders, military and exploration. Inside a group the largest value comes first, percentages and flat values ranked by their size. Each row names its sources at the size of the total, with their share when there is more than one. Political power is a flat number with no good or bad colour, because whether more is good depends on the player. Extra jobs read as the game words them, "+1 per 2,500 pops" (0.04 workforce per pop, 100 workforce per job).
 
-**Start and unlocks** (question 7). Four columns:
+**Start and unlocks** (question 7). Two columns:
 
-- What you start with.
-- What your picks unlock (jobs, technologies, edicts).
-- Research odds: the five largest changes each way, with the totals (19 more often, 35 less often), and a button that lists all 54 ([review-draws.html](review-draws.html)).
-- Policy options a pick closes, and options only a pick opens.
+- Left: what you start with, then what your picks unlock (jobs, technologies, edicts). A row that needs a pick names it: "Only with Fanatic Spiritualist".
+- Right: research, then policy options. Research shows the five largest changes each way, "More likely to be offered" (19) and "Less likely to be offered" (34), and a button that lists all 53 in two scrolling columns ([review-draws.html](review-draws.html)). Policy options a pick closes, and options only a pick opens, follow.
 
 ### Glance, hover, click
 
@@ -55,7 +53,7 @@ The page drops the build sidebar: the empire summary shows the same picks. Four 
 - **Good at:** a row for each area where the net effect helps the player: unity, stability, empire size, exploration, edict fund, research, trade, resources. A job swap counts through the job's output.
 - **Held back:** a net penalty, a policy option a pick closes that changes play (war, bombardment, slavery), and a bonus that only repays a penalty. An area with no bonus and no penalty is not listed.
 - **Your picks unlock:** the gate (`potential`, `allow`, `possible`) is true for the build and not true for the same build without ethics and civics. An unknown gate is not listed.
-- **Research odds:** multiply the `factor`s of the `weight_modifier` rows that pass for the build and not for the build without ethics and civics. A product below 1 goes under "Less often". Starting technologies, technologies with a weight of 0 for this empire and technologies with an arkship prerequisite are left out. The app needs a full prerequisite check in place of the arkship rule. Today's page lists Existential Campaigns and Synchronized Defenses as unlocked by Pacifist, and Pacifist makes both rarer (×0.5 and ×0.75).
+- **Research odds:** the factor on a technology is the ratio of its total weight multipliers with and without the picks: the product of the `weight_modifier` factors that pass for the build, divided by the product of those that pass for the same build without ethics and civics. A ratio above 1 is "More likely to be offered", below 1 "Less likely to be offered". Left out: starting technologies; a technology with a weight of 0 for this empire; a technology whose own gate, or any prerequisite's gate, is false for this empire (the nomad war moons need arkships, so only a nomadic empire reaches them).
 - **Computer-only:** `ai_weight` rows and gates that only AI empires pass are dropped.
 - **Policies:** an option counts as closed when it is false for the build and not false without ethics and civics. The pick shown is the one whose removal opens it again. Policies carry the game's names.
 
@@ -125,8 +123,8 @@ The status line becomes one red row per conflict or shortfall from `Rules.check`
 
 - **Header:** planet globe, name, class and climate. Eight goal buttons replace the presets, with the label "600 workforce, replacing your jobs". The colony art is hidden at 1280.
 - **Balance strip:** every resource the colony makes or uses, like the game's Colony Production and Colony Deficit. Shortages come first, in red. At 1280 only the shortages keep their names beside the icon.
-- **Workforce:** strata as in the game (Elites, Specialists, Workers, Bio-Trophies). One row per job: icon, the name the empire sees (Priest, High Priest, Nuclear Technician), its total output and upkeep, the jobs the buildings provide, and the workforce assigned with a −/+ stepper. A line above says that 100 workforce is one job, that district jobs are not counted, and that the totals leave out Prosperous Unification (job output +10% for the first 20 years). At 1920×1080 each job has a full line.
-- **Right column:** the shortage card, then the buildings with the job slots each one adds.
+- **Workforce:** strata as in the game (Elites, Specialists, Workers, Bio-Trophies). One row per job: icon, the name the empire sees (Priest, High Priest, Nuclear Technician), its total output and upkeep, the places the buildings provide, and the workforce assigned with a −/+ stepper. Under the places a row says "all fit" or how many are "not checked" (Physicist: 60 in buildings, 140 not checked). A line above says that 100 workforce is one job, that workers beyond the buildings need district jobs, which the planner does not count, so it cannot say they fit, and that the totals leave out Prosperous Unification (job output +10% for the first 20 years). Numbers have up to two decimals everywhere (Priest Trade +4.04). At 1920×1080 each job has a full line.
+- **Right column:** the shortage card, then the buildings with the job slots each one adds. At 1280 the resource strip stacks each value over its name, and the buildings keep their job names.
 
 ### Glance, hover, click
 
@@ -136,7 +134,7 @@ The status line becomes one red row per conflict or shortfall from `Rules.check`
 
 ### Putting pops into jobs
 
-The row is the control and the result: the stepper changes the row's output, the stratum total and the balance strip at once. Nothing about a job lives in a sidebar. A job at 0 keeps its row until the player leaves the page, so a mistake is one click to undo. More workers than the buildings provide is allowed, because districts also give jobs.
+The row is the control and the result: the stepper changes the row's output, the stratum total and the balance strip at once. Nothing about a job lives in a sidebar. A job at 0 keeps its row until the player leaves the page, so a mistake is one click to undo. More workers than the buildings provide is allowed, because districts also give jobs; the row marks them as not checked.
 
 ### Shortage card and researchers
 
@@ -158,11 +156,11 @@ Today the planner offers every job whose conditions it cannot decide: for this n
 4. A job the empire can never work (Bio-Trophy, which needs a machine servitor or machine cult empire) and a job the game assigns by itself (Criminal, Deviant Drone, purge and assimilation) are not listed. Search finds it and says why.
 5. A condition that is still unknown (a planet feature, a country flag) puts the job in the second list with the game's condition line. It is never offered as available.
 
-Rows the empire can work have a "+ Add" button and name each resource per 100 workforce.
+Rows the empire can work have a "+ Add" button and name what 100 workforce gives and costs each month: resources, and also amenities, naval capacity, defense armies, stability, pop growth and pop assembly.
 
 ### Job breakdown
 
-A click on a job opens a panel on the right, so the job rows and totals stay visible. It shows what the job makes and uses, line by line, what these workers also give (Amenities, Stability), where the jobs come from and what the job needs.
+A click on a job opens a panel between the job rows and the right column, so the job rows, the totals, the shortage card and the buildings stay visible. It shows what the job makes and uses, line by line, what these workers also give (Amenities, Stability), where the jobs come from and what the job needs.
 
 Step 1 is a change to the planner's rule test (`Rules.test` needs the default pop's answers), not an export.
 
@@ -188,7 +186,7 @@ Two different jobs with one name (the game has several) get the source in grey a
 
 ### Empty state
 
-No jobs: the balance strip says nothing is made or used, and the page offers "Add a job" and "Put the homeworld's starting buildings here".
+No jobs: the balance strip says nothing is made or used, and the page says "Give it a goal, or add one job at a time", with the goal buttons, "+ Add a job" and "Add the starting buildings, with no workers".
 
 ### Error state
 
@@ -205,6 +203,7 @@ A job the build no longer allows (the player changed a civic) keeps its row in r
 | Job name, icon, output, upkeep | Today: `Economy.calculate().jobs[]` (`variant`, `net`). |
 | Strata | Today: the job script's `category`. |
 | Job breakdown | Today: `jobs[].breakdown`, `local`, `notes`. |
+| What a job gives besides resources | Today: `jobs[].local`. It lists the Soldier's blocks twice, so the screen shows each identical one once. The export or `Economy` needs a fix. |
 | Building job slots | Today: `job_*_add` in the building script's `planet_modifier` and `triggered_planet_modifier` blocks. The app has to evaluate them; `Economy` does not. |
 | Prosperous Unification in the totals | Not calculated today, and the screen says so. |
 | Districts and their slots | **New export.** `data.js` has no district entries, so the mockup has no district cards. With districts, they sit above the buildings in the right column, as in the game. |
