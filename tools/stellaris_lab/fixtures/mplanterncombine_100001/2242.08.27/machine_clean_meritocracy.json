@@ -1,6 +1,6 @@
 {
   "caseId": "machine_clean_meritocracy",
-  "save": "mpgothmommy33_-1405523258/2242.08.27",
+  "save": "mplanterncombine_100001/2242.08.27",
   "gameVersion": "Corona Borealis v4.6.2",
   "modListHash": "379c96abecdc85b22005e4dcaf5cd2b953e8eaa4b6d0c6267d41504970250c9e",
   "dlc": {
@@ -54,8 +54,8 @@
     "caseBegun": true,
     "caseComplete": true,
     "country": {
-      "name": "Goth Mommy :3",
-      "species": "mommy",
+      "name": "Lantern Combine",
+      "species": "Lantern",
       "class": "MACHINE",
       "government": "Holy Tribunal",
       "origin": "Prosperous Unification"
@@ -99,23 +99,23 @@
         "name": "RELIC",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 2300
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 2645
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1107
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 5234
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 887
           }
         ],
@@ -141,23 +141,23 @@
         "name": "A02",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 2364
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 210
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 762
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 342
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 114
           }
         ],
@@ -178,31 +178,31 @@
         "name": "A03",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1100
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 292
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1500
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 304
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1123
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 547
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 11
           }
         ],
@@ -222,11 +222,11 @@
         "name": "A04",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 98
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 2
           }
         ],

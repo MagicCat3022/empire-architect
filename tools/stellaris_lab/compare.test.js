@@ -27,20 +27,20 @@ test('parser reads the lab markers and completes', () => {
 
 test('parser strips the engine backslash prefix from localized values', () => {
   const text = [
-    '[x] LAB_COUNTRY|\\Goth Mommy :3|\\mommy|\\Machine|\\Great Houses|\\Prosperous Unification',
+    '[x] LAB_COUNTRY|\\Lantern Combine|\\Lantern|\\Machine|\\Great Houses|\\Prosperous Unification',
     '[x] LAB_PLANET|\\A02',
-    '[x] LAB_POPGROUP|\\A02|\\mommy|\\2300',
+    '[x] LAB_POPGROUP|\\A02|\\Lantern|\\2300',
   ].join('\n');
   const out = parseLog(text);
   assert.deepEqual(out.country, {
-    name: 'Goth Mommy :3',
-    species: 'mommy',
+    name: 'Lantern Combine',
+    species: 'Lantern',
     class: 'MACHINE',
     government: 'Great Houses',
     origin: 'Prosperous Unification',
   });
   assert.deepEqual(out.planetOrder, ['A02']);
-  assert.deepEqual(out.planets.A02.popgroups, [{ species: 'mommy', pops: 2300 }]);
+  assert.deepEqual(out.planets.A02.popgroups, [{ species: 'Lantern', pops: 2300 }]);
 });
 
 test('all nine reference build picks are present after apply', () => {
@@ -182,7 +182,7 @@ test('fixture writer writes one fixture per complete case with metadata and DLC 
     const logText = wrappedSample(['machine_user', 'machine_second']);
     const result = writeFixtures({
       logText,
-      save: 'mpgothmommy33_-1405523258/2242.08.27',
+      save: 'mplanterncombine_100001/2242.08.27',
       meta: { gameVersion: 'v4.6.2', modListHash: 'hash-sample', dlcNote: 'no-DLC game' },
       fixturesRoot: temp,
       caseIds: ['machine_user', 'machine_second'],
@@ -191,11 +191,11 @@ test('fixture writer writes one fixture per complete case with metadata and DLC 
     assert.deepEqual(result.errors, []);
     assert.deepEqual(result.missing, []);
     assert.equal(result.written.length, 2);
-    const dir = path.join(temp, 'mpgothmommy33_-1405523258/2242.08.27');
+    const dir = path.join(temp, 'mplanterncombine_100001/2242.08.27');
     for (const file of result.written) assert.ok(file.startsWith(dir));
     const first = JSON.parse(fs.readFileSync(path.join(dir, 'machine_user.json'), 'utf8'));
     assert.equal(first.caseId, 'machine_user');
-    assert.equal(first.save, 'mpgothmommy33_-1405523258/2242.08.27');
+    assert.equal(first.save, 'mplanterncombine_100001/2242.08.27');
     assert.equal(first.gameVersion, 'v4.6.2');
     assert.equal(first.modListHash, 'hash-sample');
     assert.equal(first.dlc.note, 'no-DLC game');
@@ -205,7 +205,7 @@ test('fixture writer writes one fixture per complete case with metadata and DLC 
 
     const partial = writeFixtures({
       logText,
-      save: 'mpgothmommy33_-1405523258/2242.08.27',
+      save: 'mplanterncombine_100001/2242.08.27',
       meta: { gameVersion: 'v4.6.2', modListHash: 'hash-sample' },
       fixturesRoot: temp,
       caseIds: ['machine_user', 'machine_missing'],

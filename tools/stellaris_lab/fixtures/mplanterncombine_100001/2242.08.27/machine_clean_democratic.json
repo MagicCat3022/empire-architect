@@ -1,6 +1,6 @@
 {
-  "caseId": "machine_civic_ascensionists",
-  "save": "mpgothmommy33_-1405523258/2242.08.27",
+  "caseId": "machine_clean_democratic",
+  "save": "mplanterncombine_100001/2242.08.27",
   "gameVersion": "Corona Borealis v4.6.2",
   "modListHash": "379c96abecdc85b22005e4dcaf5cd2b953e8eaa4b6d0c6267d41504970250c9e",
   "dlc": {
@@ -50,22 +50,22 @@
     "done": true,
     "hook": false,
     "applied": true,
-    "caseId": "machine_civic_ascensionists",
+    "caseId": "machine_clean_democratic",
     "caseBegun": true,
     "caseComplete": true,
     "country": {
-      "name": "Goth Mommy :3",
-      "species": "mommy",
+      "name": "Lantern Combine",
+      "species": "Lantern",
       "class": "MACHINE",
-      "government": "Great Houses",
-      "origin": "Great Mosaic"
+      "government": "Theocratic Republic",
+      "origin": "Prosperous Unification"
     },
     "picks": {
-      "origin_great_mosaic": {
+      "origin_default": {
         "kind": "origin",
         "value": "yes"
       },
-      "auth_oligarchic": {
+      "auth_democratic": {
         "kind": "authority",
         "value": "yes"
       },
@@ -73,7 +73,7 @@
         "kind": "ethic",
         "value": "yes"
       },
-      "ethic_authoritarian": {
+      "ethic_egalitarian": {
         "kind": "ethic",
         "value": "yes"
       },
@@ -81,15 +81,11 @@
         "kind": "ethic",
         "value": "yes"
       },
-      "civic_superstitious_beliefs": {
+      "civic_meritocracy": {
         "kind": "civic",
         "value": "yes"
       },
-      "civic_divine_council": {
-        "kind": "civic",
-        "value": "yes"
-      },
-      "civic_harmonious_hierarchy": {
+      "civic_pleasure_seekers": {
         "kind": "civic",
         "value": "yes"
       },
@@ -103,24 +99,24 @@
         "name": "RELIC",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 2300
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 2645
           },
           {
-            "species": "mommy",
-            "pops": 741
+            "species": "Lantern",
+            "pops": 1573
           },
           {
-            "species": "mommy",
-            "pops": 5234
+            "species": "Lantern",
+            "pops": 4768
           },
           {
-            "species": "mommy",
-            "pops": 1253
+            "species": "Lantern",
+            "pops": 887
           }
         ],
         "jobs": {},
@@ -145,24 +141,28 @@
         "name": "A02",
         "popgroups": [
           {
-            "species": "mommy",
-            "pops": 2364
+            "species": "Lantern",
+            "pops": 2250
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 324
           },
           {
-            "species": "mommy",
-            "pops": 648
+            "species": "Lantern",
+            "pops": 762
           },
           {
-            "species": "kitten",
-            "pops": 342
+            "species": "Ember",
+            "pops": 228
           },
           {
-            "species": "kitten",
-            "pops": 114
+            "species": "Ember",
+            "pops": 14
+          },
+          {
+            "species": "Ember",
+            "pops": 214
           }
         ],
         "jobs": {},
@@ -182,28 +182,32 @@
         "name": "A03",
         "popgroups": [
           {
-            "species": "mommy",
-            "pops": 1235
+            "species": "Lantern",
+            "pops": 1100
           },
           {
-            "species": "kitten",
-            "pops": 438
+            "species": "Ember",
+            "pops": 292
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1500
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 304
           },
           {
-            "species": "mommy",
-            "pops": 988
+            "species": "Lantern",
+            "pops": 1123
           },
           {
-            "species": "kitten",
-            "pops": 412
+            "species": "Ember",
+            "pops": 300
+          },
+          {
+            "species": "Ember",
+            "pops": 258
           }
         ],
         "jobs": {},
@@ -222,18 +226,22 @@
         "name": "A04",
         "popgroups": [
           {
-            "species": "mommy",
-            "pops": 98
+            "species": "Lantern",
+            "pops": 25
           },
           {
-            "species": "mommy",
-            "pops": 2
+            "species": "Lantern",
+            "pops": 74
+          },
+          {
+            "species": "Lantern",
+            "pops": 1
           }
         ],
         "jobs": {},
         "jobsPresent": {
           "artisan": true,
-          "enforcer": true,
+          "colonist": true,
           "politician": true,
           "roboticist": true
         },
@@ -249,51 +257,23 @@
     "refPlanet": "A04",
     "swaps": {
       "RELIC": {
-        "politician": [
-          "politician--noble",
-          "politician--high_priest",
-          "politician--sacred_noble",
-          "politician--superstitious_beliefs_high_priest"
-        ],
         "bureaucrat": [
-          "bureaucrat--priest",
-          "bureaucrat--superstitious_beliefs_priest"
+          "bureaucrat--priest"
         ]
       },
       "A02": {
-        "politician": [
-          "politician--noble",
-          "politician--high_priest",
-          "politician--sacred_noble",
-          "politician--superstitious_beliefs_high_priest"
-        ],
         "bureaucrat": [
-          "bureaucrat--priest",
-          "bureaucrat--superstitious_beliefs_priest"
+          "bureaucrat--priest"
         ]
       },
       "A03": {
-        "politician": [
-          "politician--noble",
-          "politician--high_priest",
-          "politician--sacred_noble",
-          "politician--superstitious_beliefs_high_priest"
-        ],
         "bureaucrat": [
-          "bureaucrat--priest",
-          "bureaucrat--superstitious_beliefs_priest"
+          "bureaucrat--priest"
         ]
       },
       "A04": {
-        "politician": [
-          "politician--noble",
-          "politician--high_priest",
-          "politician--sacred_noble",
-          "politician--superstitious_beliefs_high_priest"
-        ],
         "bureaucrat": [
-          "bureaucrat--priest",
-          "bureaucrat--superstitious_beliefs_priest"
+          "bureaucrat--priest"
         ]
       }
     },
@@ -505,20 +485,21 @@
       }
     },
     "countryJobs": {
-      "artisan": 1163,
+      "artisan": 1149,
       "biologist": 824,
       "bureaucrat": 1360,
-      "civilian": 5022,
+      "civilian": 6575,
+      "colonist": 25,
       "culture_worker": 900,
-      "enforcer": 1728,
+      "enforcer": 800,
       "engineer": 824,
       "foundry": 900,
       "miner": 1900,
       "physicist": 824,
-      "politician": 2663,
-      "roboticist": 934,
+      "politician": 2036,
+      "roboticist": 925,
       "technician": 1900
     },
-    "lineCount": 390
+    "lineCount": 374
   }
 }

@@ -1,6 +1,6 @@
 {
-  "caseId": "machine_artist_patron",
-  "save": "mpgothmommy33_-1405523258/2242.08.27",
+  "caseId": "machine_origin_early_space",
+  "save": "mplanterncombine_100001/2242.08.27",
   "gameVersion": "Corona Borealis v4.6.2",
   "modListHash": "379c96abecdc85b22005e4dcaf5cd2b953e8eaa4b6d0c6267d41504970250c9e",
   "dlc": {
@@ -50,18 +50,18 @@
     "done": true,
     "hook": false,
     "applied": true,
-    "caseId": "machine_artist_patron",
+    "caseId": "machine_origin_early_space",
     "caseBegun": true,
     "caseComplete": true,
     "country": {
-      "name": "Goth Mommy :3",
-      "species": "mommy",
+      "name": "Lantern Combine",
+      "species": "Lantern",
       "class": "MACHINE",
-      "government": "Great Houses",
-      "origin": "Prosperous Unification"
+      "government": "Early Space Age",
+      "origin": "Early Space Age"
     },
     "picks": {
-      "origin_default": {
+      "origin_primitive_player_early_space_age": {
         "kind": "origin",
         "value": "yes"
       },
@@ -81,17 +81,21 @@
         "kind": "ethic",
         "value": "yes"
       },
+      "civic_superstitious_beliefs": {
+        "kind": "civic",
+        "value": "no"
+      },
       "civic_divine_council": {
         "kind": "civic",
-        "value": "yes"
+        "value": "no"
       },
       "civic_harmonious_hierarchy": {
         "kind": "civic",
-        "value": "yes"
+        "value": "no"
       },
-      "civic_corvee_system": {
+      "civic_machine_cult_machine": {
         "kind": "civic",
-        "value": "yes"
+        "value": "no"
       }
     },
     "planets": {
@@ -99,24 +103,24 @@
         "name": "RELIC",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 2300
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 2645
           },
           {
-            "species": "mommy",
-            "pops": 741
+            "species": "Lantern",
+            "pops": 1107
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 5234
           },
           {
-            "species": "mommy",
-            "pops": 1253
+            "species": "Lantern",
+            "pops": 887
           }
         ],
         "jobs": {},
@@ -141,20 +145,24 @@
         "name": "A02",
         "popgroups": [
           {
-            "species": "mommy",
-            "pops": 2250
+            "species": "Lantern",
+            "pops": 2364
           },
           {
-            "species": "mommy",
-            "pops": 438
+            "species": "Lantern",
+            "pops": 210
           },
           {
-            "species": "mommy",
-            "pops": 648
+            "species": "Lantern",
+            "pops": 762
           },
           {
-            "species": "kitten",
-            "pops": 228
+            "species": "Ember",
+            "pops": 342
+          },
+          {
+            "species": "Ember",
+            "pops": 114
           }
         ],
         "jobs": {},
@@ -174,28 +182,32 @@
         "name": "A03",
         "popgroups": [
           {
-            "species": "mommy",
-            "pops": 1235
+            "species": "Lantern",
+            "pops": 1100
           },
           {
-            "species": "kitten",
-            "pops": 438
+            "species": "Ember",
+            "pops": 292
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1500
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 304
           },
           {
-            "species": "mommy",
-            "pops": 988
+            "species": "Lantern",
+            "pops": 1123
           },
           {
-            "species": "kitten",
-            "pops": 412
+            "species": "Ember",
+            "pops": 547
+          },
+          {
+            "species": "Ember",
+            "pops": 11
           }
         ],
         "jobs": {},
@@ -214,22 +226,17 @@
         "name": "A04",
         "popgroups": [
           {
-            "species": "mommy",
-            "pops": 288
+            "species": "Lantern",
+            "pops": 98
           },
           {
-            "species": "mommy",
-            "pops": 100
-          },
-          {
-            "species": "mommy",
-            "pops": 12
+            "species": "Lantern",
+            "pops": 2
           }
         ],
         "jobs": {},
         "jobsPresent": {
-          "colonist": true,
-          "culture_worker": true,
+          "artisan": true,
           "enforcer": true,
           "politician": true,
           "roboticist": true
@@ -246,44 +253,23 @@
     "refPlanet": "A04",
     "swaps": {
       "RELIC": {
-        "politician": [
-          "politician--noble",
-          "politician--high_priest",
-          "politician--sacred_noble"
-        ],
         "bureaucrat": [
           "bureaucrat--priest"
         ]
       },
       "A02": {
-        "politician": [
-          "politician--noble",
-          "politician--high_priest",
-          "politician--sacred_noble"
-        ],
         "bureaucrat": [
           "bureaucrat--priest"
         ]
       },
       "A03": {
-        "politician": [
-          "politician--noble",
-          "politician--high_priest",
-          "politician--sacred_noble"
-        ],
         "bureaucrat": [
           "bureaucrat--priest"
         ]
       },
       "A04": {
-        "politician": [
-          "politician--noble",
-          "politician--high_priest",
-          "politician--sacred_noble"
-        ],
         "bureaucrat": [
-          "bureaucrat--priest",
-          "bureaucrat--culture_worker"
+          "bureaucrat--priest"
         ]
       }
     },
@@ -495,21 +481,20 @@
       }
     },
     "countryJobs": {
-      "artisan": 1100,
+      "artisan": 1163,
       "biologist": 824,
       "bureaucrat": 1360,
-      "civilian": 5022,
-      "colonist": 100,
-      "culture_worker": 1104,
-      "enforcer": 1736,
+      "civilian": 5648,
+      "culture_worker": 900,
+      "enforcer": 1728,
       "engineer": 824,
       "foundry": 900,
       "miner": 1900,
       "physicist": 824,
-      "politician": 2673,
-      "roboticist": 975,
+      "politician": 2037,
+      "roboticist": 934,
       "technician": 1900
     },
-    "lineCount": 392
+    "lineCount": 371
   }
 }

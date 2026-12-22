@@ -1,5 +1,5 @@
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, file: events/eac_lab_events.txt line: 9. LAB_START
-[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, file: events/eac_lab_events.txt line: 12. LAB_COUNTRY|Goth Mommy :3|MOM|MACHINE|Oligarchic Council|Great Mosaic
+[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, file: events/eac_lab_events.txt line: 12. LAB_COUNTRY|Lantern Combine|Lantern|MACHINE|Oligarchic Council|Great Mosaic
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, file: events/eac_lab_events.txt line: 13. LAB_APPLY
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, file: events/eac_lab_events.txt line: 34. LAB_PICK|origin|origin_great_mosaic|yes
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, file: events/eac_lab_events.txt line: 35. LAB_PICK|authority|auth_oligarchic|yes
@@ -68,11 +68,11 @@
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 104. LAB_SWAP|Syn Prime|politician|politician--high_techno_priest
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 118. LAB_SWAP|Syn Prime|politician|politician--sacred_noble
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 195. LAB_JOB|Syn Prime|bureaucrat|100
-[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 200. LAB_POPJOB|Syn Prime|bureaucrat|MOM|100
+[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 200. LAB_POPJOB|Syn Prime|bureaucrat|Lantern|100
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 195. LAB_JOB|Syn Prime|politician|20
-[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 200. LAB_POPJOB|Syn Prime|politician|MOM|20
+[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 200. LAB_POPJOB|Syn Prime|politician|Lantern|20
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 195. LAB_JOB|Syn Prime|machine_spirit_techno_priest|50
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_generated.txt line: 200. LAB_POPJOB|Syn Prime|machine_spirit_techno_priest|KIT|50
-[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, events/eac_lab_events.txt line: 61. LAB_POPGROUP|Syn Prime|MOM|120
+[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, events/eac_lab_events.txt line: 61. LAB_POPGROUP|Syn Prime|Lantern|120
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, events/eac_lab_events.txt line: 61. LAB_POPGROUP|Syn Prime|KIT|50
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, events/eac_lab_events.txt line: 64. LAB_DONE

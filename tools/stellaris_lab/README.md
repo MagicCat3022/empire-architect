@@ -148,7 +148,7 @@ multiplayer `mp*` folders only when no single-player MACHINE save exists. Pass `
 choose a specific save.
 
 The reference save used for the first real run is the multiplayer-origin MACHINE save
-`save games/mpgothmommy33_-1405523258/2242.08.27.sav` (name `mp_Goth Mommy :3 3`, date
+`save games/mplanterncombine_100001/2242.08.27.sav` (name `mp_Lantern Combine`, date
 `2242.08.27`, portrait `sd_rep_robot`). It loads in single player through the Load Game UI, and
 `on_single_player_save_game_load` fires for it when loaded this way. The vanilla
 `00_on_actions.txt` comment says that hook does not run for MP saves because of OOS concerns;
@@ -368,7 +368,7 @@ resolved variants, ascension, DLC table, resources). `machine_user` equals
 flock C:/Users/Magic/AppData/Local/Temp/eac-sandbox.lock \
   python -X utf8 tools/stellaris_lab/run_sandbox.py \
   --session --scenario-days 30 \
-  --save "mpgothmommy33_-1405523258/2242.08.27.sav" \
+  --save "mplanterncombine_100001/2242.08.27.sav" \
   --save-a lab_before --save-b lab_after \
   --debug-mode
 ```
@@ -622,7 +622,7 @@ existing log and meta:
 ```
 node tools/stellaris_lab/parse_log.js \
   --log C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox\out\logs\game.log \
-  --save "mpgothmommy33_-1405523258/2242.08.27" \
+  --save "mplanterncombine_100001/2242.08.27" \
   --meta C:\Users\Magic\AppData\Local\eac-stellaris-lab\sandbox\out\fixture_meta.json \
   --cases tools/stellaris_lab/cases/machine_mp.json
 ```

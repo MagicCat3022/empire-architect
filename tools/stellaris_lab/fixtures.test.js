@@ -278,9 +278,9 @@ test('renderCaseEffect resets country and colony state before applying the case 
 });
 
 test('compareFixture ignores fields the per-case reset does not isolate', () => {
-  const caseDef = caseIndex().get('mpgothmommy33_-1405523258/2242.08.27')?.get('machine_user');
+  const caseDef = caseIndex().get('mplanterncombine_100001/2242.08.27')?.get('machine_user');
   assert.ok(caseDef, 'machine_user case exists');
-  const fixturePath = path.join(fixturesRoot, 'mpgothmommy33_-1405523258', '2242.08.27', 'machine_user.json');
+  const fixturePath = path.join(fixturesRoot, 'mplanterncombine_100001', '2242.08.27', 'machine_user.json');
   assert.ok(fs.existsSync(fixturePath), 'machine_user fixture exists');
   const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
   const baseline = compareFixture(fixture, caseDef);
@@ -306,9 +306,9 @@ test('compareFixture ignores fields the per-case reset does not isolate', () => 
 });
 
 test('compareFixture reports a changed pick and reference-planet swap', () => {
-  const caseDef = caseIndex().get('mpgothmommy33_-1405523258/2242.08.27')?.get('machine_user');
+  const caseDef = caseIndex().get('mplanterncombine_100001/2242.08.27')?.get('machine_user');
   assert.ok(caseDef, 'machine_user case exists');
-  const fixturePath = path.join(fixturesRoot, 'mpgothmommy33_-1405523258', '2242.08.27', 'machine_user.json');
+  const fixturePath = path.join(fixturesRoot, 'mplanterncombine_100001', '2242.08.27', 'machine_user.json');
   assert.ok(fs.existsSync(fixturePath), 'machine_user fixture exists');
   const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
   const baseline = compareFixture(fixture, caseDef);
@@ -327,7 +327,7 @@ test('compareFixture reports a changed pick and reference-planet swap', () => {
 });
 
 test('wrapped sample log passes the independent fixture comparison', () => {
-  const caseDef = caseIndex().get('mpgothmommy33_-1405523258/2242.08.27')?.get('machine_user');
+  const caseDef = caseIndex().get('mplanterncombine_100001/2242.08.27')?.get('machine_user');
   assert.ok(caseDef, 'machine_user case exists');
   const sample = fs.readFileSync(path.join(repoDir, 'sample_game.log'), 'utf8').trimEnd();
   const wrapped = [
@@ -339,7 +339,7 @@ test('wrapped sample log passes the independent fixture comparison', () => {
   assert.equal(split.errors.length, 0);
   assert.equal(split.cases.length, 1);
   const parsed = parseLog(split.cases[0].text);
-  const fixture = buildFixture('machine_user', parsed, { save: 'mpgothmommy33_-1405523258/2242.08.27', gameVersion: 'v4.6.2', modListHash: 'sample', dlcNote: 'no-DLC game' });
+  const fixture = buildFixture('machine_user', parsed, { save: 'mplanterncombine_100001/2242.08.27', gameVersion: 'v4.6.2', modListHash: 'sample', dlcNote: 'no-DLC game' });
   const result = compareFixture(fixture, caseDef);
   assert.deepEqual(result.issues, []);
   assert.equal(result.info.derived.resources.unity.engineIncome, 7.3392);

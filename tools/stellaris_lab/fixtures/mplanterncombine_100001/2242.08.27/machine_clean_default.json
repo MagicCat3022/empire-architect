@@ -1,6 +1,6 @@
 {
-  "caseId": "machine_clean_dictatorial",
-  "save": "mpgothmommy33_-1405523258/2242.08.27",
+  "caseId": "machine_clean_default",
+  "save": "mplanterncombine_100001/2242.08.27",
   "gameVersion": "Corona Borealis v4.6.2",
   "modListHash": "379c96abecdc85b22005e4dcaf5cd2b953e8eaa4b6d0c6267d41504970250c9e",
   "dlc": {
@@ -50,14 +50,14 @@
     "done": true,
     "hook": false,
     "applied": true,
-    "caseId": "machine_clean_dictatorial",
+    "caseId": "machine_clean_default",
     "caseBegun": true,
     "caseComplete": true,
     "country": {
-      "name": "Goth Mommy :3",
-      "species": "mommy",
+      "name": "Lantern Combine",
+      "species": "Lantern",
       "class": "MACHINE",
-      "government": "Monastic Hegemony",
+      "government": "Great Houses",
       "origin": "Prosperous Unification"
     },
     "picks": {
@@ -65,7 +65,7 @@
         "kind": "origin",
         "value": "yes"
       },
-      "auth_dictatorial": {
+      "auth_oligarchic": {
         "kind": "authority",
         "value": "yes"
       },
@@ -81,15 +81,15 @@
         "kind": "ethic",
         "value": "yes"
       },
+      "civic_divine_council": {
+        "kind": "civic",
+        "value": "yes"
+      },
       "civic_harmonious_hierarchy": {
         "kind": "civic",
         "value": "yes"
       },
       "civic_corvee_system": {
-        "kind": "civic",
-        "value": "yes"
-      },
-      "civic_police_state": {
         "kind": "civic",
         "value": "yes"
       }
@@ -99,23 +99,23 @@
         "name": "RELIC",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 2300
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 2645
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 741
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 5234
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1253
           }
         ],
@@ -141,23 +141,23 @@
         "name": "A02",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 2364
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 324
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 648
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 342
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 114
           }
         ],
@@ -178,27 +178,27 @@
         "name": "A03",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1235
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 438
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 1500
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 304
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 988
           },
           {
-            "species": "kitten",
+            "species": "Ember",
             "pops": 412
           }
         ],
@@ -218,11 +218,11 @@
         "name": "A04",
         "popgroups": [
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 98
           },
           {
-            "species": "mommy",
+            "species": "Lantern",
             "pops": 2
           }
         ],
@@ -246,7 +246,9 @@
     "swaps": {
       "RELIC": {
         "politician": [
-          "politician--noble"
+          "politician--noble",
+          "politician--high_priest",
+          "politician--sacred_noble"
         ],
         "bureaucrat": [
           "bureaucrat--priest"
@@ -254,7 +256,9 @@
       },
       "A02": {
         "politician": [
-          "politician--noble"
+          "politician--noble",
+          "politician--high_priest",
+          "politician--sacred_noble"
         ],
         "bureaucrat": [
           "bureaucrat--priest"
@@ -262,7 +266,9 @@
       },
       "A03": {
         "politician": [
-          "politician--noble"
+          "politician--noble",
+          "politician--high_priest",
+          "politician--sacred_noble"
         ],
         "bureaucrat": [
           "bureaucrat--priest"
@@ -270,7 +276,9 @@
       },
       "A04": {
         "politician": [
-          "politician--noble"
+          "politician--noble",
+          "politician--high_priest",
+          "politician--sacred_noble"
         ],
         "bureaucrat": [
           "bureaucrat--priest"
@@ -499,6 +507,6 @@
       "roboticist": 934,
       "technician": 1900
     },
-    "lineCount": 373
+    "lineCount": 381
   }
 }
