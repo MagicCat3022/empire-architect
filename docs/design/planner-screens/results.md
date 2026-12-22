@@ -2,7 +2,7 @@
 
 Design for points 8, 10, 11 and 13 of the UI overhaul. The mockups are static HTML with PNGs at 1920×1080 and 1280×800 (`-1280` suffix). The visual language is [docs/design/encyclopedia.md](../encyclopedia.md).
 
-The mockups use one invented empire, the Vaskari Lantern Communion: Fanatic Spiritualist, Pacifist, Oligarchic, Prosperous Unification, Divine Council, Hyperspace Specialty, Complex Bureaucracy, Avian. It passes `Rules.check` with no conflict and no unknown. Every number comes from `Economy.summarize`, `Economy.calculate` or the entry's own script. The organic reference build of `tools/inspect_data.js` is not used because it has a conflict and one ethic point unspent.
+The mockups use one invented empire, the Vaskari Lantern Communion: Fanatic Spiritualist, Pacifist, Oligarchic, Prosperous Unification, Divine Council, Hyperspace Specialty, Complex Bureaucracy, Avian. It passes `Rules.check` with no conflict and no unknown. Every number comes from `Economy.summarize`, `Economy.calculate` or the entry's own script. The organic reference build of `tools/inspect_data.js` is not used because it has a conflict and one ethic point unspent. The Effects mockups also use the machine reference build under an invented name, the Brassbell Conclave: nine picks, no conflict.
 
 "Today" below means the data the planner already loads. "New export" means `generate.py` or the build format has to add it.
 
@@ -11,8 +11,11 @@ The mockups use one invented empire, the Vaskari Lantern Communion: Fanatic Spir
 | Mockup | PNG |
 | --- | --- |
 | [review.html](review.html), the glance | `review.png` |
-| [review-combine.html](review-combine.html), the main drill-down | `review-combine.png` |
-| [review-modifiers.html](review-modifiers.html) | `review-modifiers.png` |
+| [review-effects.html](review-effects.html), the list (Vaskari) | `review-effects.png` |
+| [review-effects-open.html](review-effects-open.html), the breakdown of a cancelled bonus | `review-effects-open.png` |
+| [review-effects-machine.html](review-effects-machine.html), the list for nine picks | `review-effects-machine.png` |
+| [review-effects-machine-open.html](review-effects-machine-open.html), the breakdown of a job four picks change | `review-effects-machine-open.png` |
+| [review-effects-machine-pick.html](review-effects-machine-pick.html), filtered to one pick | `review-effects-machine-pick.png` |
 | [review-start.html](review-start.html) | `review-start.png` |
 | [review-draws.html](review-draws.html), all research odds | `review-draws.png` |
 | [review-empty.html](review-empty.html) | `review-empty.png` |
@@ -29,13 +32,27 @@ The mockups use one invented empire, the Vaskari Lantern Communion: Fanatic Spir
 
 ### Regions
 
-The page drops the build sidebar: the empire summary shows the same picks. Four views sit under the top bar.
+The page drops the build sidebar: the empire summary shows the same picks. Three views sit under the top bar.
 
 **Empire** (questions 1 to 4). Left: the game's empire summary. It has the name, government, authority and ruler title, a short banner with flag, portrait and homeworld, and then Government, Ethics, Species, Civics and Origin with icons. The origin shows its effects, the colony modifier of the first 20 years included. Right: a status line, "Good at" and "Held back". Each row shows the pick icons that cause it and ends in ›, as every row that opens something does. The status line says how many ethic points are free (this empire spends 3 of 5; the minimum is 3).
 
-**How picks combine** (question 5). One table. A row reads left to right: the value without ethics and civics, each pick's share, the result. Additions come before percentages, so Priest Unity reads 3, +1, +0.5, +20%, 5.4. Job output per 100 workforce, extra jobs as pops grow and empire-wide stats are separate groups, because their units differ. Upkeep is written as a cost (2, +0.5, 2.5). Each closed policy option has its own row.
+**Effects** (questions 5 and 6): "What do my picks do together, and where does this number come from?" One list of every modifier and job change.
 
-**Modifiers** (question 6). Two columns of groups by what the modifier affects: research and unity, jobs, pops and stability, government and leaders, military and exploration. Inside a group the largest value comes first, percentages and flat values ranked by their size. Each row names its sources at the size of the total, with their share when there is more than one. Political power is a flat number with no good or bad colour, because whether more is good depends on the player. Extra jobs read as the game words them, "+1 per 2,500 pops" (0.04 workforce per pop, 100 workforce per job).
+- **Picks working together** comes first and holds only the results that two or more picks touch: a job's output, a resource or a stat. Each row has the result's icon and name, the value without your picks, the value with them, and the involved picks with their shares. Jobs come first, then the groups below; inside a group the largest relative change comes first. A bonus that penalties cancel says so under its name ("Your +15% bonus is used up by two penalties.").
+- Below it, the results only one pick touches, in groups: jobs, research, unity and trade, pops and stability, government and leaders, military and exploration. Each row names its pick.
+- A row of pick buttons filters the whole list to what one pick touches.
+
+A matrix of picks against results does not work: the machine build has nine picks and only four results that two or more of them touch, so most cells would be empty. Effects replaces both the matrix and the separate Modifiers view, because a modifier row and a combined row carry the same facts.
+
+**The breakdown** opens beside the list when a row is clicked. It reads from top to bottom: the value without your picks, one line per pick with its icon, name and share, the running value after each line, and the result. Additions come first and percentages multiply the sum (Sacred Noble Unity: 5, +1, +1, +1, then +20%, 9.6). Empire-wide percentages add up (Physics research speed: 0%, −10%, −5%, +15%, 0%). A conflict or a cancelled bonus reads the same way. The same panel opens from a "Good at" or "Held back" row on Empire.
+
+Rules:
+
+- Political power is a flat number with no good or bad color, because whether more is good depends on the player.
+- Extra jobs read as the game words them, "+1 per 2,500 pops" (0.04 workforce per pop, 100 workforce per job).
+- Upkeep is written as a cost (2, +0.5, 2.5).
+- A job row appears when a pick changes it other than through an empire-wide percentage. That percentage has its own row.
+- The list scrolls when it is longer than the screen. Closed policy options stay in Start and unlocks.
 
 **Start and unlocks** (question 7). Two columns:
 
@@ -46,7 +63,7 @@ The page drops the build sidebar: the empire summary shows the same picks. Four 
 
 - **At a glance:** the picks with icons, "Nothing wrong" or the list of problems, the strengths and the limits.
 - **Hover:** a pick, job, technology or policy icon shows its game tooltip (the existing keyword tooltip).
-- **Click:** a row in "Good at" or "Held back" opens *How picks combine* with that row lit. A pick opens its Encyclopedia entry. A table cell opens the script lines behind it. A problem's button opens the step that fixes it.
+- **Click:** a row in "Good at" or "Held back" that states one result opens its breakdown. A row that stands for several results opens Effects filtered to its pick. A pick opens its Encyclopedia entry. A problem's button opens the step that fixes it.
 
 ### Rules for the content
 
@@ -63,7 +80,7 @@ The page drops the build sidebar: the empire summary shows the same picks. Four 
 - The alphabetical "Empire modifiers" list.
 - The "Unlocks" sidebar and its drawers "Technologies (n)" and "Policies (n)".
 - "Show overlapping civics (n)".
-- "Shared effects between your civics": the combine table covers it, for all picks and not only civics.
+- "Shared effects between your civics": "Picks working together" covers it, for all picks and not only civics.
 - "To do: spend N ethic points" as a separate line. It becomes a problem row.
 - "After ascension" government list. It answers a question about a later empire. The Encyclopedia holds it.
 - The build sidebar on this page.
@@ -91,6 +108,8 @@ The status line becomes one red row per conflict or shortfall from `Rules.check`
 | Strengths, modifiers, sources | Today: `Economy.summarize`. Modifier names: `DATA.modifierNames`. |
 | Modifier groups | No category field exists. The app needs a small table from modifier key to group, or a **new export** of the game's modifier category. |
 | Job output per pick | Today: `Economy.calculate(...).jobs[].breakdown` (`base`, additions, percentages, each with the source id). |
+| Job stability and amenities per pick | Today: `jobs[].local` carries no source id, so the app calculates the job again without each pick. A source id in `local` would save those runs. |
+| Which jobs to list | The mockup uses the common colony jobs. The app takes the jobs of the starting buildings, the common district jobs and the jobs the picks add. |
 | Colony modifier of the first 20 years | **New export.** `origin_default.effects` names it; its values are in the game's `prosp_uni_mod` (`pop_happiness 0.15`, `planet_amenities_mult 0.25`, `planet_jobs_produces_mult 0.1`, 20 years). |
 | Start buildings | Today: `DATA.startBuildings`. It also returns fallen-empire buildings (`fe_buildings_rural`), which the screen filters out. The export needs a fix. |
 | Guaranteed research option | Today only as text in the origin's `effects`. |
@@ -215,8 +234,7 @@ A job the build no longer allows (the player changed a civic) keeps its row in r
 This applies only if traits count in the numbers. No mockup shows it.
 
 - **Review, Empire:** Species lists the trait icons under the portrait. A "Good at" or "Held back" row shows the trait icon beside the pick icons when a trait changes its number. A net penalty from a trait is a "Held back" row of its own.
-- **Review, How picks combine:** each trait that changes a row gets a column after the civics, under one "Traits" heading. "Without your picks" then also means without traits.
-- **Review, Modifiers:** a trait is one more source, with its icon and name.
+- **Review, Effects:** a trait is one more source, with its icon, name and share, in the rows and the breakdown. A result that one pick and one trait touch is in "Picks working together". The filter row gets a button for each trait. "Without your picks" then also means without traits.
 - **Review, Start and unlocks:** jobs, technologies and odds that depend on a trait show the trait icon.
 - **Planet:** totals and job rows include the traits. The job breakdown has one line per trait. The "stated pop" of the Add a job picker is the founder species with its traits, so a trait can move a job between the two lists.
 - **Data:** a **new build field** for the chosen traits (the Species step owns it) and trait modifiers in `Economy`.
@@ -226,6 +244,6 @@ This applies only if traits count in the numbers. No mockup shows it.
 No mockup shows a hive. The layouts are the same; these parts differ.
 
 - **Review, Empire:** Ethics has one row, Gestalt Consciousness, and the status line says nothing about free points (a hive's points are all spent). Government comes from the hive authority. Species and origin are as in any empire. "Held back" lists only what `Rules.check` and the gates show for this build.
-- **Review, How picks combine and Modifiers:** same table and groups. Job rows use the drone names (Physics Brain Drone replaces Physicist, Logistic Drone replaces Clerk and Entertainer). A group with no rows is not shown.
+- **Review, Effects:** same list and breakdown. Job rows use the drone names (Physics Brain Drone replaces Physicist, Logistic Drone replaces Clerk and Entertainer). A group with no rows is not shown.
 - **Review, Start and unlocks:** same four columns. A column with nothing in it says "Nothing from your picks".
 - **Planet:** strata come from the job's `category`: complex drones, simple drones and maintenance drones replace Specialists and Workers. There is one row per resolved job. The goal buttons hide a goal whose job the hive cannot work. The shortage card adds only jobs the hive can work, so it never proposes Artisans to a hive that has none. The "stated pop" sentence reads "a drone of your founder species".
