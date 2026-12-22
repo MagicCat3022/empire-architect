@@ -13,6 +13,18 @@ const openWithAquaticTrait = async page => {
   return page.locator('[data-trait-row="trait_aquatic"]');
 };
 
+// Flat World sets starting_colony = pc_flat_world and habitability_preference = pc_continental.
+test('the homeworld is the world a pick starts the empire on', async ({ page }) => {
+  await openPlanner(page);
+  await page.evaluate(() => localStorage.setItem('eac.planner.1', JSON.stringify({saved: [], build: {
+    name: 'Flat', species: 'MAM', traits: [], ethics: [], authority: '', origin: 'origin_flat_world', civics: [],
+    technologies: [], traditions: [], buildings: {}, jobs: {}, months: 12,
+  }})));
+  await page.reload();
+  await expect(page.locator('.species-home b')).toHaveText('Flat World');
+  await expect(page.locator('.species-set')).toContainText('Habitability preference: Continental World.');
+});
+
 test('a trait row shows its drawbacks, however long its benefits are', async ({ page }) => {
   await page.setViewportSize({width: 1280, height: 800});
   const row = await openWithAquaticTrait(page);

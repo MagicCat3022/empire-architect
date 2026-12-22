@@ -404,7 +404,7 @@ import { Traits } from './traits.js';
   // Good at holds the numbers the picks move the player's way, by area; Held back those they move
   // against the player, a bonus that only repays a penalty, and the policy options they close.
   // Words by which the game states a loss in a list of effects, apart from a drawback block.
-  const LOSS = /\b(?:cannot|can not|unable|disables?|loses?|forbids?|is not available|is unavailable|do(?:es)? not (?:appear|spawn)|not generated|\d+%? (?:less|fewer)|less (?:effective|housing))\b/i;
+  const LOSS = /\b(?:cannot|can not|unable|disables?|loses?|forbids?|prohibited|is not available|is unavailable|do(?:es)? not (?:appear|spawn)|not generated|\d+%? (?:less|fewer)|less (?:effective|housing))\b/i;
 
   // What a pick takes, in the game's words: every line of its drawback texts, and the lines of its
   // other texts that state a loss. A line that names a colony modifier or feature carries what
@@ -525,4 +525,4 @@ import { Traits } from './traits.js';
       .filter(([build]) => !(build.savedId === current.savedId && JSON.stringify(build) === JSON.stringify(current)));
   }
 
-  export const Views = {unlocks, effects, effectGroups, summary, drawbackLines, policies, startBuildings, researchOdds, goodness, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};
+  export const Views = {unlocks, effects, effectGroups, summary, LOSS, drawbackLines, policies, startBuildings, researchOdds, goodness, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};

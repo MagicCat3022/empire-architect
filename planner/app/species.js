@@ -100,9 +100,10 @@ export const planetName = planet => DATA.names?.planetClasses?.[planet] || DATA.
 // The homeworld, picked by planet class in columns of climate as the game shows it.
 function homeworldPicker() {
   const home = homeworld();
-  const shown = `<div class="species-home">${globe(home.planet)}<span>Homeworld<b>${escape(planetName(home.planet))}</b></span></div>`;
-  const elsewhere = home.colony !== home.planet ? ` The empire starts on the ${escape(planetName(home.colony))}.` : '';
-  const note = home.by ? `<p class="species-set">${home.fixed ? `Set by ${ref(home.by)}.${elsewhere}` : `${ref(home.by)} starts the empire on the ${escape(planetName(home.colony))}.`}</p>` : '';
+  const world = home.fixed ? home.colony : home.planet;
+  const shown = `<div class="species-home">${globe(world)}<span>Homeworld<b>${escape(planetName(world))}</b></span></div>`;
+  const preference = planetName(home.planet) !== planetName(world) ? ` Habitability preference: ${escape(planetName(home.planet))}.` : '';
+  const note = home.by ? `<p class="species-set">${home.fixed ? `Set by ${ref(home.by)}.${preference}` : `${ref(home.by)} starts the empire on the ${escape(planetName(home.colony))}.`}</p>` : '';
   if (home.fixed) return shown + note;
   const options = Traits.planets(build);
   const columns = [['Dry', 'dry'], ['Wet', 'wet'], ['Cold', 'cold'], ['Other', undefined]]

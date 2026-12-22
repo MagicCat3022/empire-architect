@@ -8,6 +8,7 @@ import { jobTags } from './list.js';
 import { Filters, positiveEthics } from '../filters.js';
 import { Economy } from '../economy.js';
 import { Rules } from '../rules.js';
+import { Views } from '../views.js';
 
 export const KINDS = {civics: 'civic', origin: 'origin'};
 export const isPicker = id => Object.hasOwn(KINDS, id);
@@ -262,7 +263,7 @@ export function detail(id) {
 // not spell out. Conditional drawers stay in the panel. Drawbacks come apart from the rest.
 const lineCache = new Map();
 // What the text takes away: a number in red, or something the empire can no longer do.
-const isDrawback = line => line.includes('class="bad"') || /^\s*Cannot\b/.test(line.replace(/<[^>]*>/g, ''));
+const isDrawback = line => line.includes('class="bad"') || Views.LOSS.test(line.replace(/<[^>]*>/g, ''));
 function textLines(html, context) {
   const box = document.createElement('div');
   box.innerHTML = iconized(html, context);
