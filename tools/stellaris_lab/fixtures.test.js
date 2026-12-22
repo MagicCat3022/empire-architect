@@ -342,7 +342,7 @@ test('wrapped sample log passes the independent fixture comparison', () => {
   const fixture = buildFixture('machine_user', parsed, { save: 'mplanterncombine_100001/2242.08.27', gameVersion: 'v4.6.2', modListHash: 'sample', dlcNote: 'no-DLC game' });
   const result = compareFixture(fixture, caseDef);
   assert.deepEqual(result.issues, []);
-  assert.equal(result.info.derived.resources.unity.engineIncome, 7.3392);
+  assert.equal(result.info.derived.resources.unity.engineIncome, 7.5792);
   assert.equal(result.info.ascension.available.length, 4);
 });
 

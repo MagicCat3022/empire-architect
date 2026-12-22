@@ -14,11 +14,11 @@
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 4. LAB_RESOURCE|energy|12|11.5
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 10. LAB_RESOURCE|minerals|25|23.4
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 16. LAB_RESOURCE|food|0|0
-[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 22. LAB_RESOURCE|consumer_goods|0|-3.36
+[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 22. LAB_RESOURCE|consumer_goods|0|-3.485
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 28. LAB_RESOURCE|alloys|5|4
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 34. LAB_RESOURCE|influence|0|0.75
-[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 40. LAB_RESOURCE|unity|0|7.3392
-[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 46. LAB_RESOURCE|trade|0|2.008
+[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 40. LAB_RESOURCE|unity|0|7.5792
+[12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 46. LAB_RESOURCE|trade|0|2.108
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 52. LAB_RESOURCE|physics_research|0|0
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 58. LAB_RESOURCE|society_research|0|0
 [12:00:01][effect_impl.cpp:22746]: [2200.7.1] Log effect, common/scripted_effects/eac_lab_static.txt line: 64. LAB_RESOURCE|engineering_research|0|0.503
