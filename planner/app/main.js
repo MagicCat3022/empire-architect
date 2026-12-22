@@ -1,6 +1,6 @@
 import { Traits } from '../traits.js';
 import { $, button, confirmSheet, copyText, dialog, goBack, notify, takeConfirmed, trail } from './dom.js';
-import { build, blank, entries, filters, matchAny, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setInspected, setInspectTrail, setLimit, setOriginSort, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
+import { build, blank, entries, filters, matchAny, hiddenTypes, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setInspected, setInspectTrail, setLimit, setOriginSort, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
 import { contexts } from './effects.js';
 import { closeMenu, openMenu, stepKey, tooltip, inspect, select, renderInspector, renderLayout, renderNav, renderSheet, closeInspector, inspectBack, openScript } from './ui.js';
 import { holdRow, picked, setPicked } from './list.js';
@@ -238,6 +238,12 @@ function render() {
       case 'filter-remove':
         filters[view] = filters[view].filter(c => c.key !== id);
         renderResultsFrom('#query');
+        return;
+      case 'empire-type':
+        if (id === 'all') hiddenTypes.clear();
+        else if (!hiddenTypes.delete(id)) hiddenTypes.add(id);
+        saveUi();
+        renderResultsFrom(id === 'all' ? '#query' : `[data-action="empire-type"][data-value="${id}"]`);
         return;
       case 'match':
         matchAny[view] = id === 'any';

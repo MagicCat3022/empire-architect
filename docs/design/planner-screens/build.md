@@ -165,6 +165,13 @@ list no civic, say "All 3 slots are used. Remove a civic to take another." and o
 The ethics are picked on their own screen, so no filter names one. Typed text such as "materialist"
 still finds the civics that need it.
 
+### Empire types
+
+The filter row has a switch for Regular, Corporate, Hive Mind and Machine Intelligence empires. All
+are on at first. Turning one off leaves out the civics that no other shown type can take, so
+turning off Corporate keeps the civics that regular empires can take too. The type of the picked
+authority stays on. Civics and Origin share the switches, and the planner remembers them.
+
 ### Jobs, Resources and Topics
 
 Each button opens a menu with its own search, which forgives typos. An entry has the game's icon,

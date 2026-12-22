@@ -189,13 +189,18 @@ export const VIEWS = [...STEPS.map(s => s.id), 'planet', 'compare', 'wiki', 'imp
 export const stepOf = {origin:'origin', ethic:'ethics', authority:'ethics', civic:'civics'};
 export const uiKey = 'eac.planner.ui';
 export let view = 'species', originSort = 'game';
+// The empire types whose own civics and origins the lists leave out.
+export const EMPIRE_TYPES = ['regular', 'corporate', 'hive', 'machine'];
+/** @type {Set<string>} */
+export const hiddenTypes = new Set();
 try {
   const ui = JSON.parse(localStorage.getItem(uiKey));
   if (VIEWS.includes(ui?.view)) view = ui.view;
   if (ui?.originSort === 'name') originSort = 'name';
+  for (const type of EMPIRE_TYPES) if (ui?.hiddenTypes?.includes(type)) hiddenTypes.add(type);
 } catch { /* A missing or unreadable record starts on Species. */ }
 export function saveUi() {
-  try { localStorage.setItem(uiKey, JSON.stringify({view, originSort})); }
+  try { localStorage.setItem(uiKey, JSON.stringify({view, originSort, hiddenTypes: [...hiddenTypes]})); }
   catch { /* The build's own save reports storage problems. */ }
 }
 export let query = '', limit = 50, compareIndex = 0;

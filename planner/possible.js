@@ -144,4 +144,22 @@ import { Rules } from './rules.js';
     return !held || complete(build, held, known) !== null;
   }
 
-  export const Possible = { complete, fillable };
+  const TYPES = { auth_corporate: 'corporate', auth_hive_mind: 'hive', auth_machine_intelligence: 'machine', auth_ancient_machine_intelligence: 'machine' };
+  const typeOf = authority => TYPES[authority] || 'regular';
+  const fitting = new WeakMap();
+  // Whether an empire of a type (regular, corporate, hive or machine) can start with an entry.
+  function fits(id, type) {
+    if (!fitting.has(DATA.entries)) fitting.set(DATA.entries, new Map());
+    const cache = fitting.get(DATA.entries), key = `${type} ${id}`;
+    if (!cache.has(key)) {
+      cache.set(key, Object.values(DATA.entries).some(entry => {
+        if (entry.kind !== 'authority' || typeOf(entry.id) !== type) return false;
+        const build = { species: '', origin: '', authority: entry.id, civics: [], traits: [], buildings: {}, jobs: {}, policies: {},
+          technologies: [], traditions: [], ethics: type === 'hive' || type === 'machine' ? ['ethic_gestalt_consciousness'] : [] };
+        return complete(build, id, new Set(Rules.check(build).errors)) !== null;
+      }));
+    }
+    return cache.get(key);
+  }
+
+  export const Possible = { complete, fillable, fits, typeOf };

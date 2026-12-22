@@ -169,6 +169,26 @@ test('nothing open right now offers the civics that need another pick', async ({
   await expect(row(page, 'civic_augmentation_bazaars')).toBeVisible();
 });
 
+test('hiding an empire type leaves out the civics only it can take, until the empire is of that type', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await page.click('[data-action="empire-type"][data-value="hive"]');
+  await page.click('[data-action="empire-type"][data-value="corporate"]');
+  await expect(row(page, 'civic_hive_devouring_swarm')).toHaveCount(0);
+  await expect(row(page, 'civic_brand_loyalty')).toHaveCount(0);
+  await expect(row(page, 'civic_machine_servitor')).toHaveCount(1);
+  // Regular empires and megacorps can both take Police State.
+  await expect(row(page, 'civic_police_state')).toHaveCount(1);
+  await page.reload();
+  await page.fill('#query', 'devouring swarm');
+  await expect(row(page, 'civic_hive_devouring_swarm')).toHaveCount(0);
+  await page.fill('#query', '');
+  await goTo(page, 'ethics');
+  await page.click('[data-action="wheel-authority"][data-value="auth_hive_mind"]');
+  await goTo(page, 'civics');
+  await expect(row(page, 'civic_hive_devouring_swarm')).toHaveCount(1);
+});
+
 test('a filter on Origin says why on each tile', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'origin');

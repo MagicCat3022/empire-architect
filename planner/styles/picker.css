@@ -35,6 +35,12 @@ body:is([data-view="civics"], [data-view="origin"]) .stage-head { padding-block:
 .pick-chip .icon-socket, .pick-suggestion .icon-socket, .pick-menu .icon-socket, .fx-why .icon-socket { width: 1.2rem; height: 1.2rem; flex: none; }
 .icon-socket .game-icon { width: 100%; height: 100%; object-fit: contain; }
 .pick-filters > .pick-segments { margin-left: .3rem; }
+.pick-types { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-left: auto; }
+.pick-types button { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .6rem; white-space: nowrap; }
+.pick-types .icon-socket { width: 1.2rem; height: 1.2rem; flex: none; }
+.pick-types button:disabled { opacity: 1; }
+.pick-types button[aria-pressed="false"] { background: none; color: var(--text-3); text-decoration: line-through; }
+.pick-types button[aria-pressed="false"] .icon-socket { opacity: .35; filter: grayscale(1); }
 .pick-suggest:empty { display: none; }
 .pick-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; }
 .pick-suggestion { display: inline-flex; align-items: center; gap: .3rem; }

@@ -1,7 +1,7 @@
 // What the Civics and Origin screens share: the typed search, the filter menus and chips, the
 // Show switch, the reason groups and the detail panel.
 import { $, button, stageTitle } from './dom.js';
-import { amount, artOf, limits, ref, targets, blank, build, candidate, candidateBuild, check, creationOptions, effectText, entries, everyName, escape, filters, finder, inspected, link, name, originSort, query, shows, socket, stepOf, stripBullet, tokenText, paragraphs, baseJob, valid, view, matchAny, creation, modifierLabel, modifierName, pretty } from './state.js';
+import { amount, artOf, limits, ref, targets, blank, build, candidate, candidateBuild, check, creationOptions, effectText, entries, everyName, escape, filters, finder, inspected, link, name, originSort, query, shows, socket, stepOf, stripBullet, tokenText, paragraphs, baseJob, valid, view, matchAny, creation, modifierLabel, modifierName, pretty, EMPIRE_TYPES, hiddenTypes } from './state.js';
 import { blockReason, conditionalEffects, councilorPositions, effects, jobChanges, jobImpact, startBuildings } from './effects.js';
 import { conditionRows } from './report.js';
 import { jobTags } from './list.js';
@@ -93,7 +93,7 @@ function takingBuild(id) {
 }
 const applies = (id, fact) => finder.applies(fact, takingBuild(id));
 
-// Finding that empire takes a search per entry. It runs in short slices once a screen is drawn,
+// Finding that empire and the types that can take an entry takes searches per entry. They run in short slices once a screen is drawn,
 // so the first keystroke or menu finds it done.
 let warming;
 export function warm(screen) {
@@ -101,11 +101,19 @@ export function warm(screen) {
   const ids = creationOptions.filter(e => e.kind === KINDS[screen]).map(e => e.id);
   const slice = () => {
     const until = performance.now() + 12;
-    while (ids.length && performance.now() < until) takingBuild(ids.pop());
+    while (ids.length && performance.now() < until) {
+      const id = ids.pop();
+      takingBuild(id);
+      for (const type of EMPIRE_TYPES) Possible.fits(id, type);
+    }
     if (ids.length) warming = setTimeout(slice);
   };
   warming = setTimeout(slice, 30);
 }
+
+// The type of the empire being built always counts as shown.
+const typeShown = type => !hiddenTypes.has(type) || !!build.authority && Possible.typeOf(build.authority) === type;
+const forShownTypes = e => EMPIRE_TYPES.every(typeShown) || EMPIRE_TYPES.some(type => typeShown(type) && Possible.fits(e.id, type));
 
 // A typed verb works as one more filter, on top of the chips that are set.
 function meetingAsk(filter, {value, verb}, chips) {
@@ -116,7 +124,7 @@ function meetingAsk(filter, {value, verb}, chips) {
   }));
 }
 // The entries of a screen that meet the typed text and the filters, picked ones left out, best first.
-function matching(screen, chips) {
+function matching(screen, chips, everyType = false) {
   const filter = filtersFor(screen), kind = KINDS[screen];
   const [ask] = filter.asked(query);
   const met = ask ? meetingAsk(filter, ask, filter.meeting(chips, matchAny[screen], applies)) : filter.meeting(chips, matchAny[screen], applies);
@@ -128,7 +136,7 @@ function matching(screen, chips) {
   const chosen = new Set(screen === 'civics' ? build.civics : build.origin ? [build.origin] : []);
   const all = creationOptions.filter(e => e.kind === kind);
   const place = typed && new Map(typed.ids.map((id, i) => [id, i]));
-  const rows = all.filter(e => !chosen.has(e.id) && (!typed || place.has(e.id)) && (!met || met.has(e.id)));
+  const rows = all.filter(e => !chosen.has(e.id) && (!typed || place.has(e.id)) && (!met || met.has(e.id)) && (everyType || forShownTypes(e)));
   if (typed) rows.sort((a, b) => place.get(a.id) - place.get(b.id));
   else if (met) rows.sort((a, b) => met.get(b.id).score - met.get(a.id).score);
   return {rows, met, typed, ask, tag: tagged ? tag : undefined, chosen: all.filter(e => chosen.has(e.id))};
@@ -158,7 +166,7 @@ export function sections(screen) {
   const words = [...typed?.words || [], ...named.map(word => word.toLowerCase())];
   return {
     chosen, open, blocked, words, hidden, met,
-    filtered: !!(typed || met),
+    filtered: !!(typed || met) || !EMPIRE_TYPES.every(typeShown),
     // What to say when the entries listed are a tag's and not the typed word's.
     tag: open.length + blocked.length ? tag : undefined,
   };
@@ -176,14 +184,14 @@ export function mark(html, words) {
 }
 
 // Every name with a game icon gets one, in the labels and titles the game text leaves bare.
-// Lore, titles and the names of councilor positions stay as written.
+// Lore, titles, the names of councilor positions and their leader classes stay as written.
 export function iconized(html, context) {
   const box = document.createElement('template');
   box.innerHTML = html.replace(/⟦([^|⟦⟧]*)\|([^⟦⟧]*)⟧/g, (_all, id, label) => entries[id] ? link(id, label) : escape(label));
   const walker = document.createTreeWalker(box.content, NodeFilter.SHOW_TEXT);
   const texts = [];
   for (let node; (node = walker.nextNode());) {
-    if (!node.parentElement?.closest('button, .flavor-quote, .councilor-name, .dossier-header')) texts.push(node);
+    if (!node.parentElement?.closest('button, .flavor-quote, .councilor-head, .councilor-classes, .dossier-header')) texts.push(node);
   }
   for (const node of texts) {
     const linked = document.createElement('template');
@@ -232,6 +240,20 @@ const segments = (action, label, options, value, help = '') => `<div class="pick
 const valueIcon = v => v.icon ? socket(v.icon, '', true)
   : v.art ? `<span class="icon-socket"><img class="game-icon" src="${escape(v.art)}" alt=""></span>` : '<span class="icon-socket"></span>';
 
+// One switch per empire type, all on at first. A pressed one is shown.
+const TYPE_LABELS = {
+  regular: ['Regular', 'auth_democratic', 'regular empires'], corporate: ['Corporate', 'auth_corporate', 'Corporate empires'],
+  hive: ['Hive Mind', 'auth_hive_mind', 'Hive Minds'], machine: ['Machine Intelligence', 'auth_machine_intelligence', 'Machine Intelligences'],
+};
+function typeSwitches(screen) {
+  const own = build.authority && Possible.typeOf(build.authority);
+  return `<div class="pick-types" role="group" aria-label="Empire types"><span class="pick-label">Empires</span>${EMPIRE_TYPES.map(type => {
+    const [label, icon, who] = TYPE_LABELS[type], on = typeShown(type);
+    const title = type === own ? 'Your empire is of this type.' : `${on ? 'Hide' : 'Show'} the ${KINDS[screen]}s only ${who} can take`;
+    return `<button data-action="empire-type" data-value="${type}" aria-pressed="${on}" title="${title}" ${type === own ? 'disabled' : ''}>${socket(icon, '', true)}<span>${label}</span></button>`;
+  }).join('')}</div>`;
+}
+
 export function head(screen, title, aside = '', extra = '') {
   const filter = filtersFor(screen), chips = filters[screen], many = `${KINDS[screen]}s`;
   // Origins add no jobs, so their screen has no Jobs menu.
@@ -259,6 +281,7 @@ export function head(screen, title, aside = '', extra = '') {
       ${categories.map(([id, label]) => `<button class="pick-category" data-action="filter-menu" data-value="${id}" aria-haspopup="menu" aria-expanded="false">${label} ▾</button>`).join('')}
       ${chipRow}
       ${chips.length > 1 ? segments('match', 'Match', [['all', 'All', 'Every filter holds.'], ['any', 'Any', 'At least one filter holds.']], matchAny[screen] ? 'any' : 'all') : ''}
+      ${typeSwitches(screen)}
     </div>
     <div id="suggest" class="pick-suggest"></div>
     <div id="pick-menu" class="pick-menu" popover="manual"></div>`;
@@ -346,7 +369,7 @@ export function suggestions(screen) {
   let html = '';
   if (query.trim()) {
     // A suggestion replaces the typed text, so its counts leave that text out.
-    const own = new Set(creationOptions.filter(e => e.kind === KINDS[screen] && passes(e, shows[screen])).map(e => e.id));
+    const own = new Set(creationOptions.filter(e => e.kind === KINDS[screen] && forShownTypes(e) && passes(e, shows[screen])).map(e => e.id));
     const size = (v, verb) => [...v.verbs[verb] || []].filter(([id, facts]) => own.has(id) && facts.some(fact => applies(id, fact))).length;
     // A typed verb leads with that verb.
     const asked = new Map(filtersFor(screen).asked(query).map(({value, verb}) => [value, verb]));
@@ -601,6 +624,7 @@ export function emptyNote(screen) {
   if (show !== 'all' && screen === 'civics' && slotsUsedUp()) return offer('show', ['all', 'Show all'], fullNotice());
   if (show === 'now' && count('reach')) return offer('show', ['reach', 'Show them'], `${count('reach')} match once you add picks.`);
   if (show !== 'all' && all) return offer('show', ['all', 'Show all'], `${all} match, but your picks rule them out.`);
+  if (matching(screen, chips, true).rows.some(e => passes(e, show))) return offer('empire-type', ['all', 'Show every empire type'], `Only ${kind}s of hidden empire types match.`);
   const left = chip => matching(screen, chips.filter(c => c !== chip)).rows.filter(e => passes(e, 'all')).length;
   const [best] = [...chips].sort((a, b) => left(b) - left(a));
   // Removing a filter helps only when the typed text finds something on its own.

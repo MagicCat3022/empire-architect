@@ -1049,10 +1049,12 @@ export function councilorPositions(e, b) {
   const rows = e.councilors.map(c => {
     const {stats} = effects({id: e.id, kind: 'councilor', script: c.script || []}, b);
     const body = c.customTooltip ? effectLines(c.customTooltip, e.id) : stats;
+    const {icon, classes} = DATA.councilArt;
+    const image = src => src ? `<img src="${escape(src)}" alt="">` : '';
     return `<div class="councilor">
-      <p class="effect-heading">Council Position:</p>
-      <p class="councilor-name"><b>${escape(c.name)}</b></p>
-      ${c.classes?.length ? `<p>Available for: ${escape(c.classes.join(', '))}</p>` : ''}
+      <div class="councilor-head">${image(icon)}<div><p class="effect-heading">Council Position:</p>
+      <p class="councilor-name"><b>${escape(c.name)}</b></p></div></div>
+      ${c.classes?.length ? `<p class="councilor-classes">Available for: ${c.classes.map(each => `<span>${image(classes[each])}${escape(each)}</span>`).join(' ')}</p>` : ''}
       ${c.conditionalTooltip ? `<p class="effect-heading">Requirements:</p>${effectLines(c.conditionalTooltip, e.id)}` : ''}
       ${body ? `<p class="effect-heading">Empire Effects per Skill Level:</p>${body}` : ''}
     </div>`;

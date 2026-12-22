@@ -752,6 +752,26 @@ class Icons:
             return ""
         return output.as_posix()
 
+    def leader_class(self, name: str, frame: int) -> str:
+        """Cuts a leader class badge from the game's strip of square frames, counted from 1."""
+        relative = "gfx/interface/icons/leaders/leaders_large.dds"
+        path = self.icon_path(relative)
+        if not path:
+            return ""
+        output = Path("icons/leaders") / f"{name}.webp"
+        (PLANNER / output).parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with Image.open(path) as strip:
+                width = strip.width // 4
+                if not 1 <= frame <= 4:
+                    return ""
+                badge = strip.crop(((frame - 1) * width, 0, frame * width, strip.height))
+        except (OSError, ValueError, NotImplementedError) as exc:
+            self.warnings.append(f"Cannot convert {relative}: {exc}")
+            return ""
+        self.save(relative, badge, PLANNER / output, {"quality": 90, "method": 4})
+        return output.as_posix()
+
     def picture(self, key: str, block: Block) -> dict:
         """Exports an origin's designer picture and returns the entry fields that name it.
 
@@ -3477,6 +3497,15 @@ TOPIC_ICONS = {
 }
 
 
+def leader_class_icons(entries: Entries, scripts: Scripts, icons: Icons) -> dict[str, str]:
+    """Maps the name of each leader class to its badge."""
+    result = {}
+    for item in scripts.definitions("leader_classes", "leader_class").values():
+        if badge := icons.leader_class(item.id, int(item.block.first_scalar("icon") or 1)):
+            result[entries.text(item.id) or humanize_identifier(item.id)] = badge
+    return result
+
+
 def name_icons(entries: Entries, scripts: Scripts, catalog: LocalizationCatalog, icons: Icons) -> dict[str, str]:
     """The icon of each game object without a planner entry that a civic's or origin's effect text
     highlights by name, or names as a district specialization."""
@@ -5553,6 +5582,8 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         if planet in homeworlds:
             name_art.setdefault(climate, f"icons/planets/{planet}.webp")
     topic_icons = {topic: icons.convert(f"gfx/interface/icons/{art}.dds") for topic, art in TOPIC_ICONS.items()}
+    council_art = {"icon": icons.convert("gfx/interface/icons/icon_council.dds"),
+                   "classes": leader_class_icons(entries, scripts, icons)}
     icons.finish()
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)
@@ -5599,7 +5630,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         **trait_rows,
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "scaleLabels": scale_labels(entries.entries, catalog, scripts),
-        "names": planner_names, "labels": labels, "nameIcons": name_art, "topicIcons": topic_icons,
+        "names": planner_names, "labels": labels, "nameIcons": name_art, "topicIcons": topic_icons, "councilArt": council_art,
         "percentStats": sorted(key for key in entries.stat_keys | render.percentage_flags.keys() if is_percentage(key)),
         "warnings": sorted(set(warnings)),
     }, glossary

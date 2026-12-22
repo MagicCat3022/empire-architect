@@ -18,8 +18,17 @@
 
 /* Council positions granted by a civic */
 .councilors { display: grid; gap: .55rem; margin-top: .65rem; }
-.councilor { display: grid; gap: .3rem; }
-.councilor > p { margin: 0; }
+.councilor { display: grid; gap: .45rem; padding: 0 .75rem .6rem; border: 1px solid var(--frame); border-top: 2px solid var(--amber); }
+.councilor p { margin: 0; }
+.councilor-head { display: flex; align-items: center; gap: .65rem; margin: 0 -.75rem; padding: .5rem .75rem; background: var(--row-selected); }
+.councilor-head img { flex: none; width: 2rem; height: 2rem; object-fit: contain; }
+.councilor-head .effect-heading { color: var(--text-2); font-size: .86rem; font-weight: 400; }
+.councilor-name { color: var(--amber); font-size: 1.05rem; }
+.councilor-classes { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; }
+.councilor-classes span { display: inline-flex; align-items: center; gap: .35rem; color: var(--text); }
+.councilor-classes img { width: 1.6rem; height: 1.6rem; object-fit: contain; }
 .councilor .stat-grid { display: grid; gap: .1rem; }
+.councilor .stat-row { justify-content: space-between; }
+.councilor .stat-row::after { content: none; }
 
 /* Ascension choices */
