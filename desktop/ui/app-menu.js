@@ -197,7 +197,7 @@
         update.show(info, true);
         return;
       }
-      toast(`Empire Architect is up to date (v${info?.currentVersion || '1.0.0'}).`);
+      toast(`Empire Architect is up to date${info?.currentVersion ? ` (v${info.currentVersion})` : ''}.`);
     } catch {
       toast('Could not check for updates. Check your connection and try again.');
     }

@@ -6,7 +6,7 @@ Usage:
 
 Scenarios:
   main      installer pages, first run, About, window memory, second run, uninstall
-  upgrade   installs the 1.0.0-pre build, seeds user data, installs 1.0.0 over it
+  upgrade   installs the build passed as --previous, seeds user data, installs the current one over it
   crash     replaces the planner core with a crashing program and checks the error screen
   missing   starts without a Stellaris user folder and checks the missing-folder screen
   readonly  makes the data folder read-only and checks the error screen
@@ -992,7 +992,12 @@ def find_installer(version: str) -> Path:
     return max(matches, key=lambda path: path.stat().st_mtime)
 
 
-def write_lab(scenario: str, installer: Path | None = None) -> Path:
+def current_version() -> str:
+    config = REPO / "desktop" / "src-tauri" / "tauri.conf.json"
+    return json.loads(config.read_text(encoding="utf-8"))["version"]
+
+
+def write_lab(scenario: str, installer: Path | None = None, previous: Path | None = None) -> Path:
     out = LAB / "out"
     shutil.rmtree(out, ignore_errors=True)
     shutil.rmtree(LAB / "userdir", ignore_errors=True)
@@ -1018,9 +1023,11 @@ def write_lab(scenario: str, installer: Path | None = None) -> Path:
             raise SystemExit(f"No update test installer at {chosen}")
         shutil.copy2(chosen, LAB / "setup.exe")
     else:
-        shutil.copy2(installer or find_installer("1.0.0"), LAB / "setup.exe")
+        shutil.copy2(installer or find_installer(current_version()), LAB / "setup.exe")
     if scenario == "upgrade":
-        shutil.copy2(find_installer("1.0.0-pre"), LAB / "setup-pre.exe")
+        if previous is None:
+            raise SystemExit("--scenario upgrade needs --previous <installer>")
+        shutil.copy2(previous, LAB / "setup-pre.exe")
     body = INTRO + SCENARIOS[scenario] + OUTRO
     (LAB / "boot.ps1").write_text(body, encoding="utf-8-sig")
     if scenario == "notfound":
@@ -1067,11 +1074,12 @@ def main() -> None:
     parser.add_argument("--scenario", choices=sorted(SCENARIOS), default="main")
     parser.add_argument("--timeout", type=float, default=1500, help="Seconds before the host stops the sandbox.")
     parser.add_argument("--evidence", type=Path, default=EVIDENCE)
-    parser.add_argument("--installer", type=Path, default=None, help="Installer to test instead of the 1.0.0 bundle.")
+    parser.add_argument("--installer", type=Path, default=None, help="Installer to test instead of the current bundle.")
+    parser.add_argument("--previous", type=Path, default=None, help="Older installer that upgrade starts from.")
     args = parser.parse_args()
     if lab.running_sandbox_processes():
         raise SystemExit("A Windows Sandbox already runs. Windows allows one at a time.")
-    wsb = write_lab(args.scenario, args.installer)
+    wsb = write_lab(args.scenario, args.installer, args.previous)
     baseline = {pid for name, pid in lab.process_snapshot() if name in lab.SERVICE_PROCS}
     monitor = lab.HostMonitor()
     desktop, pid, command = lab.launch_on_hidden_desktop(wsb)

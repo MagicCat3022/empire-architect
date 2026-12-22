@@ -8,14 +8,14 @@ Empire Architect plans a Stellaris empire through species, origin, ethics and au
 
 ## Install on Windows
 
-1. Download `Empire-Architect_1.0.0_x64-setup.exe` from the [latest release](https://github.com/MagicCat3022/empire-architect/releases/latest) and run it.
+1. Download `Empire-Architect_1.1.0_x64-setup.exe` from the [latest release](https://github.com/MagicCat3022/empire-architect/releases/latest) and run it.
 2. If Windows shows **Windows protected your PC**, choose **More info**, then **Run anyway**. The builds are unsigned.
 
 The installer needs no administrator rights and installs the app for the current user in `%LOCALAPPDATA%\Empire Architect`. It adds Start Menu and desktop shortcuts and an **Apps & Features** entry. On a PC without WebView2, the installer downloads it from Microsoft.
 
 The first start builds the planner data from your Stellaris folder and active playset, and takes about 30 to 60 s. A progress page shows the current step, elapsed time and playset. Each later start opens the planner at once. When the game, playset or a mod changed since the last build, the app rebuilds in the background, shows progress in the title bar and taskbar, and offers a reload when the build finishes.
 
-If the app does not find Stellaris, choose the game folder and user folder from the **Planner** menu. Windows 11 Smart App Control blocks unsigned programs; turn Smart App Control off in Windows Security if the installer or app does not start.
+If the app does not find Stellaris, choose the game folder and user folder from the `⋯` menu. Windows 11 Smart App Control blocks unsigned programs; turn Smart App Control off in Windows Security if the installer or app does not start.
 
 ## Using it
 
