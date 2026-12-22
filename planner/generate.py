@@ -3869,8 +3869,10 @@ def wiki_dlc_checker(triggers: dict):
 
 def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_trigger,
                             sections=("potential", "possible", "playable", "allow"),
-                            types_by_id: dict | None = None) -> bool:
-    """Whether authority and Gestalt conditions allow an empire of the target type."""
+                            types_by_id: dict | None = None,
+                            limits: dict | None = None,
+                            ethic_costs: dict | None = None) -> bool:
+    """Whether authority, Gestalt and ethic conditions allow an empire of the target type."""
 
     def referenced_result(entry_id: str) -> bool | None:
         if not types_by_id or entry_id not in types_by_id:
@@ -3895,6 +3897,29 @@ def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_tr
         if result is None:
             return None
         return not result if neg else result
+
+    max_ethic_points = limits.get("ethics") if isinstance(limits, dict) else None
+    gestalt_cost = (ethic_costs or {}).get("ethic_gestalt_consciousness")
+    remaining_ethic_points = (
+        max_ethic_points - gestalt_cost
+        if max_ethic_points is not None and gestalt_cost is not None else None
+    )
+
+    def ethic_result(value: str) -> bool | None:
+        if value == "ethic_gestalt_consciousness":
+            return target in ("hive", "machine")
+        if not value.startswith("ethic_"):
+            return None
+        cost = (ethic_costs or {}).get(value)
+        if target in ("hive", "machine"):
+            if remaining_ethic_points is None or cost is None:
+                return None
+            return False if cost > remaining_ethic_points else None
+        if target in ("standard", "corporate"):
+            if max_ethic_points is None or cost is None:
+                return None
+            return False if cost > max_ethic_points else None
+        return None
 
     def eval_rows(rows, neg: bool = False, field: str | None = None, seen: tuple[str, ...] = ()) -> bool | None:
         if not isinstance(rows, (list, tuple)):
@@ -3946,28 +3971,12 @@ def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_tr
                 return None if result is None else (not result if neg else result)
             if key in ("ethics", "has_ethic"):
                 if isinstance(value, str):
-                    if value == "ethic_gestalt_consciousness":
-                        ok = target in ("hive", "machine")
-                    elif value.startswith("ethic_"):
-                        if target in ("hive", "machine"):
-                            ok = False
-                        else:
-                            return None
-                    else:
-                        return None
-                    return ok if not neg else not ok
+                    result = ethic_result(value)
+                    return None if result is None else (not result if neg else result)
                 return eval_rows(value, neg, "ethics", seen)
             if key == "value" and field == "ethics" and isinstance(value, str):
-                if value == "ethic_gestalt_consciousness":
-                    ok = target in ("hive", "machine")
-                elif value.startswith("ethic_"):
-                    if target in ("hive", "machine"):
-                        ok = False
-                    else:
-                        return None
-                else:
-                    return None
-                return ok if not neg else not ok
+                result = ethic_result(value)
+                return None if result is None else (not result if neg else result)
             if key == "species_archetype":
                 if isinstance(value, str):
                     if target == "machine":
@@ -4017,7 +4026,23 @@ def wiki_script_allows_type(script: list, target: str, triggers: dict, is_dlc_tr
 
 def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: dict,
                      triggers: dict, is_dlc_trigger, definitions: dict,
-                     types_by_id: dict | None = None) -> list[str]:
+                     types_by_id: dict | None = None,
+                     limits: dict | None = None,
+                     ethic_costs: dict | None = None) -> list[str]:
+    def ethic_fits(candidate: str) -> bool:
+        if entry_id == "ethic_gestalt_consciousness":
+            return True
+        max_points = limits.get("ethics") if isinstance(limits, dict) else None
+        cost = (ethic_costs or {}).get(entry_id)
+        if candidate in ("hive", "machine"):
+            gestalt_cost = (ethic_costs or {}).get("ethic_gestalt_consciousness")
+            if max_points is None or gestalt_cost is None or cost is None:
+                return True
+            return cost <= max_points - gestalt_cost
+        if max_points is None or cost is None:
+            return True
+        return cost <= max_points
+
     if kind == "government":
         definition = (groups.get("government") or {}).get(entry_id)
         authority = government_authority(entry_id, definition.block) if definition else ""
@@ -4133,25 +4158,32 @@ def wiki_entry_types(kind: str, script: list, entry_id: str, desc: str, groups: 
     if kind == "authority":
         own = AUTHORITY_TYPES.get(entry_id, "standard")
         return [own] if wiki_script_allows_type(
-            script, own, triggers, is_dlc_trigger, ("potential", "possible"), types_by_id) else []
+            script, own, triggers, is_dlc_trigger, ("potential", "possible"),
+            types_by_id, limits, ethic_costs) else []
     if kind == "ethic":
-        candidates = ("hive", "machine") if entry_id == "ethic_gestalt_consciousness" else ("standard", "corporate")
+        candidates = ("hive", "machine") if entry_id == "ethic_gestalt_consciousness" else WIKI_TYPE_ORDER
         return [candidate for candidate in WIKI_TYPE_ORDER
-                if candidate in candidates and wiki_script_allows_type(
-                    script, candidate, triggers, is_dlc_trigger, ("potential", "possible"), types_by_id)]
+                if candidate in candidates and ethic_fits(candidate)
+                and wiki_script_allows_type(
+                    script, candidate, triggers, is_dlc_trigger, ("potential", "possible"),
+                    types_by_id, limits, ethic_costs)]
     if kind == "civic" and (entry_id == "civic_galactic_sovereign_megacorp"
                             or (("megacorp" in entry_id and (desc or "").startswith("This Megacorporation")))):
         return ["corporate"]
     if kind in ("civic", "origin"):
         return [candidate for candidate in WIKI_TYPE_ORDER
                 if wiki_script_allows_type(script, candidate, triggers, is_dlc_trigger,
-                                           ("potential", "possible"), types_by_id)]
+                                           ("potential", "possible"), types_by_id, limits, ethic_costs)]
     mapped = {AUTHORITY_TYPES.get(authority, "standard") for authority in authorities}
     if mapped:
-        allowed = {kind for kind in mapped if wiki_script_allows_type(script, kind, triggers, is_dlc_trigger)}
+        allowed = {kind for kind in mapped if wiki_script_allows_type(
+            script, kind, triggers, is_dlc_trigger, types_by_id=types_by_id,
+            limits=limits, ethic_costs=ethic_costs)}
         if allowed:
             return [kind for kind in WIKI_TYPE_ORDER if kind in allowed]
-    if machine_archetype and wiki_script_allows_type(script, "machine", triggers, is_dlc_trigger):
+    if machine_archetype and wiki_script_allows_type(
+            script, "machine", triggers, is_dlc_trigger,
+            types_by_id=types_by_id, limits=limits, ethic_costs=ethic_costs):
         return ["machine"]
     return ["standard"]
 
@@ -4697,7 +4729,7 @@ WIKI_PLAYER_ONLY_KINDS = frozenset(("building", "decision", "technology", "edict
 
 
 def player_can_meet(rows: list, triggers: dict, unset: frozenset = frozenset(),
-                    seen: frozenset = frozenset()) -> bool | None:
+                    seen: frozenset = frozenset(), tenets: frozenset | None = None) -> bool | None:
     """Whether a player who owns every DLC can meet a condition block: True, False or None (it depends)."""
     states = []
     for key, _, value in rows:
@@ -4706,14 +4738,15 @@ def player_can_meet(rows: list, triggers: dict, unset: frozenset = frozenset(),
             continue
         if isinstance(value, list):
             if name in ("or", "nor", "not"):
-                each = [player_can_meet([row], triggers, unset, seen) for row in value if row[0] not in ("text", "fail_text")]
+                each = [player_can_meet([row], triggers, unset, seen, tenets)
+                        for row in value if row[0] not in ("text", "fail_text")]
                 state = True if True in each else None if None in each else False
                 states.append(state if name == "or" or state is None else not state)
                 continue
             if name in ("if", "else_if", "else"):
                 states.append(None)
                 continue
-            state = player_can_meet(value, triggers, unset, seen)
+            state = player_can_meet(value, triggers, unset, seen, tenets)
             if name == "nand":
                 state = None if state is None else not state
             elif name not in ("and", "owner", "hidden_trigger", "custom_tooltip") and state is not False:
@@ -4722,21 +4755,24 @@ def player_can_meet(rows: list, triggers: dict, unset: frozenset = frozenset(),
             states.append(state)
         elif name in ("has_dlc", "host_has_dlc"):
             states.append(True)
+        elif name == "has_active_tenet":
+            states.append(None if tenets is None or value in tenets else False)
         elif value in unset and re.fullmatch(r"has_\w*flag", name):
             states.append(False)
         elif value in ("yes", "no") and (name in ("is_ai", "always") or key in triggers and key not in seen):
             state = (False if name == "is_ai" else True if name == "always"
-                     else player_can_meet(triggers[key], triggers, unset, seen | {key}))
+                     else player_can_meet(triggers[key], triggers, unset, seen | {key}, tenets))
             states.append(state if state is None or value == "yes" else not state)
         else:
             states.append(None)
     return False if False in states else None if None in states else True
 
 
-def never_for_players(entry: dict, triggers: dict, unset: frozenset = frozenset()) -> bool:
+def never_for_players(entry: dict, triggers: dict, unset: frozenset = frozenset(),
+                      tenets: frozenset | None = None) -> bool:
     return entry.get("kind") in WIKI_PLAYER_ONLY_KINDS and any(
         key in ("potential", "possible", "playable", "allow") and isinstance(value, list)
-        and player_can_meet(value, triggers, unset) is False
+        and player_can_meet(value, triggers, unset, tenets=tenets) is False
         for key, _, value in entry.get("script", []))
 
 
@@ -4773,16 +4809,18 @@ def unset_flags(scripts: Scripts, blocks: list) -> list[str]:
 
 
 def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
-               links: list[dict], tradition_trees: list[dict], unset: frozenset = frozenset()) -> dict:
+               links: list[dict], tradition_trees: list[dict], unset: frozenset = frozenset(),
+               limits: dict | None = None) -> dict:
     terms = glossary["terms"]
     all_entries = entries.entries
     all_entry_ids = set(all_entries)
+    tenets = frozenset(scripts.definitions("ideologies/tenets", "tenet"))
     extra_jobs = _wiki_glossary_jobs(scripts, all_entries)
     visible = {
         entry_id: entry for entry_id, entry in all_entries.items()
         if entry.get("kind") in WIKI_BASE_KINDS
         and (not entry.get("glossaryOnly") or entry_id in extra_jobs)
-        and not never_for_players(entry, entries.triggers, unset)
+        and not never_for_players(entry, entries.triggers, unset, tenets)
     }
     trait_defs = entries._traits()
 
@@ -4821,13 +4859,20 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
     all_ids = visible_ids | reference_ids
 
     is_dlc_trigger = wiki_dlc_checker(entries.triggers)
+    ethic_costs: dict[str, int | float] = {}
+    for entry_id, entry in all_entries.items():
+        if entry.get("kind") != "ethic":
+            continue
+        cost = wiki_number(_wiki_script_value(entry.get("script", []), "cost"))
+        if cost is not None:
+            ethic_costs[entry_id] = cost
     types_by_id: dict[str, list[str]] = {}
     for _ in range(8):
         updated_types: dict[str, list[str]] = {}
         for entry_id, entry in visible.items():
             updated_types[entry_id] = wiki_entry_types(
                 entry.get("kind", ""), entry.get("script", []), entry_id, entry.get("desc", ""),
-                groups, entries.triggers, is_dlc_trigger, groups, types_by_id)
+                groups, entries.triggers, is_dlc_trigger, groups, types_by_id, limits, ethic_costs)
         for term_id in term_ids:
             updated_types[term_id] = ["standard"]
         if updated_types == types_by_id:
@@ -5409,7 +5454,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     planner_names["unsetFlags"] = unset_flags(
         scripts, [entry["script"] for entry in entries.entries.values()] + list(trigger_rows.values()))
     wiki_export = build_wiki(entries, glossary, scripts, groups, links, tradition_trees,
-                             frozenset(planner_names["unsetFlags"]))
+                             frozenset(planner_names["unsetFlags"]), limits)
     return {
         "version": _game_version(wiki.game_root),
         "playset": [{"name": mod.name, "id": mod.remote_id} for mod in wiki.mods],

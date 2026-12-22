@@ -917,8 +917,10 @@ class WikiTypeDerivationTests(unittest.TestCase):
             "ethic", [], "ethic_gestalt_consciousness", "", {}, triggers, is_dlc, {}),
             ["hive", "machine"])
         self.assertEqual(generate.wiki_entry_types(
-            "ethic", [], "ethic_egalitarian", "", {}, triggers, is_dlc, {}),
-            ["standard", "corporate"])
+            "ethic", [], "ethic_egalitarian", "", {}, triggers, is_dlc, {},
+            limits={"ethics": 5},
+            ethic_costs={"ethic_gestalt_consciousness": 4, "ethic_egalitarian": 1}),
+            ["standard", "corporate", "hive", "machine"])
         self.assertEqual(generate.wiki_entry_types(
             "authority", [], "auth_corporate", "", {}, triggers, is_dlc, {}),
             ["corporate"])
@@ -929,6 +931,40 @@ class WikiTypeDerivationTests(unittest.TestCase):
             [])
         self.assertEqual(generate.wiki_entry_types(
             "origin", [], "origin_open", "", {}, triggers, is_dlc, {}),
+            ["standard", "corporate", "hive", "machine"])
+
+    def test_ethic_types_follow_the_exported_points_and_costs(self) -> None:
+        triggers = {}
+        is_dlc = lambda key: False
+        limits = {"ethics": 5}
+        costs = {
+            "ethic_gestalt_consciousness": 4,
+            "ethic_regular": 1,
+            "ethic_fanatic": 2,
+            "ethic_absolute": 5,
+        }
+        def types(entry_id: str, script=(), target_limits=limits, target_costs=costs) -> list[str]:
+            return generate.wiki_entry_types(
+                "ethic", list(script), entry_id, "", {}, triggers, is_dlc, {},
+                limits=target_limits, ethic_costs=target_costs)
+
+        self.assertEqual(types("ethic_gestalt_consciousness"), ["hive", "machine"])
+        self.assertEqual(types("ethic_regular"), ["standard", "corporate", "hive", "machine"])
+        self.assertEqual(types("ethic_fanatic"), ["standard", "corporate"])
+        self.assertEqual(types("ethic_absolute"), ["standard", "corporate"])
+
+        requires = lambda ethic_id: [("potential", "=", [
+            ("ethics", "=", [("value", "=", ethic_id)]),
+        ])]
+        civic = lambda ethic_id, target_limits=limits, target_costs=costs: generate.wiki_entry_types(
+            "civic", requires(ethic_id), "civic_requires_ethic", "", {}, triggers, is_dlc, {},
+            limits=target_limits, ethic_costs=target_costs)
+        self.assertEqual(civic("ethic_regular"), ["standard", "corporate", "hive", "machine"])
+        self.assertEqual(civic("ethic_fanatic"), ["standard", "corporate"])
+        self.assertEqual(civic("ethic_absolute"), ["standard", "corporate"])
+        self.assertEqual(civic("ethic_regular", {"ethics": 4}), ["standard", "corporate"])
+        self.assertEqual(
+            civic("ethic_fanatic", {"ethics": 6}, {**costs, "ethic_fanatic": 2}),
             ["standard", "corporate", "hive", "machine"])
 
 
@@ -3072,6 +3108,19 @@ class DefinedTextAndParentheticalTests(unittest.TestCase):
         self.assertEqual(generate.modifier_names(self.catalog, {"job_machine_spirit_techno_priest_per_pop"}), {})
 
 
+class PlayerCanMeetTests(unittest.TestCase):
+    def test_an_undefined_tenet_makes_an_edict_unobtainable(self) -> None:
+        tenets = frozenset({"tenet_propagandism_authoritarian"})
+        undefined = [("has_active_tenet", "=", "tenet_propagandism_green")]
+        defined = [("has_active_tenet", "=", "tenet_propagandism_authoritarian")]
+        self.assertFalse(generate.player_can_meet(undefined, {}, tenets=tenets))
+        self.assertIsNone(generate.player_can_meet(defined, {}, tenets=tenets))
+        entry = {"kind": "edict", "script": [("potential", "=", undefined)]}
+        self.assertTrue(generate.never_for_players(entry, {}, tenets=tenets))
+        entry["script"] = [("potential", "=", defined)]
+        self.assertFalse(generate.never_for_players(entry, {}, tenets=tenets))
+
+
 class HiddenEntryTests(unittest.TestCase):
     def test_placeholder_and_unavailable_entries_stay_for_references_but_leave_the_catalog(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -3328,7 +3377,7 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertEqual(counts, {
             "civic": 399, "origin": 76, "ethic": 33, "authority": 9, "government": 214,
             "tradition": 245, "job": 503, "building": 680, "technology": 1035,
-            "policy": 68, "decision": 211, "edict": 228, "trait": 108, "resource": 35,
+            "policy": 68, "decision": 211, "edict": 224, "trait": 108, "resource": 35,
             "concept": 981,
         })
         for category in self.wiki["categories"]:
@@ -3422,10 +3471,20 @@ class InstalledWikiExportTests(unittest.TestCase):
                          "policy_disconnected_drones"):
             self.assertEqual(self.entry(entry_id)["types"], ["standard"], entry_id)
         self.assertEqual(self.entry("civic_machine_cult_machine")["types"], ["standard", "corporate"])
+        limits = self.data["limits"]["ethics"]
+        gestalt_cost = generate.wiki_number(generate._wiki_script_value(
+            self.data["entries"]["ethic_gestalt_consciousness"]["script"], "cost"))
         for entry_id, entry in self.entries.items():
             if entry["kind"] != "ethic":
                 continue
-            expected = ["hive", "machine"] if entry_id == "ethic_gestalt_consciousness" else ["standard", "corporate"]
+            if entry_id == "ethic_gestalt_consciousness":
+                expected = ["hive", "machine"]
+            else:
+                cost = generate.wiki_number(generate._wiki_script_value(
+                    self.data["entries"][entry_id]["script"], "cost"))
+                expected = (["standard", "corporate", "hive", "machine"]
+                            if cost is not None and cost <= limits - gestalt_cost
+                            else ["standard", "corporate"])
             self.assertEqual(entry["types"], expected, entry_id)
         for entry_id in ("origin_default", "origin_remnants"):
             self.assertEqual(self.entry(entry_id)["types"],
@@ -3435,6 +3494,11 @@ class InstalledWikiExportTests(unittest.TestCase):
         self.assertEqual(self.entry("auth_ancient_machine_intelligence")["types"], [])
         self.assertEqual(self.entry("civic_media_conglomerate")["types"], ["corporate"])
         self.assertEqual(self.entry("civic_galactic_sovereign_megacorp")["types"], ["corporate"])
+
+    def test_hive_civic_excludes_a_one_point_ethic_but_not_a_fanatic_one(self) -> None:
+        exclusive = self.entry("civic_hive_idyllic_bloom")["exclusive"]
+        self.assertIn("ethic_industrial", exclusive)
+        self.assertNotIn("ethic_fanatic_industrial", exclusive)
 
     def test_fanatic_purifiers_drops_hive_machine_and_corporate_civics(self) -> None:
         purifiers = self.entry("civic_fanatic_purifiers")["exclusive"]
@@ -3448,8 +3512,11 @@ class InstalledWikiExportTests(unittest.TestCase):
     def test_entries_no_player_can_ever_meet_are_not_listed(self) -> None:
         for entry_id in ("decision_giga_city_district",  # AI empires only
                          "tech_archeology_lab",  # only without a DLC
-                         "decision_machine_oracle"):  # a flag nothing sets
+                         "decision_machine_oracle",  # a flag nothing sets
+                         "broadcasting_green", "broadcasting_industrial",
+                         "broadcasting_socialism", "broadcasting_capitalism"):  # undefined tenets
             self.assertNotIn(entry_id, self.entries)
+        self.assertIn("broadcasting_authoritarian", self.entries)
         # Its flag is composed by a script parameter, so Fallen Empire buildings stay.
         self.assertIn("building_fe_lab_1", self.entries)
         self.assertNotIn("fe_lab_1_can_build", self.data["names"]["unsetFlags"])

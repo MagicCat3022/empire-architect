@@ -38,7 +38,8 @@ test('the line under the title names the type, the kind and the source', () => {
 
 test('an entry all four kinds can take says Any-type and an ethic names its types', () => {
   assert.match(words(WikiEntry.page('origin_default')), /^Prosperous Unification Any-type origin from the base game /);
-  assert.match(words(WikiEntry.page('ethic_materialist')), /^Materialist Standard and corporate ethic from Ethics and Civics Classic /);
+  assert.match(words(WikiEntry.page('ethic_materialist')), /^Materialist Any-type ethic from Ethics and Civics Classic /);
+  assert.match(words(WikiEntry.page('ethic_fanatic_materialist')), /^Fanatic Materialist Standard and corporate ethic from Ethics and Civics Classic /);
 });
 
 test('a job tip shows its base output, not the amounts some empires add', () => {
