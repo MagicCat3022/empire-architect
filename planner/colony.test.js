@@ -58,6 +58,10 @@ entry('building', 'lab', 'Lab',
   block('planet_modifier', eq('job_physicist_add', '60')),
   block('resources', eq('category', 'planet_jobs'), block('upkeep', eq('energy', '5'))));
 
+entry('job', 'host', 'host', eq('category', 'worker'));
+entry('building', 'resort', 'Resort Capital', block('potential', eq('has_modifier', 'resort_colony')),
+  block('planet_modifier', eq('job_host_add', '100')));
+
 const empire = changes => ({
   species: 'HUM', ethics: [], authority: '', origin: '', civics: [], traits: [], jobs: {}, buildings: {},
   technologies: [], traditions: [], disabled: [], climate: 'wet', resort: false, ...changes,
@@ -133,4 +137,20 @@ test('drone jobs are for a gestalt empire and the other jobs for the rest', () =
 test('a goal whose job cannot be decided is not offered', () => {
   const goal = Colony.GOALS.find(g => g.id === 'food');
   assert.equal(Colony.plan(goal, empire()), null);
+});
+
+test('what more workers add is the change of the balance, with what the colony already works', () => {
+  const build = empire({ jobs: { physicist: 100 }, buildings: { lab: 1 } });
+  assert.deepEqual(Colony.added(build, 'physicist').net, { physics_research: 4, consumer_goods: -2 });
+  assert.deepEqual(build.jobs, { physicist: 100 });
+});
+
+test('a condition reads as words, not as a script heading', () => {
+  assert.equal(Colony.conditionWords('Modifier: Unified Purpose'), 'the Unified Purpose modifier');
+  assert.equal(Colony.conditionWords('Planetary feature: Crashed Ships or Without modifier: Luminous Blades'),
+    'the Crashed Ships feature or no Luminous Blades modifier');
+});
+
+test('a job only a colony type the planner does not plan gives is not offered', () => {
+  assert.equal(Colony.availability('host', empire()).state, 'no');
 });

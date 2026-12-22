@@ -1,12 +1,13 @@
 // The Planet screen: one colony, its jobs, what it is short of and what would close the gap.
 import { $, button, confirmSheet, dialog, notify, sheet } from './dom.js';
-import { build, displayName, entries, escape, eligible, iconImg, link, marked, modifierLabel, name, ref, socket, toggle, valid } from './state.js';
+import { build, displayName, entries, escape, eligible, everyName, iconImg, link, marked, modifierLabel, name, ref, socket, toggle, valid } from './state.js';
 import { modifierHTML, statAmount } from './effects.js';
-import { fits, jobLabels, planetRows } from './list.js';
+import { fits, jobLabels, planetRows, searchable } from './list.js';
 import { homeworld } from './species.js';
 import { Colony } from '../colony.js';
 import { Economy } from '../economy.js';
 import { Rules } from '../rules.js';
+import { Views } from '../views.js';
 
 const STEP = Colony.WORKFORCE_STEP, EPS = 1e-9;
 const RESOURCES = ['consumer_goods', 'energy', 'minerals', 'food', 'alloys', 'unity', 'trade',
@@ -17,7 +18,7 @@ const COMMON = [...new Set([...Colony.GOALS.flatMap(goal => goal.jobs), 'foundry
   'chemist', 'enforcer', 'entertainer', 'healthcare', 'soldier', 'roboticist', 'clerk'])];
 
 // What the page holds until the player leaves it: the open job, the last change that can be undone.
-let open = '', undo = null, search = '', bonusAll = false;
+let open = '', undo = null, search = '', listing = null, bonusAll = false;
 const cache = new Map();
 
 export function leave() {
@@ -56,7 +57,8 @@ const seenAs = id => Economy.activeVariant(entries[id], valid) || id;
 function names(ids) {
   const groups = new Map(), labels = new Map();
   for (const id of ids) {
-    const text = entries[id]?.name || modifierLabel(id);
+    // A job the data lacks keeps its own group, since there is no entry to tell namesakes apart by.
+    const text = entries[id]?.name || id;
     if (!groups.has(text)) groups.set(text, []);
     groups.get(text).push(id);
   }
@@ -67,15 +69,14 @@ function names(ids) {
   return id => `${name(id)}${labels.get(id) ? `<small class="source-note"> · ${escape(labels.get(id))}</small>` : ''}`;
 }
 
-// What a job gives besides resources, the same modifier added up.
-function locals(row) {
-  const sums = new Map();
-  for (const {key, value} of row?.local || []) if (Number.isFinite(+value)) sums.set(key, (sums.get(key) || 0) + +value);
-  return [...sums].filter(([, value]) => Math.abs(value) > EPS);
-}
+const locals = row => Object.entries(Colony.locals(row)).filter(([, value]) => Math.abs(value) > EPS);
 const localHTML = (row, context) => locals(row).map(([key, value]) =>
   `<span>${statAmount(key, value, undefined, modifierLabel(key))} ${modifierHTML(key, context)}</span>`).join('');
-const dependsOn = row => [...new Set((row?.conditional || []).map(item => item.condition))];
+const dependsOn = row => [...new Set((row?.conditional || []).map(item => Colony.conditionWords(item.condition)))];
+// What part of a job's figures waits on, short enough for a row.
+const dependsNote = conditions => !conditions.length ? ''
+  : conditions.length === 1 && conditions[0].length <= 60 ? `Part of this depends on ${conditions[0]}`
+    : 'Part of this depends on conditions';
 
 // The colony's figures, and one entry for each job row in the order the strata list them.
 function colony() {
@@ -103,7 +104,7 @@ function goals() {
 const goalIcon = goal => iconImg(Economy.resolveJob(goal.jobs[0], valid));
 const goalButtons = () => goals().map(({goal, plan}) => button('planet-goal',
   `${goalIcon(goal)}<span>${goal.name}</span>`, goal.id, 'plan',
-  Object.entries(plan.jobs).map(([id, count]) => `${entries[seenAs(id)].name} ${count}`).join(', '))).join('');
+  `Workforce: ${Object.entries(plan.jobs).map(([id, count]) => `${entries[seenAs(id)].name} ${count}`).join(', ')}`)).join('');
 
 function header(empty) {
   const planet = homeworld().planet;
@@ -138,8 +139,7 @@ function restOf(result, key) {
 
 function placesHTML(job) {
   if (!job.count && !job.places) return '';
-  const fit = !job.count ? '' : job.count <= job.places + EPS ? '<small class="good">all fit</small>'
-    : `<small class="unknown" title="Districts give more places, and the planner does not count them.">${job.count - job.places} not checked</small>`;
+  const fit = job.count && job.count <= job.places + EPS ? '<small class="good">all fit</small>' : '';
   return `<b>${job.places || 'None'} in buildings</b>${fit}`;
 }
 
@@ -153,8 +153,8 @@ function jobRow(job, label) {
   }
   const out = job.out;
   const made = out && nonzero(out.net).some(([, value]) => value > 0);
-  const depends = nonzero(out?.net || {}).length ? [] : dependsOn(out);
-  const facts = `${output(out?.net || {})}${made ? '' : localHTML(out, id)}${depends.length ? `<span class="depends">Output depends on ${escape(list(depends))}</span>` : ''}`;
+  const depends = dependsNote(dependsOn(out));
+  const facts = `${output(out?.net || {})}${made ? '' : localHTML(out, id)}${depends ? `<span class="depends">${everyName(depends)}</span>` : ''}`;
   const note = job.state !== 'yes' ? `<span class="reason warn">Not certain your pops can work this. ${marked(job.needs.join(' and '))}</span>` : '';
   return `<li class="job ${open === job.id ? 'is-open' : ''}" data-planet-job="${escape(job.id)}">${icon}<span class="nm">${title}<span class="out">${facts}</span>${note}</span>
     <span class="slot">${placesHTML(job)}</span>
@@ -168,7 +168,7 @@ const prosperity = () => valid.origin === 'origin_default' && !build.disabled.in
 function work({jobs, strata}) {
   const label = names(jobs.map(job => shown(job.out) || job.id));
   return `<div class="work">
-    <p class="work-note"><b>${STEP} workforce is one job.</b> Workers beyond what your buildings hold need district jobs, which the planner does not count, so it cannot say they fit. ${prosperity()}</p>
+    <p class="work-note"><b>${STEP} workforce is one job.</b> Places are counted in buildings only. District jobs add more, so workers beyond the buildings are not checked. ${prosperity()}</p>
     ${strata.map(stratum => `<section class="stratum"><header><b>${stratum.jobs.reduce((sum, job) => sum + (job.state === 'no' ? 0 : job.count), 0)}</b><span>${stratum.title}</span></header>
       <ul class="jobs">${stratum.jobs.map(job => jobRow(job, label)).join('')}</ul></section>`).join('')}
     ${button('planet-add', '+ Add a job', '', 'add-job')}
@@ -176,7 +176,7 @@ function work({jobs, strata}) {
 }
 
 function emptyWork() {
-  const start = DATA.startBuildings.filter(s => !s.building.startsWith('fe_'));
+  const start = startingBuildings();
   return `<div class="work is-empty">
     <h3>This colony has no jobs</h3>
     <p>Give it a goal, or add one job at a time.</p>
@@ -187,11 +187,8 @@ function emptyWork() {
   </div>`;
 }
 
-// The buildings the empire's homeworld starts with.
-function startingBuildings() {
-  return [...new Set(DATA.startBuildings.filter(s => !s.building.startsWith('fe_')
-    && Rules.test(s.trigger, {...valid, jobs: {}}, {synthetic_empire: false}) === true).map(s => s.building))];
-}
+// The buildings the empire's homeworld starts with, as Review lists them.
+const startingBuildings = () => Views.startBuildings(valid).map(({id}) => id);
 
 // What the workers a fix adds change, job by job.
 function additions(current, result, plan) {
@@ -213,7 +210,7 @@ function researcherNote(current, result) {
   if (!used || !Colony.workableMakers(current).includes(artisan)) return '';
   const made = Colony.calculate({...current, jobs: {[artisan]: STEP}}).jobs[0].net.consumer_goods;
   const fed = Math.floor(made / (used / pops) + EPS);
-  return fed > 0 ? `<p>For research alone, ${STEP} ${socket(artisan)}${escape(plural(entries[artisan].name))} feed ${fed} researchers.</p>` : '';
+  return fed > 0 ? `<p>For research alone, ${STEP} workforce of ${socket(artisan)}${escape(plural(entries[artisan].name))} supplies ${fed} workforce of researchers.</p>` : '';
 }
 const plural = word => word.endsWith('s') ? word : `${word}s`;
 
@@ -235,7 +232,7 @@ function shortageCard(view) {
   const row = (label, value, key) => `<tr><td>${label}</td><td>${signed(value)} ${resourceIcon(key)}</td></tr>`;
   const usage = short.flatMap(([key]) => [
     ...users(result, key).map(({id, pops, value}) =>
-      row(`${socket(id === RESEARCH ? Economy.resolveJob('physicist', valid) : id)}${pops} ${escape(id === RESEARCH ? 'researchers' : plural(entries[id].name))} ${value < 0 ? 'use' : 'make'}`, value, key)),
+      row(`${socket(id === RESEARCH ? Economy.resolveJob('physicist', valid) : id)}${escape(id === RESEARCH ? 'Researchers' : plural(entries[id].name))}, ${pops} workforce`, value, key)),
     ...[restOf(result, key)].filter(Boolean).map(value => row(`Buildings and picks ${value < 0 ? 'use' : 'make'}`, value, key)),
   ]).join('');
   const plan = memo(`fix ${JSON.stringify(current.jobs)}`, () => Colony.fix(current));
@@ -244,7 +241,7 @@ function shortageCard(view) {
     const added = additions(current, result, plan);
     const touched = [...new Set([...short.map(([key]) => key), ...added.flatMap(a => Object.keys(a.delta))])];
     fix = `<table>${added.map(({count, delta, shownAs}) =>
-      `<tr><td>${socket(shownAs)}${escape(plural(entries[shownAs].name))} +${count}</td><td>${nonzero(delta).map(([key, value]) => `${signed(value)} ${resourceIcon(key)}`).join(' ')}</td></tr>`).join('')}</table>
+      `<tr><td>${socket(shownAs)}${escape(plural(entries[shownAs].name))} +${count} workforce</td><td>${nonzero(delta).map(([key, value]) => `${signed(value)} ${resourceIcon(key)}`).join(' ')}</td></tr>`).join('')}</table>
       <p>After: ${list(touched.sort(byResource).map(key => `${resourceIcon(key)}${escape(resourceName(key))} ${signed(plan.net[key] || 0)}`))}.</p>
       ${button('planet-fix', 'Add these workers', '', 'btn')}`;
   } else {
@@ -306,10 +303,10 @@ function detail(view) {
     <div class="stack">
       <p>${job.count} workforce</p>
       ${job.state === 'no' ? `<p class="bad">${marked(job.needs.join(' and '))}. It counts nothing.</p>` : resources}
-      ${depends.length ? `<p class="depends">Output depends on ${escape(list(depends))}.</p>` : ''}
+      ${depends.length ? `<section><h3>Not counted above, depends on</h3><ul>${depends.map(words => `<li><span>${everyName(words[0].toUpperCase() + words.slice(1))}</span></li>`).join('')}</ul></section>` : ''}
       ${gives ? `<section><h3>These workers also give</h3><div class="gives">${gives}</div></section>` : ''}
       <section><h3>Places in your buildings</h3>${slots ? `<ul>${slots}</ul>` : '<p>No building you have gives this job.</p>'}</section>
-      ${needs.length ? `<section><h3>This job needs</h3><ul>${needs.map(line => `<li>${marked(line.text)}</li>`).join('')}</ul></section>` : ''}
+      ${needs.length ? `<section><h3>This job needs</h3><ul>${needs.map(line => `<li><span>${marked(line.text)}</span></li>`).join('')}</ul></section>` : ''}
     </div></aside>`;
 }
 
@@ -333,7 +330,7 @@ export function render() {
 
 // Add a job: every job the empire's pops can work, each with what one job of workforce gives.
 function jobLists() {
-  return memo(`jobs ${JSON.stringify(build.buildings)}`, () => {
+  return memo(`jobs ${JSON.stringify([build.buildings, build.jobs])}`, () => {
     const current = colonyBuild();
     const all = Object.values(entries).filter(e => e.kind === 'job' && Colony.category(e.id) && Economy.resolveJob(e.id, current) === e.id);
     const lists = {yes: [], setting: [], unknown: [], never: []};
@@ -344,9 +341,13 @@ function jobLists() {
         lists[state === 'no' ? 'never' : state].push({id: entry.id, needs});
       }
     }
-    const each = Economy.calculate({...current, buildings: {}, jobs: Object.fromEntries(lists.yes.map(({id}) => [id, STEP]))});
-    const rows = new Map(each.jobs.map(row => [row.id, row]));
-    for (const job of lists.yes) job.out = rows.get(job.id);
+    const before = Colony.calculate(current);
+    for (const job of lists.yes) {
+      const change = Colony.added(current, job.id, before);
+      job.out = change.row;
+      job.net = change.net;
+      job.gives = {local: Object.entries(change.local).map(([key, value]) => ({key, value}))};
+    }
     const offered = Economy.calculate({...current, jobs: {}, buildings: Object.fromEntries(
       Object.values(entries).filter(e => e.kind === 'building' && fits(e)).map(e => [e.id, 1]))});
     const common = new Set([...COMMON.map(id => Economy.resolveJob(id, current)), ...offered.slots.map(slot => slot.job)]);
@@ -362,17 +363,17 @@ function pickerLists() {
   const matches = job => {
     if (!words) return true;
     const id = shown(job.out) || job.id;
-    return [entries[id].name, entries[job.id].name, ...Object.keys(job.out?.net || {}).map(resourceName),
-      ...locals(job.out).map(([key]) => modifierLabel(key))].some(text => text.toLowerCase().includes(words));
+    return [entries[id].name, entries[job.id].name, ...Object.keys(job.net || {}).map(resourceName),
+      ...locals(job.gives).map(([key]) => modifierLabel(key))].some(text => text.toLowerCase().includes(words));
   };
   const item = (job, extra = '') => {
     const id = shown(job.out) || job.id;
     return `<li data-job-focus="${escape(id)}">${socket(entries[id].icon ? id : job.id)}<span class="jn">${label(id)}${extra}</span>`;
   };
   const workable = jobs => jobs.map(job => {
-    const gives = `${output(job.out.net)}${localHTML(job.out, shown(job.out))}`;
-    const depends = dependsOn(job.out);
-    return `${item(job)}<span class="r">${gives}${!nonzero(job.out.net).length && depends.length ? `<span class="depends">Output depends on ${escape(list(depends))}</span>` : ''}</span>
+    const gives = `${output(job.net)}${localHTML(job.gives, shown(job.out))}`;
+    const depends = dependsNote(dependsOn(job.out));
+    return `${item(job)}<span class="r">${gives}${depends ? `<span class="depends">${everyName(depends)}</span>` : ''}</span>
       ${button('planet-pick', '+ Add', job.id, 'btn', `Add ${STEP} ${entries[shown(job.out)].name}`)}</li>`;
   }).join('');
   const byName = (a, b) => entries[shown(a.out) || a.id].name.localeCompare(entries[shown(b.out) || b.id].name);
@@ -381,28 +382,36 @@ function pickerLists() {
   const why = jobs => jobs.map(job => `${item(job, `<span class="why">${marked(job.needs.join(' and ') || 'The planner cannot tell')}</span>`)}</li>`).join('');
   const setting = lists.setting.filter(matches).sort(byName), unknown = lists.unknown.filter(matches).sort(byName);
   const never = words ? lists.never.filter(matches).sort(byName).slice(0, 20) : [];
-  return `<div class="stack"><section><h3>Your empire can work these <span class="muted">per ${STEP} workforce, each month</span></h3>
+  return `<div class="stack"><section><h3>Your empire can work these <span class="muted">what ${STEP} more workforce changes on this colony, each month</span></h3>
       <ul>${workable(common)}</ul>
       ${other.length ? `<details class="other" ${words ? 'open' : ''}><summary>Other jobs (${other.length})</summary><ul>${workable(other)}</ul></details>` : ''}
       ${yes.length ? '' : '<p>No job your empire can work matches.</p>'}</section></div>
     <div class="stack">
       ${setting.length ? `<section><h3>Needs another slavery type</h3><p>The planner cannot set a slavery type, so it cannot add these.</p><ul class="unsure">${why(setting)}</ul></section>` : ''}
       ${unknown.length ? `<section><h3>The planner cannot tell</h3><p>These depend on the planet or on what happens in the game.</p><ul class="unsure">${why(unknown)}</ul></section>` : ''}
-      ${never.length ? `<section><h3>Your empire cannot work these</h3><ul class="unsure">${why(never)}</ul></section>` : ''}
+      ${never.length ? `<section><h3>Your empire or this colony cannot have these</h3><ul class="unsure">${why(never)}</ul></section>` : ''}
     </div>`;
 }
 
-function addDialog() {
-  search = '';
-  sheet(`<div class="planet-sheet"><h2>Add a job</h2>
-    <p>Jobs for ${Rules.test([['is_gestalt', '=', 'yes']], valid) ? 'a drone' : 'a full citizen'} of your founder species on an ordinary colony</p>
-    <input type="search" id="planet-search" placeholder="Search jobs by name or by what they make" aria-label="Search jobs">
-    <div class="dgrid add" id="planet-jobs">${pickerLists()}</div></div>`);
+// A sheet with the app's search over its list; `list` renders what the typed words leave.
+function searchSheet(head, what, placeholder, list, classes = '') {
+  listing = list;
+  sheet(`<div class="planet-sheet">${head}
+    <input type="search" id="planet-search" placeholder="${placeholder}" aria-label="Search ${what}" value="${escape(search)}">
+    <div class="${classes}" id="planet-list">${list()}</div></div>`);
   /** @type {HTMLElement} */ (dialog.querySelector('#planet-search')).focus({preventScroll: true});
 }
-export function searchJobs(value) {
+export function searchList(value) {
   search = value;
-  $('planet-jobs').innerHTML = pickerLists();
+  $('planet-list').innerHTML = listing();
+}
+// An entry matches when its name or anything its script gives holds every typed word.
+const found = e => search.toLowerCase().split(/\s+/).every(word => searchable(e).includes(word));
+
+function addDialog() {
+  searchSheet(`<h2>Add a job</h2>
+    <p>Jobs for ${Rules.test([['is_gestalt', '=', 'yes']], valid) ? 'a drone' : 'a full citizen'} of your founder species on an ordinary colony</p>`,
+    'jobs', 'Search jobs by name or by what they make', pickerLists, 'dgrid add');
 }
 
 function buildingDialog() {
@@ -416,9 +425,15 @@ function buildingDialog() {
     const lines = Rules.lines(e.id).filter(line => !line.implied).map(line => line.text);
     return lines.length ? `<span class="why">${marked(lines.join('. '))}</span>` : '';
   };
-  sheet(`<div class="planet-sheet"><h2>Add a building</h2>
-    <ul class="catalogue">${rows.sort((a, b) => a.name.localeCompare(b.name)).map(e => `<li data-job-focus="${escape(e.id)}">${socket(e.id)}<span class="jn">${name(e.id)}${needs(e)}</span>
-      <span class="r">${buildingSlots(offered, e.id)}</span>${button('planet-build', '+ Add', e.id, 'btn', `Add ${e.name}`)}</li>`).join('')}</ul></div>`);
+  rows.sort((a, b) => a.name.localeCompare(b.name));
+  searchSheet('<h2>Add a building</h2>', 'buildings', 'Search buildings by name, job or effect', () => {
+    // Buildings whose name holds the words come first.
+    const named = e => e.name.toLowerCase().includes(search.trim().toLowerCase());
+    const shownRows = rows.filter(found).sort((a, b) => Number(named(b)) - Number(named(a)));
+    return shownRows.length ? `<ul class="catalogue">${shownRows.map(e => `<li data-job-focus="${escape(e.id)}">${socket(e.id)}<span class="jn">${name(e.id)}${needs(e)}</span>
+      <span class="r">${buildingSlots(offered, e.id)}</span>${button('planet-build', '+ Add', e.id, 'btn', `Add ${e.name}`)}</li>`).join('')}</ul>`
+      : '<p>No building your empire can add matches.</p>';
+  });
 }
 
 // The technologies and traditions that change this colony's numbers.
@@ -441,17 +456,19 @@ function bonusLists() {
       const lines = Rules.lines(e.id).filter(line => !line.implied).map(line => line.text);
       return lines.length ? `<span class="why">${marked(lines.join('. '))}</span>` : '';
     };
-    return `<section><h3>${kind === 'technology' ? 'Technologies' : 'Traditions'}</h3><ul class="catalogue">${rows.map(e =>
+    return () => { const left = rows.filter(found);
+      return `<section><h3>${kind === 'technology' ? 'Technologies' : 'Traditions'}</h3><ul class="catalogue">${left.map(e =>
       `<li data-job-focus="${escape(e.id)}">${socket(e.id)}<span class="jn">${name(e.id)}${needs(e)}</span>
       ${button('planet-bonus', chosen.has(e.id) ? 'Remove' : '+ Add', e.id, 'btn', `${chosen.has(e.id) ? 'Remove' : 'Add'} ${e.name}`)}</li>`).join('')}</ul>
-      ${rows.length ? '' : `<p>None changes this colony.</p>`}</section>`;
-  }).join('');
+      ${left.length ? '' : `<p>${rows.length ? 'None matches.' : 'None changes this colony.'}</p>`}</section>`; };
+  });
 }
 function bonusDialog() {
-  sheet(`<div class="planet-sheet"><h2>Technologies and traditions</h2>
+  const lists = bonusLists();
+  searchSheet(`<h2>Technologies and traditions</h2>
     <p>${bonusAll ? 'Everything your empire can take.' : 'Those that change the numbers of this colony.'}</p>
-    <label><input type="checkbox" id="planet-all" ${bonusAll ? 'checked' : ''}> All</label>
-    <div class="bonuses">${bonusLists()}</div></div>`);
+    <label><input type="checkbox" id="planet-all" ${bonusAll ? 'checked' : ''}> All</label>`,
+    'technologies and traditions', 'Search by name or effect', () => lists.map(list => list()).join(''), 'bonuses');
 }
 export function showAll(value) {
   bonusAll = value;
@@ -479,7 +496,7 @@ export function action(kind, id, redraw, commit) {
     case 'planet-less': setWorkforce(id, count - STEP); return commit();
     case 'planet-more': setWorkforce(id, count + STEP); return commit();
     case 'planet-remove': Colony.removeJob(build, id); return commit();
-    case 'planet-add': return addDialog();
+    case 'planet-add': search = ''; return addDialog();
     case 'planet-pick': setWorkforce(id, count + STEP); dialog.close(); return commit();
     case 'planet-fix': {
       const plan = Colony.fix(colonyBuild());
@@ -493,18 +510,23 @@ export function action(kind, id, redraw, commit) {
       if (!found) return;
       const current = rows.filter(row => row.count);
       if (!current.length) { applyGoal(found.goal, found.plan); return commit(); }
-      const words = jobs => list(jobs.map(([job, value]) => `${value} ${socket(seenAs(job))}${escape(plural(entries[seenAs(job)]?.name || job))}`));
+      const words = jobs => list(jobs.map(([job, value]) => `${value} workforce of ${socket(seenAs(job))}${escape(plural(entries[seenAs(job)]?.name || job))}`));
       return confirmSheet(`Replace your jobs with ${found.goal.name}?`,
         `You get ${words(Object.entries(found.plan.jobs))}. This removes ${words(current.map(row => [row.id, row.count]))}.`,
-        'Replace jobs', () => { applyGoal(found.goal, found.plan); commit(); });
+        'Replace jobs', () => {
+          dialog.close();
+          applyGoal(found.goal, found.plan);
+          commit();
+          /** @type {HTMLElement} */ (document.querySelector(`[data-action="planet-goal"][data-value="${id}"]`))?.focus({preventScroll: true});
+        });
     }
     case 'planet-start':
       for (const building of startingBuildings()) build.buildings[building] = 1;
       return commit();
-    case 'planet-buildings': return buildingDialog();
+    case 'planet-buildings': search = ''; return buildingDialog();
     case 'planet-build': build.buildings[id] = 1; dialog.close(); return commit();
     case 'planet-unbuild': delete build.buildings[id]; return commit();
-    case 'planet-bonuses': bonusAll = false; return bonusDialog();
+    case 'planet-bonuses': bonusAll = false; search = ''; return bonusDialog();
     case 'planet-bonus': toggle(build, id); commit(); return bonusDialog();
   }
 }

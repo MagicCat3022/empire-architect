@@ -27,6 +27,7 @@ globalThis.DATA = {
     { id: 'HUM', name: 'Human', archetype: 'BIOLOGICAL' },
   ],
   categories: {
+    country_base: [adds],
     planet_jobs: [mults, eq('generate_add_modifiers', list('produces'))],
     planet_jobs_productive: [parent('planet_jobs'), mults],
     planet_jobs_worker: [parent('planet_jobs_productive'), eq('generate_mult_modifiers', list('produces'))],
@@ -544,4 +545,13 @@ test('summarize adds the modifiers of the civic swap that applies to the base on
   const maps = { modifiers: new Map([['civic_two_true_swaps', [{ stat: 'planet_miners_minerals_produces_add', value: '1' }]]]), conditional: new Map() };
   const result = Economy.summarize(['civic_two_true_swaps'], maps, civicSwapBuild(['ethic_pacifist']));
   assert.equal(result.rows[0].total, 5);
+});
+
+test('the Influence an ethic gives belongs to the empire, not to the colony\'s balance', async () => {
+  const { Colony } = await import('./colony.js');
+  entry('ethic', 'ethic_gestalt', 'Gestalt', block('country_modifier', eq('country_base_influence_produces_add', '1')));
+  const build = { species: 'HUM', ethics: ['ethic_gestalt'], authority: '', origin: '', civics: [], traits: [],
+    jobs: {}, buildings: {}, technologies: [], traditions: [], climate: '', resort: false, disabled: [] };
+  assert.equal(Economy.calculate(build).net.influence, 1);
+  assert.equal(Colony.calculate(build).net.influence, 0);
 });

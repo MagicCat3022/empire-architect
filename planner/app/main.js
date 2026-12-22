@@ -392,7 +392,7 @@ function render() {
     const t = /** @type {HTMLInputElement} */ (event.target);
     if (t.id === 'name') { build.name = t.value; persist(); }
     if (t.id === 'trait-query') { species.setTraitQuery(t.value); species.renderTraitList(); }
-    if (t.id === 'planet-search') return planetScreen.searchJobs(t.value);
+    if (t.id === 'planet-search') return planetScreen.searchList(t.value);
     if (t.id === 'query') {
       setQuery(t.value);
       setLimit(50);

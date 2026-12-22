@@ -934,14 +934,22 @@ import { Traits } from './traits.js';
       for (const [why, what] of source.skips) source.notes.push(`${source.prefix}Skipped ${[...what].join(', ')}: ${why}.`);
     }
     for (const { key, effect } of ctx.pendingLocal ?? []) if (!effect.ownBreakdown) addLocal(key, effect, ctx);
+    // What the empire gets with or without this colony, such as Influence from its ethics.
+    const empire = {};
     for (const [id, terms] of ctx.accounts) {
       if (!terms.some(term => term.type === 'add')) continue;
       const colony = id === 'planet_jobs';
       if (!colony && id !== 'country_base' && field(DATA.categories[id] ?? [], 'parent') !== 'country_container') continue;
       const prefix = colony ? 'Colony adjustment (once, not per job): ' : 'Empire adjustment: ';
+      const before = { ...ctx.net };
       account(id, [], { scale: 1, flat: true, prefix, notes }, ctx);
+      if (colony) continue;
+      for (const [resource, value] of Object.entries(ctx.net)) {
+        const change = value - (before[resource] ?? 0);
+        if (change) empire[resource] = (empire[resource] ?? 0) + change;
+      }
     }
-    return { net: ctx.net, jobs, notes, slots: jobSlots(build, ctx) };
+    return { net: ctx.net, empire, jobs, notes, slots: jobSlots(build, ctx) };
   }
 
   // Sums the empire modifiers of the picked entries. `modifiers` and `conditional` map a pick id

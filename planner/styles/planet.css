@@ -30,10 +30,11 @@
 .ricon .icon-placeholder { font-size: .8em; }
 .planet .btn, .planet-sheet .btn { border: 1px solid var(--frame); background: var(--row); padding: .2rem .7rem; color: var(--amber); }
 
-.phead { display: grid; grid-template-columns: 20rem minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: .55rem 1.25rem; background: var(--rail-bg); border-bottom: 1px solid var(--frame); }
+.phead { display: grid; grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: .55rem 1.25rem; background: var(--rail-bg); border-bottom: 1px solid var(--frame); }
 .phead .who { display: flex; align-items: center; gap: .75rem; min-width: 0; }
-.phead .globe { width: 3.6rem; height: 3.6rem; }
-.phead h2 { font: 600 1.3rem/1.2 var(--font-title); text-wrap: nowrap; }
+.phead .who > div { min-width: 0; }
+.phead .globe { flex: none; width: 3.6rem; height: 3.6rem; }
+.phead h2 { font: 600 1.3rem/1.2 var(--font-title); overflow-wrap: anywhere; text-wrap: balance; }
 .phead small { display: block; color: var(--text-3); font-size: .88rem; }
 .phead .art { width: 13rem; height: 4.2rem; border: 1px solid var(--frame); overflow: hidden; }
 .phead .art img { width: 100%; height: 100%; object-fit: cover; }
@@ -71,13 +72,13 @@
 .job .out { display: flex; gap: .1rem .75rem; flex-wrap: wrap; font-weight: 600; font-size: .95rem; }
 .job .out > span { display: inline-flex; align-items: center; gap: .25rem; }
 .reason { grid-column: 1 / -1; color: var(--bad); font-size: .85rem; }
-.reason.warn, .depends { color: var(--amber); }
-.depends { font-weight: 400; }
+.reason.warn { color: var(--amber); }
+.depends { color: var(--text-3); font-weight: 400; }
+.job .out > .depends { display: block; flex-basis: 100%; }
 .job.is-error { grid-template-columns: 2.4rem minmax(0, 1fr) auto; border-color: var(--bad); background: #2a1512; cursor: default; }
 .slot { display: grid; justify-items: end; color: var(--text-2); line-height: 1.2; }
 .slot b { font-weight: 400; font-size: .88rem; }
 .slot small { font-size: .82rem; }
-.slot .unknown { color: var(--amber); }
 .step-n { display: flex; align-items: center; gap: 2px; }
 .step-n button { width: 1.7rem; height: 1.9rem; background: var(--row-hover); border: 0; line-height: 1; padding: 0; }
 .step-n input { width: 3.6rem; height: 1.9rem; padding: 0; text-align: center; font-weight: 600; background: var(--row); border: 1px solid var(--hairline); appearance: textfield; }
@@ -98,6 +99,7 @@
 .fix table { width: 100%; border-collapse: collapse; }
 .fix td { background: none; border: 0; padding: .1rem 0; text-align: right; vertical-align: middle; }
 .fix td:first-child { text-align: left; }
+.fix td + td { white-space: nowrap; padding-left: .5rem; }
 .fix td .icon-socket { display: inline-flex; width: 1.2rem; height: 1.2rem; margin-right: .3rem; vertical-align: -.25rem; }
 .fix p { color: var(--text-2); font-size: .9rem; }
 .fix p.bad { color: var(--bad); }
@@ -137,7 +139,7 @@
 .planet-sheet .jn { min-width: 11rem; }
 .planet-sheet li .r { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .1rem .7rem; font-weight: 600; text-align: right; }
 .planet-sheet li .r > span { display: inline-flex; align-items: center; gap: .25rem; }
-.planet-sheet li .r .depends { display: block; }
+.planet-sheet li .r .depends { display: block; flex-basis: 100%; text-align: right; }
 .planet-sheet li > .btn { flex: none; margin-left: .2rem; }
 .planet-sheet li > .jn + .btn { margin-left: auto; }
 .planet-sheet .why { display: block; color: var(--text-3); font-size: .85rem; white-space: normal; }

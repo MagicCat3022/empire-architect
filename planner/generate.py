@@ -3034,6 +3034,9 @@ SPECIES_ARCHETYPES = {"BIOLOGICAL", "LITHOID", "MACHINE"}
 
 
 START_BUILDING = re.compile(r"add_building(?:_if_not_present|_to_starting_\w+_zone)?")
+# Start scripts that hold no limit for their origin: the game reaches them from an effect that
+# only that origin's homeworld runs.
+START_SCRIPT_ORIGINS = {"species_hive_void_dwellers": "origin_void_dwellers"}
 
 
 def start_buildings(scripts: Scripts) -> list[dict]:
@@ -3074,7 +3077,8 @@ def start_buildings(scripts: Scripts) -> list[dict]:
         except (OSError, ValueError) as exc:
             scripts.warnings.append(f"Could not read game start script {name}: {exc}")
             continue
-        visit(doc, [], path)
+        origin = START_SCRIPT_ORIGINS.get(name)
+        visit(doc, [["owner?", "=", [["has_origin", "=", origin]]]] if origin else [], path)
     return list(found.values())
 
 

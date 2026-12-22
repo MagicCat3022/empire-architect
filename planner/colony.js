@@ -121,12 +121,40 @@ function caste(id, build) {
   return '';
 }
 
+// The colony modifier a job needs: every building that gives the job stands only on a colony of
+// one type, such as a Resort World. The planner plans an ordinary colony.
+let bound = null;
+function colonyType(id) {
+  if (!bound) {
+    const types = new Map();
+    const visit = (rows, type) => {
+      for (const [key,, value] of rows) {
+        const job = /^job_(\w+)_add$/.exec(key)?.[1];
+        if (job) types.set(job, (types.get(job) || new Set()).add(type));
+        if (Array.isArray(value)) visit(value, type);
+      }
+    };
+    for (const entry of Object.values(DATA.entries)) {
+      if (entry.kind !== 'building') continue;
+      const potential = entry.script.find(([key]) => key === 'potential')?.[2] || [];
+      visit(entry.script, potential.find(([key,, value]) => key === 'has_modifier' && value.endsWith('_colony'))?.[2] || '');
+    }
+    bound = new Map([...types].filter(([, found]) => found.size === 1 && !found.has('')).map(([job, found]) => [job, [...found][0]]));
+  }
+  return bound.get(id);
+}
+
 // Whether the empire's pops can work a job: 'yes', 'no', 'setting' when only a slavery type the
 // planner does not hold stands in the way, or 'unknown' when a condition cannot be decided.
 // `needs` words what is missing.
 function availability(id, build) {
   const other = caste(id, build);
   if (other) return { state: 'no', needs: [other] };
+  const type = colonyType(id);
+  if (type) {
+    const name = Economy.describe([['has_modifier', '=', type]], build).replace(/^Modifier: /, '');
+    return { state: 'no', needs: [`Needs a ${name} colony`] };
+  }
   const facts = popFacts(build, id);
   const trees = blocks(id).map(block => Rules.conditions(block, build, '', { scope: 'the pop', rootScope: 'the pop', lines: true }));
   const values = trees.map(tree => judge(tree, facts));
@@ -180,7 +208,60 @@ function counted(build) {
   return { ...build, jobs };
 }
 
-const calculate = build => Economy.calculate(counted(build));
+// The colony's balance leaves out what the empire gets without it.
+function colonyOnly(result) {
+  for (const [resource, value] of Object.entries(result.empire)) result.net[resource] -= value;
+  return result;
+}
+const calculate = build => colonyOnly(Economy.calculate(counted(build)));
+
+// What a job gives besides resources, the same modifier added up.
+function locals(row) {
+  const sums = {};
+  for (const {key, value} of row?.local || []) if (Number.isFinite(Number(value))) sums[key] = (sums[key] || 0) + Number(value);
+  return sums;
+}
+function difference(after, before) {
+  const changed = {};
+  for (const key of Object.keys({ ...after, ...before })) {
+    const value = (after[key] || 0) - (before[key] || 0);
+    if (Math.abs(value) > EPS) changed[key] = value;
+  }
+  return changed;
+}
+
+// What one more job of workforce changes in this colony: `net` the balance, `local` what the
+// job's row gives besides resources. `before` is the colony's calculation as it is.
+function added(build, id, before = calculate(build)) {
+  const next = { ...build, jobs: { ...build.jobs } };
+  setCount(next, id, (rows(build).find(row => row.id === id)?.count || 0) + WORKFORCE_STEP);
+  const after = calculate(next);
+  const row = after.jobs.find(job => job.id === id);
+  const local = difference(locals(row), locals(before.jobs.find(job => job.id === id)));
+  return { row, net: difference(after.net, before.net), local };
+}
+
+// A calculation's condition in the player's words: 'Modifier: X' reads 'the X modifier'.
+// A name ends where the next condition of the sentence starts.
+const headed = head => new RegExp(`${head}(.+?)(?= or | and |\\)|$)`, 'g');
+const CONDITION_HEADS = [
+  [headed('Without modifier: '), 'no ', ' modifier'],
+  [headed('Modifier: '), 'the ', ' modifier'],
+  [headed('Without ascension perk: '), 'no ', ' perk'],
+  [headed('Ascension perk: '), 'the ', ' perk'],
+  [headed('Planetary feature: '), 'the ', ' feature'],
+  [headed('Active edict: '), 'the ', ' edict'],
+  [headed('Zone: '), 'the ', ' zone'],
+  [headed('Planet type: '), 'a ', ''],
+];
+function conditionWords(text) {
+  let words = String(text);
+  for (const [head, before, after] of CONDITION_HEADS) words = words.replace(head, `${before}$1${after}`);
+  return words.replace(/Policy: [^()]+ \(([^()]+)\)/g, 'the $1 policy')
+    .replace(/has a special story event/g, 'a special story event')
+    .replace(/does not have a special story event/g, 'no special story event')
+    .replace(/has a special planet condition/g, 'a special planet condition');
+}
 
 // The workforce places each job has from buildings and other picks. `perPop` are places that
 // grow with the population, which the planner does not count.
@@ -217,7 +298,7 @@ const add = (jobs, id, count) => ({ ...jobs, [id]: (jobs[id] || 0) + count });
 function fix(build, floor = {}) {
   const makers = workableMakers(build);
   const base = counted(build);
-  const net = jobs => Economy.calculate(withJobs(base, jobs)).net;
+  const net = jobs => colonyOnly(Economy.calculate(withJobs(base, jobs))).net;
   let jobs = { ...base.jobs };
   const added = new Map(), missing = new Set();
   let now = net(jobs);
@@ -283,5 +364,5 @@ function plan(goal, build) {
 
 export const Colony = {
   WORKFORCE_STEP, GOALS, GOAL_WORKFORCE, category, stratum, assignedByGame, availability, rows, setCount, removeJob,
-  counted, calculate, places, shortages, workableMakers, fix, plan,
+  counted, calculate, added, locals, conditionWords, places, shortages, workableMakers, fix, plan,
 };

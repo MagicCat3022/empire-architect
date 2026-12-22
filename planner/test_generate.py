@@ -89,6 +89,18 @@ class ScriptSplitTests(unittest.TestCase):
         self.assertEqual(entries["mind_thrall"]["script"], full)
 
 
+class OriginStartScriptTests(unittest.TestCase):
+    def test_the_habitat_hive_buildings_are_for_void_dwellers_only(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            path = game / "common/inline_scripts/game_start/species_hive_void_dwellers.txt"
+            path.parent.mkdir(parents=True)
+            path.write_text("add_building = building_a", encoding="utf-8")
+            found = generate.start_buildings(generate.Scripts(game))
+        self.assertIn([["owner?", "=", [["has_origin", "=", "origin_void_dwellers"]]]],
+                      [json.loads(json.dumps(s["trigger"])) for s in found if s["building"] == "building_a"])
+
+
 class StartBuildingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
