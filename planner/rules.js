@@ -171,6 +171,11 @@
     has_upgraded_capital: { yes: 'a capital building of tier 2 or higher' },
     has_major_upgraded_capital: { yes: 'a capital building of tier 3 or higher' },
     has_fully_upgraded_capital: { yes: 'a fully upgraded capital building' },
+    is_enslaved: { yes: 'enslaved', no: 'not enslaved' },
+    has_any_dna: { yes: 'DNA collected from space fauna' },
+    is_hospitality_servitor_empire: { no: 'not Rogue Servitor on the Forever Cruise' },
+    is_hospitality_machine_cult_machine_empire: { no: 'not Machine Spirit on the Forever Cruise' },
+    can_form_federation_with_empire: { yes: 'could form a Federation with you' },
   };
   const scriptedTriggerLabel = (key, value) => {
     if (typeof value !== 'string') return '';
@@ -903,6 +908,7 @@
           const none = (op === '=' && +n === 0) || (op === '<' && +n === 1);
           if (none || (op === '>' && +n === 0)) return `${valueHeads.has_zone[none !== invert ? 1 : 0]}: ${zoneName(type)}`;
         }
+        if (type === 'any') return `${not}${key.slice(4).replaceAll('_', ' ')} ${cmpSymbol(op)} ${n}`;
         const target = key === 'num_zones' ? zoneName(type || '')
           : key === 'num_districts' ? (type ? districtName(type) : 'districts')
           : name(get(value, 'job') || type);
@@ -1397,6 +1403,35 @@
   const groupOps = { and: 'and', hidden_trigger: 'and', custom_tooltip: 'and', or: 'or', nor: 'nor', not: 'nor', nand: 'nand' };
   const negatedOp = { and: 'nand', or: 'nor', nor: 'or', nand: 'and' };
 
+  const versionsOf = new WeakMap();
+  // The origins that share this one's name, by id, when there are several.
+  function versions(id) {
+    const entry = DATA.entries[id];
+    if (entry?.kind !== 'origin') return null;
+    let named = versionsOf.get(DATA.entries);
+    if (!named) {
+      versionsOf.set(DATA.entries, named = new Map());
+      for (const other of Object.values(DATA.entries)) {
+        if (other.kind !== 'origin' || !DATA.wiki?.entries?.[other.id]) continue;
+        if (!named.has(other.name)) named.set(other.name, []);
+        named.get(other.name).push(other.id);
+      }
+    }
+    const ids = named.get(entry.name) || [];
+    return ids.length > 1 && ids.includes(id) ? ids : null;
+  }
+
+  // "Under One Rule (Imperial)": what the id adds to the shortest of its namesakes.
+  function versioned(id, text) {
+    const ids = versions(id);
+    if (!ids) return text;
+    const base = ids.reduce((a, b) => b.length < a.length ? b : a);
+    if (id === base) return text;
+    const name = DATA.entries[id].name;
+    const version = `${name} (${titleWords(id.slice(base.length + 1))})`;
+    return text.includes(version) ? text : text.replace(name, version);
+  }
+
   function leaf(ctx, key, op, value, field) {
     const atom = term(ctx, key, op, value, field, false);
     const node = { type: 'leaf', key: atom.key, value: atom.value, invert: atom.invert, holds: atom.ok, text: label(atom),
@@ -1411,6 +1446,9 @@
     if (atom.playable) node.playable = true;
     if (atom.failText) node.failText = atom.failText;
     if (atom.items) node.items = atom.items;
+    // Ages are told apart before alike leaves merge.
+    if (ctx.lines && node.key === 'has_country_flag' && Object.hasOwn(ages, node.value) && !node.invert) node.text = ages[node.value];
+    if (ctx.lines) node.text = versioned(node.value, node.text);
     if (atom.key === 'is_ai') { node.hidden = true; node.ai = true; }
     if (atom.key === 'has_dlc' || atom.key === 'host_has_dlc') { node.hidden = true; node.dlc = true; }
     return node;
@@ -1528,7 +1566,7 @@
         type: 'leaf', key: 'scripted_trigger', value: localized, invert: false,
         ...(ctx.lines ? { id } : {}),
         holds, ok: holds, text: localized, permanent: false,
-        ...(ctx.lines ? { inner: result, negate: false, opposite: scriptedTriggerLabel(id, value === 'no' ? 'yes' : 'no') } : {}),
+        ...(ctx.lines ? { inner: result, negate: false, opposite: lineTriggers[id]?.[value === 'no' ? 'yes' : 'no'] || scriptedTriggerLabel(id, value === 'no' ? 'yes' : 'no') } : {}),
       };
     }
     if (result.type === 'group') result.scripted = id;
@@ -1651,10 +1689,12 @@
     'is_nomadic', 'is_galactic_community_member', 'has_district', 'has_starbase_building', 'is_same_species', 'is_exact_same_species', 'leader_class', 'habitability', 'relative_power',
     'is_background_planet', 'has_migration_access', 'self', 'num_uncleared_blockers', 'num_species',
     'num_starbases', 'num_owned_planets', 'capital_tier', 'num_communications', 'used_naval_capacity_percent']);
-  const shown = node => node.key === 'country_type' ? Object.hasOwn(countryTypes, node.value) : shownKeys.has(node.key) || Object.hasOwn(comparisonNames, node.key) ||
+  // What a pop is going through at the moment.
+  const passing = new Set(['is_being_assimilated', 'is_being_purged', 'is_unemployed']);
+  const shown = node => !passing.has(node.key) && (node.key === 'country_type' ? Object.hasOwn(countryTypes, node.value) : shownKeys.has(node.key) || Object.hasOwn(comparisonNames, node.key) ||
     Object.hasOwn(valueHeads, node.key) || Object.hasOwn(relations, node.key) || Boolean(statements[node.key]?.includes(node.text)) ||
     (node.key === 'has_country_flag' && /^(?:chose|did not choose) /.test(node.text)) ||
-    ((node.key === 'custom_tooltip' || node.key === 'custom_tooltip_fail') && Boolean(node.text) && !/^(?:not )?custom tooltip/.test(node.text));
+    ((node.key === 'custom_tooltip' || node.key === 'custom_tooltip_fail') && Boolean(node.text) && !/^(?:not )?custom tooltip/.test(node.text)));
   const selfScopes = new Set(['owner', 'controller', 'space_owner', 'owner_or_space_owner', 'this', 'root', 'colony',
     'planet', 'carrier', 'planet_owner']);
   const scopeHeads = { 'owner.species': 'Species', from: '', 'owner.overlord.species': "Overlord's species",
@@ -1700,6 +1740,23 @@
   const twoClasses = parts => new Set(parts.filter(part => part.node?.key === 'is_planet_class' && !part.node.invert)
     .map(part => part.node.value)).size > 1;
 
+  const blocked = reason => ({ kind: 'leaf', head: '', name: `Blocked with “${reason}”`, exact: false, ids: [] });
+
+  // A `fail_text` says why a condition fails, so it is never a requirement itself: the conditions are
+  // listed, and the sentence is quoted only for what they leave unsaid.
+  function convertRefusal(node, neg, self) {
+    const inside = node.inner ? convert(node.inner, neg !== node.negate, self) : HIDDEN;
+    // "Unpause the game" is advice about the game, not about the empire.
+    if (neg || /^(?:not )?Unpause /.test(node.text)) return inside;
+    const reason = node.text.replace(/^not /, '');
+    if (inside.exact) {
+      const listed = inside.kind === 'true' || inside.kind === 'false' || plainLength(render(inside, self)) <= 150;
+      return listed ? inside : { ...HIDDEN, reason };
+    }
+    // Half of the conditions would mislead, so the sentence stands alone.
+    return { ...HIDDEN, reason };
+  }
+
   function joined(op, parts) {
     if (op === 'and' && (parts.some(part => part.kind === 'false') || twoClasses(parts))) return NEVER;
     let exact = parts.every(part => part.exact), special = false;
@@ -1712,45 +1769,33 @@
       if (special && parts.every(part => part.kind === 'true' || (part.kind === 'leaf' && negativeHeads.has(part.head)))) return HIDDEN;
     }
     if (op === 'and') parts = withoutContradicted(parts);
+    else if (parts.some(part => /^No /.test(part.head) && parts.some(other => other.name === part.name &&
+      other.head && `No ${other.head.toLowerCase()}` === part.head))) return HIDDEN;
     const items = [];
     for (const part of parts) {
       if (part.kind === 'true') continue;
       if (part.kind === op) items.push(...part.items);
       else items.push(part);
     }
+    // A block whose conditions are unseen still has the game's reason for refusing it. Among
+    // alternatives the reason belongs to one of them only, so it is left out there.
+    if (op === 'and') items.push(...parts.filter(part => part.reason).map(part => blocked(part.reason)));
     if (!items.length) return exact ? NEEDED : HIDDEN;
     if (items.length === 1 && !special) return { ...items[0], exact: exact && items[0].exact };
     return { kind: op, items, exact, special };
   }
 
-  const shared = new WeakMap();
-  // Whether an excluded entry's name also names another, such as an origin and its variants.
-  function sharedName(node) {
-    if (node.type !== 'leaf' || !node.invert) return false;
-    const entry = DATA.entries[node.value];
-    if (!entry) return false;
-    let counts = shared.get(DATA.entries);
-    if (!counts) {
-      shared.set(DATA.entries, counts = new Map());
-      for (const { kind, name } of Object.values(DATA.entries)) counts.set(`${kind}:${name}`, (counts.get(`${kind}:${name}`) || 0) + 1);
-    }
-    return counts.get(`${entry.kind}:${entry.name}`) > 1;
-  }
-
   function convert(node, neg, self) {
     if (!node) return NEEDED;
     if (node.ai || node.dlc) return Boolean(node.holds) === neg ? NEVER : NEEDED;
-    if (node.hidden) {
-      const inside = convert({ ...node, hidden: false }, neg, self);
-      return inside.exact && (inside.kind === 'false' || inside.kind === 'true') ? inside : HIDDEN;
-    }
+    // What the game hides from its own tooltip is still needed.
     if (node.type === 'leaf') return convertLeaf(node, neg, self);
     if (node.op === 'if') return convertIf(node, neg, self);
     const flip = node.op === 'nor' || node.op === 'nand' ? !neg : neg;
     const both = node.op === 'and' || node.op === 'nand';
     const result = joined(both !== flip ? 'and' : 'or', node.items.map(child => convert(child, flip, self)));
     // The game's own sentence stands in where the conditions cannot be listed whole and briefly.
-    if (!node.tip || neg || (result.exact && plainLength(render(result, self)) <= 150 && !node.items.some(sharedName))) return result;
+    if (!node.tip || neg || (result.exact && plainLength(render(result, self)) <= 150)) return result;
     const tip = node.tip.replace(/:\s*\n\s*-\s*/g, ': ').replace(/\s*\n\s*-\s*/g, ', ').replace(/\s*\n\s*/g, ' ');
     const tipValues = node.op === 'nor' && node.items.length && node.items.every(item => item.type === 'leaf' &&
       (item.key === 'civics' || item.key === 'origin' || item.key === 'ethics' || item.key === 'authority'))
@@ -1758,41 +1803,60 @@
     return { kind: 'leaf', head: '', name: tip, exact: true, ids: [], ...(tipValues ? { tipValues } : {}) };
   }
 
-  // Game sentences that say why something is blocked, not what it needs.
-  const failure = new RegExp('^(?:No |Already |We have |Our |Insufficient |There is |Recently |Another |Fewer than |The Wilderness|' +
-    'An action under way|The Psi-Inoculation|The planet is already|This planet (?:was|belongs|is too|has already|has no)|' +
-    'Target (?:does not|is (?:NOT|not|already|one|unpopulated|permanently))|' +
-    '.* (?:would fry|are not safe|is hostile to us|is already abundant))');
+  // "Rare Crystals > 0" reads "some Rare Crystals", and "pop amount ≥ 200" "pop amount: at least 200".
+  // A limit that is a script value means nothing to a player.
+  const ranks = /^(?:-?[\d.]+%?|equivalent|superior|overwhelming|inferior|pathetic)$/;
+  const limits = { '≥': 'at least', '≤': 'at most', '>': 'more than', '<': 'fewer than', '=': 'exactly', '≠': 'other than' };
+  function inWords(text) {
+    const found = /^(.*?) (≥|≤|>|<|=|≠) (.+)$/.exec(text);
+    if (!found) return text;
+    const [, thing, sign, limit] = found;
+    if (!ranks.test(limit)) return null;
+    const count = Number(limit);
+    if ((sign === '>' && count === 0) || (sign === '≥' && count === 1) || (sign === '≠' && count === 0)) return `some ${thing}`;
+    if ((sign === '<' && count === 1) || ((sign === '=' || sign === '≤') && count === 0)) return `no ${thing}`;
+    const word = sign === '<' && /%$|income|stockpile|habitability|size|power/.test(`${limit} ${thing}`) ? 'less than' : limits[sign];
+    return `${thing}: ${word} ${limit}`;
+  }
+
+  // A primitive civilization's age is a country flag that carries the game's name for the age.
+  const ages = { stone_age: 'Stone Age', bronze_age: 'Bronze Age', iron_age: 'Iron Age', late_medieval_age: 'Late Medieval Age',
+    renaissance_age: 'Renaissance Age', steam_age: 'Steam Age', industrial_age: 'Industrial Age', machine_age: 'Machine Age',
+    atomic_age: 'Atomic Age', early_space_age: 'Early Space Age' };
 
   function convertLeaf(node, neg, self) {
+    if ((node.key === 'building' || node.key === 'has_building_construction') && node.value === self.id) {
+      return Boolean(node.invert) !== neg ? NEEDED : NEVER;
+    }
     const invert = Boolean(node.invert) !== neg;
-    if (node.opposite && Object.hasOwn(countryTriggers, node.id)) {
+    if (node.opposite && (Object.hasOwn(countryTriggers, node.id) || Object.hasOwn(lineTriggers, node.id))) {
       const name = neg ? node.opposite : node.text;
       const head = name.startsWith('not ') ? 'Not' : '';
       return { kind: 'leaf', head, name: head ? name.slice(4) : name, exact: true, ids: [] };
     }
+    if (node.key === 'custom_tooltip' || node.key === 'custom_tooltip_fail') return convertRefusal(node, neg, self);
     // A single game sentence cannot be negated, and one of many cases is better listed by what it
     // needs, so the conditions behind it are converted instead.
     if (node.inner && (neg || self.structural)) return convert(node.inner, neg !== node.negate, self);
     if (node.items && node.scopeBlock) return convertScope(node, neg, self);
     if (node.items) return convertAny(node, invert, self);
     if (/^has_\w*flag$/.test(node.key) && DATA.names?.unsetFlags?.includes(node.value)) return invert ? NEEDED : NEVER;
+    if (node.key === 'has_country_flag' && Object.hasOwn(ages, node.value) && !neg && !node.invert) {
+      return { kind: 'leaf', head: '', name: ages[node.value], exact: true, ids: [] };
+    }
     if (node.key === 'always') {
       if (node.playable) return invert ? { kind: 'leaf', head: '', name: 'not playable at empire creation', exact: true, ids: [] } : NEEDED;
       return invert ? NEVER : NEEDED;
     }
-    // "Unpause the game" is advice about the game, not about the empire.
-    if (/^Unpause /.test(node.text)) return HIDDEN;
-    if (!shown(node) || /\bvalue:/.test(node.text) || (neg && (node.key === 'custom_tooltip' || node.key === 'custom_tooltip_fail'))) return HIDDEN;
+    if (!shown(node) || /\bvalue:/.test(node.text)) return HIDDEN;
     const leaf = neg ? flipped(node) : node;
-    if ((node.key === 'custom_tooltip' || node.key === 'custom_tooltip_fail') && failure.test(leaf.text)) {
-      return { kind: 'leaf', head: '', name: `Unavailable if: ${leaf.text}`, exact: true, ids: [] };
-    }
-    let head = '', name = leaf.text.replace(/^is not /, 'not ').replace(/^is /, '').replace(/^has (?=the .* starbase building$)/, '');
+    let head = '', name = versioned(leaf.value, leaf.text).replace(/^is not /, 'not ').replace(/^is /, '').replace(/^has (?=the .* starbase building$)/, '');
     const colon = name.indexOf(': ');
     if (colon > 0 && (Object.values(valueHeads).some(pair => pair.includes(name.slice(0, colon))))) {
       head = name.slice(0, colon); name = name.slice(colon + 2);
     } else if (name.startsWith('not ')) { head = 'Not'; name = name.slice(4); }
+    name = inWords(name);
+    if (name === null) return HIDDEN;
     return { kind: 'leaf', head, name, exact: true, ids: [leaf.value], node: leaf };
   }
 
@@ -1805,7 +1869,7 @@
     if (head === undefined) head = node.scopePhrase ? node.scopePhrase.replace(/^the /, '') : unscope(key).replaceAll('_', ' ');
     if (!head) return inner;
     head = head[0].toUpperCase() + head.slice(1);
-    const under = part => ({ kind: 'leaf', head: '', name: `${head}: ${render(part, self)}`, exact: part.exact, ids: [] });
+    const under = part => ({ kind: 'leaf', head: '', name: `${head}: ${lowerFirst(render(part, self))}`, exact: part.exact, ids: [] });
     const whole = under(inner);
     if (inner.kind === 'and') whole.split = inner.items.map(under);
     return whole;
@@ -1825,13 +1889,21 @@
       return { kind: 'leaf', head: invert ? 'No active situation' : 'Active situation', name: where.slice(11), exact: inner.exact, ids: [] };
     }
     const lead = invert ? `no ${thing}` : withArticle(thing);
-    const link = Object.hasOwn(statements, inner.node?.key) ? 'that is' : 'with';
-    return { kind: 'leaf', head: '', name: where ? `${lead} ${link} ${where}` : lead, exact: inner.exact, ids: [] };
+    const first = inner.kind === 'and' ? inner.items[0] : inner;
+    const link = Object.hasOwn(statements, first.node?.key) ? 'that is' : /^could /.test(where) ? 'that' : 'with';
+    const without = /^not the /.test(where);
+    return { kind: 'leaf', head: '', name: !where ? lead : without ? `${lead} without ${where.slice(4)}` : `${lead} ${link} ${where}`, exact: inner.exact, ids: [] };
   }
 
   function convertIf(node, neg, self) {
     const branches = [];
-    for (const { when, then } of node.branches) {
+    const chained = [...node.branches];
+    for (let i = 0; i < chained.length; i++) {
+      const { when, then } = chained[i];
+      if (!when && then.op === 'if') {
+        chained.splice(i--, 1, ...then.branches);
+        continue;
+      }
       const gate = when ? convert(when, false, self) : null;
       if (gate?.kind === 'false') continue;
       const open = !gate || (gate.kind === 'true' && gate.exact);
@@ -1846,14 +1918,25 @@
     if (neg) return HIDDEN;
     const stated = branches.every(({ when }) => !when || (when.exact && when.kind !== 'true'));
     if (stated) {
+      for (let i = branches.length - 2; i >= 0; i--) {
+        if (!branches[i].when || !branches[i + 1].when || texts[i] !== texts[i + 1]) continue;
+        branches[i] = { ...branches[i], when: joined('or', [branches[i].when, branches[i + 1].when]) };
+        branches.splice(i + 1, 1);
+        texts.splice(i + 1, 1);
+      }
       const parts = [];
+      let unreadable = false;
       branches.forEach(({ when }, i) => {
         if (!texts[i]) return;
+        // "Otherwise" needs a stated case before it.
+        if (!when && !parts.length) return;
         const gate = when ? `If ${lowerFirst(render(when, self))}` : 'Otherwise';
-        parts.push(`${gate}, ${lowerFirst(texts[i])}`);
+        // A case nobody could read through is left to the summary below.
+        unreadable ||= plainLength(gate) > 200;
+        // A condition with its own commas needs its end marked.
+        parts.push(`${gate}${/,| or /.test(gate) ? ', then' : ','} ${lowerFirst(texts[i])}`);
       });
-      const chain = parts.join('; ');
-      if (chain && plainLength(chain) <= 200) return { kind: 'leaf', head: '', name: chain, exact, ids: [] };
+      if (parts.length && !unreadable) return joined('and', parts.map(name => ({ kind: 'leaf', head: '', name, exact, ids: [] })));
     }
     // Cases with nothing to meet leave the others as something needed only at times.
     const always = texts.every(Boolean);
@@ -1875,7 +1958,7 @@
     return joined('and', [...common, { kind: 'leaf', head: '', name: `${lead}: ${render(either, self)}`, exact: false, ids: [] }]);
   }
 
-  const lowerFirst = text => /^(?:Planet|Ideal|Modifier|Without|No|Not|Otherwise|If|A|An) /.test(text) || /^(?:Planet|District|Ship|Zone|Policy|Citizenship|Situation|Slavery|Starbase|Holding|Megastructure|Relic)\b/.test(text)
+  const lowerFirst = text => /^(?:Planet|Ideal|Modifier|Without|No|Not|Otherwise|If|A|An)[ ,]/.test(text) || /^(?:Planet|District|Ship|Zone|Policy|Citizenship|Situation|Slavery|Starbase|Holding|Megastructure|Relic)\b/.test(text)
     ? text[0].toLowerCase() + text.slice(1) : text;
 
   // The names a text mentions, as links to the entry or glossary term each value is.
@@ -1901,7 +1984,7 @@
   const headed = (head, text) => !head ? text : head === 'Not' ? `not ${text}` : `${head}: ${text}`;
 
   // "Not in a pact or in a federation" would not say that neither is allowed.
-  const listable = part => part.head !== 'Not' || !/^(?:in|a subject|hostile) /.test(part.name);
+  const listable = part => part.head !== 'Not' || !/^(?:in|a subject|hostile|being) /.test(part.name);
 
   // Alternatives under one head, and exclusions under one head, read as one list.
   function merged(node) {
@@ -1935,7 +2018,15 @@
 
   function render(node, self, alternative = false) {
     if (node.kind === 'leaf') {
-      const names = distinct(node.names || [node.name]);
+      let names = distinct(node.names || [node.name]);
+      // A list that holds every version of an origin needs only its name.
+      for (const id of node.ids) {
+        const ids = versions(id);
+        if (!ids?.every(other => node.ids.includes(other))) continue;
+        const { name } = DATA.entries[id];
+        names = distinct(names.map(each => each.startsWith(`${name} (`) ? name : each));
+      }
+      if (!names.length) return '';
       // A list of most megastructures and their stages says no more than that one is needed.
       if (names.length > 20 && /^megastructure/i.test(node.head)) return 'a megastructure';
       return headed(node.head, oneOf(names.map(name => linked(name, node.ids))));
@@ -2010,11 +2101,35 @@
     return [...triggers.values()];
   }
 
+  // A list of what is allowed leaves out what another condition rules out, and a list holding what is
+  // needed anyway asks for nothing. A planet has one class and a pop one citizenship, so there the list
+  // of allowed ones says everything the exclusions do.
+  const singleValued = new Set(['is_planet_class', 'has_citizenship_type']);
+  function agreed(conjuncts) {
+    const of = node => JSON.stringify([node.key, node.value]);
+    const excluded = new Set(conjuncts.filter(part => part.node?.invert).map(part => of(part.node)));
+    const needed = new Set(conjuncts.filter(part => part.node).map(part => literal(part.node)));
+    const only = new Set(), allowed = [];
+    for (const part of conjuncts) {
+      if (part.kind !== 'or') {
+        allowed.push(part);
+        continue;
+      }
+      if (part.items.some(item => item.node && needed.has(literal(item.node)))) continue;
+      const items = part.items.filter(item => !item.node || item.node.invert || !excluded.has(of(item.node)));
+      const { key } = items[0]?.node || {};
+      if (!part.special && singleValued.has(key) && items.every(item => item.node?.key === key && !item.node.invert)) only.add(key);
+      if (items.length === part.items.length || !items.length) allowed.push(part);
+      else allowed.push(items.length === 1 && !part.special ? items[0] : { ...part, items });
+    }
+    return allowed.filter(part => !(part.node?.invert && only.has(part.node.key)));
+  }
+
   function linesFor(id, entry) {
     const wiki = DATA.wiki?.entries?.[id] || {};
     const excluded = new Set([...wiki.exclusive || [], ...wiki.excludes || []]);
     const types = wiki.types || [];
-    const self = { fromIsSelf: entry.kind === 'decision' };
+    const self = { id, fromIsSelf: entry.kind === 'decision' };
     keepHidden = true;
     let sections;
     try {
@@ -2032,13 +2147,14 @@
       }
       if (root.kind === 'and') conjuncts.push(...root.items);
       else if (root.kind !== 'true') conjuncts.push(root);
+      else if (root.reason) conjuncts.push(blocked(root.reason));
     }
     // What the Can't be taken with list already says.
     const repeatedTip = part => part.tipValues?.every(value => excluded.has(value)) &&
       [...excluded].some(id => DATA.entries[id]?.name && part.name.includes(DATA.entries[id].name));
-    const kept = conjuncts.filter(part => !repeatedTip(part) &&
+    const kept = agreed(conjuncts.filter(part => !repeatedTip(part) &&
       !(part.node?.invert && excluded.has(part.node.value) &&
-        (part.node.key === 'civics' || part.node.key === 'origin' || part.node.key === 'ethics' || part.node.key === 'authority')));
+        (part.node.key === 'civics' || part.node.key === 'origin' || part.node.key === 'ethics' || part.node.key === 'authority'))));
     const groups = [];
     // Conditions on one other party too long for a line get a line each.
     for (const part of kept.flatMap(part => part.split && plainLength(part.name) > 150 ? part.split : [part])) {
@@ -2051,6 +2167,13 @@
         continue;
       }
       groups.push({ implied, part: part.kind === 'leaf' ? { ...part, names: [part.name], ids: [...part.ids] } : part });
+    }
+    // "Not X" and "not under construction: X" are one rule.
+    const absent = groups.find(group => group.part.head === 'Not');
+    const unbuilt = groups.find(group => group.part.head === valueHeads.has_building_construction[1]);
+    if (absent && unbuilt && unbuilt.part.names.every(name => absent.part.names.includes(name))) {
+      absent.part.names = absent.part.names.map(name => unbuilt.part.names.includes(name) ? `${name}, built or under construction` : name);
+      groups.splice(groups.indexOf(unbuilt), 1);
     }
     const found = [];
     const seen = new Set();

@@ -133,10 +133,16 @@ test('what can never be taken says only that', () => {
   assert.deepEqual(Rules.lines('building_closed'), [{ text: 'Not available in the game' }]);
 });
 
-test('a game sentence that says why something is blocked is not read as a need', () => {
-  DATA.names.failTexts.no_points = 'No upgrade points available';
-  assert.deepEqual(texts([eq('custom_tooltip', [eq('fail_text', 'no_points'), eq('is_capital', 'yes')])]),
-    ['Unavailable if: No upgrade points available']);
+test('a fail text gives way to the conditions it refuses on', () => {
+  DATA.names.failTexts.not_docked = 'Has not built the docks.';
+  assert.deepEqual(texts([eq('custom_tooltip', [eq('fail_text', 'not_docked'), eq('has_technology', 'tech_docks')])]),
+    ['Orbital Docks']);
+});
+
+test('a fail text is quoted as what blocks when the conditions cannot be listed', () => {
+  DATA.names.failTexts.not_united = 'Has not unified the faith.';
+  assert.deepEqual(texts([eq('custom_tooltip', [eq('fail_text', 'not_united'), eq('has_country_flag', 'united')])]),
+    ['Blocked with “Has not unified the faith.”']);
 });
 
 test('an alternative that another condition rules out is not offered', () => {
@@ -206,4 +212,68 @@ test('a job reached by a swap shows the condition of the swap', () => {
   entry('umbrella', 'job', 'Umbrella', [eq('possible', [eq('always', 'no')])]);
   assert.deepEqual(Rules.lines('clerk_boss').map(line => line.text), ['⟦tech_docks|Orbital Docks⟧']);
   assert.deepEqual(Rules.lines('umbrella'), []);
+});
+
+test('what the game hides from its tooltip is still listed', () => {
+  assert.deepEqual(texts([eq('hidden_trigger', [eq('has_technology', 'tech_docks')])]), ['Orbital Docks']);
+});
+
+test('the allowed list leaves out what another condition rules out', () => {
+  assert.deepEqual(texts([
+    eq('OR', [eq('is_planet_class', 'pc_desert'), eq('is_planet_class', 'pc_arid'), eq('is_planet_class', 'pc_a')]),
+    eq('NOR', [eq('is_planet_class', 'pc_a'), eq('is_planet_class', 'pc_b')]),
+  ]), ['Planet type: Desert World or Arid World']);
+});
+
+test('a list that holds what is needed anyway asks for nothing more', () => {
+  assert.deepEqual(texts([
+    eq('has_technology', 'tech_docks'),
+    eq('OR', [eq('is_capital', 'no'), eq('has_technology', 'tech_docks')]),
+  ]), ['Orbital Docks']);
+});
+
+test('origins that share a name are told apart unless a list holds them all', () => {
+  entry('origin_rule', 'origin', 'One Rule');
+  entry('origin_rule_imperial', 'origin', 'One Rule');
+  entry('origin_rule_elected', 'origin', 'One Rule');
+  const origins = ids => [eq('origin', ids.map(id => value(id)))];
+  assert.deepEqual(texts([eq('NOT', origins(['origin_rule_imperial']))]), ['Not One Rule (Imperial)']);
+  assert.deepEqual(texts([eq('NOR', [eq('has_origin', 'origin_rule_imperial'), eq('has_origin', 'origin_rule_elected')])]),
+    ['Not One Rule (Imperial) or One Rule (Elected)']);
+  assert.deepEqual(texts([eq('NOR', ['origin_rule', 'origin_rule_imperial', 'origin_rule_elected'].map(id => eq('has_origin', id)))]),
+    ['Not One Rule']);
+});
+
+test('amounts read as words', () => {
+  assert.deepEqual(texts([
+    eq('has_resource', [eq('type', 'rare_crystals'), ['amount', '>', '0']]),
+    ['num_owned_planets', '>', '4'],
+  ]), ['Some Rare Crystals', 'Owned planets: more than 4']);
+});
+
+test('what a pop is going through at the moment is not a requirement', () => {
+  assert.deepEqual(texts([eq('has_technology', 'tech_docks'), eq('is_being_assimilated', 'no')]), ['Orbital Docks']);
+});
+
+test('a building it excludes is named once when construction counts too', () => {
+  assert.deepEqual(texts([eq('NOR', [eq('has_building', 'building_x'), eq('has_building_construction', 'building_x')])]),
+    ['Not X Works, built or under construction']);
+});
+
+test('every case of a condition names what selects it', () => {
+  const planet = id => eq('limit', [eq('is_planet_class', id)]);
+  assert.deepEqual(texts([
+    eq('if', [planet('pc_desert'), eq('has_technology', 'tech_docks')]),
+    eq('else_if', [planet('pc_arid'), eq('is_capital', 'yes')]),
+    eq('else', [eq('if', [planet('pc_a'), eq('is_capital', 'yes')]), eq('else', [eq('is_ringworld', 'yes')])]),
+  ]), [
+    'If planet type: Desert World, Orbital Docks',
+    `If planet type: Arid World or ${longWorlds.pc_a}, then the capital planet`,
+    'Otherwise, a Ring World',
+  ]);
+});
+
+test('the ages a primitive civilization may be in are named', () => {
+  assert.deepEqual(texts([eq('OR', [eq('has_country_flag', 'bronze_age'), eq('has_country_flag', 'iron_age')])]),
+    ['Bronze Age or Iron Age']);
 });
