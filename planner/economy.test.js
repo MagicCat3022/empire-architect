@@ -539,3 +539,9 @@ entry('job', 'drone_miner', 'Drone Miner', eq('category', 'worker'),
 test('output an ordinary colony gives counts, and output of a planet feature does not', () => {
   assert.deepEqual(calculate({ jobs: { drone_miner: 100 } }).net, { minerals: 4 });
 });
+
+test('summarize adds the modifiers of the civic swap that applies to the base ones', () => {
+  const maps = { modifiers: new Map([['civic_two_true_swaps', [{ stat: 'planet_miners_minerals_produces_add', value: '1' }]]]), conditional: new Map() };
+  const result = Economy.summarize(['civic_two_true_swaps'], maps, civicSwapBuild(['ethic_pacifist']));
+  assert.equal(result.rows[0].total, 5);
+});

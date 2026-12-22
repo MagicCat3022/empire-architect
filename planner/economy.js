@@ -949,6 +949,13 @@ import { Traits } from './traits.js';
     const rows = new Map(), apart = [];
     const add = (id, stat, value) => append(rows, stat, { id, value });
     for (const id of picks) {
+      // A civic or origin swap that applies adds its modifiers to the base ones, as calculate reads them.
+      const entry = DATA.entries[id];
+      const swap = (entry?.kind === 'civic' || entry?.kind === 'origin') && civicSwap(entry, build).active;
+      const swapped = swap && field(swap, 'inherit_effects') !== 'yes' ? field(swap, 'modifier') ?? [] : [];
+      for (const [stat, , value] of swapped) {
+        if (!Array.isArray(value) && Number.isFinite(number(value))) add(id, stat, number(value));
+      }
       for (const { stat, value } of modifiers.get(id) ?? []) {
         if (Number.isFinite(number(value))) add(id, stat, number(value));
       }

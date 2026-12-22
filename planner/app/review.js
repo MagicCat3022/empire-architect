@@ -76,6 +76,14 @@ export function reviewStatus() {
   else if (!conflicts.length && !short && build.authority) lines.unshift(`<p class="review-line">${mark(true)} <span>No conflicts.</span></p>`);
   return `<section class="review-status" aria-label="Checks">${lines.join('')}${detail}</section>`;
 }
+// What a conditional modifier waits on: its conditions, or the count the game scales it with.
+export function conditionNote({id, trigger, scale, applies}, b) {
+  if (scale !== undefined) {
+    const label = scaleLabel(scale);
+    return `<small>${label ? `Scaled by ${escape(label)} in game.` : 'Scaled in game.'} Not included above.</small>`;
+  }
+  return `${effectConditions(trigger, id, b)}${applies === false ? '<small>Condition not met.</small>' : ''}`;
+}
 export function summaryHTML() {
   const picks = pickList();
   if (!picks.length && !valid.traits.length) return `<div class="summary-view">${governmentSummaryHTML()}${ascensionSummaryHTML()}<div class="empty-state">
@@ -88,15 +96,10 @@ export function summaryHTML() {
     <summary><span>${modifierHTML(stat)}</span>${statAmount(stat, total, undefined, modifierLabel(stat))}</summary>
     <div class="summary-sources">${sources.map(s => `<div class="stat-row"><span>${ref(s.id)}</span>${statAmount(stat, s.value, undefined, modifierLabel(stat))}</div>`).join('')}</div>
   </details>`).join('');
-  const conditionalRows = apart.map(({id, stat, value, trigger, scale, applies}) => {
-    const label = scale === undefined ? '' : scaleLabel(scale);
-    const scaled = `<small>${label ? `Scaled by ${escape(label)} in game.` : 'Scaled in game.'} Not included above.</small>`;
-    return `<div class="summary-conditional">
-    <div class="stat-row"><span>${ref(id)}: ${modifierHTML(stat, id)}</span>${statAmount(stat, value, undefined, modifierLabel(stat))}</div>
-    ${scale === undefined ? effectConditions(trigger, id, valid) : scaled}
-    ${scale === undefined && applies === false ? '<small>Condition not met.</small>' : ''}
-  </div>`;
-  }).join('');
+  const conditionalRows = apart.map(row => `<div class="summary-conditional">
+    <div class="stat-row"><span>${ref(row.id)}: ${modifierHTML(row.stat, row.id)}</span>${statAmount(row.stat, row.value, undefined, modifierLabel(row.stat))}</div>
+    ${conditionNote(row, valid)}
+  </div>`).join('');
   return `<div class="summary-view">
     ${reviewStatus()}
     ${offNotice()}

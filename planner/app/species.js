@@ -154,7 +154,7 @@ function sentences(id) {
 }
 
 // What a row says: the benefits, then the drawbacks on lines of their own, so none is cut off.
-function rowEffects(id) {
+export function rowEffects(id) {
   if (!traitOf(id)) return '';
   const pieces = [...Traits.shown(id).map(mod => modifierLine(mod)), ...sentences(id).map(html => `<span class="trait-sentence">${html}</span>`)];
   const drawback = piece => piece.includes('class="bad"');
@@ -175,7 +175,7 @@ function conflictHtml(text) {
   return text.split(new RegExp(`(?<![\\p{L}])(${pattern})(?![\\p{L}])`, 'u')).map((part, i) => i % 2 ? ref(names.get(part)) : iconize(escape(part))).join('');
 }
 
-const costTag = cost => `<span class="trait-cost ${cost < 0 ? 'good' : cost > 0 ? 'gold' : ''}">${cost}</span>`;
+export const costTag = cost => `<span class="trait-cost ${cost < 0 ? 'good' : cost > 0 ? 'gold' : ''}">${cost}</span>`;
 
 export function traitTip(id) {
   const trait = traitOf(id);

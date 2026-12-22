@@ -9,9 +9,40 @@ th:first-child, td:first-child { text-align: left; }
 tbody tr:nth-child(odd) { background: var(--row); }
 tbody tr:hover { background: var(--row-hover); }
 .compare-view table { table-layout: fixed; }
-.compare-view table:has(th:nth-child(3):last-child) { text-align: left; }
-.compare-view table:has(th:nth-child(3):last-child) th:first-child { width: 24%; }
-.compare-view td { vertical-align: top; }
+.compare-view td, .compare-view tbody th { vertical-align: top; }
+.compare-table th:first-child { width: 34%; }
+.compare-table th:last-child { width: 14%; }
+.compare-table tbody th { color: inherit; font-weight: inherit; border-bottom: 0; }
+.compare-sources { margin: 0; padding: 0; list-style: none; font-size: .85em; }
+.compare-equal { margin: 0; font-size: 1.1rem; }
+
+/* What differs: the category, the open empire and the saved one. */
+.compare-diff { display: flex; flex-direction: column; }
+.compare-heads, .compare-row { display: grid; grid-template-columns: 9rem repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; padding: .7rem .7rem; }
+.compare-heads { border-bottom: 1px solid var(--hairline); }
+.compare-heads > :first-child { grid-column: 2; }
+.compare-heads b, .compare-heads small { display: block; overflow-wrap: anywhere; }
+.compare-heads small { color: var(--text-3); }
+.compare-row:nth-child(even) { background: var(--row); }
+.compare-row h4 { margin: 0; color: var(--text-3); font-size: .95rem; font-weight: 500; }
+.compare-row h4 small { display: block; font-size: .8rem; font-weight: 400; }
+.compare-side { display: flex; flex-direction: column; gap: .8rem; min-width: 0; }
+.compare-pick-name { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+.compare-pick-name .trait-cost { margin-left: auto; }
+.compare-effects { font-size: .9rem; }
+.compare-effects p { margin: .3rem 0 0; }
+.compare-effects .conditional-group > summary { display: block; }
+.compare-effects .conditional-group > summary::after { display: inline-block; margin-left: .6rem; }
+.compare-view .compare-effects :is(.fx-good, .fx-bad) { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }
+.compare-effects .jobfx { display: flex; }
+.compare-effects .trait-sentence { display: block; }
+.compare-effects .trait-sentence img { display: inline; width: 16px; height: 16px; margin: 0 .15rem 0 0; object-fit: contain; vertical-align: -3px; }
+.compare-view .trait-named { white-space: normal; }
+.compare-species { display: inline-flex; align-items: center; gap: .5rem; }
+.compare-species img { width: 2.2rem; height: 2.2rem; object-fit: contain; }
+.compare-same { display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: .4rem 1.2rem; margin: 0; }
+.compare-same dt { color: var(--text-3); }
+.compare-same dd { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: 0; }
 .stage-panel:has(.compare-empty) .stage-title { justify-content: center; }
 .compare-empty { display: grid; justify-items: center; gap: .6rem; width: min(32rem, 100% - 2 * var(--gutter-page)); margin: 2.5rem auto 0; text-align: center; }
 .compare-empty p { margin-bottom: .3rem; }
