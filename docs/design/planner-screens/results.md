@@ -14,6 +14,7 @@ The mockups use one invented empire, the Vaskari Lantern Communion: Fanatic Spir
 | [review-combine.html](review-combine.html), the main drill-down | `review-combine.png` |
 | [review-modifiers.html](review-modifiers.html) | `review-modifiers.png` |
 | [review-start.html](review-start.html) | `review-start.png` |
+| [review-draws.html](review-draws.html), all research odds | `review-draws.png` |
 | [review-empty.html](review-empty.html) | `review-empty.png` |
 
 ### The player's questions
@@ -30,17 +31,17 @@ The mockups use one invented empire, the Vaskari Lantern Communion: Fanatic Spir
 
 The page drops the build sidebar: the empire summary shows the same picks. Four views sit under the top bar.
 
-**Empire** (questions 1 to 4). Left: the game's empire summary. It has the name, government, authority and ruler title, a banner with flag, portrait and homeworld, and then Government, Ethics, Civics, Species and Origin with icons. Right: a status line, "Good at" and "Held back". Each row shows the pick icons that cause it.
+**Empire** (questions 1 to 4). Left: the game's empire summary. It has the name, government, authority and ruler title, a short banner with flag, portrait and homeworld, and then Government, Ethics, Species, Civics and Origin with icons. The origin shows its effects, the colony modifier of the first 20 years included. Right: a status line, "Good at" and "Held back". Each row shows the pick icons that cause it and ends in ›, as every row that opens something does. The status line says how many ethic points are free (this empire spends 3 of 5; the minimum is 3).
 
-**How picks combine** (question 5). A table with one column per pick and one row per job or stat that a pick changes. The last column is the result. Below it: what stacks, what cancels and what a pick closes off.
+**How picks combine** (question 5). One table. A row reads left to right: the value without ethics and civics, each pick's share, the result. Additions come before percentages, so Priest Unity reads 3, +1, +0.5, +20%, 5.4. Job output per 100 workforce, extra jobs as pops grow and empire-wide stats are separate groups, because their units differ. The last row names all five closed policy options.
 
-**Modifiers** (question 6). Four groups by what the modifier affects: research and unity, pops and stability, government and leaders, military and exploration. Inside a group the largest value comes first, percentages and flat values ranked by their size. Each row lists its sources.
+**Modifiers** (question 6). Two columns of groups by what the modifier affects: research and unity, jobs, pops and stability, government and leaders, military and exploration. Inside a group the largest value comes first, percentages and flat values ranked by their size. Each row names its sources at the size of the total, with their share when there is more than one. Political power is a flat number with no good or bad colour, because whether more is good depends on the player. Extra jobs read as the game words them, "+1 per 2,500 pops" (0.04 workforce per pop, 100 workforce per job).
 
 **Start and unlocks** (question 7). Four columns:
 
 - What you start with.
-- What only your picks allow (jobs, technologies, edicts).
-- Technologies that research draws more or less often.
+- What your picks unlock (jobs, technologies, edicts).
+- Research odds: the five largest changes each way, with the totals (19 more often, 35 less often), and a button that lists all 54 ([review-draws.html](review-draws.html)).
 - Policy options a pick closes, and options only a pick opens.
 
 ### Glance, hover, click
@@ -53,10 +54,10 @@ The page drops the build sidebar: the empire summary shows the same picks. Four 
 
 - **Good at:** a row for each area where the net effect helps the player: unity, stability, empire size, exploration, edict fund, research, trade, resources. A job swap counts through the job's output.
 - **Held back:** a net penalty, a policy option a pick closes that changes play (war, bombardment, slavery), and a bonus that only repays a penalty. An area with no bonus and no penalty is not listed.
-- **Only your picks allow:** the gate (`potential`, `allow`, `possible`) is true for the build and not true for the same build without ethics and civics. An unknown gate is not listed.
-- **Draw chance:** read the `factor` of the `weight_modifier` rows that name a pick. A factor below 1 goes under "Less often". Today's page lists Existential Campaigns and Synchronized Defenses as unlocked by Pacifist, and Pacifist makes both rarer (×0.5 and ×0.75).
+- **Your picks unlock:** the gate (`potential`, `allow`, `possible`) is true for the build and not true for the same build without ethics and civics. An unknown gate is not listed.
+- **Research odds:** multiply the `factor`s of the `weight_modifier` rows that pass for the build and not for the build without ethics and civics. A product below 1 goes under "Less often". Starting technologies, technologies with a weight of 0 for this empire and technologies with an arkship prerequisite are left out. The app needs a full prerequisite check in place of the arkship rule. Today's page lists Existential Campaigns and Synchronized Defenses as unlocked by Pacifist, and Pacifist makes both rarer (×0.5 and ×0.75).
 - **Computer-only:** `ai_weight` rows and gates that only AI empires pass are dropped.
-- **Policies:** an option counts as closed when it is false for the build and not false without ethics and civics. The pick shown is the one whose removal opens it again.
+- **Policies:** an option counts as closed when it is false for the build and not false without ethics and civics. The pick shown is the one whose removal opens it again. Policies carry the game's names.
 
 ### Deleted from today's screen
 
@@ -71,7 +72,7 @@ The page drops the build sidebar: the empire summary shows the same picks. Four 
 
 ### Empty state
 
-No ethics, authority or civics: one centred message with the three buttons. No government name, ruler title or summary appears. Today the page can show an invented "Generic Empire, King". A government name appears only when `Governments.current` returns one `id`. With `ties` or `unknown`, the title line reads "Government depends on …" and names them.
+No ethics, authority or civics: one centred message. The highlighted button leads to the first missing pick (Origin in a new build, then Ethics, Authority, Civics), and Import from game is the second. No government name, ruler title or summary appears. Today the page can show an invented "Generic Empire, King". A government name appears only when `Governments.current` returns one `id`. With `ties` or `unknown`, the title line reads "Government depends on …" and names them.
 
 ### Error state
 
@@ -92,11 +93,12 @@ The status line becomes one red row per conflict or shortfall from `Rules.check`
 | Strengths, modifiers, sources | Today: `Economy.summarize`. Modifier names: `DATA.modifierNames`. |
 | Modifier groups | No category field exists. The app needs a small table from modifier key to group, or a **new export** of the game's modifier category. |
 | Job output per pick | Today: `Economy.calculate(...).jobs[].breakdown` (`base`, additions, percentages, each with the source id). |
+| Colony modifier of the first 20 years | **New export.** `origin_default.effects` names it; its values are in the game's `prosp_uni_mod` (`pop_happiness 0.15`, `planet_amenities_mult 0.25`, `planet_jobs_produces_mult 0.1`, 20 years). |
 | Start buildings | Today: `DATA.startBuildings`. It also returns fallen-empire buildings (`fe_buildings_rural`), which the screen filters out. The export needs a fix. |
 | Guaranteed research option | Today only as text in the origin's `effects`. |
 | Starting technologies | Today: `start_tech = yes`. Every empire has the same set, so the screen names none of them. |
 | Real unlocks | Today: `Rules.test` on each gate, with and without the picks. |
-| Draw factors | Today: `SCRIPTS` (scripts.js). The `script` field in `data.js` drops `factor`. |
+| Research odds | Today: `SCRIPTS` (scripts.js). The `script` field in `data.js` drops `factor`. |
 | Policy options and gates | Today: `entries[policy].script` `option` blocks. |
 | Policy and option names | Policy names today. **Option names are a new export** (the mockup read them from the game's localisation). |
 
@@ -121,9 +123,9 @@ The status line becomes one red row per conflict or shortfall from `Rules.check`
 
 ### Regions
 
-- **Header:** planet globe, name, class and climate. "Set the jobs for" buttons replace the presets. The colony art is hidden at 1280.
-- **Balance strip:** every resource the colony makes or uses, like the game's Colony Production and Colony Deficit. Shortages come first, in red.
-- **Workforce:** strata as in the game (Elites, Specialists, Workers, Bio-Trophies). One row per job: icon, the name the empire sees (Priest, High Priest, Nuclear Technician), its total output and upkeep, and a −/+ stepper in 100 workforce.
+- **Header:** planet globe, name, class and climate. Eight goal buttons replace the presets, with the label "600 workforce, replacing your jobs". The colony art is hidden at 1280.
+- **Balance strip:** every resource the colony makes or uses, like the game's Colony Production and Colony Deficit. Shortages come first, in red. At 1280 only the shortages keep their names beside the icon.
+- **Workforce:** strata as in the game (Elites, Specialists, Workers, Bio-Trophies). One row per job: icon, the name the empire sees (Priest, High Priest, Nuclear Technician), its total output and upkeep, the jobs the buildings provide, and the workforce assigned with a −/+ stepper. A line above says that 100 workforce is one job, that district jobs are not counted, and that the totals leave out Prosperous Unification (job output +10% for the first 20 years). At 1920×1080 each job has a full line.
 - **Right column:** the shortage card, then the buildings with the job slots each one adds.
 
 ### Glance, hover, click
@@ -134,17 +136,17 @@ The status line becomes one red row per conflict or shortfall from `Rules.check`
 
 ### Putting pops into jobs
 
-The row is the control and the result: the stepper changes the row's output, the stratum total and the balance strip at once. Nothing about a job lives in a sidebar. A job at 0 keeps its row until the player leaves the page, so a mistake is one click to undo.
+The row is the control and the result: the stepper changes the row's output, the stratum total and the balance strip at once. Nothing about a job lives in a sidebar. A job at 0 keeps its row until the player leaves the page, so a mistake is one click to undo. More workers than the buildings provide is allowed, because districts also give jobs.
 
 ### Shortage card and researchers
 
-The card lists who uses the short resource, who makes it, and the change that closes every shortage, with the result. For the mock colony it says: Priests and High Priests use 8 Consumer Goods, 400 researchers use 6, 100 Artisans make 6. "100 Artisans feed 400 researchers" answers question 4. With +200 Artisans, +300 Miners and +100 Nuclear Technicians the colony ends at Consumer Goods +4, Energy +2 and Minerals +2.
+The card lists who uses the short resource, who makes it, and the change that closes every shortage, with the result. For the mock colony it says: Priests and High Priests use 8 Consumer Goods, 400 researchers use 6, 100 Artisans make 6. "For research alone, 100 Artisans feed 400 researchers. Priests need the rest" answers question 4. With +200 Artisans, +300 Miners and +100 Nuclear Technicians the colony ends at Consumer Goods +4, Energy +2 and Minerals +2.
 
 The method: for each short resource, add the job that makes it in steps of 100 until the balance is not negative, then repeat for the inputs those jobs use (Artisans use minerals). The card shows nothing when nothing is short.
 
-### Set the jobs for
+### Goal buttons
 
-The old presets staff fixed lists ("Trade World" has Clerks, Artisans and Miners and no Trader). A button now names a goal: Research, Unity, Trade, Alloys, Goods, Food, Minerals, Energy. It puts 600 workforce into that goal's main job (split across the three research jobs for Research) and adds the Artisans, Miners and Technicians that pay its upkeep, computed with the method above for this empire. For the mock empire, Trade gives 600 Traders, 100 Artisans and 200 Miners: Trade +48, Consumer Goods 0, Minerals +2. It replaces the current jobs after a confirmation that lists them. A goal whose main job the empire cannot work is hidden.
+The old presets staff fixed lists ("Trade World" has Clerks, Artisans and Miners and no Trader). A button now names a goal: Research, Unity, Trade, Alloys, Goods, Food, Minerals, Energy. It puts 600 workforce into that goal's main job (split across the three research jobs for Research) and adds the Artisans, Miners and Technicians that pay its upkeep, computed with the method above for this empire. For the mock empire, Trade gives 600 Traders, 100 Artisans and 200 Miners: Trade +48, Consumer Goods 0, Minerals +2. It replaces the current jobs after a confirmation that lists them. The empty colony shows the same buttons in the middle of the page. A goal whose main job the empire cannot work is hidden.
 
 ### "Not sure" jobs
 
@@ -152,9 +154,15 @@ Today the planner offers every job whose conditions it cannot decide: for this n
 
 1. It tests each job for one stated pop: a full citizen of the founder species, not enslaved, on an ordinary colony with no planet modifier. The picker prints that sentence.
 2. A job that passes is under "Your empire can work these".
-3. A job that needs a different pop (Citizenship: Servitude, Slavery type: Livestock) is under "Needs a change first" with the condition and "Add anyway".
-4. A job the empire can never work, and a job the game assigns by itself (Criminal, Deviant Drone, purge and assimilation), is not listed. Search finds it and says why.
-5. A condition that is still unknown (a planet feature, a country flag) puts the job under "Needs a change first" with the game's condition line. It is never offered as available.
+3. A job that needs a setting the planner does not have (Slavery type: Domestic Servitude for Servant, Livestock for Livestock) is listed with that condition and no button. A player who wants it needs to know the condition; adding it anyway would count a job the empire cannot staff.
+4. A job the empire can never work (Bio-Trophy, which needs a machine servitor or machine cult empire) and a job the game assigns by itself (Criminal, Deviant Drone, purge and assimilation) are not listed. Search finds it and says why.
+5. A condition that is still unknown (a planet feature, a country flag) puts the job in the second list with the game's condition line. It is never offered as available.
+
+Rows the empire can work have a "+ Add" button and name each resource per 100 workforce.
+
+### Job breakdown
+
+A click on a job opens a panel on the right, so the job rows and totals stay visible. It shows what the job makes and uses, line by line, what these workers also give (Amenities, Stability), where the jobs come from and what the job needs.
 
 Step 1 is a change to the planner's rule test (`Rules.test` needs the default pop's answers), not an export.
 
@@ -197,7 +205,28 @@ A job the build no longer allows (the player changed a civic) keeps its row in r
 | Job name, icon, output, upkeep | Today: `Economy.calculate().jobs[]` (`variant`, `net`). |
 | Strata | Today: the job script's `category`. |
 | Job breakdown | Today: `jobs[].breakdown`, `local`, `notes`. |
-| Building job slots | Today: `job_*_add` in the building script's `planet_modifier` blocks. The app has to evaluate them; `Economy` does not. |
+| Building job slots | Today: `job_*_add` in the building script's `planet_modifier` and `triggered_planet_modifier` blocks. The app has to evaluate them; `Economy` does not. |
+| Prosperous Unification in the totals | Not calculated today, and the screen says so. |
 | Districts and their slots | **New export.** `data.js` has no district entries, so the mockup has no district cards. With districts, they sit above the buildings in the right column, as in the game. |
 | Building slot limits, pop growth, planet features | **New export.** The screen shows no capacity or "filled of total". |
 | Job conditions | Today: `script` `possible` and `possible_pre_triggers`, `Rules.test`, `Rules.lines`. |
+
+## Species traits as a source
+
+This applies only if traits count in the numbers. No mockup shows it.
+
+- **Review, Empire:** Species lists the trait icons under the portrait. A "Good at" or "Held back" row shows the trait icon beside the pick icons when a trait changes its number. A net penalty from a trait is a "Held back" row of its own.
+- **Review, How picks combine:** each trait that changes a row gets a column after the civics, under one "Traits" heading. "Without your picks" then also means without traits.
+- **Review, Modifiers:** a trait is one more source, with its icon and name.
+- **Review, Start and unlocks:** jobs, technologies and odds that depend on a trait show the trait icon.
+- **Planet:** totals and job rows include the traits. The job breakdown has one line per trait. The "stated pop" of the Add a job picker is the founder species with its traits, so a trait can move a job between the two lists.
+- **Data:** a **new build field** for the chosen traits (the Species step owns it) and trait modifiers in `Economy`.
+
+## Hive empires
+
+No mockup shows a hive. The layouts are the same; these parts differ.
+
+- **Review, Empire:** Ethics has one row, Gestalt Consciousness, and the status line says nothing about free points (a hive's points are all spent). Government comes from the hive authority. Species and origin are as in any empire. "Held back" lists only what `Rules.check` and the gates show for this build.
+- **Review, How picks combine and Modifiers:** same table and groups. Job rows use the drone names (Physics Brain Drone replaces Physicist, Logistic Drone replaces Clerk and Entertainer). A group with no rows is not shown.
+- **Review, Start and unlocks:** same four columns. A column with nothing in it says "Nothing from your picks".
+- **Planet:** strata come from the job's `category`: complex drones, simple drones and maintenance drones replace Specialists and Workers. There is one row per resolved job. The goal buttons hide a goal whose job the hive cannot work. The shortage card adds only jobs the hive can work, so it never proposes Artisans to a hive that has none. The "stated pop" sentence reads "a drone of your founder species".
