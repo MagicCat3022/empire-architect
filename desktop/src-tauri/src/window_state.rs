@@ -51,16 +51,47 @@ pub fn load(data: &Path, app: &AppHandle) -> Option<WindowState> {
     visible.then_some(state)
 }
 
-/// Applies a saved state to a window that is still hidden.
+/// Applies a saved state to a window that is still hidden, and keeps the window clear of the taskbar.
 pub fn apply(window: &tauri::WebviewWindow, state: Option<WindowState>) {
-    let Some(state) = state else {
-        return;
-    };
-    let _ = window.set_size(PhysicalSize::new(state.width, state.height));
-    let _ = window.set_position(PhysicalPosition::new(state.x, state.y));
-    if state.maximized {
+    if let Some(state) = state {
+        let _ = window.set_size(PhysicalSize::new(state.width, state.height));
+        let _ = window.set_position(PhysicalPosition::new(state.x, state.y));
+    }
+    fit_to_work_area(window);
+    if state.is_some_and(|state| state.maximized) {
         let _ = window.maximize();
     }
+}
+
+fn fit_to_work_area(window: &tauri::WebviewWindow) {
+    let (Ok(Some(monitor)), Ok(position), Ok(outer), Ok(inner)) = (
+        window.current_monitor(),
+        window.outer_position(),
+        window.outer_size(),
+        window.inner_size(),
+    ) else {
+        return;
+    };
+    let area = monitor.work_area();
+    let (x, width) = fit(position.x, outer.width, area.position.x, area.size.width);
+    let (y, height) = fit(position.y, outer.height, area.position.y, area.size.height);
+    if (width, height) != (outer.width, outer.height) {
+        // set_size takes the content size, without the title bar and borders.
+        let _ = window.set_size(PhysicalSize::new(
+            inner.width.saturating_sub(outer.width - width),
+            inner.height.saturating_sub(outer.height - height),
+        ));
+    }
+    if (x, y) != (position.x, position.y) {
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+/// Shortens and moves one side of the window so it lies inside the free area.
+fn fit(start: i32, length: u32, area_start: i32, area_length: u32) -> (i32, u32) {
+    let length = length.min(area_length);
+    let last_start = area_start + (area_length - length) as i32;
+    (start.clamp(area_start, last_start), length)
 }
 
 /// Reads the current outer position and size, keeping the last normal bounds while maximized.
@@ -97,5 +128,17 @@ pub fn save(data: &Path, state: &WindowState) {
         && fs::write(&temp, bytes).is_ok()
     {
         let _ = fs::rename(temp, file);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit;
+
+    #[test]
+    fn a_window_taller_than_the_free_area_is_shortened_and_moved_inside() {
+        assert_eq!(fit(-10, 843, 0, 775), (0, 775));
+        assert_eq!(fit(300, 700, 0, 775), (75, 700));
+        assert_eq!(fit(40, 700, 0, 1032), (40, 700));
     }
 }
