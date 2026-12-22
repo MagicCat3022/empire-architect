@@ -1752,7 +1752,10 @@
     // The game's own sentence stands in where the conditions cannot be listed whole and briefly.
     if (!node.tip || neg || (result.exact && plainLength(render(result, self)) <= 150 && !node.items.some(sharedName))) return result;
     const tip = node.tip.replace(/:\s*\n\s*-\s*/g, ': ').replace(/\s*\n\s*-\s*/g, ', ').replace(/\s*\n\s*/g, ' ');
-    return { kind: 'leaf', head: '', name: tip, exact: true, ids: [] };
+    const tipValues = node.op === 'nor' && node.items.length && node.items.every(item => item.type === 'leaf' &&
+      (item.key === 'civics' || item.key === 'origin' || item.key === 'ethics' || item.key === 'authority'))
+      ? node.items.map(item => item.value) : null;
+    return { kind: 'leaf', head: '', name: tip, exact: true, ids: [], ...(tipValues ? { tipValues } : {}) };
   }
 
   // Game sentences that say why something is blocked, not what it needs.
@@ -2032,8 +2035,11 @@
       else if (root.kind !== 'true') conjuncts.push(root);
     }
     // What the Can't be taken with list already says.
-    const kept = conjuncts.filter(part => !(part.node?.invert && excluded.has(part.node.value) &&
-      (part.node.key === 'civics' || part.node.key === 'origin' || part.node.key === 'ethics' || part.node.key === 'authority')));
+    const repeatedTip = part => part.tipValues?.every(value => excluded.has(value)) &&
+      [...excluded].some(id => DATA.entries[id]?.name && part.name.includes(DATA.entries[id].name));
+    const kept = conjuncts.filter(part => !repeatedTip(part) &&
+      !(part.node?.invert && excluded.has(part.node.value) &&
+        (part.node.key === 'civics' || part.node.key === 'origin' || part.node.key === 'ethics' || part.node.key === 'authority')));
     const groups = [];
     // Conditions on one other party too long for a line get a line each.
     for (const part of kept.flatMap(part => part.split && plainLength(part.name) > 150 ? part.split : [part])) {

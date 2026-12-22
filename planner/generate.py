@@ -3779,6 +3779,7 @@ WIKI_KINDS = {
 }
 WIKI_BASE_KINDS = frozenset(kind for kind, *_ in WIKI_CATEGORIES[:12])
 WIKI_TYPE_ORDER = ("standard", "corporate", "hive", "machine")
+WIKI_PICK_KINDS = frozenset(("civic", "origin", "ethic"))
 AUTHORITY_TYPES = {
     "auth_corporate": "corporate",
     "auth_hive_mind": "hive",
@@ -4224,6 +4225,31 @@ def wiki_collect_conflicts(visible: dict, triggers: dict, is_dlc_trigger) -> dic
     return {entry_id: sorted(values) for entry_id, values in conflicts.items()}
 
 
+def wiki_exclusive_conflicts(conflicts: dict, visible: dict, types_by_id: dict) -> dict[str, set[str]]:
+    """Pick-to-pick exclusions for the Encyclopedia's Can't be taken with lists."""
+    picks = {
+        entry_id for entry_id, entry in visible.items()
+        if entry.get("kind") in WIKI_PICK_KINDS
+        and (not entry.get("lock") or bool(types_by_id.get(entry_id)))
+    }
+
+    def type_implies_not_gestalt(entry_id: str) -> bool:
+        types = types_by_id.get(entry_id) or []
+        return "hive" not in types and "machine" not in types
+
+    result: dict[str, set[str]] = {entry_id: set() for entry_id in picks}
+    for entry_id in picks:
+        for target in conflicts.get(entry_id, ()):
+            if target not in picks or target == entry_id:
+                continue
+            if "ethic_gestalt_consciousness" in (entry_id, target):
+                other = target if entry_id == "ethic_gestalt_consciousness" else entry_id
+                if other != "ethic_gestalt_consciousness" and type_implies_not_gestalt(other):
+                    continue
+            result[entry_id].add(target)
+    return result
+
+
 def _wiki_script_value(script: list, key: str):
     for row in script or []:
         if row[0] == key:
@@ -4643,7 +4669,7 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
         types_by_id[term_id] = ["standard"]
 
     conflicts = wiki_collect_conflicts(visible, entries.triggers, is_dlc_trigger)
-    low = {entry_id: set(values) for entry_id, values in conflicts.items()}
+    low = wiki_exclusive_conflicts(conflicts, visible, types_by_id)
 
     def trait_points(definition) -> int | float | None:
         cost = definition.block.first("cost")

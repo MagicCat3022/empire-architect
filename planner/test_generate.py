@@ -738,6 +738,88 @@ class ConflictTests(unittest.TestCase):
         self.assertEqual(conflicts["ethic_spiritualist"], [])
 
 
+class ExclusiveFilterTests(unittest.TestCase):
+    def test_pick_lists_hold_only_picks(self) -> None:
+        visible = {
+            "civic_a": {"kind": "civic"},
+            "civic_b": {"kind": "civic"},
+            "origin_c": {"kind": "origin"},
+            "building_x": {"kind": "building"},
+            "tech_y": {"kind": "technology"},
+        }
+        types = {entry_id: ["standard"] for entry_id in visible}
+        conflicts = {entry_id: [] for entry_id in visible}
+        for a, b in (("civic_a", "civic_b"), ("civic_a", "origin_c"),
+                     ("civic_a", "building_x"), ("civic_a", "tech_y"),
+                     ("building_x", "tech_y"), ("building_x", "civic_b")):
+            conflicts[a].append(b)
+            conflicts[b].append(a)
+        result = generate.wiki_exclusive_conflicts(conflicts, visible, types)
+        self.assertEqual(result["civic_a"], {"civic_b", "origin_c"})
+        self.assertEqual(result["civic_b"], {"civic_a"})
+        self.assertEqual(result["origin_c"], {"civic_a"})
+        self.assertNotIn("building_x", result)
+        self.assertNotIn("tech_y", result)
+
+    def test_type_implied_gestalt_pairs_are_left_out_both_ways(self) -> None:
+        visible = {
+            "ethic_gestalt_consciousness": {"kind": "ethic"},
+            "civic_standard": {"kind": "civic"},
+            "civic_corporate": {"kind": "civic"},
+            "civic_mixed": {"kind": "civic"},
+            "civic_machine": {"kind": "civic"},
+            "origin_hive": {"kind": "origin"},
+        }
+        types = {
+            "ethic_gestalt_consciousness": ["standard"],
+            "civic_standard": ["standard"],
+            "civic_corporate": ["corporate"],
+            "civic_mixed": ["standard", "corporate"],
+            "civic_machine": ["machine"],
+            "origin_hive": ["hive"],
+        }
+        conflicts = {entry_id: [] for entry_id in visible}
+        for other in visible:
+            if other == "ethic_gestalt_consciousness":
+                continue
+            conflicts["ethic_gestalt_consciousness"].append(other)
+            conflicts[other].append("ethic_gestalt_consciousness")
+        result = generate.wiki_exclusive_conflicts(conflicts, visible, types)
+        self.assertEqual(result["ethic_gestalt_consciousness"], {"civic_machine", "origin_hive"})
+        self.assertEqual(result["civic_machine"], {"ethic_gestalt_consciousness"})
+        self.assertEqual(result["origin_hive"], {"ethic_gestalt_consciousness"})
+        for entry_id in ("civic_standard", "civic_corporate", "civic_mixed"):
+            self.assertEqual(result[entry_id], set())
+
+    def test_locked_entries_stay_only_when_a_player_can_hold_them(self) -> None:
+        visible = {
+            "civic_playable_locked": {"kind": "civic", "lock": "Locked"},
+            "civic_npc_locked": {"kind": "civic", "lock": "Locked"},
+            "civic_other": {"kind": "civic"},
+            "civic_twin": {"kind": "civic", "name": "Same Name"},
+            "civic_twin_other": {"kind": "civic", "name": "Same Name"},
+        }
+        types = {
+            "civic_playable_locked": ["corporate"],
+            "civic_npc_locked": [],
+            "civic_other": ["standard"],
+            "civic_twin": ["standard"],
+            "civic_twin_other": ["corporate"],
+        }
+        conflicts = {entry_id: [] for entry_id in visible}
+        for a, b in (("civic_playable_locked", "civic_other"),
+                     ("civic_npc_locked", "civic_other"),
+                     ("civic_twin", "civic_twin_other")):
+            conflicts[a].append(b)
+            conflicts[b].append(a)
+        result = generate.wiki_exclusive_conflicts(conflicts, visible, types)
+        self.assertEqual(result["civic_playable_locked"], {"civic_other"})
+        self.assertEqual(result["civic_other"], {"civic_playable_locked"})
+        self.assertNotIn("civic_npc_locked", result)
+        self.assertEqual(result["civic_twin"], {"civic_twin_other"})
+        self.assertEqual(result["civic_twin_other"], {"civic_twin"})
+
+
 class ConceptIconTests(unittest.TestCase):
     def test_concepts_resolve_sprite_resource_and_case_folded_icon_files(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -3144,8 +3226,8 @@ class InstalledWikiExportTests(unittest.TestCase):
         entry = self.entry("civic_technocracy")
         self.assertEqual(entry["types"], ["standard"])
         self.assertEqual(entry["source"], {"mod": "Ethics and Civics Classic"})
-        self.assertEqual(len(entry["exclusive"]), 18)
-        self.assertIn("ethic_gestalt_consciousness", entry["exclusive"])
+        self.assertEqual(len(entry["exclusive"]), 17)
+        self.assertNotIn("ethic_gestalt_consciousness", entry["exclusive"])
         self.assertIn("civic_military_dictatorship_corporate", entry["exclusive"])
         self.assertNotIn("civic_technocracy", entry["exclusive"])
         effects = self.data["entries"]["civic_technocracy"]["effects"]

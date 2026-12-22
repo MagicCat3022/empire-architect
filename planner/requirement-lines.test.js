@@ -84,6 +84,28 @@ test('an exclusion the cannot-be-taken-with list shows is not repeated', () => {
   ), ['Not Merchant Guilds']);
 });
 
+test('a custom exclusion sentence that names a listed pick is not repeated', () => {
+  DATA.names.requirementTexts = {
+    ...(DATA.names.requirementTexts || {}),
+    conflict_fixture: 'Cannot have civics incompatible with ⟦civic_guild|Merchant Guilds⟧',
+    group_fixture: 'Does NOT already have an ⟦concept:group|Example Group⟧',
+  };
+  entry('civic_fixture_tip', 'civic', 'Fixture', [
+    eq('potential', [eq('civics', [eq('NOR', [
+      eq('text', 'conflict_fixture'), value('civic_guild'), value('civic_rivals'),
+    ])])]),
+  ], { exclusive: ['civic_guild', 'civic_rivals'] });
+  assert.deepEqual(Rules.lines('civic_fixture_tip'), []);
+  entry('civic_long_fixture', 'civic', 'Very Long Fixture Civic Name '.repeat(8).trim());
+  entry('civic_fixture_group', 'civic', 'Fixture', [
+    eq('potential', [eq('civics', [eq('NOR', [
+      eq('text', 'group_fixture'), value('civic_guild'), value('civic_long_fixture'),
+    ])])]),
+  ], { exclusive: ['civic_guild', 'civic_long_fixture'] });
+  assert.deepEqual(Rules.lines('civic_fixture_group').map(line => line.text),
+    ['Does NOT already have an ⟦concept:group|Example Group⟧']);
+});
+
 test('what can never be taken says only that', () => {
   entry('building_closed', 'building', 'Fixture',
     [eq('potential', [eq('has_technology', 'tech_docks')]), eq('allow', [eq('always', 'no')])]);
