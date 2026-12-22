@@ -144,8 +144,7 @@ export function unlocksHTML() {
     return drawer(`${labels[group.kind]} (${group.items.length})`, `<ul class="unlock-list">${items}</ul>`);
   });
   return `<div class="dossier-section"><h2>Unlocks</h2>
-    <p class="inspector-hint">Entries your picks unlock, grouped by type.</p>
-    ${unlocks.join('') || '<p>No linked buildings, policies or edicts.</p>'}
+    ${unlocks.join('') || '<p>Your picks open nothing that other empires cannot have.</p>'}
   </div>`;
 }
 

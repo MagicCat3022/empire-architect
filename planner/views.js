@@ -4,9 +4,9 @@ import { Rules } from './rules.js';
 
   // Unlock kinds in the order the Unlocks view lists them.
   const unlockKinds = ['variant','job','building','policy','edict','decision','tradition','technology'];
-  // Linked entries whose own requirements the build already fails stay hidden. Traditions and
-  // technologies are research gated, so their requirements say nothing about the picks.
-  const gated = new Set(['variant','building','policy','edict','decision']);
+  // Conditions that say whether an empire can ever have an entry. Prerequisites and a tradition's
+  // place in its tree are progress in play, not a consequence of the picks.
+  const accessFields = kind => kind === 'technology' || kind === 'tradition' ? ['potential'] : ['potential', 'possible', 'allow'];
 
   let cache = null;
   function index() {
@@ -31,6 +31,25 @@ import { Rules } from './rules.js';
     const category = e.script.find(([k]) => k === 'category')?.[2];
     if (['simple_drone','complex_drone'].includes(category) && Rules.test([['is_gestalt','=','yes']], build) === false) return false;
     return e.script.every(([k,,rule]) => k !== 'possible' || Rules.test(rule, build) !== false);
+  }
+
+  const barred = (entry, build) => (entry.script || []).some(([key,,rule]) =>
+    accessFields(entry.kind).includes(key) && Array.isArray(rule) && Rules.test(rule, build) === false);
+
+  const withoutPicks = (build, picks) => ({
+    ...build,
+    civics: (build.civics || []).filter(id => !picks.includes(id)),
+    ethics: (build.ethics || []).filter(id => !picks.includes(id)),
+    origin: picks.includes(build.origin) ? '' : build.origin,
+    authority: picks.includes(build.authority) ? '' : build.authority,
+  });
+
+  // The picks an entry depends on: the build can have it, and is barred from it without them.
+  function unlockedBy(entry, build, picks, linked) {
+    if (barred(entry, build)) return [];
+    const needed = picks.filter(pick => barred(entry, withoutPicks(build, [pick])));
+    if (needed.length) return needed;
+    return barred(entry, withoutPicks(build, linked)) ? linked : [];
   }
 
   function pickList(build, entries) {
@@ -89,21 +108,20 @@ import { Rules } from './rules.js';
       }
       for (const r of civicRelations.get(pick) || []) {
         if (r.relation !== 'adds' || entries[r.job]?.kind !== 'job' || picks.includes(r.job)) continue;
-        const without = {
-          ...build,
-          civics: (build.civics || []).filter(id => id !== pick),
-          ethics: (build.ethics || []).filter(id => id !== pick),
-          origin: build.origin === pick ? '' : build.origin,
-          authority: build.authority === pick ? '' : build.authority,
-        };
-        if (eligible(r.job, without, entries)) continue;
+        if (eligible(r.job, withoutPicks(build, [pick]), entries)) continue;
         add('job', r.job, pick);
       }
     }
     for (const [k, group] of byKind) {
-      if (!gated.has(k)) continue;
-      for (const id of group.keys()) {
-        if (Rules.requirements(entries[id], build).some(s => !s.granted && s.ok === false)) group.delete(id);
+      if (k === 'job') continue;
+      for (const [id, linked] of group) {
+        if (k === 'variant') {
+          if (Rules.requirements(entries[id], build).some(s => !s.granted && s.ok === false)) group.delete(id);
+          continue;
+        }
+        const from = unlockedBy(entries[id], build, picks, [...linked]);
+        if (from.length) group.set(id, new Set(from));
+        else group.delete(id);
       }
     }
     const groups = [];

@@ -75,6 +75,18 @@ test('user machine build adds Techno Priest from Machine Spirit', () => {
   ]);
 });
 
+// Agrarian Utopias and the organic build's other linked technologies name its picks only in
+// weight_modifier or ai_weight. Diplomatic Stance names Authoritarian in one option.
+test('a pick unlocks only what the build could not have without it', () => {
+  assert.equal(groupOf(Views.unlocks(organic), 'technology'), undefined);
+  const result = Views.unlocks(machine);
+  assert.equal(groupOf(result, 'policy'), undefined);
+  const buildings = new Map(groupOf(result, 'building').items.map(item => [item.id, item.from]));
+  // Its potential requires is_spiritualist = yes.
+  assert.deepEqual(buildings.get('building_fe_temple_2'), ['ethic_fanatic_spiritualist']);
+  assert.equal(buildings.has('building_imperial_capital'), false);
+});
+
 // common/pop_jobs/ethic_rebuild_jobs.txt: techno_priest produces 0.5 unity and 0.5 engineering
 // research under theocracy; EaC_civics.txt: Machine Spirit gives 0.03 jobs per pop.
 test('user machine build shares Divine Council output on Techno Priest', () => {
