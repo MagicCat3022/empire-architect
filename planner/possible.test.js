@@ -78,6 +78,14 @@ test('free ethic points can buy the required ethic', () => {
   assert.equal(can({ ethics: ['ethic_materialist', 'ethic_militarist', 'ethic_green'] }, 'civic_enforcers'), true);
 });
 
+test('ethic points left over after the required ethic do not rule the civic out', t => {
+  const limits = DATA.limits;
+  t.after(() => { DATA.limits = limits; });
+  DATA.limits = { ...limits, ethics: 3, minEthics: 3 };
+  const known = new Set(Rules.check(empire).errors);
+  assert.deepEqual(Possible.complete(empire, 'civic_enforcers', known)?.ethics, ['ethic_fanatic_authoritarian']);
+});
+
 test('a normal ethic upgrades to fanatic only when the difference fits', () => {
   const four = ['ethic_authoritarian', 'ethic_materialist', 'ethic_militarist', 'ethic_green'];
   assert.equal(can({ ethics: four }, 'civic_enforcers'), true);

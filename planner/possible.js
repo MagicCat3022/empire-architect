@@ -89,9 +89,10 @@ import { Rules } from './rules.js';
   // choices, or null. Selected ethics stay, except a normal ethic may be raised
   // to fanatic for the point difference. Free ethic points, civic slots,
   // authority and origin are the only room. Rules.check is the final judge;
-  // errors listed in `known` do not count.
+  // errors listed in `known` and unspent ethic points do not count.
   function complete(build, id, known = new Set()) {
-    const passes = b => Rules.check(b).errors.every(error => known.has(error));
+    const legal = result => result.errors.every(error => known.has(error) || error === result.ethicsText);
+    const passes = b => legal(Rules.check(b));
     const field = FIELDS[DATA.entries[id]?.kind];
     if (!field) return null;
     const held = field === 'authority' || field === 'origin' ? build[field] === id : build[field].includes(id);
@@ -106,7 +107,7 @@ import { Rules } from './rules.js';
       if (seen.has(key)) continue;
       seen.add(key);
       const result = Rules.check(state);
-      if (result.errors.every(error => known.has(error))) return trim(build, state, id, passes);
+      if (legal(result)) return trim(build, state, id, passes);
       if (result.civicPoints > result.civicLimit) continue;
       const next = moves(state);
       if (next) queue.push(...next);
