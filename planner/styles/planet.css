@@ -1,20 +1,10 @@
-/* Planet stage, colony balance, job effects, resource stepper and species jobs */
-/* Job effects and colony balance */
-.effects-list { display: grid; padding-bottom: 1rem; }
-.effects-list > h3 { padding: .2rem var(--gutter) .5rem; }
-.job-impact-card { display: grid; gap: .5rem; padding: .8rem var(--gutter); cursor: pointer; }
-.job-impact-card .link { font-size: .9rem; flex: none; }
+/* The Planet screen (docs/design/planner-screens/results.md), and the effect rows the panel shares */
 .swap-badge { color: var(--text-2); font-weight: 500; }
-.delta-strip, .source-chips, .source-row-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; }
-.delta-pill { display: inline-flex; align-items: center; gap: .3rem; font-size: .94rem; }
+.source-row-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; }
 .source-row { display: grid; gap: .28rem; }
 .source-row-head { justify-content: space-between; }
-.source-chips { color: var(--text-3); font-size: .9rem; }
-.source-chip.is-civic { color: var(--text); }
-.horizon-bar, .horizon-pills, .horizon-input, .pills { display: flex; align-items: center; flex-wrap: wrap; }
-.horizon-bar { gap: .7rem; justify-content: space-between; }
-:is(.horizon-pills, .pills) button { padding: .37rem .58rem; font-size: .92rem; color: var(--text-2); }
-:is(.horizon-pills, .pills) .active { color: var(--amber); background: var(--row-selected); border-color: var(--amber); }
+.pills button { padding: .37rem .58rem; font-size: .92rem; color: var(--text-2); }
+.pills .active { color: var(--amber); background: var(--row-selected); border-color: var(--amber); }
 .pills { gap: .3rem; }
 .pills small { color: var(--text-3); font-size: .8rem; }
 .pill-note { flex-basis: 100%; margin-top: -.3rem; text-align: right; color: var(--text-3); font-size: .82rem; }
@@ -23,5 +13,174 @@
 .conditional-group > summary small { color: var(--text-3); }
 .conditional-unmet { padding-left: .8rem; }
 .conditional-effect > small { color: var(--text-3); }
-.horizon-input { gap: .5rem; font-size: .9rem; color: var(--text-2); }
-.horizon-input input { width: 5rem; padding: .3rem; }
+
+/* The screen takes the whole width; the panel joins it only for a link the player follows. */
+#workspace:has(.planet) { grid-template-columns: minmax(0, 1fr); }
+#workspace:has(.planet):not(.spans) { grid-template-columns: minmax(0, 1fr) var(--right); }
+#workspace:has(.planet) > #build { display: none; }
+#workspace:has(.planet) > .stage-panel { grid-column: 1; }
+#workspace:has(.planet) .stage-head, #workspace:has(.planet) .stage-foot { display: none; }
+#workspace:has(.planet) .stage-body { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+
+.planet { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); line-height: 1.35; }
+.planet ul, .planet-sheet ul { list-style: none; margin: 0; padding: 0; }
+.planet img, .planet-sheet img { object-fit: contain; }
+.planet .icon-socket, .planet-sheet .icon-socket { width: 1.6rem; height: 1.6rem; flex: none; }
+.ricon { display: inline-flex; vertical-align: -.2em; }
+.ricon img { width: 1.15em; height: 1.15em; }
+.ricon .icon-placeholder { font-size: .8em; }
+.planet .btn, .planet-sheet .btn { border: 1px solid var(--frame); background: var(--row); padding: .2rem .7rem; color: var(--amber); }
+
+.phead { display: grid; grid-template-columns: 20rem minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: .55rem 1.25rem; background: var(--rail-bg); border-bottom: 1px solid var(--frame); }
+.phead .who { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.phead .globe { width: 3.6rem; height: 3.6rem; }
+.phead h2 { font: 600 1.3rem/1.2 var(--font-title); text-wrap: nowrap; }
+.phead small { display: block; color: var(--text-3); font-size: .88rem; }
+.phead .art { width: 13rem; height: 4.2rem; border: 1px solid var(--frame); overflow: hidden; }
+.phead .art img { width: 100%; height: 100%; object-fit: cover; }
+.plans { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.plans .lab { color: var(--text-3); margin-right: .6rem; font-size: .9rem; }
+.plan { display: grid; justify-items: center; gap: .1rem; width: 4.9rem; padding: .3rem .1rem; background: var(--row); border: 1px solid transparent; font-size: .82rem; color: var(--text-2); }
+.plan img { width: 1.8rem; height: 1.8rem; }
+
+.balance { display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; align-items: center; padding: .45rem 1.25rem; border-bottom: 1px solid var(--frame); }
+.balance .res { display: flex; align-items: center; gap: .4rem; font-size: 1.05rem; font-weight: 600; white-space: nowrap; background: none; border: 1px solid transparent; padding: .1rem .2rem; }
+.balance .res img { width: 1.4rem; height: 1.4rem; }
+.balance .res small { font-size: .85rem; color: var(--text-3); font-weight: 400; }
+.balance .res.short { background: #2a1512; border-color: var(--bad); padding-inline: .55rem; }
+.balance .lab { color: var(--text-3); }
+.balance .sep { width: 1px; height: 1.6rem; background: var(--frame); }
+
+.pbody { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 27rem; }
+.pbody.with-detail { grid-template-columns: minmax(0, 1fr) 25rem 25rem; }
+.work { min-height: 0; overflow-y: auto; padding: .6rem 1.25rem .8rem; display: grid; grid-auto-rows: max-content; gap: .55rem; }
+.work-note { color: var(--text-2); font-size: .9rem; max-width: none; }
+.work-note b { color: var(--text); }
+.planet .fix p .icon-socket, #modal:not(:has(.planet-sheet)) p .icon-socket, .planet .work-note .icon-socket { display: inline-flex; width: 1.1rem; height: 1.1rem; vertical-align: -.2rem; margin-right: .2rem; }
+.stratum { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .75rem; }
+.stratum > header { background: var(--rail-bg); border-right: 2px solid var(--frame); padding: .4rem .5rem; display: grid; align-content: start; gap: .1rem; }
+.stratum > header b { font-size: 1.35rem; }
+.stratum > header span { color: var(--text-3); font-size: .9rem; }
+.planet .jobs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; align-content: start; }
+.job { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 8.5rem auto; column-gap: .7rem; align-items: center; background: var(--row); padding: .25rem .55rem; border: 1px solid transparent; min-height: 3.3rem; cursor: pointer; }
+.job:hover { background: var(--row-hover); }
+.job.is-open { border-color: var(--amber); background: var(--row-selected); }
+.planet .job > .entry-icon, .planet .job > img, .planet .job > .icon-placeholder { width: 2.3rem; height: 2.3rem; }
+.job .nm { display: grid; grid-template-columns: 14rem minmax(0, 1fr); align-items: center; column-gap: .7rem; min-width: 0; }
+.nm-name { background: none; border: none; padding: 0; text-align: left; font-weight: 600; color: var(--text); }
+.source-note { color: var(--text-3); font-weight: 400; }
+.job .out { display: flex; gap: .1rem .75rem; flex-wrap: wrap; font-weight: 600; font-size: .95rem; }
+.job .out > span { display: inline-flex; align-items: center; gap: .25rem; }
+.reason { grid-column: 1 / -1; color: var(--bad); font-size: .85rem; }
+.reason.warn, .depends { color: var(--amber); }
+.depends { font-weight: 400; }
+.job.is-error { grid-template-columns: 2.4rem minmax(0, 1fr) auto; border-color: var(--bad); background: #2a1512; cursor: default; }
+.slot { display: grid; justify-items: end; color: var(--text-2); line-height: 1.2; }
+.slot b { font-weight: 400; font-size: .88rem; }
+.slot small { font-size: .82rem; }
+.slot .unknown { color: var(--amber); }
+.step-n { display: flex; align-items: center; gap: 2px; }
+.step-n button { width: 1.7rem; height: 1.9rem; background: var(--row-hover); border: 0; line-height: 1; padding: 0; }
+.step-n input { width: 3.6rem; height: 1.9rem; padding: 0; text-align: center; font-weight: 600; background: var(--row); border: 1px solid var(--hairline); appearance: textfield; }
+.step-n input::-webkit-inner-spin-button { appearance: none; }
+.add-job { display: flex; align-items: center; justify-content: center; gap: .5rem; background: none; border: 1px dashed var(--frame); color: var(--cyan); min-height: 2.6rem; }
+.work.is-empty { align-content: center; justify-items: center; text-align: center; gap: .9rem; }
+.work.is-empty .plans { justify-content: center; }
+.work.is-empty .lab { color: var(--text-3); margin: 0; }
+.work.is-empty .add-job { padding-inline: 2rem; }
+
+.side { min-height: 0; overflow-y: auto; border-left: 1px solid var(--frame); background: var(--rail-bg); padding: .7rem 1rem; display: grid; grid-auto-rows: max-content; gap: .8rem; }
+.side h3 { color: var(--amber); font-size: .95rem; }
+.side > .btn, .fix .btn, .undo .btn { justify-self: start; }
+.fix { border: 1px solid var(--bad); background: var(--row); padding: .6rem .75rem; display: grid; gap: .4rem; }
+.fix h3 { color: var(--text); font-size: 1.05rem; }
+.fix h4 { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin: 0; }
+.fix h4 span { display: inline-flex; align-items: center; gap: .3rem; }
+.fix table { width: 100%; border-collapse: collapse; }
+.fix td { background: none; border: 0; padding: .1rem 0; text-align: right; vertical-align: middle; }
+.fix td:first-child { text-align: left; }
+.fix td .icon-socket { display: inline-flex; width: 1.2rem; height: 1.2rem; margin-right: .3rem; vertical-align: -.25rem; }
+.fix p { color: var(--text-2); font-size: .9rem; }
+.fix p.bad { color: var(--bad); }
+.built-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .35rem; }
+.built li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; column-gap: .55rem; align-items: center; background: var(--row); padding: .25rem .5rem; margin-bottom: 2px; min-height: 2.7rem; }
+.planet .built li > .icon-socket { width: 2.2rem; height: 2.2rem; }
+.built .slots span, .catalogue .r > span { white-space: nowrap; }
+.built .slots, .catalogue .slots { display: flex; gap: .2rem .7rem; flex-wrap: wrap; color: var(--text-3); font-size: .85rem; }
+.built .slots span, .catalogue .r span { display: inline-flex; align-items: center; gap: .25rem; }
+.planet .slots .icon-socket, .planet-sheet .catalogue .r .icon-socket { width: 1.1rem; height: 1.1rem; }
+.slots em, .catalogue em { font-style: normal; }
+.unbuild { background: none; border: 0; color: var(--text-3); font-size: 1.2rem; padding: 0 .4rem; }
+.unbuild:hover { color: var(--bad); }
+
+.detail { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .5rem; padding: .6rem .8rem; border-left: 2px solid var(--amber); background: var(--ground); }
+.detail > header { display: flex; align-items: center; gap: .6rem; }
+.detail h2 { font: 600 1.15rem/1.2 var(--font-title); }
+.detail header .btn { margin-left: auto; }
+.stack { min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .55rem; }
+.stack h3 { display: flex; align-items: center; gap: .35rem; color: var(--amber); font-size: .95rem; margin-bottom: .2rem; }
+.stack li { display: flex; align-items: center; gap: .55rem; background: var(--row); padding: .15rem .6rem; margin-bottom: 2px; min-height: 1.9rem; }
+.stack li .icon-socket { width: 1.3rem; height: 1.3rem; }
+.stack li > :first-child { min-width: 0; }
+.stack .r { margin-left: auto; font-weight: 600; text-align: right; }
+.stack p { max-width: none; }
+.gives { display: grid; gap: .15rem; }
+
+/* Add a job, the building catalogue and the bonuses, in the app's sheet. */
+#modal:has(.planet-sheet) { width: min(80rem, calc(100vw - 2rem)); max-width: none; }
+.planet-sheet { display: grid; gap: .7rem; line-height: 1.35; }
+.planet-sheet h2 { font: 600 1.2rem/1.2 var(--font-title); }
+.planet-sheet > p { color: var(--text-2); max-width: none; }
+.planet-sheet input[type="search"] { width: 100%; }
+.dgrid.add { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.dgrid.add .stack { overflow: visible; }
+.planet-sheet li { display: flex; align-items: center; gap: .55rem; background: var(--row); padding: .25rem .6rem; margin-bottom: 2px; min-height: 2.3rem; }
+.planet-sheet .jn { min-width: 11rem; }
+.planet-sheet li .r { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .1rem .7rem; font-weight: 600; text-align: right; }
+.planet-sheet li .r > span { display: inline-flex; align-items: center; gap: .25rem; }
+.planet-sheet li .r .depends { display: block; }
+.planet-sheet li > .btn { flex: none; margin-left: .2rem; }
+.planet-sheet li > .jn + .btn { margin-left: auto; }
+.planet-sheet .why { display: block; color: var(--text-3); font-size: .85rem; white-space: normal; }
+.planet-sheet .muted { color: var(--text-3); font-weight: 400; }
+.planet-sheet .stack h3 + p { color: var(--text-2); margin-bottom: .3rem; }
+.other summary { cursor: pointer; padding: .35rem 0; color: var(--cyan); }
+.bonuses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
+
+@media (max-width: 1400px) {
+  .planet { font-size: .9rem; }
+  .phead { grid-template-columns: auto minmax(0, 1fr); gap: .6rem; }
+  .phead .art, .phead .plans .lab { display: none; }
+  .phead .plans { justify-content: flex-end; }
+  .phead h2 { font-size: 1.05rem; }
+  .plan { width: 3.9rem; }
+  .balance { gap: .3rem .8rem; padding: .3rem .8rem; }
+  .balance .res { display: grid; grid-template-columns: auto auto; line-height: 1.15; column-gap: .3rem; font-size: .95rem; }
+  .balance .res img { grid-row: 1 / 3; align-self: center; }
+  .balance .res small { font-size: .75rem; }
+  .balance .sep { display: none; }
+  .pbody { grid-template-columns: minmax(0, 1fr) 20rem; }
+  .pbody.with-detail { grid-template-columns: minmax(0, 1fr) 18rem 20rem; }
+  .work { padding: .4rem .7rem; gap: .35rem; }
+  .stratum { grid-template-columns: 4.8rem minmax(0, 1fr); gap: .4rem; }
+  .stratum > header span { font-size: .8rem; }
+  .job { grid-template-columns: 1.8rem minmax(0, 1fr) auto auto; column-gap: .4rem; min-height: 2.8rem; padding: .1rem .4rem; }
+  .planet .job > .entry-icon, .planet .job > img, .planet .job > .icon-placeholder { width: 1.8rem; height: 1.8rem; }
+  .job .nm { grid-template-columns: minmax(0, 1fr); }
+  .job .slot b, .job .slot small { font-size: .78rem; }
+  .step-n button { width: 1.35rem; height: 1.6rem; }
+  .step-n input { width: 2.8rem; height: 1.6rem; }
+  .side { padding: .45rem .55rem; gap: .5rem; }
+  .fix { padding: .35rem .5rem; gap: .25rem; }
+  .built li { min-height: 2.3rem; grid-template-columns: 1.6rem minmax(0, 1fr) auto; }
+  .planet .built li > .icon-socket { width: 1.6rem; height: 1.6rem; }
+}
+@media (max-width: 62rem) {
+  #workspace:has(.planet) .stage-body { overflow-y: auto; display: block; }
+  .planet, .pbody, .pbody.with-detail { display: block; }
+  .phead { grid-template-columns: minmax(0, 1fr); }
+  .work, .side, .detail { overflow: visible; }
+  .stratum, .dgrid.add, .bonuses { grid-template-columns: minmax(0, 1fr); }
+  .job { grid-template-columns: 1.8rem minmax(0, 1fr); }
+  .job .slot, .job .step-n { grid-column: 2; justify-self: start; justify-items: start; }
+}

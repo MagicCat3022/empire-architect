@@ -1,10 +1,10 @@
 import { $, button, confirmSheet, copyText, dialog, goBack, notify, takeConfirmed, trail } from './dom.js';
-import { build, blank, entries, fields, filters, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setInspected, setInspectTrail, setLimit, setOriginSort, setPendingPreset, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, tab, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
+import { build, blank, entries, filters, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setInspected, setInspectTrail, setLimit, setOriginSort, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
 import { contexts } from './effects.js';
 import { closeMenu, openMenu, stepKey, tooltip, inspect, select, renderInspector, renderLayout, renderNav, renderSheet, closeInspector, inspectBack, openScript } from './ui.js';
 import { holdRow, picked, setPicked } from './list.js';
 import { go, homeOf, setRenderer } from './routing.js';
-import { PRESETS, applyPreset, setTraditionTree, setTraditionVariants, shownTradition } from './planet.js';
+import { shownTradition } from './tradition-facts.js';
 import { openImport, drawImport, pickDesign, filterDesigns, importEnter, artMissing, openDesign, exportForm, exportDesign, downloadBuild, pickBuildFile, openBuildFile, stored } from './import.js';
 import * as species from './species.js';
 import * as origin from './origin.js';
@@ -12,6 +12,7 @@ import * as ethics from './ethics.js';
 import * as civics from './civics.js';
 import * as review from './review.js';
 import * as planetScreen from './planet.js';
+import { Economy } from '../economy.js';
 import * as compare from './compare.js';
 import { isPicker, pickerKeys } from './picker.js';
 import { Wiki } from '../wiki.js';
@@ -30,8 +31,8 @@ function stageHead() {
     case 'ethics': return ethics.head();
     case 'civics': return civics.head();
     case 'review': return review.head();
-    case 'planet': return planetScreen.head();
     case 'compare': return compare.head();
+    default: return '';
   }
 }
 
@@ -63,23 +64,12 @@ function renderStage() {
   $('stage-head').innerHTML = stageHead();
   $('stage-foot').innerHTML = stageFoot();
   $('stage-foot').hidden = !$('stage-foot').innerHTML;
-  if (view === 'planet') {
-    body.setAttribute('role', 'tabpanel');
-    body.setAttribute('aria-labelledby', `tab-${tab}`);
-  } else {
-    body.removeAttribute('role');
-    body.removeAttribute('aria-labelledby');
-  }
   switch (view) {
     case 'species': species.render(body); break;
     case 'ethics': body.className = 'stage-body wheel-stage'; body.innerHTML = ethics.body(); break;
     case 'review': body.innerHTML = review.body(); break;
     case 'compare': compare.render(); break;
-    case 'planet':
-      if (tab === 'effects') { body.innerHTML = planetScreen.effectsBody(); break; }
-      body.classList.add('results-list');
-      planetScreen.render();
-      break;
+    case 'planet': planetScreen.render(); break;
     default: body.classList.add('results-list'); renderResults();
   }
 }
@@ -118,16 +108,17 @@ function render() {
       return;
     }
     if (!target.closest('.menu-wrap')) closeMenu();
-    const jobCard = /** @type {HTMLElement} */ (target.closest('[data-job-focus]'));
-    if (jobCard && !target.closest('button')) {
-      inspect(`#effects:${jobCard.dataset.jobFocus}`);
+    const jobRow = /** @type {HTMLElement} */ (target.closest('[data-planet-job]'));
+    if (jobRow && !target.closest('button, input')) {
+      planetScreen.openJob(jobRow.dataset.planetJob);
+      renderStage();
       return;
     }
     // A click anywhere on a trait row takes or removes the trait; its links keep their own action.
     const traitRow = /** @type {HTMLElement} */ (target.closest('[data-trait-row]'));
     const el = target.closest('button') || traitRow?.querySelector('button.trait-name:enabled');
     if (!el) return;
-    const {action, value:id, delta} = el.dataset;
+    const {action, value:id} = el.dataset;
     const within = !!el.closest('#inspector');
     // Focus goes back to the menu button first, so a dialog the item opens returns focus there when it closes.
     if (el.closest('#menu')) {
@@ -187,25 +178,9 @@ function render() {
       case 'focus': return inspect(id);
       case 'tree-open': {
         const focus = el.dataset.focus || (within ? inspected : '');
-        const here = view === 'planet' && tab === 'tradition';
-        if (here) {
-          setTraditionTree(id);
-          setQuery('');
-          renderStage();
-          renderInspector();
-          $('stage-body').scrollTop = 0;
-        } else go('wiki', {kind: 'tradition', tree: id});
+        go('wiki', {kind: 'tradition', tree: id});
         return focus ? inspect(entries[focus]?.kind === 'tradition' ? shownTradition(focus) : focus) : undefined;
       }
-      case 'tree-back':
-        setTraditionTree('');
-        renderStage();
-        $('stage-body').scrollTop = 0;
-        return;
-      case 'tree-variants':
-        setTraditionVariants(id);
-        renderStage();
-        return;
       case 'pick-species': {
         // The traits the old class gave go with it.
         const given = DATA.classTraits?.[build.species] || [];
@@ -260,18 +235,6 @@ function render() {
         toggle(build, id);
         select(id);
         break;
-      case 'step': {
-        const k = entries[id]?.kind;
-        if (!k || !fields[k]) return;
-        const nextVal = Math.max(1, (build[fields[k]][id] || 0) + Number(delta));
-        build[fields[k]][id] = nextVal;
-        break;
-      }
-      case 'months':
-        build.months = Math.max(1, Number(id) || 12);
-        persist();
-        renderInspector();
-        return;
       case 'toggle': {
         const row = el.closest('#stage-body .entry');
         if (row && !isPicker(view)) setPicked({id, top: row.getBoundingClientRect().top});
@@ -289,20 +252,12 @@ function render() {
         build.disabled = off ? build.disabled.filter(x => x !== id) : [...build.disabled, id];
         break;
       }
-      case 'preset-apply':
-        setPendingPreset('');
-        if (!applyPreset(id)) break;
-        notify(`Applied ${PRESETS.find(p => p.id === id).name}`);
-        break;
-      case 'preset-cancel':
-        setPendingPreset('');
-        renderStage();
-        return;
       case 'simulate':
         build.jobs[baseJob(id)] ||= limits.popUnit;
         dialog.close(); persist();
-        go('planet', {tab:'job'});
-        return inspect(id);
+        go('planet');
+        planetScreen.openJob(Economy.resolveJob(id, build));
+        return renderStage();
       case 'save': case 'save-copy': {
         const {outcome} = Saves.save(saved, build, action === 'save-copy');
         if (outcome !== 'updated') setCompareIndex(0);
@@ -348,7 +303,9 @@ function render() {
           dialog.close(); persist(); go(action === 'load' ? 'review' : 'species');
         });
       }
-      default: return;
+      default:
+        if (action?.startsWith('planet-')) planetScreen.action(action, id, renderStage, () => { persist(); render(); });
+        return;
     }
     persist();
     render();
@@ -390,15 +347,6 @@ function render() {
       return;
     }
     if (pickerKeys(event)) return;
-    const planetTab = /** @type {HTMLElement} */ (target.closest('[role="tab"]'));
-    if (planetTab) {
-      const tabs = /** @type {HTMLElement[]} */ ([...planetTab.parentElement.children]);
-      const to = stepKey(event.key, tabs.indexOf(planetTab), tabs.length, ['ArrowLeft', 'ArrowRight']);
-      if (to < 0) return;
-      event.preventDefault();
-      tabs[to].click();
-      return;
-    }
     if ($('menu').hidden) {
       if (target.id !== 'menu-btn' || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
       event.preventDefault();
@@ -433,6 +381,7 @@ function render() {
     const t = /** @type {HTMLInputElement} */ (event.target);
     if (t.id === 'name') { build.name = t.value; persist(); }
     if (t.id === 'trait-query') { species.setTraitQuery(t.value); species.renderTraitList(); }
+    if (t.id === 'planet-search') return planetScreen.searchJobs(t.value);
     if (t.id === 'query') {
       setQuery(t.value);
       setLimit(50);
@@ -455,25 +404,13 @@ function render() {
       if (t.files.length) openBuildFile(t.files[0]);
       return;
     }
-    if (t.id==='climate' || t.id==='resort') {
-      if (t.id === 'resort') build.resort = t.checked;
-      else build.climate = t.value;
+    if (t.dataset.planetCount) {
+      planetScreen.setWorkforce(t.dataset.planetCount, t.value);
       persist();
       render();
       return;
     }
-    if (t.id === 'preset') {
-      setPendingPreset('');
-      if (t.value && Object.keys(build.jobs).length) {
-        setPendingPreset(t.value);
-        renderStage();
-      } else if (t.value && applyPreset(t.value)) {
-        notify(`Applied ${PRESETS.find(p => p.id === t.value).name}`);
-        persist();
-        render();
-      } else renderStage();
-      return;
-    }
+    if (t.id === 'planet-all') return planetScreen.showAll(t.checked);
     if (t.id === 'against') { setCompareIndex(+t.value); return renderStage(); }
     if (t.id === 'origin-sort') {
       setOriginSort(t.value === 'name' ? 'name' : 'game');
@@ -490,16 +427,6 @@ function render() {
       if (view === 'compare') renderStage();
       return;
     }
-    if (t.type !== 'number') return;
-    const field = t.id === 'months' ? null : fields[entries[t.dataset.id].kind];
-    if (!t.value || !t.validity.valid || !Number.isSafeInteger(t.valueAsNumber)) {
-      t.value = field ? build[field][t.dataset.id] : build.months;
-      return;
-    }
-    if (!field) build.months = t.valueAsNumber;
-    else build[field][t.dataset.id] = t.valueAsNumber;
-    persist();
-    render();
   });
 
   // A refresh keeps the search, the open entry, the filters and the scroll positions. The record

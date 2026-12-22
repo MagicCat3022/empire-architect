@@ -416,7 +416,7 @@
       let depth = owner ? stack.findIndex(layer => layer.tip === owner) + 1 : 0;
       if (depth) lock(stack[depth-1]);
       let anchor = target.closest(selector);
-      if (anchor?.hasAttribute('data-job-focus') && target.closest('button')) anchor = null;
+      if (anchor?.hasAttribute('data-job-focus') && target.closest('button') && target.closest('button') !== anchor) anchor = null;
       if (anchor && stack[depth]?.anchor === anchor) {
         if (keyboard || event.shiftKey) lock(stack[depth]);
         depth++;

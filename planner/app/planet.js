@@ -1,318 +1,510 @@
-import { $, button, drawer, iconButton, notify, pills, plural, stageTitle } from './dom.js';
-import { PLANET_TABS, amount, baseJob, build, catalog, effectRows, effectText, eligible, entries, escape, fields, iconImg, inspected, limit, limits, link, name, offTag, pendingPreset, pretty, query, ref, resource, selected, setEffectRows, shows, socket, tab, toggle, valid, view } from './state.js';
-import { conditionRows, mark } from './report.js';
-import { description, getAffectedJobs } from './effects.js';
-import { filterRow, fits, jobLabels, namesakes, planetRows, rowObserver, searchable, setPageRows, swapOf, watchRows } from './list.js';
-import { Rules } from '../rules.js';
+// The Planet screen: one colony, its jobs, what it is short of and what would close the gap.
+import { $, button, confirmSheet, dialog, notify, sheet } from './dom.js';
+import { build, displayName, entries, escape, eligible, iconImg, link, marked, modifierLabel, name, ref, socket, toggle, valid } from './state.js';
+import { modifierHTML, statAmount } from './effects.js';
+import { fits, jobLabels, planetRows } from './list.js';
+import { homeworld } from './species.js';
+import { Colony } from '../colony.js';
 import { Economy } from '../economy.js';
-import { Traditions } from '../traditions.js';
+import { Rules } from '../rules.js';
 
-export const PRESETS = [
-  {id:'tech', name:'Tech World', jobs:{physicist:100, biologist:100, engineer:100, clerk:100, entertainer:100}},
-  {id:'forge', name:'Forge World', jobs:{foundry:100, miner:200, technician:100}},
-  {id:'industrial', name:'Industrial World', jobs:{artisan:100, miner:200, technician:100}},
-  {id:'unity', name:'Unity World', jobs:{bureaucrat:200, artisan:100, miner:100}},
-  {id:'trade', name:'Trade World', jobs:{clerk:200, artisan:100, miner:100}},
-  {id:'mining', name:'Mining World', jobs:{miner:200, technician:100}},
-  {id:'agri', name:'Agri World', jobs:{farmer:200, technician:100}},
-  {id:'generator', name:'Generator World', jobs:{technician:200, entertainer:100}}
-];
-export function applyPreset(id) {
-  const preset = PRESETS.find(p => p.id === id);
-  if (!preset) return false;
-  const next = Object.entries(preset.jobs).map(([job,pops]) => [baseJob(job), pops]).filter(([job]) => entries[job] && eligible(job, valid));
-  if (!next.length) { notify(`${preset.name} has no jobs this empire can staff.`); return false; }
-  for (const job of Object.keys(build.jobs)) toggle(build, job);
-  for (const [job,pops] of next) {
-    toggle(build, job);
-    build.jobs[job] = pops;
-  }
-  return true;
-}
-export function planetSettings() {
-  return `<div class="planet-settings">
-    <label>Climate <select id="climate">${['wet','dry','cold'].map(c=>`<option value="${c}" ${build.climate===c?'selected':''}>${pretty(c)}</option>`).join('')}</select></label>
-    <label><input id="resort" type="checkbox" ${build.resort?'checked':''}> Resort world</label>
-  </div>`;
-}
-export function matchingPreset() {
-  const keys = Object.keys(build.jobs);
-  if (!keys.length) return '';
-  return PRESETS.find(p => {
-    const next = Object.entries(p.jobs).map(([job,pops]) => [baseJob(job), pops]).filter(([job]) => entries[job] && eligible(job, valid));
-    return next.length === keys.length && next.every(([job,pops]) => build.jobs[job] === pops);
-  })?.id || '';
-}
-export function presetControl() {
-  const pending = PRESETS.find(p => p.id === pendingPreset);
-  const shown = pending?.id || matchingPreset();
-  return `<div class="preset-box">
-    <label class="preset-pick">Preset
-      <select id="preset" aria-label="Planet preset"><option value="">Choose a preset</option>${PRESETS.map(p =>
-        `<option value="${p.id}" ${shown===p.id?'selected':''}>${escape(p.name)}</option>`).join('')}</select>
-    </label>
-    ${pending ? `<div class="preset-confirm" role="alert"><span>Replace your jobs with ${escape(pending.name)}?</span>
-      ${button('preset-apply','Replace',pending.id,'primary')}${button('preset-cancel','Keep jobs')}</div>` : ''}
-  </div>`;
-}
-export const planetTabs = () => `<div class="subtabs" role="tablist" aria-label="Planet sections">${PLANET_TABS.map(([id, label]) =>
-  `<button role="tab" id="tab-${id}" aria-selected="${tab === id}" aria-controls="stage-body" tabindex="${tab === id ? 0 : -1}" data-action="planet-tab" data-value="${id}">${label}</button>`).join('')}</div>`;
-export const treeOpen = () => tab === 'tradition' && !query && !!Traditions.tree(traditionTree);
-export function jobEffectRows() {
-  if (effectRows) return effectRows;
-  const jobIds = getAffectedJobs(valid);
-  if (!jobIds.length) { setEffectRows([]); return effectRows; }
-  const sampleJobs = Object.fromEntries(jobIds.map(id => [id, valid.jobs[id] || limits.popUnit]));
-  const withBuild = Economy.calculate({...valid, jobs: sampleJobs});
-  const withoutCivics = Economy.calculate({...valid, civics: [], jobs: sampleJobs});
-  const baseById = new Map(withoutCivics.jobs.map(j => [j.id, j]));
+const STEP = Colony.WORKFORCE_STEP, EPS = 1e-9;
+const RESOURCES = ['consumer_goods', 'energy', 'minerals', 'food', 'alloys', 'unity', 'trade',
+  'physics_research', 'society_research', 'engineering_research'];
+const RESEARCHERS = Colony.GOALS.find(goal => goal.id === 'research').jobs;
+// Jobs listed before the others in the picker, besides those the empire's buildings give.
+const COMMON = [...new Set([...Colony.GOALS.flatMap(goal => goal.jobs), 'foundry', 'artisan', 'translucer', 'gas_refiner',
+  'chemist', 'enforcer', 'entertainer', 'healthcare', 'soldier', 'roboticist', 'clerk'])];
 
-  // Sort: swapped jobs first, then jobs with resource deltas, then alphabetical
-  const rows = withBuild.jobs.map(j => {
-    const base = baseById.get(j.id);
-    const swapped = j.variant && j.variant !== base?.variant;
-    const deltaKeys = [...new Set([...Object.keys(j.net), ...Object.keys(base?.net || {})])];
-    const deltas = deltaKeys.map(k => ({ key: k, delta: (j.net[k] || 0) - (base?.net?.[k] || 0) })).filter(d => Math.abs(d.delta) > 1e-8);
-    return { j, base, swapped, deltas };
-  }).sort((a, b) => Number(!!b.swapped) - Number(!!a.swapped) || b.deltas.length - a.deltas.length || (entries[a.j.id]?.name || a.j.id).localeCompare(entries[b.j.id]?.name || b.j.id));
-  setEffectRows(rows);
-  return rows;
+// What the page holds until the player leaves it: the open job, the last change that can be undone.
+let open = '', undo = null, search = '', bonusAll = false;
+const cache = new Map();
+
+export function leave() {
+  open = '';
+  undo = null;
+  for (const [id, count] of Object.entries(build.jobs)) if (!count) delete build.jobs[id];
 }
-export function jobEffectsHTML() {
-  const rows = jobEffectRows();
-  if (!rows.length) return valid.civics.length ? `<div class="empty-state">
-    <p>Your civics change no jobs. Add jobs on the Jobs tab to see how they respond.</p>
-    ${button('planet-tab', 'Open Jobs', 'job', 'primary')}
-  </div>` : `<div class="empty-state">
-    <p>Choose a civic or add jobs to your planet.</p>
-    ${button('go', 'Choose civics', 'civics', 'primary')}
-  </div>`;
-  const byName = new Map();
-  for (const {j} of rows) {
-    const key = entries[j.id]?.name || j.id;
-    if (!byName.has(key)) byName.set(key, []);
-    byName.get(key).push(j);
+export const openJob = id => { open = open === id ? '' : id; };
+
+const colonyBuild = () => ({...valid, jobs: build.jobs});
+const memo = (key, make) => {
+  const id = JSON.stringify([key, {...valid, jobs: 0, name: 0}]);
+  if (!cache.has(id)) {
+    if (cache.size > 40) cache.clear();
+    cache.set(id, make());
   }
-  const labels = new Map();
-  for (const group of byName.values()) {
+  return cache.get(id);
+};
+
+const format = new Intl.NumberFormat('en', {maximumFractionDigits: 2, signDisplay: 'exceptZero'});
+const plain = new Intl.NumberFormat('en', {maximumFractionDigits: 2});
+const number = n => format.format(n).replace('-', '−');
+const signed = n => `<b class="${n > EPS ? 'good' : n < -EPS ? 'bad' : ''}">${number(n)}</b>`;
+const resourceName = key => entries[`resource:${key}`]?.name || modifierLabel(key);
+const resourceIcon = key => `<span class="ricon" title="${escape(resourceName(key))}">${iconImg(`resource:${key}`)}</span>`;
+const rank = key => RESOURCES.indexOf(key) + 1 || 99;
+const byResource = (a, b) => rank(a) - rank(b);
+const byKey = (a, b) => byResource(a[0], b[0]);
+const nonzero = net => Object.entries(net).filter(([, value]) => Math.abs(value) > EPS).sort(byKey);
+const output = net => nonzero(net).map(([key, value]) => `<span>${resourceIcon(key)}${signed(value)}</span>`).join('');
+const list = words => words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0] || '';
+
+// The name the empire sees for a job, and its icon's entry.
+const shown = row => row?.variant && entries[row.variant] ? row.variant : row?.id;
+const seenAs = id => Economy.activeVariant(entries[id], valid) || id;
+function names(ids) {
+  const groups = new Map(), labels = new Map();
+  for (const id of ids) {
+    const text = entries[id]?.name || modifierLabel(id);
+    if (!groups.has(text)) groups.set(text, []);
+    groups.get(text).push(id);
+  }
+  for (const group of groups.values()) {
     if (group.length < 2) continue;
-    jobLabels(group.map(j => entries[j.id])).forEach((label, i) => { labels.set(group[i].id, label === 'Standard' ? '' : label); });
+    for (const [i, label] of jobLabels(group.map(id => entries[id])).entries()) labels.set(group[i], label === 'Standard' ? '' : label);
   }
-  const jobName = id => {
-    const label = labels.get(id), e = entries[id];
-    return label ? link(id, `${label} ${e?.name || id}`) : ref(id);
-  };
-  return `<div class="effects-list">
-    <h3>Monthly change from civics</h3>
-    ${rows.map(({j, deltas}) => `
-      <div class="job-impact-card ${`#effects:${j.id}` === inspected ? 'current' : ''}" data-job-focus="${escape(j.id)}">
-        <div class="row">
-          <div class="row" style="justify-content:flex-start;gap:.65rem;min-width:0">
-            <div style="min-width:0">
-              <div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:.4rem">
-                <strong>${jobName(j.id)}</strong>
-                ${j.variant ? `<span class="swap-badge">→ ${ref(j.variant)}</span>` : ''}
-              </div>
-              <small>${plural(j.pops, 'pop')}</small>
-            </div>
-          </div>
-          ${button('simulate', 'Test on Planet', j.id, 'link')}
-        </div>
-        ${deltas.length ? `<div class="delta-strip">${deltas.map(d => `<span class="delta-pill">${resource(d.key)} ${amount(d.delta)}</span>`).join('')}</div>`
-          : '<small>No change in output</small>'}
-      </div>`).join('')}
-  </div>`;
-}
-export let traditionTree = '', traditionVariants = 'fit';
-export const setTraditionTree = v => { traditionTree = v; };
-export const setTraditionVariants = v => { traditionVariants = v; };
-export const TREE_TILE = 6.5, TREE_GAP = 1.75;
-export const shownTradition = id => Traditions.variants(id, valid).active || id;
-export const treeIcon = (id, category, cls = 'is-lg') => entries[id].icon ? socket(id, cls)
-  : `<span class="icon-socket ${cls}"><img src="${escape(category.icon)}" alt=""></span>`;
-export const treeStrip = category => Traditions.ids(category).map(id => entries[id].icon ? iconImg(id)
-  : `<img src="${escape(category.icon)}" alt="">`).join('');
-export function conditionPhrase(node) {
-  if (node.type === 'leaf') return node.text;
-  const parts = (node.items || []).map(conditionPhrase).filter(Boolean);
-  return node.op === 'or' ? parts.join(' or ') : node.op === 'nor' ? `none of: ${parts.join(', ')}` : parts.join(' and ');
-}
-export function variantCondition(id) {
-  const trigger = entries[id].script.find(([key]) => key === 'trigger')?.[2];
-  if (!trigger) return '';
-  const text = Rules.conditions(trigger, valid, '', {scope: 'the empire', rootScope: 'the empire'}).items.map(conditionPhrase).join(', ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-export function treeCards(q) {
-  const fitOnly = shows[view] === 'fit';
-  const cards = [];
-  for (const category of Traditions.trees()) {
-    const open = Traditions.available(category, valid);
-    if (fitOnly && open === false) continue;
-    const found = q ? [...new Set(Traditions.ids(category).flatMap(id => [id, ...(entries[id].swaps || [])])
-      .filter(id => searchable(entries[id]).includes(q)).map(id => entries[id].base || id))] : [];
-    const named = !!q && (category.name.toLowerCase().includes(q) || category.id.replaceAll('_', ' ').includes(q));
-    if (q && !named && !found.length) continue;
-    cards.push({category, open, found, named});
-  }
-  if (q) cards.sort((a, b) => Number(b.named) - Number(a.named) || b.found.length - a.found.length);
-  return cards;
-}
-export function treeCard({category, open, found}) {
-  const ids = Traditions.ids(category);
-  const mine = ids.filter(id => selected(build, 'tradition').includes(id)).length;
-  const note = open === false ? 'Not open to your empire' : open === null ? 'Requirements not verified'
-    : mine ? `${mine} of ${ids.length} adopted` : '';
-  const hits = found.slice(0, 4);
-  return `<div class="tree-card ${open === false ? 'is-closed' : ''}">
-    <button class="tree-face" data-action="tree-open" data-value="${escape(category.id)}">
-      <span class="tree-card-head"><span class="icon-socket is-lg"><img src="${escape(category.icon)}" alt=""></span>
-        <span class="item-meta"><b>${escape(category.name)}</b>${note ? `<small>${escape(note)}</small>` : ''}</span></span>
-      <span class="tree-strip" aria-hidden="true">${treeStrip(category)}</span>
-    </button>
-    ${hits.length ? `<div class="tree-hits">${hits.map(id => `<button class="tree-chip" data-action="tree-open" data-value="${escape(category.id)}" data-focus="${escape(id)}">${name(id)}</button>`).join('')}${found.length > hits.length ? `<small>and ${found.length - hits.length} more</small>` : ''}</div>` : ''}
-  </div>`;
-}
-export function treeTile(category, member) {
-  const id = member.id, shown = shownTradition(id);
-  const chosen = selected(build, 'tradition').includes(id);
-  return `<div class="tree-slot ${chosen ? 'is-chosen' : ''}" style="grid-column:${member.column + 1} / span 2;grid-row:${member.row + 1}">
-    <button class="tree-tile ${shown === inspected || id === inspected ? 'current' : ''}" data-action="focus" data-value="${escape(shown)}">
-      ${treeIcon(shown, category)}<b>${name(shown)}</b>${shown !== id ? '<small>Variant for your empire</small>' : ''}</button>
-    ${iconButton('toggle', chosen ? '−' : '+', id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${entries[shown].name}`)}</div>`;
-}
-export const openEffects = html => html.replace(/<details class="(drawer|conditional-group)" ?>(?=<summary>(?!Not met))/g, '<details class="$1" open>');
-export function treeBonus(category, id, label) {
-  const shown = shownTradition(id), e = entries[shown];
-  const chosen = selected(build, 'tradition').includes(id);
-  return `<section class="tree-bonus ${id === category.finish ? 'is-finish' : ''}" aria-label="${escape(label)}">
-    <div class="tree-bonus-head">
-      ${button('focus', `${treeIcon(shown, category)}<span class="item-meta"><small>${escape(label)}</small><b>${name(shown)}</b></span>`, shown, `item ${shown === inspected ? 'current' : ''}`)}
-      ${iconButton('toggle', chosen ? '−' : '+', id, `pick ${chosen ? 'is-remove' : ''}`, `${chosen ? 'Remove' : 'Add'} ${e.name}`)}
-    </div>
-    <div class="tree-bonus-body">${openEffects(description(e, valid))}</div>
-  </section>`;
-}
-export function treeVariantList(category) {
-  const all = traditionVariants === 'all';
-  const groups = Traditions.ids(category).map(id => {
-    const found = Traditions.variants(id, valid);
-    const list = all ? [...found.fits, ...found.others] : found.fits;
-    if (!list.length) return '';
-    return `<div class="tree-variant-group"><h4>${name(id)}</h4>${list.map(v => {
-      const note = variantCondition(v);
-      return `<div class="entry ${v === inspected ? 'current' : ''} ${v === found.active ? 'is-chosen' : ''}">
-        ${button('focus', `${treeIcon(v, category)}<span class="item-meta"><b>${name(v)}</b>${note ? `<small>${escape(note)}</small>` : ''}</span>`, v, 'item')}
-        ${v === found.active ? '<small class="tree-applies">Applies to your empire</small>' : found.fits.includes(v) ? '<small class="tree-applies">Fits your empire</small>' : ''}
-      </div>`;
-    }).join('')}</div>`;
-  }).filter(Boolean);
-  return groups.join('') || `<p class="tree-note">${all ? 'These traditions have no variants.' : 'No variant of these traditions applies to your empire.'}</p>`;
-}
-export function treeView(category) {
-  const {rows} = Traditions.grid(category);
-  const height = rows * (TREE_TILE + TREE_GAP) - TREE_GAP;
-  const paths = Traditions.paths(category, TREE_TILE, TREE_GAP);
-  const open = Traditions.available(category, valid);
-  const tree = category.potential.length ? Rules.conditions(category.potential, valid, '', {scope: 'the empire', rootScope: 'the empire'}) : null;
-  const variantCount = Traditions.ids(category).reduce((n, id) => n + (entries[id].swaps?.length || 0), 0);
-  return `<div class="tree-view">
-    ${button('tree-back', '← All tradition trees', '', 'link back-link')}
-    <div class="tree-title"><span class="icon-socket is-hero"><img src="${escape(category.icon)}" alt=""></span>
-      <div><h3>${escape(category.name)}</h3><p>${escape(Traditions.description(category, valid))}</p></div></div>
-    ${tree?.items.length ? `<details class="requirements"><summary>${mark(open)}Requirements</summary>${conditionRows(tree.items, category.id)}</details>` : ''}
-    ${treeBonus(category, category.adopt, 'Adoption effect')}
-    <div class="tree-board" style="--tile-h:${TREE_TILE}rem;--tile-gap:${TREE_GAP}rem;--rows:${rows}">
-      <svg class="tree-links" viewBox="0 0 6 ${height}" preserveAspectRatio="none" aria-hidden="true">${paths.map(d => `<path d="${d}"/>`).join('')}</svg>
-      ${category.members.map(m => treeTile(category, m)).join('')}
-    </div>
-    ${treeBonus(category, category.finish, 'Finishing effect')}
-    ${variantCount ? `<section class="tree-variants"><div class="tree-variants-head"><h3>Variants (${variantCount})</h3>
-      ${pills('tree-variants', 'Show', [['fit', 'Fits my empire', 'Variants that apply to the open build.'], ['all', 'All variants', 'Variants for every kind of empire.']], traditionVariants)}</div>
-      ${treeVariantList(category)}</section>` : ''}
-  </div>`;
-}
-export function traditionBrowser(q) {
-  setPageRows(null);
-  rowObserver?.disconnect();
-  if (q) traditionTree = '';
-  const category = Traditions.tree(traditionTree);
-  if (!category) traditionTree = '';
-  if (category) { $('stage-body').innerHTML = treeView(category); return; }
-  const cards = treeCards(q);
-  $('stage-body').innerHTML = cards.length ? `<div class="tree-grid">${cards.map(treeCard).join('')}</div>`
-    : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>';
-}
-export function traditionFacts(e) {
-  const base = e.kind === 'tradition_variant' ? entries[e.base] : e;
-  const category = Traditions.treeOf(base.id);
-  if (!category) return '';
-  const link = button('tree-open', `${escape(category.name)} tree`, category.id, 'link', 'Show the whole tree');
-  const slot = base.id === category.adopt ? 'the adoption effect' : base.id === category.finish ? 'the finishing effect'
-    : `tradition ${category.members.findIndex(m => m.id === base.id) + 1} of ${category.members.length}`;
-  const needs = category.members.find(m => m.id === base.id)?.requires || [];
-  const lines = [`<p>${e.kind === 'tradition_variant' ? `Variant of ${ref(base.id)}, ` : ''}${e.kind === 'tradition_variant' ? slot : slot.charAt(0).toUpperCase() + slot.slice(1)} in the ${link}.</p>`];
-  if (needs.length) lines.push(`<p>Needs ${needs.map(ref).join(' and ')}.</p>`);
-  if (e.kind === 'tradition_variant') {
-    lines.push(`<p>Replaces ${ref(base.id)} for empires that meet its requirements.</p>`);
-  }
-  return `<div class="tree-facts" data-tree="${escape(category.id)}">${lines.join('')}</div>`;
-}
-export function traditionVariantsDrawer(e) {
-  if (e.kind !== 'tradition' || !e.swaps?.length) return '';
-  const found = Traditions.variants(e.id, valid);
-  return drawer(`Variants (${e.swaps.length})`, e.swaps.map(v => {
-    const note = variantCondition(v);
-    return `<div class="tree-variant-row">${ref(v)}${v === found.active ? ' <small class="tree-applies">Applies to your empire</small>' : ''}${note ? `<small>${escape(note)}</small>` : ''}</div>`;
-  }).join(''));
+  return id => `${name(id)}${labels.get(id) ? `<small class="source-note"> · ${escape(labels.get(id))}</small>` : ''}`;
 }
 
-export function head() {
-  return stageTitle('Planet', 'Test your empire on one planet.')
-    + `<div class="planet-controls">${planetSettings()}${presetControl()}</div>` + planetTabs()
-    + (tab === 'effects' || treeOpen() ? '' : filterRow());
+// What a job gives besides resources, the same modifier added up.
+function locals(row) {
+  const sums = new Map();
+  for (const {key, value} of row?.local || []) if (Number.isFinite(+value)) sums.set(key, (sums.get(key) || 0) + +value);
+  return [...sums].filter(([, value]) => Math.abs(value) > EPS);
 }
-export function effectsBody() { return jobEffectsHTML(); }
-export function render() {
-  const clear = $('clear-query');
-  if (clear) clear.hidden = !query;
-  const q = query.trim().toLowerCase().replaceAll('_',' ');
-  const kind = tab;
-  if (kind === 'tradition') return traditionBrowser(q);
-  const mode = shows.planet;
-  const active = new Set(selected(build, kind));
-  let rows = catalog.filter(e => e.kind === kind && (!q || searchable(e).includes(q)));
-  if (kind === 'job') {
-    const shown = new Map(rows.map(e => [e.id, entries[swapOf(e) || e.id].name]));
-    rows.sort((a, b) => shown.get(a.id).localeCompare(shown.get(b.id)));
+const localHTML = (row, context) => locals(row).map(([key, value]) =>
+  `<span>${statAmount(key, value, undefined, modifierLabel(key))} ${modifierHTML(key, context)}</span>`).join('');
+const dependsOn = row => [...new Set((row?.conditional || []).map(item => item.condition))];
+
+// The colony's figures, and one entry for each job row in the order the strata list them.
+function colony() {
+  const current = colonyBuild();
+  const result = Colony.calculate(current);
+  const places = Colony.places(result);
+  const jobs = Colony.rows(current).map(row => {
+    const state = entries[row.id] ? Colony.availability(row.id, current) : {state: 'no', needs: ['This job is not in the game data']};
+    return {...row, state: state.state, needs: state.needs, out: result.jobs.find(job => job.id === row.id),
+      places: places.get(row.id)?.count || 0};
+  });
+  const strata = new Map();
+  for (const job of jobs) {
+    const {order, name: title} = Colony.stratum(job.id);
+    if (!strata.has(order)) strata.set(order, {title, jobs: []});
+    strata.get(order).jobs.push(job);
   }
-  if (q) {
-    const rank = e => e.name.toLowerCase() === q ? 4 : e.variants?.some(id=>entries[id].name.toLowerCase()===q) ? 3 : e.name.toLowerCase().includes(q) ? 2 : e.id.toLowerCase().replaceAll('_',' ').includes(q) ? 1 : 0;
-    rows.sort((a,b) => rank(b) - rank(a));
+  return {current, result, jobs, strata: [...strata].sort(([a], [b]) => a - b).map(([, stratum]) => stratum)};
+}
+
+function goals() {
+  return memo('goals', () => Colony.GOALS.map(goal => ({goal, plan: Colony.plan(goal, {...valid, jobs: {}})}))
+    .filter(entry => entry.plan));
+}
+const goalIcon = goal => iconImg(Economy.resolveJob(goal.jobs[0], valid));
+const goalButtons = () => goals().map(({goal, plan}) => button('planet-goal',
+  `${goalIcon(goal)}<span>${goal.name}</span>`, goal.id, 'plan',
+  Object.entries(plan.jobs).map(([id, count]) => `${entries[seenAs(id)].name} ${count}`).join(', '))).join('');
+
+function header(empty) {
+  const planet = homeworld().planet;
+  const className = DATA.names?.planetClasses?.[planet] || 'Homeworld';
+  const stated = (build.design || '').match(/(?:^|\n)\s*planet_name=\{\s*key="([^"%]*)"\s*literal=yes/)?.[1];
+  const climate = `${build.climate} climate`;
+  return `<header class="phead">
+    <div class="who"><img class="globe" data-art src="icons/planets/${escape(planet)}.webp" alt="">
+      <div><h2 tabindex="-1">${escape(stated || className)}</h2><small>${stated ? `${escape(className)} · ` : ''}${climate}</small></div></div>
+    <div class="plans">${empty ? '' : `<span class="lab">${Colony.GOAL_WORKFORCE} workforce,<br>replacing your jobs</span>${goalButtons()}`}</div>
+    <div class="art"><img src="icons/origin_pictures/metropolis.webp" alt=""></div>
+  </header>`;
+}
+
+function balance({result}) {
+  const users = key => [...result.jobs.map(job => ({who: entries[shown(job)].name, value: job.net[key]})),
+    {who: 'Buildings and picks', value: restOf(result, key)}]
+    .filter(({value}) => value).map(({who, value}) => `${who} ${number(value)}`).join(', ');
+  const entry = ([key, value]) => `<button class="res ${value < 0 ? 'short' : ''}" data-action="inspect" data-value="resource:${key}" title="${escape(users(key))}">
+    ${iconImg(`resource:${key}`)}${signed(value)}<small>${escape(resourceName(key))}</small></button>`;
+  const all = nonzero(result.net);
+  const short = all.filter(([, value]) => value < 0), made = all.filter(([, value]) => value > 0);
+  return `<div class="balance">${all.length ? `${short.map(entry).join('')}${short.length && made.length ? '<span class="sep"></span>' : ''}${made.map(entry).join('')}`
+    : '<span class="lab">Nothing is made or used.</span>'}</div>`;
+}
+// What buildings and picks add or take, beyond the jobs.
+function restOf(result, key) {
+  const jobs = result.jobs.reduce((sum, job) => sum + (job.net[key] || 0), 0);
+  const rest = (result.net[key] || 0) - jobs;
+  return Math.abs(rest) > EPS ? rest : 0;
+}
+
+function placesHTML(job) {
+  if (!job.count && !job.places) return '';
+  const fit = !job.count ? '' : job.count <= job.places + EPS ? '<small class="good">all fit</small>'
+    : `<small class="unknown" title="Districts give more places, and the planner does not count them.">${job.count - job.places} not checked</small>`;
+  return `<b>${job.places || 'None'} in buildings</b>${fit}`;
+}
+
+function jobRow(job, label) {
+  const id = shown(job.out) || job.id;
+  const icon = entries[id]?.icon ? iconImg(id) : iconImg(job.id);
+  const title = `<button class="nm-name" data-action="planet-job" data-value="${escape(job.id)}" data-job-focus="${escape(id)}" aria-expanded="${open === job.id}">${entries[id] ? label(id) : escape(job.id)}</button>`;
+  if (job.state === 'no') {
+    return `<li class="job is-error">${icon}<span class="nm">${title}<span class="reason">${marked(job.needs.join(' and ') || 'Your empire cannot work this job')}. It counts nothing.</span></span>
+      ${button('planet-remove', 'Remove', job.id, 'btn', `Remove ${entries[id]?.name || job.id}`)}</li>`;
   }
-  let duplicateNotes;
-  if (kind === 'job' || kind === 'building') {
-    if (mode !== 'all') rows = rows.filter(e => active.has(e.id) || fits(e));
-    ({rows, notes:duplicateNotes} = planetRows(rows, active));
-  } else duplicateNotes = namesakes(rows);
-  const entryRow = e => {
-    const chosen = active.has(e.id);
-    const swap = swapOf(e);
-    const display = swap || e.id;
-    const matched = q && e.variants?.find(id=>entries[id].name.toLowerCase()===q);
-    const duplicateNote = duplicateNotes.get(e.id);
-    const swapNote = swap && entries[swap].name !== entries[e.id].name ? duplicateNote || e.name : '';
-    const note = swapNote || (matched ? `Can become ${entries[matched].name}` : duplicateNote || '');
-    const isRound = e.kind === 'civic';
-    return `<div class="entry ${e.id === inspected ? 'current' : ''} ${chosen?'is-chosen':''}">
-      ${button('focus', `${socket(display, `is-lg ${isRound?'is-round':''}`)}<span class="item-meta"><b>${name(display)}</b>${note ? `<small>${effectText(note,e.id,escape)}</small>` : ''}${offTag(build, e.id)}</span>`, e.id, 'item')}
-      ${fields[e.kind] ? iconButton('toggle', chosen ? '−' : '+', e.id, `pick ${chosen?'is-remove':''}`, `${chosen?'Remove':'Add'} ${entries[display].name}`) : ''}
-    </div>`;
+  const out = job.out;
+  const made = out && nonzero(out.net).some(([, value]) => value > 0);
+  const depends = nonzero(out?.net || {}).length ? [] : dependsOn(out);
+  const facts = `${output(out?.net || {})}${made ? '' : localHTML(out, id)}${depends.length ? `<span class="depends">Output depends on ${escape(list(depends))}</span>` : ''}`;
+  const note = job.state !== 'yes' ? `<span class="reason warn">Not certain your pops can work this. ${marked(job.needs.join(' and '))}</span>` : '';
+  return `<li class="job ${open === job.id ? 'is-open' : ''}" data-planet-job="${escape(job.id)}">${icon}<span class="nm">${title}<span class="out">${facts}</span>${note}</span>
+    <span class="slot">${placesHTML(job)}</span>
+    <span class="step-n">${button('planet-less', '−', job.id, '', `${STEP} fewer ${entries[id]?.name || job.id}`)}<input type="number" min="0" step="${STEP}" value="${job.count}" data-planet-count="${escape(job.id)}" aria-label="${escape(entries[id]?.name || job.id)} workforce">${button('planet-more', '+', job.id, '', `${STEP} more ${entries[id]?.name || job.id}`)}</span></li>`;
+}
+
+// Prosperous Unification's first 20 years are not calculated, so a colony of that origin says so.
+const prosperity = () => valid.origin === 'origin_default' && !build.disabled.includes(valid.origin)
+  ? `Totals leave out ${socket(valid.origin)}${name(valid.origin)}, which adds 10% to job output for the first 20 years.` : '';
+
+function work({jobs, strata}) {
+  const label = names(jobs.map(job => shown(job.out) || job.id));
+  return `<div class="work">
+    <p class="work-note"><b>${STEP} workforce is one job.</b> Workers beyond what your buildings hold need district jobs, which the planner does not count, so it cannot say they fit. ${prosperity()}</p>
+    ${strata.map(stratum => `<section class="stratum"><header><b>${stratum.jobs.reduce((sum, job) => sum + (job.state === 'no' ? 0 : job.count), 0)}</b><span>${stratum.title}</span></header>
+      <ul class="jobs">${stratum.jobs.map(job => jobRow(job, label)).join('')}</ul></section>`).join('')}
+    ${button('planet-add', '+ Add a job', '', 'add-job')}
+  </div>`;
+}
+
+function emptyWork() {
+  const start = DATA.startBuildings.filter(s => !s.building.startsWith('fe_'));
+  return `<div class="work is-empty">
+    <h3>This colony has no jobs</h3>
+    <p>Give it a goal, or add one job at a time.</p>
+    ${goals().length ? `<p class="lab">${Colony.GOAL_WORKFORCE} workforce in one goal</p><div class="plans">${goalButtons()}</div>` : ''}
+    ${button('planet-add', '+ Add a job', '', 'add-job')}
+    ${start.length && !Object.keys(build.buildings).length ? button('planet-start', 'Add the starting buildings, with no workers', '', 'link') : ''}
+    ${prosperity() ? `<p class="work-note">${prosperity()}</p>` : ''}
+  </div>`;
+}
+
+// The buildings the empire's homeworld starts with.
+function startingBuildings() {
+  return [...new Set(DATA.startBuildings.filter(s => !s.building.startsWith('fe_')
+    && Rules.test(s.trigger, {...valid, jobs: {}}, {synthetic_empire: false}) === true).map(s => s.building))];
+}
+
+// What the workers a fix adds change, job by job.
+function additions(current, result, plan) {
+  const after = Colony.calculate({...current, jobs: plan.jobs});
+  return plan.adds.map(({job: id, count}) => {
+    const now = after.jobs.find(job => job.id === id), before = result.jobs.find(job => job.id === id);
+    const delta = {};
+    for (const key of Object.keys({...now?.net, ...before?.net})) delta[key] = (now?.net[key] || 0) - (before?.net[key] || 0);
+    return {id, count, delta, shownAs: shown(now) || id};
+  });
+}
+
+// One Artisan job feeds this many researchers, when the colony has both.
+function researcherNote(current, result) {
+  const researchers = result.jobs.filter(job => RESEARCHERS.includes(job.id) && job.net.consumer_goods < 0);
+  const pops = researchers.reduce((sum, job) => sum + job.pops, 0);
+  const used = -researchers.reduce((sum, job) => sum + job.net.consumer_goods, 0);
+  const artisan = Economy.resolveJob('artisan', current);
+  if (!used || !Colony.workableMakers(current).includes(artisan)) return '';
+  const made = Colony.calculate({...current, jobs: {[artisan]: STEP}}).jobs[0].net.consumer_goods;
+  const fed = Math.floor(made / (used / pops) + EPS);
+  return fed > 0 ? `<p>For research alone, ${STEP} ${socket(artisan)}${escape(plural(entries[artisan].name))} feed ${fed} researchers.</p>` : '';
+}
+const plural = word => word.endsWith('s') ? word : `${word}s`;
+
+// The jobs that make or use a resource, the three research jobs as one line of researchers.
+const RESEARCH = 'researchers';
+function users(result, key) {
+  const found = result.jobs.filter(job => job.net[key]).map(job => ({id: shown(job), job: job.id, pops: job.pops, value: job.net[key]}));
+  const research = found.filter(entry => RESEARCHERS.includes(entry.job));
+  if (research.length < 2) return found;
+  const sum = field => research.reduce((total, entry) => total + entry[field], 0);
+  return [...found.filter(entry => !research.includes(entry)),
+    {id: RESEARCH, pops: sum('pops'), value: sum('value')}];
+}
+
+function shortageCard(view) {
+  const {current, result} = view;
+  const short = nonzero(result.net).filter(([, value]) => value < 0);
+  if (!short.length) return undo ? `<div class="undo">Added the workers. ${button('planet-undo', 'Undo', '', 'btn')}</div>` : '';
+  const row = (label, value, key) => `<tr><td>${label}</td><td>${signed(value)} ${resourceIcon(key)}</td></tr>`;
+  const usage = short.flatMap(([key]) => [
+    ...users(result, key).map(({id, pops, value}) =>
+      row(`${socket(id === RESEARCH ? Economy.resolveJob('physicist', valid) : id)}${pops} ${escape(id === RESEARCH ? 'researchers' : plural(entries[id].name))} ${value < 0 ? 'use' : 'make'}`, value, key)),
+    ...[restOf(result, key)].filter(Boolean).map(value => row(`Buildings and picks ${value < 0 ? 'use' : 'make'}`, value, key)),
+  ]).join('');
+  const plan = memo(`fix ${JSON.stringify(current.jobs)}`, () => Colony.fix(current));
+  let fix = '';
+  if (plan.ok) {
+    const added = additions(current, result, plan);
+    const touched = [...new Set([...short.map(([key]) => key), ...added.flatMap(a => Object.keys(a.delta))])];
+    fix = `<table>${added.map(({count, delta, shownAs}) =>
+      `<tr><td>${socket(shownAs)}${escape(plural(entries[shownAs].name))} +${count}</td><td>${nonzero(delta).map(([key, value]) => `${signed(value)} ${resourceIcon(key)}`).join(' ')}</td></tr>`).join('')}</table>
+      <p>After: ${list(touched.sort(byResource).map(key => `${resourceIcon(key)}${escape(resourceName(key))} ${signed(plan.net[key] || 0)}`))}.</p>
+      ${button('planet-fix', 'Add these workers', '', 'btn')}`;
+  } else {
+    fix = `<p class="bad">No job your empire can work closes this: nothing it can work makes enough ${list(plan.missing.map(key => `${resourceIcon(key)}${escape(resourceName(key))}`))}.</p>`;
+  }
+  return `<section class="fix"><h3>Short each month</h3>
+    <h4>${short.map(([key, value]) => `<span>${resourceIcon(key)}${plain.format(-value)} ${escape(resourceName(key))}</span>`).join('')}</h4>
+    <table>${usage}</table>${researcherNote(current, result)}${fix}</section>`;
+}
+
+function buildingSlots(result, id) {
+  const jobs = new Map();
+  for (const slot of result.slots) {
+    if (slot.source === id && !slot.perPop) jobs.set(slot.job, (jobs.get(slot.job) || 0) + slot.value);
+  }
+  return [...jobs].map(([job, value]) => `<span>${socket(seenAs(job))}<em>${name(seenAs(job))} ${value}</em></span>`).join('');
+}
+
+function buildings({result}) {
+  const ids = Object.keys(build.buildings);
+  const picked = [...build.technologies, ...build.traditions].length;
+  return `<section class="built"><div class="built-head"><h3>Buildings</h3>${button('planet-buildings', '+ Add', '', 'btn', 'Add a building')}</div>
+    <ul>${ids.map(id => `<li data-job-focus="${escape(id)}">${socket(id)}<div><b>${name(id)}</b>${build.buildings[id] > 1 ? ` × ${build.buildings[id]}` : ''}
+      <div class="slots">${buildingSlots(result, id)}</div></div>${button('planet-unbuild', '×', id, 'unbuild', `Remove ${entries[id]?.name || id}`)}</li>`).join('')}</ul></section>
+    ${button('planet-bonuses', `Technologies and traditions${picked ? ` (${picked})` : ''}`, '', 'btn')}`;
+}
+
+// The job panel between the rows and the right column.
+function detail(view) {
+  const job = view.jobs.find(row => row.id === open);
+  if (!job) return '';
+  const out = job.out, id = shown(out) || job.id;
+  const sources = new Map();
+  for (const {resource: key, lines} of out?.breakdown || []) {
+    if (!sources.has(key)) sources.set(key, new Map());
+    for (const line of lines) {
+      const from = sources.get(key);
+      const at = `${line.id || line.name}|${line.kind}`;
+      if (!from.has(at)) from.set(at, {...line, delta: 0, rate: line.rate === undefined ? undefined : 0});
+      from.get(at).delta += line.delta;
+      if (line.rate !== undefined) from.get(at).rate += line.rate;
+    }
+  }
+  const sourceLine = line => {
+    const who = line.id && entries[line.id] ? line.id === job.id ? `${socket(id)}${name(id)}` : link(line.id)
+      : line.id && DATA.traits?.[line.id] ? ref(line.id) : escape(line.name === 'base' ? 'Base' : line.name);
+    const rate = line.rate === undefined ? '' : ` <small>${number(line.rate * 100)}%</small>`;
+    return `<li>${who}${rate}<span class="r">${signed(line.delta)}</span></li>`;
   };
-  $('stage-body').innerHTML = rows.slice(0, limit).map(e => entryRow(e)).join('') + (rows.length > limit ? '<div class="more-rows" aria-hidden="true"></div>'
-    : rows.length ? '' : '<p class="empty-state">Nothing matches. Clear the search or change what is shown.</p>');
-  const paged = rows.length > limit ? {rows, entryRow} : null;
-  setPageRows(paged);
-  rowObserver?.disconnect();
-  if (paged) watchRows($('stage-body').querySelector('.more-rows'));
+  const resources = [...sources].sort(byKey).map(([key, from]) =>
+    `<section><h3>${resourceIcon(key)}${escape(resourceName(key))} ${signed(out.net[key] || 0)}</h3><ul>${[...from.values()].map(sourceLine).join('')}</ul></section>`).join('');
+  const gives = localHTML(out, id);
+  const from = view.result.slots.filter(slot => slot.job === job.id);
+  const slots = from.map(slot => `<li>${link(slot.source)}<span class="r">${slot.value}${slot.perPop ? ' per pop, not counted' : ''}</span></li>`).join('');
+  const needs = entries[job.id] ? Rules.lines(job.id).filter(line => !line.implied) : [];
+  const depends = dependsOn(out);
+  return `<aside class="detail" aria-label="Job details">
+    <header>${socket(id)}<h2>${displayName(id)}</h2>${button('planet-job', 'Close', job.id, 'btn')}</header>
+    <div class="stack">
+      <p>${job.count} workforce</p>
+      ${job.state === 'no' ? `<p class="bad">${marked(job.needs.join(' and '))}. It counts nothing.</p>` : resources}
+      ${depends.length ? `<p class="depends">Output depends on ${escape(list(depends))}.</p>` : ''}
+      ${gives ? `<section><h3>These workers also give</h3><div class="gives">${gives}</div></section>` : ''}
+      <section><h3>Places in your buildings</h3>${slots ? `<ul>${slots}</ul>` : '<p>No building you have gives this job.</p>'}</section>
+      ${needs.length ? `<section><h3>This job needs</h3><ul>${needs.map(line => `<li>${marked(line.text)}</li>`).join('')}</ul></section>` : ''}
+    </div></aside>`;
+}
+
+export function screen() {
+  const view = colony();
+  const empty = !view.jobs.length;
+  if (open && !view.jobs.some(job => job.id === open)) open = '';
+  return `<div class="planet">
+    ${header(empty)}
+    ${balance(view)}
+    <div class="pbody ${open ? 'with-detail' : ''}">
+      ${empty ? emptyWork() : work(view)}
+      ${detail(view)}
+      <div class="side">${shortageCard(view)}${buildings(view)}</div>
+    </div>
+  </div>`;
+}
+export function render() {
+  $('stage-body').innerHTML = screen();
+}
+
+// Add a job: every job the empire's pops can work, each with what one job of workforce gives.
+function jobLists() {
+  return memo(`jobs ${JSON.stringify(build.buildings)}`, () => {
+    const current = colonyBuild();
+    const all = Object.values(entries).filter(e => e.kind === 'job' && Colony.category(e.id) && Economy.resolveJob(e.id, current) === e.id);
+    const lists = {yes: [], setting: [], unknown: [], never: []};
+    for (const entry of all) {
+      if (Colony.assignedByGame(entry.id)) lists.never.push({id: entry.id, needs: ['The game assigns this job itself']});
+      else {
+        const {state, needs} = Colony.availability(entry.id, current);
+        lists[state === 'no' ? 'never' : state].push({id: entry.id, needs});
+      }
+    }
+    const each = Economy.calculate({...current, buildings: {}, jobs: Object.fromEntries(lists.yes.map(({id}) => [id, STEP]))});
+    const rows = new Map(each.jobs.map(row => [row.id, row]));
+    for (const job of lists.yes) job.out = rows.get(job.id);
+    const offered = Economy.calculate({...current, jobs: {}, buildings: Object.fromEntries(
+      Object.values(entries).filter(e => e.kind === 'building' && fits(e)).map(e => [e.id, 1]))});
+    const common = new Set([...COMMON.map(id => Economy.resolveJob(id, current)), ...offered.slots.map(slot => slot.job)]);
+    for (const job of lists.yes) job.common = common.has(job.id);
+    return lists;
+  });
+}
+
+function pickerLists() {
+  const lists = jobLists();
+  const words = search.trim().toLowerCase();
+  const label = names([...lists.yes, ...lists.setting, ...lists.unknown].map(job => shown(job.out) || job.id));
+  const matches = job => {
+    if (!words) return true;
+    const id = shown(job.out) || job.id;
+    return [entries[id].name, entries[job.id].name, ...Object.keys(job.out?.net || {}).map(resourceName),
+      ...locals(job.out).map(([key]) => modifierLabel(key))].some(text => text.toLowerCase().includes(words));
+  };
+  const item = (job, extra = '') => {
+    const id = shown(job.out) || job.id;
+    return `<li data-job-focus="${escape(id)}">${socket(entries[id].icon ? id : job.id)}<span class="jn">${label(id)}${extra}</span>`;
+  };
+  const workable = jobs => jobs.map(job => {
+    const gives = `${output(job.out.net)}${localHTML(job.out, shown(job.out))}`;
+    const depends = dependsOn(job.out);
+    return `${item(job)}<span class="r">${gives}${!nonzero(job.out.net).length && depends.length ? `<span class="depends">Output depends on ${escape(list(depends))}</span>` : ''}</span>
+      ${button('planet-pick', '+ Add', job.id, 'btn', `Add ${STEP} ${entries[shown(job.out)].name}`)}</li>`;
+  }).join('');
+  const byName = (a, b) => entries[shown(a.out) || a.id].name.localeCompare(entries[shown(b.out) || b.id].name);
+  const yes = lists.yes.filter(matches).sort(byName);
+  const common = yes.filter(job => job.common), other = yes.filter(job => !job.common);
+  const why = jobs => jobs.map(job => `${item(job, `<span class="why">${marked(job.needs.join(' and ') || 'The planner cannot tell')}</span>`)}</li>`).join('');
+  const setting = lists.setting.filter(matches).sort(byName), unknown = lists.unknown.filter(matches).sort(byName);
+  const never = words ? lists.never.filter(matches).sort(byName).slice(0, 20) : [];
+  return `<div class="stack"><section><h3>Your empire can work these <span class="muted">per ${STEP} workforce, each month</span></h3>
+      <ul>${workable(common)}</ul>
+      ${other.length ? `<details class="other" ${words ? 'open' : ''}><summary>Other jobs (${other.length})</summary><ul>${workable(other)}</ul></details>` : ''}
+      ${yes.length ? '' : '<p>No job your empire can work matches.</p>'}</section></div>
+    <div class="stack">
+      ${setting.length ? `<section><h3>Needs another slavery type</h3><p>The planner cannot set a slavery type, so it cannot add these.</p><ul class="unsure">${why(setting)}</ul></section>` : ''}
+      ${unknown.length ? `<section><h3>The planner cannot tell</h3><p>These depend on the planet or on what happens in the game.</p><ul class="unsure">${why(unknown)}</ul></section>` : ''}
+      ${never.length ? `<section><h3>Your empire cannot work these</h3><ul class="unsure">${why(never)}</ul></section>` : ''}
+    </div>`;
+}
+
+function addDialog() {
+  search = '';
+  sheet(`<div class="planet-sheet"><h2>Add a job</h2>
+    <p>Jobs for ${Rules.test([['is_gestalt', '=', 'yes']], valid) ? 'a drone' : 'a full citizen'} of your founder species on an ordinary colony</p>
+    <input type="search" id="planet-search" placeholder="Search jobs by name or by what they make" aria-label="Search jobs">
+    <div class="dgrid add" id="planet-jobs">${pickerLists()}</div></div>`);
+  /** @type {HTMLElement} */ (dialog.querySelector('#planet-search')).focus({preventScroll: true});
+}
+export function searchJobs(value) {
+  search = value;
+  $('planet-jobs').innerHTML = pickerLists();
+}
+
+function buildingDialog() {
+  const current = colonyBuild();
+  const chosen = new Set(Object.keys(build.buildings));
+  const {rows} = planetRows(Object.values(entries).filter(e => e.kind === 'building' && !chosen.has(e.id) && fits(e)), chosen);
+  const offered = Economy.calculate({...current, jobs: {}, buildings: Object.fromEntries(rows.map(e => [e.id, 1]))});
+  const needs = e => {
+    const sections = Rules.requirements(e, valid);
+    if (!sections.some(section => section.ok === null)) return '';
+    const lines = Rules.lines(e.id).filter(line => !line.implied).map(line => line.text);
+    return lines.length ? `<span class="why">${marked(lines.join('. '))}</span>` : '';
+  };
+  sheet(`<div class="planet-sheet"><h2>Add a building</h2>
+    <ul class="catalogue">${rows.sort((a, b) => a.name.localeCompare(b.name)).map(e => `<li data-job-focus="${escape(e.id)}">${socket(e.id)}<span class="jn">${name(e.id)}${needs(e)}</span>
+      <span class="r">${buildingSlots(offered, e.id)}</span>${button('planet-build', '+ Add', e.id, 'btn', `Add ${e.name}`)}</li>`).join('')}</ul></div>`);
+}
+
+// The technologies and traditions that change this colony's numbers.
+function bonusLists() {
+  const current = colonyBuild();
+  const figures = b => {
+    const result = Colony.calculate(b);
+    return JSON.stringify([result.net, result.slots.map(s => [s.job, s.value]), result.jobs.map(job => [job.net, locals(job)])]);
+  };
+  const base = figures(current);
+  const changes = e => figures({...current, [e.kind === 'technology' ? 'technologies' : 'traditions']:
+    [...current[e.kind === 'technology' ? 'technologies' : 'traditions'], e.id]}) !== base;
+  return ['technology', 'tradition'].map(kind => {
+    const chosen = new Set(build[kind === 'technology' ? 'technologies' : 'traditions']);
+    const rows = Object.values(entries).filter(e => e.kind === kind && !e.glossaryOnly
+      && (chosen.has(e.id) || (eligible(e.id, valid) && fits(e) && (bonusAll || changes(e)))));
+    rows.sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)) || a.name.localeCompare(b.name));
+    const needs = e => {
+      if (!Rules.requirements(e, valid).some(section => section.ok === null)) return '';
+      const lines = Rules.lines(e.id).filter(line => !line.implied).map(line => line.text);
+      return lines.length ? `<span class="why">${marked(lines.join('. '))}</span>` : '';
+    };
+    return `<section><h3>${kind === 'technology' ? 'Technologies' : 'Traditions'}</h3><ul class="catalogue">${rows.map(e =>
+      `<li data-job-focus="${escape(e.id)}">${socket(e.id)}<span class="jn">${name(e.id)}${needs(e)}</span>
+      ${button('planet-bonus', chosen.has(e.id) ? 'Remove' : '+ Add', e.id, 'btn', `${chosen.has(e.id) ? 'Remove' : 'Add'} ${e.name}`)}</li>`).join('')}</ul>
+      ${rows.length ? '' : `<p>None changes this colony.</p>`}</section>`;
+  }).join('');
+}
+function bonusDialog() {
+  sheet(`<div class="planet-sheet"><h2>Technologies and traditions</h2>
+    <p>${bonusAll ? 'Everything your empire can take.' : 'Those that change the numbers of this colony.'}</p>
+    <label><input type="checkbox" id="planet-all" ${bonusAll ? 'checked' : ''}> All</label>
+    <div class="bonuses">${bonusLists()}</div></div>`);
+}
+export function showAll(value) {
+  bonusAll = value;
+  bonusDialog();
+}
+
+export function setWorkforce(id, value) {
+  undo = null;
+  Colony.setCount(build, id, Math.max(0, Math.round(+value || 0)));
+}
+
+function applyGoal(goal, plan) {
+  build.jobs = {...plan.jobs};
+  open = '';
+  undo = null;
+  notify(`Staffed ${goal.name}.`);
+}
+
+// Runs a screen action. Returns true when the build changed; `redraw` shows a changed view.
+export function action(kind, id, redraw, commit) {
+  const rows = Colony.rows(build);
+  const count = rows.find(row => row.id === id)?.count || 0;
+  switch (kind) {
+    case 'planet-job': openJob(id); redraw(); return;
+    case 'planet-less': setWorkforce(id, count - STEP); return commit();
+    case 'planet-more': setWorkforce(id, count + STEP); return commit();
+    case 'planet-remove': Colony.removeJob(build, id); return commit();
+    case 'planet-add': return addDialog();
+    case 'planet-pick': setWorkforce(id, count + STEP); dialog.close(); return commit();
+    case 'planet-fix': {
+      const plan = Colony.fix(colonyBuild());
+      undo = {...build.jobs};
+      for (const {job, count: added} of plan.adds) Colony.setCount(build, job, (rows.find(row => row.id === job)?.count || 0) + added);
+      return commit();
+    }
+    case 'planet-undo': build.jobs = undo; undo = null; return commit();
+    case 'planet-goal': {
+      const found = goals().find(entry => entry.goal.id === id);
+      if (!found) return;
+      const current = rows.filter(row => row.count);
+      if (!current.length) { applyGoal(found.goal, found.plan); return commit(); }
+      const words = jobs => list(jobs.map(([job, value]) => `${value} ${socket(seenAs(job))}${escape(plural(entries[seenAs(job)]?.name || job))}`));
+      return confirmSheet(`Replace your jobs with ${found.goal.name}?`,
+        `You get ${words(Object.entries(found.plan.jobs))}. This removes ${words(current.map(row => [row.id, row.count]))}.`,
+        'Replace jobs', () => { applyGoal(found.goal, found.plan); commit(); });
+    }
+    case 'planet-start':
+      for (const building of startingBuildings()) build.buildings[building] = 1;
+      return commit();
+    case 'planet-buildings': return buildingDialog();
+    case 'planet-build': build.buildings[id] = 1; dialog.close(); return commit();
+    case 'planet-unbuild': delete build.buildings[id]; return commit();
+    case 'planet-bonuses': bonusAll = false; return bonusDialog();
+    case 'planet-bonus': toggle(build, id); commit(); return bonusDialog();
+  }
 }

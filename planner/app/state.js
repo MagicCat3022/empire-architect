@@ -199,18 +199,16 @@ export const STEPS = [
   {id:'civics', label:'Civics'}, {id:'review', label:'Review'}
 ];
 export const VIEWS = [...STEPS.map(s => s.id), 'planet', 'compare', 'wiki', 'import'];
-export const PLANET_TABS = [['job','Jobs'], ['building','Buildings'], ['technology','Technologies'], ['tradition','Traditions'], ['effects','Civic effects on jobs']];
 export const stepOf = {origin:'origin', ethic:'ethics', authority:'ethics', civic:'civics'};
 export const uiKey = 'eac.planner.ui';
-export let view = 'species', tab = 'job', originSort = 'game';
+export let view = 'species', originSort = 'game';
 try {
   const ui = JSON.parse(localStorage.getItem(uiKey));
   if (VIEWS.includes(ui?.view)) view = ui.view;
   if (ui?.originSort === 'name') originSort = 'name';
-  if (PLANET_TABS.some(([id]) => id === ui?.tab)) tab = ui.tab;
 } catch { /* A missing or unreadable record starts on Species. */ }
 export function saveUi() {
-  try { localStorage.setItem(uiKey, JSON.stringify({view, tab, originSort})); }
+  try { localStorage.setItem(uiKey, JSON.stringify({view, originSort})); }
   catch { /* The build's own save reports storage problems. */ }
 }
 export let query = '', limit = 50, compareIndex = 0;
@@ -218,9 +216,8 @@ export let query = '', limit = 50, compareIndex = 0;
 export const filters = {civics: [], origin: []};
 export let inspected = '', inspectTrail = [];
 export let baseOutput = false;
-export let check, planetCheck, shared, economy, valid, creation, effectRows;
-export const shows = {origin:'all', civics:'all', planet:'fit'};
-export let pendingPreset = '';
+export let check, planetCheck, shared, economy, valid, creation;
+export const shows = {origin:'all', civics:'all'};
 export const checks = new Map(), search = new Map(), usable = new Map();
 export function candidate(id) {
   if (!checks.has(id)) {
@@ -256,14 +253,11 @@ export let wikiRoute, plannerView = 'species';
 export let ethicsSeen = Views.ethicsSeen(false, view);
 
 export function setView(v) { view = v; }
-export function setTab(v) { tab = v; }
 export function setOriginSort(v) { originSort = v; }
 export function setQuery(v) { query = v; }
 export function setLimit(v) { limit = v; }
 export function setBaseOutput(v) { baseOutput = v; }
-export function setPendingPreset(v) { pendingPreset = v; }
 export function setCompareIndex(v) { compareIndex = v; }
-export function setEffectRows(v) { effectRows = v; }
 export function setInspected(v) { inspected = v; }
 export function setInspectTrail(v) { inspectTrail = v; }
 export function pushInspectTrail(v) { inspectTrail.push(v); }
@@ -276,7 +270,6 @@ export function loadBuild(next) {
 export function prepare() {
   checks.clear();
   usable.clear();
-  effectRows = undefined;
   const missing = unavailable(build);
   valid = missing.length ? structuredClone(build) : build;
   for (const id of missing) toggle(valid, id);

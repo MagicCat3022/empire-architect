@@ -28,7 +28,7 @@
 .nav-icon { color: var(--text-3); }
 .nav-dot { flex: none; width: .72em; height: .72em; margin: 0 .12em; border: 1.5px solid var(--text-3); border-radius: 50%; }
 .workspace-nav button:hover { color: var(--text); background: var(--row-hover); }
-.workspace-nav button[aria-current="page"], .subtabs [aria-selected="true"] {
+.workspace-nav button[aria-current="page"] {
   color: var(--amber);
   background: var(--row-selected);
 }

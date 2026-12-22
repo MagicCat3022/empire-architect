@@ -1,5 +1,5 @@
-import { $, pills } from './dom.js';
-import { aliases, civicRelations, eligible, entries, labels, limit, links, modifierName, escape, query, search, setLimit, shows, tab, targets, unmark, usable, valid, view } from './state.js';
+import { $, } from './dom.js';
+import { aliases, civicRelations, eligible, entries, limit, links, modifierName, escape, search, setLimit, targets, unmark, usable, valid, view } from './state.js';
 import { failingLeaves } from './effects.js';
 import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
@@ -242,24 +242,7 @@ export function planetRows(rows, active) {
   return {rows: rows.filter(e => keep.has(e.id)), notes};
 }
 
-export const listKind = () => tab;
 export function selectField(id, label, options, value) {
   return `<label class="field"><span>${label}</span><select id="${id}">${options.map(([v, text]) =>
     `<option value="${escape(v)}" ${v === value ? 'selected' : ''}>${escape(text)}</option>`).join('')}</select></label>`;
-}
-export function filterRow() {
-  const kind = listKind();
-  const noun = labels[kind].toLowerCase();
-  const fieldsHtml = [`<div class="search-bar">
-    <svg class="search-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-    <input type="search" id="query" aria-label="Search ${noun}" placeholder="Search ${noun}" value="${escape(query)}">
-    <button id="clear-query" class="clear-btn" data-action="clear-query" aria-label="Clear search" ${query ? '' : 'hidden'}>×</button>
-  </div>`];
-  if (view === 'planet' && (kind === 'job' || kind === 'building')) {
-    fieldsHtml.push(pills('show', 'Show', [['fit', 'Available', `${labels[kind]} this empire can use.`], ['all', 'Everything', `Every ${kind}.`]], shows.planet));
-  }
-  if (kind === 'tradition') {
-    fieldsHtml.push(pills('show', 'Show', [['fit', 'Open to me', 'Trees this empire can adopt.'], ['all', 'All trees', 'Every tradition tree, including ones this empire cannot adopt.']], shows.planet));
-  }
-  return `<div class="filter-row">${fieldsHtml.join('')}</div>`;
 }

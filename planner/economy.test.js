@@ -530,3 +530,12 @@ test('no true civic swap keeps the base civic output', () => {
   assert.equal(Economy.civicSwap(entries.civic_two_true_swaps, noneTrue).active, null);
   assert.deepEqual(calculate({ jobs: { miner: 100 }, civics: ['civic_two_true_swaps'] }).net, { minerals: 5 });
 });
+
+entry('job', 'drone_miner', 'Drone Miner', eq('category', 'worker'),
+  block('resources', eq('category', 'planet_miners'),
+    block('produces', block('trigger', block('NOR', eq('has_deposit', 'd_space_ship_graveyard'))), eq('minerals', '4')),
+    block('produces', block('trigger', eq('has_deposit', 'd_space_ship_graveyard')), eq('alloys', '1'))));
+
+test('output an ordinary colony gives counts, and output of a planet feature does not', () => {
+  assert.deepEqual(calculate({ jobs: { drone_miner: 100 } }).net, { minerals: 4 });
+});

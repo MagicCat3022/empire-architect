@@ -150,10 +150,10 @@ test('editing the build in the Planner changes no Encyclopedia page', async ({ p
   await pickCivic(page, 'Superstitious Beliefs', 'civic_superstitious_beliefs');
   await pickCivic(page, 'Divine Council', 'civic_divine_council');
   await goTo(page, 'planet');
-  for (const tab of ['job', 'building']) {
-    await page.click(`[data-action="planet-tab"][data-value="${tab}"]`);
-    await page.locator('#stage-body [data-action="toggle"]').first().click();
-  }
+  await page.locator('#stage-body [data-action="planet-add"]').click();
+  await page.locator('#modal [data-action="planet-pick"]').first().click();
+  await page.click('#stage-body [data-action="planet-buildings"]');
+  await page.locator('#modal [data-action="planet-build"]').first().click();
 
   const after = await readEncyclopedia(page);
   expect(Object.keys(after)).toEqual(Object.keys(before));

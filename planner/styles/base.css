@@ -93,7 +93,7 @@ input::placeholder { color: var(--text-3); }
 .btn-danger { color: var(--bad); }
 .btn-danger:hover, .slot-remove:hover, .pick.is-remove:hover { color: var(--ground); background: var(--bad); }
 .wide { width: 100%; padding: .57rem .8rem; }
-.link, .workspace-nav button, .subtabs button, .menu button, .slot-name, .slot-remove, .pick, .clear-btn,
+.link, .workspace-nav button, .menu button, .slot-name, .slot-remove, .pick, .clear-btn,
 .modal-close, .modal-back, .sheet-close, .inspector-close, .authority-tile, .item, .empty-slot {
   background: none;
   border: none;

@@ -86,7 +86,7 @@ function designFacts() {
 
 // The planet class of the homeworld: the one an origin or civic sets, else the design's or a
 // planet of the build's climate.
-function homeworld() {
+export function homeworld() {
   const fixed = [build.origin, ...build.civics].flatMap(id => entries[id]?.script || [])
     .find(([key]) => key === 'habitability_preference' || key === 'homeworld')?.[2];
   if (fixed) return {planet: fixed, fixed: true};

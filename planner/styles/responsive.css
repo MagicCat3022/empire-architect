@@ -38,14 +38,12 @@
   .compare-view table { font-size: .87rem; }
   th, td { padding: .6rem .32rem; }
   .slot-remove, .pick, .empty-slot { min-height: 2.65rem; }
-  .subtabs button { padding-block: .7rem; }
 }
 @media (max-width: 31rem) {
   .brand { gap: .4rem; }
   .brand-title { font-size: 1.02rem; }
   .brand-crest svg { width: 1.8rem; height: 1.8rem; }
   .wheel-card { flex-basis: 100cqw; }
-  .horizon-pills button { padding-inline: .5rem; }
   .modal-body { padding-inline: 1rem; }
   .pill-note { text-align: left; }
 }

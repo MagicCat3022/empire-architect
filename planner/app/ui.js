@@ -1,8 +1,8 @@
 import { $, button, dialog, drawer, iconButton, plural, sheet } from './dom.js';
 import { canAdd, defaultPick, detail, inspectedPick, isPicker } from './picker.js';
-import { advancedDrawer, authorityVariantFacts, contextBuild, contextNote, contextOf, description, evidence, governmentDossier, jobEffectsDossier, modifierHTML, preview, projectionHTML, renderSourceBreakdown, sampleJob, statAmount } from './effects.js';
-import { amount, baseJob, baseOutput, build, limits, check, displayName, economy, empire, entries, escape, ethicsSeen, fields, iconImg, inspectTrail, inspected, jobAliases, labels, links, matches, modifierLabel, name, planetCheck, pretty, ref, resource, saved, selected, slotText, socket, speciesName, terms, valid, view , setInspected, setInspectTrail, pushInspectTrail, popInspectTrail } from './state.js';
-import { jobEffectRows, traditionFacts, traditionVariantsDrawer } from './planet.js';
+import { advancedDrawer, authorityVariantFacts, contextBuild, contextNote, contextOf, description, evidence, governmentDossier, modifierHTML, preview, renderSourceBreakdown, sampleJob, statAmount } from './effects.js';
+import { amount, baseJob, baseOutput, build, limits, check, displayName, economy, empire, entries, escape, ethicsSeen, fields, iconImg, inspectTrail, inspected, jobAliases, labels, links, matches, modifierLabel, name, pretty, ref, resource, saved, selected, slotText, socket, speciesName, terms, valid, view , setInspected, setInspectTrail, pushInspectTrail, popInspectTrail } from './state.js';
+import { traditionFacts, traditionVariantsDrawer } from './tradition-facts.js';
 import { mark, report, requirements } from './report.js';
 import { filtered, traitTip } from './species.js';
 import { importedBuild } from './import.js';
@@ -14,23 +14,14 @@ import { WikiEntry } from '../wiki-entry.js';
 export function sheetRow(id) {
   const k = entries[id]?.kind;
   if (!k) return `<div class="slot-card"><span class="slot-name bad">${name(id)} (unavailable)</span>${iconButton('toggle', '×', id, 'slot-remove', `Remove ${id}`)}</div>`;
-  const display = k === 'job' ? Economy.rowFor(economy,id)?.variant || Economy.rowFor(economy,id)?.id || id : id;
+  const display = id;
   const disabled = build.disabled.includes(id);
-  let qty = '';
-  if (k === 'job' || k === 'building') {
-    const step = k === 'job' ? 100 : 1;
-    qty = `<span class="qty-stepper">
-      <button data-action="step" data-value="${escape(id)}" data-delta="${-step}" aria-label="Decrease ${name(display)}">−</button>
-      <input type="number" min="1" step="1" data-id="${escape(id)}" value="${build[fields[k]][id]}" aria-label="${name(display)} ${k==='job'?'pops':'count'}">
-      <button data-action="step" data-value="${escape(id)}" data-delta="${step}" aria-label="Increase ${name(display)}">+</button>
-    </span>`;
-  }
-  // Outside the Planet page only an Off civic or origin gets the control, so the way back is always beside the tag.
-  const power = (view === 'planet' || disabled) && (k === 'origin' || k === 'civic')
-    ? `<button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="${!disabled}" aria-label="${escape(entries[id].name)} on this planet" title="Turn ${escape(entries[id].name)} ${disabled?'on':'off'} for this planet">${view !== 'planet' ? 'Off on this planet' : '<span class="switch" aria-hidden="true"></span>Counts on this planet'}</button>` : '';
+  // An Off civic or origin keeps the control beside its tag, the way back.
+  const power = disabled && (k === 'origin' || k === 'civic')
+    ? `<button class="power" data-action="power" data-value="${escape(id)}" aria-pressed="false" aria-label="${escape(entries[id].name)} on this planet" title="Turn ${escape(entries[id].name)} on for this planet">Off on this planet</button>` : '';
   return `<div class="slot-card ${disabled?'is-disabled':''}">
     ${button('jump', `${socket(display, k === 'ethic' || k === 'civic' ? 'is-round' : '', true)}<span>${name(display)}</span>`, id, 'slot-name')}
-    ${qty}${power}
+    ${power}
     ${iconButton('toggle', '×', id, 'slot-remove', `Remove ${entries[display].name}`)}
   </div>`;
 }
@@ -41,9 +32,7 @@ export function renderSheet() {
     ${ids.length ? ids.map(sheetRow).join('') : empty}
   </section>`;
   const toStep = (text, step) => button('go', text, step, 'empty-slot');
-  const toTab = (text, id) => button('planet-tab', text, id, 'empty-slot');
   const remaining = limits.ethics - check.points;
-  const pops = Object.values(build.jobs).reduce((a, b) => a + b, 0);
   const species = `<section class="sheet-block"><h3>Species type</h3>
     <div class="slot-card ${build.species ? '' : 'is-auto'}">
       ${button('go', escape(speciesName(build)), 'species', 'slot-name')}
@@ -60,12 +49,8 @@ export function renderSheet() {
       ${block('Ethics', picks('ethic'), toStep('Choose ethics', 'ethics'), remaining < 0 ? `${plural(-remaining, 'point')} over` : `${check.points} of ${limits.ethics} points`)}
       ${block('Authority', picks('authority'), toStep('Choose an authority', 'ethics'))}
       ${block('Civics', picks('civic'), toStep('Choose civics', 'civics'), slotText(check))}
-      ${report(view === 'planet' ? planetCheck : check)}
-      ${view === 'planet' ? block('Jobs', picks('job'), toTab('Add jobs', 'job'), pops ? plural(pops, 'pop') : '')
-        + block('Buildings', picks('building'), toTab('Add buildings', 'building'))
-        + block('Technologies', picks('technology'), toTab('Add technologies', 'technology'))
-        + block('Traditions', picks('tradition'), toTab('Add traditions', 'tradition')) : ''}
-      <button class="link about-link" data-action="about">About Empire Architect</button>
+      ${report(check)}
+
     </div>`;
 }
 export function renderNav() {
@@ -199,23 +184,17 @@ export const inspectorHint = {
   ethics: 'Select an ethic or authority to read what it does.',
   compare: 'Select an entry to read about it.'
 };
-export const hasDefault = () => view === 'planet' || view === 'review';
+export const hasDefault = () => view === 'review';
 export function inspectLabel(id) {
-  if (!id) return isPicker(view) ? entries[defaultPick(view)]?.name : view === 'planet' ? 'Colony balance' : 'Unlocks';
-  if (id.startsWith('#effects:')) return 'Civic effects on jobs';
+  if (!id) return isPicker(view) ? entries[defaultPick(view)]?.name : 'Unlocks';
   if (id === '#about') return 'About Empire Architect';
   return entries[id]?.name || pretty(id);
 }
 export function inspectorBody() {
   if (isPicker(view) && inspectedPick()) return detail(inspected || defaultPick(view));
   if (!inspected) {
-    if (view === 'planet') return projectionHTML();
     if (view === 'review') return unlocksHTML();
     return `<p class="inspector-hint">${inspectorHint[view]}</p>`;
-  }
-  if (inspected.startsWith('#effects:')) {
-    const row = jobEffectRows().find(r => r.j.id === inspected.slice(9));
-    return row ? jobEffectsDossier(row.j) : '';
   }
   if (inspected === '#about') {
     const mods = DATA.playset.length;
@@ -263,11 +242,11 @@ export function renderInspector() {
 }
 export function renderLayout() {
   document.body.dataset.view = view;
-  const spans = (view === 'compare' || view === 'species') && !inspected;
+  const spans = (view === 'compare' || view === 'species' || view === 'planet') && !inspected;
   $('workspace').classList.toggle('spans', spans);
   $('workspace').classList.toggle('species-view', view === 'species');
   $('inspector').hidden = spans;
-  $('inspector').classList.toggle('closable', view === 'compare');
+  $('inspector').classList.toggle('closable', view === 'compare' || view === 'planet');
 }
 export function select(id, within = false) {
   if (within) { if (id !== inspected) pushInspectTrail(inspected); }
@@ -289,10 +268,10 @@ export function inspectBack() {
   $('inspector').scrollTop = 0;
 }
 export function markCurrent() {
-  const id = inspected.replace(/^#effects:/, '');
+  const id = inspected;
   for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#stage-body .current'))) el.classList.remove('current');
   for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#stage-body [data-value], #stage-body [data-job-focus]'))) {
-    if ((el.dataset.value || el.dataset.jobFocus) === id) (el.closest('.entry, .job-impact-card') || el).classList.add('current');
+    if ((el.dataset.value || el.dataset.jobFocus) === id) (el.closest('.entry') || el).classList.add('current');
   }
 }
 export function inspect(id, within = false) {

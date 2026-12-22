@@ -24,10 +24,46 @@ import { Traits } from './traits.js';
       return Array.isArray(value) && contentOnlyTrigger(value);
     });
   }
+  // A condition tree with the answers `fact` gives for the leaves Rules cannot decide: `fact`
+  // returns whether the leaf's statement holds, or null. `override` answers a leaf Rules decides.
+  function judge(node, fact, override) {
+    if (node.type === 'leaf') {
+      if (node.holds !== null && !override?.(node)) return node.holds;
+      const answer = fact(node);
+      return answer === null ? null : node.invert ? !answer : answer;
+    }
+    const all = values => values.includes(false) ? false : values.includes(null) ? null : true;
+    const any = values => values.includes(true) ? true : values.includes(null) ? null : false;
+    const not = value => value === null ? null : !value;
+    if (node.op === 'if') {
+      for (const { when, then } of node.branches) {
+        const gate = when ? judge(when, fact, override) : true;
+        if (gate === false) continue;
+        const body = judge(then, fact, override);
+        return gate === true || body === true ? body : null;
+      }
+      return true;
+    }
+    const values = node.items.map(item => judge(item, fact, override));
+    if (node.op === 'or') return any(values);
+    if (node.op === 'nor') return not(any(values));
+    if (node.op === 'nand') return not(all(values));
+    return all(values);
+  }
+
+  // An ordinary colony has no planet feature, no planet modifier and no special planet class.
+  const ORDINARY_CLASSES = new Set(['pc_desert', 'pc_arid', 'pc_savannah', 'pc_arctic', 'pc_alpine', 'pc_tundra', 'pc_continental', 'pc_ocean', 'pc_tropical']);
+  function ordinaryColony({ key, value }) {
+    if (key === 'has_deposit' || key === 'has_modifier') return false;
+    return key === 'is_planet_class' && !ORDINARY_CLASSES.has(value) ? false : null;
+  }
+
   const matches = (condition, build) => {
     if (!condition) return true;
     const result = Rules.test(condition, build);
-    return result === null && contentOnlyTrigger(condition) ? true : result;
+    if (result !== null) return result;
+    // What holds on an ordinary colony counts. What only another planet gets stays undecided, so it is listed.
+    return contentOnlyTrigger(condition) || judge(Rules.conditions(condition, build, '', { lines: true }), ordinaryColony) || null;
   };
 
   function append(map, key, value) {
@@ -167,6 +203,8 @@ import { Traits } from './traits.js';
   const scaleKey = /^value:scripted_modifier_(?:job_weight_)?mult\|MODIFIER\|(\w+)\|{1,2}$/;
   const directKey = /^(?:colony\.|planet\.|owner\.)?modifier:(\w+)$/;
   const roboticPop = /^robotic_pop_cat_\w+_bonus_workforce_mult$/;
+  // Jobs a source gives: job_<job>_add counts workforce, job_<job>_per_pop counts per pop.
+  const slotKey = /^job_(\w+?)_(add|per_pop)$/;
   function roboticSpecies(build) {
     return DATA.speciesClasses?.find(cls => cls.id === build.species)?.archetype === 'MACHINE';
   }
@@ -242,7 +280,7 @@ import { Traits } from './traits.js';
         }
         // A job's own modifiers outside the economy are its planet and empire effects.
         const local = !group && !economyMatch(key) && !workforceKey.test(key) && !referenced.has(key);
-        if (local && (!source.row || !Number.isFinite(number(raw)))) continue;
+        if (local && ((!source.row && !slotKey.test(key)) || !Number.isFinite(number(raw)))) continue;
         if (applies === null) {
           skip(source, effectName(key), describe(trigger, ctx.build));
           continue;
@@ -788,6 +826,29 @@ import { Traits } from './traits.js';
     return { id, kind: 'trait', name: trait.name, script };
   }
 
+  // The job row a chosen job belongs to: a stub or variant id names its base job, and a hive or
+  // machine empire works the drone job in place of the regular one.
+  function resolveJob(id, build) {
+    const alias = aliases().get(id);
+    const entry = DATA.entries[id];
+    return gestaltJob(alias?.job ?? (entry?.kind === 'variant' ? entry.base : id), empireType(build));
+  }
+
+  // The jobs each selected source gives the colony. A job's own entry gives none here.
+  function jobSlots(build, ctx) {
+    const slots = [];
+    for (const [key, effects] of ctx.modifiers) {
+      const match = slotKey.exec(key);
+      if (!match || DATA.entries[match[1]]?.kind !== 'job') continue;
+      for (const effect of effects) {
+        if (effect.source.row) continue;
+        const value = amount(effect, ctx);
+        if (value) slots.push({ job: resolveJob(match[1], build), source: effect.source.entry.id, value, perPop: match[2] === 'per_pop' });
+      }
+    }
+    return slots;
+  }
+
   // Civics and the origin named in build.disabled stay in the build but count as absent.
   function calculate(selected) {
     const off = new Set(selected.disabled);
@@ -878,7 +939,7 @@ import { Traits } from './traits.js';
       const prefix = colony ? 'Colony adjustment (once, not per job): ' : 'Empire adjustment: ';
       account(id, [], { scale: 1, flat: true, prefix, notes }, ctx);
     }
-    return { net: ctx.net, jobs, notes };
+    return { net: ctx.net, jobs, notes, slots: jobSlots(build, ctx) };
   }
 
   // Sums the empire modifiers of the picked entries. `modifiers` and `conditional` map a pick id
@@ -917,4 +978,4 @@ import { Traits } from './traits.js';
     };
   }
 
-  export const Economy = { describe, calculate, aliases, rowFor, activeVariant, resolveVariant, civicSwap, summarize, ledger };
+  export const Economy = { describe, calculate, aliases, rowFor, activeVariant, resolveVariant, resolveJob, civicSwap, summarize, ledger, judge };

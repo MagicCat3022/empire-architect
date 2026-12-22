@@ -1,6 +1,6 @@
-import { $, button, drawer, plural } from './dom.js';
-import { amount, iconImg, baseJob, build, check, civicRelations, colored, economy, effectLines, effectText, eligible, empire, entries, escape, everyName, fields, link, links, list, lowerIsBetter, marked, modifierLabel, modifiers, name, names, number, paragraphs, percent, plainNumber, pretty, ref, resource, selected, shared, socket, stripBullet, targets, terms, tokenText, unmark, valid, view, relations, limits } from './state.js';
-import { conditionRows, requirements } from './report.js';
+import { button, drawer, } from './dom.js';
+import { amount, iconImg, baseJob, check, civicRelations, colored, effectLines, effectText, eligible, empire, entries, escape, everyName, fields, link, links, list, lowerIsBetter, marked, modifierLabel, modifiers, name, names, number, paragraphs, percent, plainNumber, pretty, ref, resource, selected, shared, socket, stripBullet, targets, terms, tokenText, unmark, valid, relations, limits } from './state.js';
+import { conditionRows, } from './report.js';
 import { Traits } from '../traits.js';
 import { Rules } from '../rules.js';
 import { Economy } from '../economy.js';
@@ -165,32 +165,6 @@ export function sharedEffects() {
       <span>${pair.civics.map(ref).join(', ')}</span>
       ${jobEffects(pair.effects)}
     </div>`).join('')}`) : '';
-}
-export function jobEffectsDossier(jobRow) {
-  const e = entries[jobRow.variant || jobRow.id];
-  const affectingCivics = valid.civics.filter(cid =>
-    (targets.get(cid)?.has(jobRow.id)) || (civicRelations.get(cid) || []).some(r => r.job === jobRow.id)
-  );
-  return `
-    <div class="dossier-header">
-      ${socket(jobRow.variant || jobRow.id, 'is-hero', true)}
-      <div>
-        <h2>${name(jobRow.variant || jobRow.id)}</h2>
-        ${jobRow.variant ? `<small>Base job: ${ref(jobRow.id)}</small>` : ''}
-      </div>
-    </div>
-    <div class="dossier-section">
-      <h3>Monthly output for ${plural(jobRow.pops, 'pop')}</h3>
-      ${renderSourceBreakdown(jobRow, valid)}
-    </div>
-    ${requirements(e, valid)}
-    ${description(e, valid)}
-    ${affectingCivics.length ? `<div class="dossier-section">
-      <h3>Active civics</h3>
-      <div class="source-chips">${affectingCivics.map(cid => `<span class="source-chip is-civic">${ref(cid)}</span>`).join('')}</div>
-    </div>` : ''}
-    ${view === 'planet' ? '' : button('simulate', 'Test on Planet', jobRow.id, 'wide primary')}
-    ${drawer('All civic interactions for this job', evidence(jobRow.id, valid))}`;
 }
 // A requirement's name, tied to its entry or species trait so it shows that one's icon.
 const subject = id => entries[id] || DATA.traits?.[id];
@@ -1216,14 +1190,6 @@ export function authorityVariantFacts(e) {
   const how = e.ascension ? `<p>${ascensionHow(e)}</p>` : '';
   return `<p>Replaces ${ref(e.base)} when its requirements hold.</p>${how}`;
 }
-export function balance(net, months = 1) {
-  const rows = Object.entries(net).map(([key, v]) =>
-    `<tr><td>${resource(key)}</td><td>${amount(v * months)}</td></tr>`
-  ).join('');
-  return rows
-    ? `<table><thead><tr><th>Resource</th><th>${months === 1 ? 'Monthly' : `${months} mo`}</th></tr></thead><tbody>${rows}</tbody></table>`
-    : '<p class="inspector-hint">Add jobs or buildings to see monthly output.</p>';
-}
 export function changes(net, baseline) {
   return [...new Set([...Object.keys(net), ...Object.keys(baseline)])].flatMap(key => {
     const delta = (net[key]||0) - (baseline[key]||0);
@@ -1243,40 +1209,3 @@ export function planetChanges(rows, baseRows) {
   }).join(', ');
 }
 export const jobChanges = (row, base) => [changes(row.net, base?.net || {}), planetChanges([row], base ? [base] : [])].filter(Boolean).join(', ');
-export function contributions() {
-  return valid.civics.map(id => {
-    if (build.disabled.includes(id)) return `<p>${ref(id)}: Off on this planet.</p>`;
-    const without = Economy.calculate({...valid, civics:valid.civics.filter(other => other !== id)});
-    const diff = [changes(economy.net, without.net), planetChanges(economy.jobs, without.jobs)].filter(Boolean).join(', ');
-    return `<p>${ref(id)}: ${diff || 'No modeled net change at this staffing level.'}</p>`;
-  }).join('');
-}
-export function projectionHTML() {
-  const presets = [12, 60, 120];
-  const expanded = $('inspector').querySelector('.projection')?.open;
-  if (!Object.keys(build.jobs).length && !Object.keys(build.buildings).length) return `
-    <h2>Colony balance</h2>
-    <p class="inspector-hint">Pick a preset or add jobs or buildings to see what this planet makes each month.</p>
-    ${drawer('Calculation notes', list(economy.notes,undefined,effectText), false)}`;
-  return `
-    <h2>Colony balance</h2>
-    ${balance(economy.net)}
-    <details class="drawer projection"${expanded ? ' open' : ''}>
-      <summary>Projected totals</summary>
-      <div class="horizon-bar">
-        <div class="horizon-pills">
-          ${presets.map(m => `<button data-action="months" data-value="${m}" class="${build.months === m ? 'active' : ''}">${m} mo</button>`).join('')}
-        </div>
-        <label class="horizon-input">Custom
-          <input type="number" id="months" min="1" value="${build.months}"> mo
-        </label>
-      </div>
-      ${balance(economy.net, build.months)}
-    </details>
-    ${drawer('Monthly change by civic', contributions())}
-    ${economy.jobs.map(j => drawer(
-      `<span>${name(j.id)}${j.variant ? ` → ${name(j.variant)}` : ''} (${plural(j.pops, 'pop')})</span>`,
-      renderSourceBreakdown(j, valid)
-    )).join('')}
-    ${drawer('Calculation notes', list(economy.notes,undefined,effectText), false)}`;
-}
