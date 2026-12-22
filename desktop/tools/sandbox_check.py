@@ -925,8 +925,9 @@ Start-Sleep 1
 Shot 'update-progress.png'
 $deadline = (Get-Date).AddSeconds(240)
 $updated = $false
+$target = (Get-Content 'C:\update\latest.json' -Raw | ConvertFrom-Json).version
 while ((Get-Date) -lt $deadline) {
-  if ((MatchCount $appLog 'Planner loaded') -ge 2 -and (Select-String -Path $appLog -Pattern 'Started 1\.0\.1' -Quiet -ErrorAction SilentlyContinue)) {
+  if ((MatchCount $appLog 'Planner loaded') -ge 2 -and (Select-String -Path $appLog -Pattern ("Started " + [regex]::Escape($target)) -Quiet -ErrorAction SilentlyContinue)) {
     $updated = $true
     break
   }
@@ -1018,7 +1019,7 @@ def write_lab(scenario: str, installer: Path | None = None, previous: Path | Non
                 descriptor.write_text(text.replace(local_mod, "C:/lab/userdir/mod/"), encoding="utf-8")
     if scenario == "update-apply":
         payload = REPO / "desktop" / "build" / "update-test"
-        chosen = installer or (payload / "setup-1.0.0-test.exe")
+        chosen = installer or (payload / f"setup-{current_version()}-test.exe")
         if not chosen.exists():
             raise SystemExit(f"No update test installer at {chosen}")
         shutil.copy2(chosen, LAB / "setup.exe")
