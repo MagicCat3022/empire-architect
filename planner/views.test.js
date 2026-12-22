@@ -120,6 +120,13 @@ test('a wet climate rules out a volcanic homeworld', () => {
   assert.deepEqual(Views.tally(Rules.check(organic, true)).unknown, []);
 });
 
+test('a settled pick leaves a nomadic need unmet, unless the asked origin replaces it', () => {
+  const nomadic = (id, picks) => Rules.requirements(id, {...fresh, ...picks})
+    .flatMap(s => s.tree.items ?? [s.tree]).find(t => t.key === 'is_nomadic').holds;
+  assert.equal(nomadic('civic_caravan_masters', {origin: 'origin_lithoid'}), false);
+  assert.equal(nomadic('origin_sacred_path', {origin: 'origin_lithoid'}), true);
+});
+
 test('an origin only an event hands out is not offered', () => {
   // Under One Rule is picked as one origin; the game swaps in the others after its events.
   assert.equal(Rules.offered('origin_legendary_leader'), true);

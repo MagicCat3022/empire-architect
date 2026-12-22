@@ -244,18 +244,27 @@ function options(node, want, nested) {
 function nomadClash(e) {
   const demand = Rules.nomadDemand(e.id);
   if (!demand) return '';
-  return [e.kind === 'origin' ? '' : valid.origin, valid.authority, ...valid.civics]
+  // The origin comes last: an origin that fits is only takeable once no other pick clashes.
+  return [valid.authority, ...valid.civics, e.kind === 'origin' ? '' : valid.origin]
     .find(pick => pick && pick !== e.id && ![undefined, demand].includes(Rules.nomadDemand(pick))) || '';
 }
 export function blockReason(e, result) {
   const clash = nomadClash(e);
-  if (clash) return `Remove ${token(clash)}`;
+  if (clash && entries[clash].kind !== 'origin') return `Remove ${token(clash)}`;
+  let need = '';
   for (const section of Rules.requirements(e, valid)) {
-    if (section.granted) continue;
-    if (section.tree.holds !== false) continue;
-    const text = sentence(options(section.tree, true, false));
-    if (text) return text;
+    if (section.granted || section.tree.holds !== false) continue;
+    need = sentence(options(section.tree, true, false));
+    if (need) break;
   }
+  // An empire always has an origin, so a clashing one is swapped. An entry that names its
+  // origins says which.
+  if (clash && !need.includes('⟦origin_')) {
+    return Rules.nomadDemand(e.id) === 'yes'
+      ? `Swap ${token(clash)} for a nomadic origin such as ${token('origin_default_nomads')}`
+      : `Swap ${token(clash)} for an origin such as ${token('origin_default')}`;
+  }
+  if (need) return need;
   const known = new Set([...check.errors, check.ethicsText]);
   const text = result.blocking.find(line => !known.has(line)) || result.blocking[0] || '';
   // A pick of the build that rules this entry out is the one to remove.

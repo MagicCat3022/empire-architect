@@ -358,7 +358,9 @@ import { Traits } from './traits.js';
     /** @type {{traits: Set<string>, flags: Set<string>, species: Map<string, any>, nomadic?: string, settled?: string, preference?: any}} */
     const p = ctx.profile = { traits: new Set(), flags: new Set(), species: new Map() };
     const b = ctx.build;
-    for (const id of [b.origin, b.authority, ...b.civics]) {
+    // An origin asked about takes the place of the picked one, whose demands then end.
+    const replaced = ctx.design !== b.origin && DATA.entries[ctx.design]?.kind === 'origin';
+    for (const id of [replaced ? '' : b.origin, b.authority, ...b.civics]) {
       const entry = DATA.entries[id];
       if (!entry) continue;
       let preference;
@@ -655,7 +657,8 @@ import { Traits } from './traits.js';
         // Taking an entry that demands one kind of empire makes the empire that kind.
         const own = ctx.design && !ctx.lines ? nomadDemand(ctx.design) : undefined;
         const nomadic = p.nomadic || own === 'yes', settled = p.settled || own === 'no';
-        result = nomadic && settled ? null : Boolean(nomadic);
+        // Picks of both kinds clash: the entry asked about is the one whose need is not met.
+        result = nomadic && settled ? (own ? own !== 'yes' : null) : Boolean(nomadic);
         break;
       }
       case 'has_climate': return atom(ctx, ctx.build.climate ? ctx.build.climate === value : null, invert, key, value);

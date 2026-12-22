@@ -74,7 +74,7 @@ export function sections(screen) {
     if (reason === null) open.push(e);
     else if (reason) (groups.get(reason) || groups.set(reason, []).get(reason)).push(e);
   }
-  const conflict = reason => /^(?:Conflicts|Remove|Not with)/.test(reason) ? 0 : 1;
+  const conflict = reason => /^(?:Conflicts|Remove|Swap|Not with)/.test(reason) ? 0 : 1;
   const blocked = [...groups].sort(([a, x], [b, y]) => conflict(a) - conflict(b) || y.length - x.length || a.localeCompare(b));
   const words = [...typed?.words || [], ...keys.flatMap(key => filter.get(key)?.words || []).map(word => word.toLowerCase())];
   return {

@@ -20,6 +20,18 @@ test('a blocked origin names the pick it needs, and a met need reports no confli
   await expect(needs).not.toContainText('conflicts with');
 });
 
+test('a settled origin in the way of a nomadic pick is swapped, not just removed', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'origin');
+  await page.click('#stage-body [data-action="toggle"][data-value="origin_lithoid"]');
+  // Another origin takes the place of the settled one, so only its ethic is missing.
+  await tile(page, 'origin_sacred_path').click();
+  await expect(page.locator('#inspector .pick-reason')).toHaveText('Needs Spiritualist');
+  await goTo(page, 'civics');
+  await page.click('#stage-body .item[data-value="civic_caravan_masters"]');
+  await expect(page.locator('#inspector .pick-reason')).toHaveText('Swap Calamitous Birth for a nomadic origin such as Voidfarers');
+});
+
 test('a civic row shows its drawbacks before the civic is added', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'civics');
