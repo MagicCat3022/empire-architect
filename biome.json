@@ -1,0 +1,72 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "planner/**/*.js",
+      "planner/**/*.css",
+      "tests/**/*.js",
+      "tools/**/*.js",
+      "tools/**/*.mjs",
+      "desktop/ui/**/*.js",
+      "desktop/ui/**/*.css",
+      "playwright.config.js",
+      "!planner/dist",
+      "!planner/icons",
+      "!planner/data.js",
+      "!planner/glossary.js",
+      "!planner/scripts.js",
+      "!tools/stellaris_lab"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "style": {
+        "noDescendingSpecificity": "off"
+      },
+      "suspicious": {
+        "noAssignInExpressions": "off",
+        "noShadowRestrictedNames": "off",
+        "noRedundantUseStrict": "off"
+      },
+      "preset": "recommended"
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "planner/rules.js"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noThenProperty": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "planner/saves.js"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noControlCharactersInRegex": "off"
+          }
+        }
+      }
+    }
+  ]
+}

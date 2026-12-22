@@ -15,6 +15,9 @@ import io
 import ipaddress
 import json
 import os
+import shutil
+import subprocess
+import sys
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -26,8 +29,12 @@ import designs
 from eac_wiki.playset import PlaysetError
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-COMPRESSIBLE = {".html", ".js", ".css", ".svg", ".json"}
+REPO = Path(ROOT).parent
+DIST = Path(ROOT) / "dist"
+BUILD_SCRIPT = REPO / "tools" / "build_assets.mjs"
+COMPRESSIBLE = {".html", ".js", ".css", ".svg", ".json", ".map"}
 DAY = "public, max-age=86400"
+YEAR = "public, max-age=31536000, immutable"
 LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
 MAX_BODY = 1 << 20
 
@@ -38,16 +45,62 @@ ENCODERS = {
 
 # (path, encoding) -> (mtime_ns, compressed bytes).
 _cache: dict[tuple[str, str], tuple[int, bytes]] = {}
+_assets_lock = threading.Lock()
+
+
+def source_files() -> list[Path]:
+    planner = Path(ROOT)
+    files = [planner / "index.html", *(planner.glob("*.css")), *(planner.glob("*.js"))]
+    files += [*(planner / "app").glob("*.js"), *(planner / "styles").glob("*.css")]
+    keep = {"data.js", "glossary.js", "scripts.js"}
+    return [path for path in files if path.is_file() and path.name not in keep and not path.name.endswith(".test.js")]
+
+
+def assets_stale() -> bool:
+    manifest = DIST / "manifest.json"
+    if not manifest.is_file() or not (DIST / "index.html").is_file():
+        return True
+    built = manifest.stat().st_mtime_ns
+    return any(path.stat().st_mtime_ns > built for path in source_files())
+
+
+def ensure_assets() -> None:
+    """Rebuilds planner/dist when a source file is newer than the last build."""
+    if not assets_stale():
+        return
+    with _assets_lock:
+        if not assets_stale():
+            return
+        node = shutil.which("node")
+        if not node:
+            raise RuntimeError("Node.js is required to build the planner assets.")
+        result = subprocess.run(
+            [node, str(BUILD_SCRIPT)], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "").strip()
+            raise RuntimeError(f"planner asset build failed: {detail}")
 
 
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def end_headers(self):
-        # Code and data revalidate on every load, since the server serves the working tree.
-        icon = urlsplit(self.path).path.startswith("/icons/")
-        self.send_header("Cache-Control", DAY if icon else "no-cache")
+        # Hashed build output and copied icons stay cached; source files and data revalidate.
+        path = urlsplit(self.path).path
+        if path.startswith("/dist/") and path != "/dist/index.html":
+            cache = YEAR
+        elif path.startswith("/icons/"):
+            cache = DAY
+        else:
+            cache = "no-cache"
+        self.send_header("Cache-Control", cache)
         super().end_headers()
+
+    def translate_path(self, path):
+        if urlsplit(path).path in ("/", "/index.html"):
+            return str(DIST / "index.html")
+        return super().translate_path(path)
 
     def do_GET(self):
         url = urlsplit(self.path)
@@ -124,6 +177,12 @@ class Handler(SimpleHTTPRequestHandler):
         return 200, result
 
     def send_head(self):
+        try:
+            ensure_assets()
+        except RuntimeError as exc:
+            self.log_error("%s", exc)
+            self.send_error(500, "Asset build failed", str(exc))
+            return None
         path = self.translate_path(self.path)
         accepted = {t.split(";")[0].strip() for t in self.headers.get("Accept-Encoding", "").split(",")}
         encoding = next((e for e in ENCODERS if e in accepted), None)
@@ -185,6 +244,11 @@ def main():
     parser.add_argument("--designs", type=Path, default=designs.DESIGNS_FILE,
                         help="The game's saved empire designs file (default: %(default)s).")
     args = parser.parse_args()
+    try:
+        ensure_assets()
+    except RuntimeError as exc:
+        print(exc, file=sys.stderr)
+        raise SystemExit(1) from exc
     with Server((args.bind, args.port), partial(Handler, directory=ROOT), args.designs) as server:
         print(f"Serving {ROOT} on http://{args.bind}:{args.port}/ with designs from {args.designs}", flush=True)
         server.serve_forever()

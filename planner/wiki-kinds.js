@@ -1,7 +1,8 @@
 // The column, facet and section config of each Encyclopedia category other than Civics.
 // Nothing here reads the open build.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
+import { Wiki } from './wiki.js';
+import { WikiCatalog } from './wiki-catalog.js';
 
   const escape = text => RichText.escape(text);
   const plain = text => RichText.plain(text);
@@ -115,8 +116,10 @@
 
   const summaryText = row => row.wiki.summary?.[0]?.text || '';
 
+  /** @param {string} id @param {string} label @param {(row: any) => any} value @param {any} [options] */
   const text = (id, label, value, {width, className = 'wiki-secondary', sort = value, ...rest} = {}) =>
     ({id, label, width, className, sort, cell: row => value(row) ? escape(value(row)) : DASH, ...rest});
+  /** @param {string} id @param {string} label @param {(row: any) => any} value @param {any} [options] */
   const number = (id, label, value, {show = format, width = 'var(--wk-num)', ...rest} = {}) =>
     ({id, label, width, num: true, sort: value, cell: row => value(row) === undefined ? DASH : escape(show(value(row))), ...rest});
   const costColumn = {
@@ -298,7 +301,7 @@
   const traitGroup = row => row.wiki.category && row.wiki.category !== 'trait' ? row.wiki.category : 'Other';
   const traitGroups = grouping('trait', traitGroup, ['Biological', 'Machine']);
   // "Other" closes the list.
-  traitGroups.options.sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other'));
+  traitGroups.options.sort((a, b) => Number(a[0] === 'Other') - Number(b[0] === 'Other'));
   const points = row => row.wiki.points;
   WikiCatalog.kind('trait', {
     noun: ['species trait', 'species traits'],
@@ -319,7 +322,7 @@
   };
   const resourceGroup = row => row.wiki.category || 'Other';
   const resourceGroups = grouping('resource', resourceGroup, ['Basic', 'Advanced', 'Strategic', 'Rare', 'Research', 'Unity', 'Influence']);
-  resourceGroups.options.sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other'));
+  resourceGroups.options.sort((a, b) => Number(a[0] === 'Other') - Number(b[0] === 'Other'));
   WikiCatalog.kind('resource', {
     noun: ['resource', 'resources'],
     columns: [
@@ -335,7 +338,7 @@
   // The mechanical groups come first; the game's catch-all "Concepts" group closes the list.
   const conceptGroup = row => row.wiki.group === 'Concepts' || !row.wiki.group ? 'Other concepts' : row.wiki.group;
   const conceptGroups = grouping('concept', conceptGroup);
-  conceptGroups.options.sort((a, b) => (a[0] === 'Other concepts') - (b[0] === 'Other concepts'));
+  conceptGroups.options.sort((a, b) => Number(a[0] === 'Other concepts') - Number(b[0] === 'Other concepts'));
   WikiCatalog.kind('concept', {
     noun: ['concept', 'concepts'],
     columns: [
@@ -347,5 +350,4 @@
     sections: conceptGroups.sections
   });
 
-  globalThis.WikiKinds = {amounts, ethics, related, usedFor};
-})();
+  export const WikiKinds = {amounts, ethics, related, usedFor};

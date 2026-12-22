@@ -1,0 +1,31 @@
+/* Review summary */
+/* Review */
+.summary-view { display: flex; flex-direction: column; gap: .6rem; padding: .35rem var(--gutter) 1.5rem; min-width: 0; }
+.review-status { display: grid; gap: .35rem; padding: .6rem .85rem .7rem; background: var(--row); border-left: 2px solid var(--frame); }
+.review-status:has(.is-bad) { border-left-color: var(--bad); }
+.review-status:not(:has(.is-bad)):has(.is-warn) { border-left-color: var(--text-3); }
+.review-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; color: var(--text); }
+.review-line .condition-mark { align-self: center; flex: none; }
+.review-line.is-note { color: var(--text-2); }
+.review-dot { flex: none; align-self: center; width: .7em; height: .7em; margin: 0 .2em; border: 1.5px solid var(--text-3); border-radius: 50%; }
+.review-status .report-box { margin-top: .1rem; }
+.off-notice { display: grid; gap: .15rem; padding: .5rem .8rem; background: var(--row); border-left: 2px solid var(--text-3); }
+.gov-summary { display: flex; flex-direction: column; gap: .4rem; }
+.gov-summary h4 { color: var(--text-2); font-size: 1rem; margin-top: .3rem; }
+.gov-current { display: flex; flex-direction: column; gap: .15rem; }
+.ascension-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .35rem; }
+.ascension-list li { margin: 0; }
+.ascension-list .link { text-align: left; }
+.gov-titles p { color: var(--text-2); }
+.weight-modifier p { color: var(--text-3); }
+.summary-rows { display: flex; flex-direction: column; }
+.summary-row > summary { padding: .5rem 0; color: var(--text-2); }
+.summary-row > summary > span { flex: 1; min-width: 0; }
+.summary-row > summary > b { white-space: nowrap; }
+.summary-row[open] > summary { color: var(--text); }
+.summary-sources { padding: 0 0 .6rem .9rem; font-size: .93rem; }
+.summary-conditional { display: flex; flex-direction: column; gap: .2rem; }
+.summary-conditional small { color: var(--text-3); }
+.unlock-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: .5rem; }
+.unlock-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem .8rem; min-width: 0; }
+.unlock-list small { color: var(--text-3); }

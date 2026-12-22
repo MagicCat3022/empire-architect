@@ -1,11 +1,15 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-require('./data.js');
-require('./glossary.js');
-require('./keywords.js');
-require('./richtext.js');
-require('./rules.js');
-require('./wiki-entry.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+await import('./data.js');
+await import('./glossary.js');
+const { KeywordGuide } = await import('./keywords.js');
+globalThis.KeywordGuide = KeywordGuide;
+const { RichText } = await import('./richtext.js');
+globalThis.RichText = RichText;
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { WikiEntry } = await import('./wiki-entry.js');
+globalThis.WikiEntry = WikiEntry;
 
 const entries = {...DATA.entries};
 for (const [id, term] of Object.entries(GLOSSARY.terms)) entries[id] = {...term, id, script: []};

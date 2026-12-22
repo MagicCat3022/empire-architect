@@ -20,6 +20,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* biome-ignore lint/complexity/noImportantStyles: hidden elements must stay hidden over component display rules */
 [hidden] { display: none !important; }
 body, h1, h2, p, dl, dd { margin: 0; }
 

@@ -1,12 +1,14 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 
-require('./data.js');
-require('./glossary.js');
-require('./rules.js');
-require('./traditions.js');
+await import('./data.js');
+await import('./glossary.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { Traditions } = await import('./traditions.js');
+globalThis.Traditions = Traditions;
 
 const build = (ethics, authority) => ({
   name: 'Test', species: '', ethics, authority, origin: 'origin_default', civics: [], jobs: {}, buildings: {},

@@ -1,10 +1,12 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-require('./data.js');
-require('./rules.js');
-require('./economy.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+await import('./data.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { Economy } = await import('./economy.js');
+globalThis.Economy = Economy;
 
 // The user machine build from the planner's reference builds.
 const machineBuild = {

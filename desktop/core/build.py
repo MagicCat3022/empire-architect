@@ -2,10 +2,10 @@
 
 Usage: python desktop/core/build.py
 
-The script freezes planner_core.py with PyInstaller into desktop/build/core/planner-core/ and
-copies the planner's code and styles into desktop/build/planner/. It keeps its own virtual
-environment in desktop/build/venv with the pinned requirements, so the system Python needs no
-packages.
+The script builds the planner's hashed scripts and styles with Node, freezes planner_core.py with
+PyInstaller into desktop/build/core/planner-core/, and stages the built page into
+desktop/build/planner/. It keeps its own virtual environment in desktop/build/venv with the
+pinned requirements, so the system Python needs no packages.
 """
 
 from __future__ import annotations
@@ -26,22 +26,31 @@ PYTHON = VENV / ("Scripts/python.exe" if sys.platform == "win32" else "bin/pytho
 GENERATED = {"data.js", "glossary.js", "scripts.js"}
 
 
-def run(*args: str | Path) -> None:
-    subprocess.run([str(arg) for arg in args], check=True)
+def run(*args: str | Path, cwd: Path | None = None) -> None:
+    subprocess.run([str(arg) for arg in args], check=True, cwd=cwd)
+
+
+def build_assets() -> None:
+    node = shutil.which("node")
+    if node is None:
+        raise SystemExit("Node.js is required to build the planner assets.")
+    run(node, "tools/build_assets.mjs", cwd=REPO)
 
 
 def stage_planner() -> None:
-    """Copies index.html and the planner's scripts, styles, images and title font, without tests and generated data."""
+    """Copies the built page, its hashed assets, the icon and the title font, without tests and generated data."""
     target = BUILD / "planner"
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
-    for file in (REPO / "planner").iterdir():
-        code = file.name in {"index.html", "OFL-Orbitron.txt"} or file.suffix in {".css", ".js", ".svg", ".ttf"}
-        if file.is_file() and code and not file.name.endswith(".test.js") and file.name not in GENERATED:
-            shutil.copy2(file, target / file.name)
+    dist = REPO / "planner" / "dist"
+    shutil.copytree(dist, target / "dist")
+    shutil.copy2(dist / "index.html", target / "index.html")
+    for name in ("OFL-Orbitron.txt", "Orbitron.ttf", "favicon.svg"):
+        shutil.copy2(REPO / "planner" / name, target / name)
 
 
 def main() -> None:
+    build_assets()
     stage_planner()
     if not PYTHON.exists():
         venv.create(VENV, with_pip=True)

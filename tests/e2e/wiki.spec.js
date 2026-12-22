@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test');
-const { openPlanner, goTo } = require('./helpers');
+import { test, expect } from '@playwright/test';
+import { openPlanner, goTo } from './helpers.js';
 
 const view = page => page.locator('#wiki-view .wiki-view');
 const title = page => view(page).locator('h1');

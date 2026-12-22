@@ -1,7 +1,9 @@
 // The Encyclopedia's category pages: a filter row and a sortable table that loads 50 rows at a time.
 // The filter, sort and query state lives in the route. Nothing here reads the open build.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
+import { Rules } from './rules.js';
+import { Wiki } from './wiki.js';
+import { WikiSearch } from './wiki-search.js';
 
   const PAGE = 50;
   const TYPES = [['standard', 'Standard'], ['corporate', 'Corporate'], ['hive', 'Hive Mind'], ['machine', 'Machine Intelligence'], ['none', 'Not for players']];
@@ -146,7 +148,7 @@
       .map(row => ({row, section: config.sections ? sectionRank(row) : 0, value: column ? column.sort(row) : row.name}))
       .sort((a, b) => (a.section - b.section) * (column?.bySection ? sign : 1)
         // A row with no value stays at the end in both directions.
-        || missing(a.value) - missing(b.value)
+        || Number(missing(a.value)) - Number(missing(b.value))
         || sign * (typeof a.value === 'number' ? a.value - b.value : compare(a.value ?? '', b.value ?? ''))
         || compare(a.row.name, b.row.name))
       .map(item => item.row);
@@ -286,10 +288,10 @@
     fill(el, table, (history.state?.wiki?.scroll || 0) + el.clientHeight);
   }
 
-  globalThis.WikiCatalog = {
+  export const WikiCatalog = {
     // Sets one category's noun, columns, facets, sections, rows or default sort.
+    /** @param {string} kind @param {Record<string, any>} config */
     kind: (kind, config) => configs.set(kind, config),
     render, configure, readState, writeState, select, rowsFor, effectCount, cells: {effects: effectsCell, requires: requiresCell}
   };
-  globalThis.Wiki?.register('category', render);
-})();
+  Wiki?.register('category', render);

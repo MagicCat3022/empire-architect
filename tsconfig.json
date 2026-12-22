@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "target": "es2024",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["planner/app/*.js", "planner/*.js", "planner/globals.d.ts"],
+  "exclude": ["planner/*.test.js", "planner/dist", "planner/data.js", "planner/glossary.js", "planner/scripts.js"]
+}

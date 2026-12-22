@@ -1,14 +1,18 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 
-require('./data.js');
-require('./glossary.js');
-require('./rules.js');
-require('./economy.js');
-require('./connections.js');
-require('./views.js');
+await import('./data.js');
+await import('./glossary.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { Economy } = await import('./economy.js');
+globalThis.Economy = Economy;
+const { Connections } = await import('./connections.js');
+globalThis.Connections = Connections;
+const { Views } = await import('./views.js');
+globalThis.Views = Views;
 
 const machine = {
   name: 'Syn',

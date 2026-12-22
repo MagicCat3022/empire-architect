@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test');
-const { openPlanner, goTo, nextStep } = require('./helpers');
+import { test, expect } from '@playwright/test';
+import { openPlanner, goTo, nextStep } from './helpers.js';
 
 test('Next and Back move focus to the new step heading', async ({ page }) => {
   await openPlanner(page);

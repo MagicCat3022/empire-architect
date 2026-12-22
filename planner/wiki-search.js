@@ -1,7 +1,7 @@
 // Encyclopedia search: the index, the ranking, the grouped dropdown under the field in the top
 // strip and its keyboard handling. Nothing here reads the open build.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
+import { Wiki } from './wiki.js';
 
   // How a name can match, best first. A match found only after correcting a typo ranks TYPO lower.
   const [EXACT, PREFIX, WORD, PART, ALIAS, ALIAS_PREFIX, ALIAS_PART, LETTERS, EFFECT, TEXT, TYPO] = [0,1,2,3,4,5,6,7,8,9,10];
@@ -265,8 +265,7 @@
   // Ids of one category that match a filter query, or null when the query filters nothing.
   const matches = (query, kind) => normalize(query) ? current().rank(query, kind).map(hit => hit.doc.id) : null;
 
-  globalThis.WikiSearch = {index, matches};
-  if (!globalThis.Wiki) return;
+  export const WikiSearch = {index, matches};
 
   const {escape} = RichText;
   const count = new Intl.NumberFormat('en').format;
@@ -318,7 +317,7 @@
     return (from ? '…' : '') + marked(text, ranges, icons, from);
   }
 
-  function mount(input, {api}) {
+  function mount(input, {_api}) {
     const field = input.closest('.wiki-search');
     const hint = field.querySelector('kbd');
     const root = input.closest('#wiki-view');
@@ -442,14 +441,14 @@
     panel.addEventListener('mousedown', event => event.preventDefault());
     panel.addEventListener('click', event => {
       if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      if (event.target.closest('a')) leave();
+      if (/** @type {HTMLElement} */ (event.target).closest('a')) leave();
     });
 
     document.addEventListener('keydown', event => {
       if (root.hidden || event.defaultPrevented || event.altKey || document.querySelector('dialog[open]')) return;
       const command = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k';
       const slash = event.key === '/' && !event.ctrlKey && !event.metaKey
-        && !event.target.closest?.('input, textarea, select, [contenteditable]');
+        && !/** @type {HTMLElement} */ (event.target).closest?.('input, textarea, select, [contenteditable]');
       if (!command && !slash) return;
       event.preventDefault();
       if (document.activeElement === input) input.select();
@@ -464,4 +463,3 @@
   }
 
   Wiki.register('search', mount);
-})();

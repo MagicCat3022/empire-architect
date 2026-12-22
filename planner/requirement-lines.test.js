@@ -1,5 +1,5 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
+import test from 'node:test';
+import assert from 'node:assert/strict';
 
 const eq = (key, value) => [key, '=', value];
 const value = id => eq('value', id);
@@ -12,7 +12,8 @@ globalThis.DATA = {
   wiki: { entries: {} },
 };
 globalThis.GLOSSARY = { terms: {} };
-require('./rules.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
 
 const entry = (id, kind, name, script = [], wiki = {}) => {
   DATA.entries[id] = { id, kind, name, script };

@@ -1,4 +1,4 @@
-const { expect } = require('@playwright/test');
+import { expect } from '@playwright/test';
 
 async function openPlanner(page) {
   const errors = [];
@@ -19,4 +19,4 @@ async function nextStep(page) {
   await page.locator('#stage-foot [data-action="go"]').last().click();
 }
 
-module.exports = { openPlanner, goTo, nextStep };
+export { openPlanner, goTo, nextStep };

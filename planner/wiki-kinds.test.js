@@ -1,10 +1,12 @@
+const exports = {"rules": "Rules", "economy": "Economy", "connections": "Connections", "finder": "Finder", "possible": "Possible", "saves": "Saves", "governments": "Governments", "views": "Views", "traditions": "Traditions", "keywords": "KeywordGuide", "richtext": "RichText", "wiki": "Wiki", "wiki-catalog": "WikiCatalog", "wiki-traditions": "WikiTraditions", "wiki-kinds": "WikiKinds", "wiki-search": "WikiSearch", "wiki-entry": "WikiEntry"};
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 
 for (const file of ['data', 'glossary', 'keywords', 'rules', 'traditions', 'richtext', 'wiki-catalog', 'wiki-traditions', 'wiki-kinds']) {
-  require(`./${file}.js`);
+  if (exports[file]) { const m = await import(`./${file}.js`); globalThis[exports[file]] = m[exports[file]]; }
+  else await import(`./${file}.js`);
 }
 
 test('a resource column counts the unconditional blocks, not the ones only some empires get', () => {

@@ -1,7 +1,9 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-require('./keywords.js');
-require('./richtext.js');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { KeywordGuide } = await import('./keywords.js');
+globalThis.KeywordGuide = KeywordGuide;
+const { RichText } = await import('./richtext.js');
+globalThis.RichText = RichText;
 
 const {inline} = RichText.init({entries: {
   'resource:unity': {id: 'resource:unity', name: 'Unity', kind: 'resource', icon: 'icons/resources/unity.webp'},

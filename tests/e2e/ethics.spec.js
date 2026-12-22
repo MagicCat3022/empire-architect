@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test');
-const { openPlanner, goTo } = require('./helpers');
+import { test, expect } from '@playwright/test';
+import { openPlanner, goTo } from './helpers.js';
 
 test('the wheel names each ethic for assistive tech and marks the selected ones', async ({ page }) => {
   await openPlanner(page);

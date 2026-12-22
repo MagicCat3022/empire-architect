@@ -1,5 +1,4 @@
-(() => {
-  'use strict';
+import { Rules } from './rules.js';
 
   const PATH_ORDER = ['Cybernetic', 'Synthetic', 'Genetic', 'Psionic'];
 
@@ -213,5 +212,4 @@
     return evaluateAscensions(build, ascensions().filter(group => ascensionAvailable(build, group.flag)));
   }
 
-  globalThis.Governments = { list, current, forAscension, availableAscensions, ascensionCards };
-})();
+  export const Governments = { list, current, forAscension, availableAscensions, ascensionCards };

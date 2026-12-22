@@ -346,7 +346,7 @@ The Encyclopedia is its own script and stylesheet, not more of `app.js`:
 - **`planner/wiki.css`** and **`planner/wiki-entry.css`** — shell, home, list, table, filters, search dropdown; entry page, infobox, sections. Both start from the token block in `planner/planner.css` and never redefine app-wide selectors.
 - **Tests:** `planner/wiki.test.js`, `planner/wiki-search.test.js`, `planner/wiki-entry.test.js`, `planner/richtext.test.js` for pure helpers; `tests/e2e/wiki.spec.js` for the browser flows.
 
-`planner/index.html` (parent-owned) loads the new scripts and styles with `?v=` versions. The parent also bumps `?v=` after each slice that changes a wiki file.
+`planner/index.html` (parent-owned) uses `{{asset:NAME}}` placeholders; `tools/build_assets.mjs` bundles each wiki script and stylesheet into hashed files with source maps and writes `planner/dist/index.html`.
 
 `app.js` changes stay small and are owned by the integration slice:
 
@@ -568,7 +568,7 @@ Game UI and the Stellaris art direction:
 
 ## Implementation slices
 
-Each slice owns its files, so slices after the shell contract can run in parallel. The parent owns `planner/index.html` and bumps asset versions.
+Each slice owns its files, so slices after the shell contract can run in parallel. The parent owns `planner/index.html` and the `{{asset:NAME}}` placeholders that the asset build resolves.
 
 ### Slice 0 — Shell, route and shared renderer
 
@@ -614,7 +614,7 @@ Each slice owns its files, so slices after the shell contract can run in paralle
 
 ### Slice 6 — Integration, legacy cleanup and e2e
 
-- **Owns:** `planner/app.js` (legacy wiki branches only), `tests/e2e/wiki.spec.js`, `planner/planner.css` (remove dead wiki-only rules if safe); `planner/index.html` version bumps (parent).
+- **Owns:** `planner/app.js` (legacy wiki branches only), `tests/e2e/wiki.spec.js`, `planner/planner.css` (remove dead wiki-only rules if safe); `planner/index.html` asset placeholders (parent).
 - **Work:** remove `wikiKind` branches and wiki-only paths from `listKind`, `filterRow`, `stageHead`, `treeOpen`, `inspectorBody`, `inspectorHint`, `renderStage` and `renderInspector`; keep `go('wiki')` routing and the shared array of views; move keyboard shortcuts so `/` focuses the wiki search only when the Encyclopedia view is active; add Playwright flows: open the Encyclopedia (lands on the last category), filter Civics by Type, open an entry, open search, Enter on a result, back/forward, deep link reload, `#build=` share link coexistence, and a check that editing the build in the Planner changes nothing in any Encyclopedia page; run the full test suites and record results.
 - **Acceptance:** full `node --test planner/*.test.js`, planner Python tests, desktop tests and `npm run test:e2e` pass; the Planner steps, Planet, Compare and Reviews are unchanged against a baseline screenshot; final civics, entry and search screenshots match the mockups.
 - **Screenshots:** final civics, entry and search at 1920×1080 and 1280×800.

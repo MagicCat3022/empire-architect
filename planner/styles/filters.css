@@ -1,0 +1,63 @@
+/* Search, filters, list rows, shared entry rows and concept icons */
+/* Filters and lists */
+.filter-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .7rem; }
+.search-bar { position: relative; display: flex; flex: 1 1 11rem; align-items: center; }
+.search-icon { position: absolute; left: .68rem; pointer-events: none; }
+#query { width: 100%; padding: .55rem 2.35rem; text-overflow: ellipsis; }
+#query::-webkit-search-cancel-button, #query::-webkit-search-decoration { display: none; -webkit-appearance: none; }
+.clear-btn { position: absolute; right: .22rem; }
+.field { display: grid; gap: .15rem; font-size: .82rem; color: var(--text-3); }
+#against { width: min(24rem, 100%); }
+.field select { width: 11rem; max-width: 100%; padding: .5rem 1.9rem .5rem .6rem; font-size: .94rem; color: var(--text); }
+.planet-controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem 1.4rem; }
+.planet-settings, .planet-settings label, .preset-pick { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.planet-settings { gap: .45rem 1.2rem; font-size: .93rem; color: var(--text-2); }
+.planet-settings input { margin: 0; }
+.planet-settings select, .preset-pick select { padding: .35rem 1.7rem .35rem .5rem; }
+.preset-box { display: grid; gap: .4rem; }
+.preset-pick { font-size: .93rem; color: var(--text-2); }
+.preset-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .45rem .55rem; font-size: .9rem; background: var(--rail-bg); border: 1px solid var(--hairline); }
+.preset-confirm span { flex: 1 0 100%; }
+.preset-confirm button { flex: 1; padding: .32rem .4rem; }
+.subtabs { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: calc(var(--gutter) - .8rem); }
+.subtabs button { flex: none; padding: .5rem .8rem; color: var(--text-2); }
+.subtabs button:hover { color: var(--text); background: var(--row-hover); }
+/* One chevron for every select, drawn like the disclosure chevrons. */
+select {
+  appearance: none;
+  padding-right: 1.9rem;
+  background: var(--ground) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%2393a09a' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") right .65rem center / .62rem no-repeat;
+}
+select:hover { background-color: var(--row-hover); }
+.results-list { padding-bottom: 1rem; }
+@container (min-width: 35rem) {
+  [data-view="civics"] .results-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: .5rem; }
+  [data-view="civics"] .results-list > :not(.entry) { grid-column: 1 / -1; }
+}
+.entry, .item { display: flex; align-items: center; gap: .7rem; }
+.entry { padding: 0 var(--gutter); }
+[data-view="civics"] .entry { padding-inline: .5rem .25rem; }
+/* Concept icons borrowed from the game's focus icons (crossed swords) read as a failed requirement. */
+.term-concept .resource-icon[src*="text_icon_focus_"] { display: none; }
+[data-view="civics"] .results-list { align-items: start; padding-inline: var(--gutter); }
+.entry:hover, .job-impact-card:hover { background: var(--row); }
+.entry:hover .item-meta b { color: var(--amber); }
+/* The inspected row takes the hover surface: red numbers on --row-selected fall below 4.5:1. */
+.entry.current, .job-impact-card.current { background: var(--row-hover); box-shadow: inset 3px 0 var(--frame); }
+.authority-tile.is-selected, .entry.is-chosen, .choice.is-chosen {
+  color: var(--amber);
+  background: var(--row-selected);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+.item, .item:hover { flex: 1; padding: .5rem 0; background: none; text-align: left; color: inherit; }
+.item-meta { display: grid; min-width: 0; gap: .18rem; }
+.item-meta b { font-weight: 500; }
+.item-meta small { font-weight: 400; }
+.entry:has(.block-reason) { flex-wrap: wrap; }
+.block-reason { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; margin: -.25rem 0 .5rem; padding-left: calc(2.25rem + .7rem); color: var(--text-3); font-size: .88rem; }
+.off-tag { color: var(--text-2); }
+.entry.is-conflict:not(:hover, :focus-within) { color: var(--text-3); }
+.entry.is-conflict:not(:hover, :focus-within) img { opacity: .65; }
+.pick { color: var(--text-2); width: 2.25rem; height: 2.25rem; font-size: 1.45rem; }
+.pick:hover { background: var(--row-selected); }
+.pick.is-remove { color: var(--amber); }

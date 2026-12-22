@@ -1,9 +1,9 @@
-const { defineConfig } = require('@playwright/test');
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
+import { defineConfig } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const dataFile = path.join(__dirname, 'planner', 'data.js');
+const dataFile = path.join(import.meta.dirname, 'planner', 'data.js');
 if (!fs.existsSync(dataFile)) {
   throw new Error(
     'Missing planner/data.js. Generate it first:\n' +
@@ -33,7 +33,7 @@ function freePort() {
 const port = freePort();
 const baseURL = `http://localhost:${port}`;
 
-module.exports = defineConfig({
+export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -50,7 +50,7 @@ module.exports = defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `python -X utf8 planner/serve.py --port ${port}`,
+    command: `node tools/build_assets.mjs && python -X utf8 planner/serve.py --port ${port}`,
     url: baseURL,
     reuseExistingServer: false,
     stderr: 'ignore',

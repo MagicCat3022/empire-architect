@@ -45,11 +45,19 @@ python -X utf8 planner/generate.py --game-root "C:\Program Files (x86)\Steam\ste
 
 The command writes `planner/data.js`, `planner/glossary.js`, `planner/scripts.js` and `planner/icons/`, and takes about 30 to 110 s. Change `--game-root` to your Stellaris install folder. If your Stellaris user folder is not in Documents, pass it with `--user-dir`. `--mod-path MOD=FOLDER` loads the playset mod named by MOD or its Workshop id from FOLDER, in load order.
 
+Install the JavaScript dependencies once:
+
+```
+npm install
+```
+
 Serve the planner and open http://localhost:8765/:
 
 ```
 python -X utf8 planner/serve.py
 ```
+
+`serve.py` bundles the scripts and styles with esbuild into `planner/dist/` the first time and again whenever a source file changes; refresh the page after an edit. Run `npm run build` on its own to write the same hashed files for a desktop build or an inspection of the output.
 
 Run the tests from the repo root:
 

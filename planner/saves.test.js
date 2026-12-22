@@ -1,8 +1,9 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-require('./saves.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const { Saves } = await import('./saves.js');
+globalThis.Saves = Saves;
 
 const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', resort:false});
 

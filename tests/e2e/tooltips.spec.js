@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test');
-const { openPlanner, goTo } = require('./helpers');
+import { test, expect } from '@playwright/test';
+import { openPlanner, goTo } from './helpers.js';
 
 test('clicking a tile closes its locked tip', async ({ page }) => {
   await openPlanner(page);

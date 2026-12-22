@@ -23,6 +23,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* biome-ignore lint/complexity/noImportantStyles: hidden elements must stay hidden over component display rules */
 [hidden] { display: none !important; }
 body, h1, h2, h3, p, pre, ol, dl, dd { margin: 0; }
 
@@ -301,5 +302,6 @@ button.primary {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* biome-ignore lint/complexity/noImportantStyles: reduced motion disables every transition */
   * { transition: none !important; }
 }

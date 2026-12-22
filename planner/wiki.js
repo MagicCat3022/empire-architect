@@ -1,7 +1,6 @@
 // The Encyclopedia shell: hash routes, history, the category rail, the top strip and breadcrumbs.
 // Views register themselves and render into the content area; none of them reads the open build.
-(() => {
-  'use strict';
+import { RichText } from './richtext.js';
 
   const PREFIX = '#/wiki';
   const storeKey = 'eac.wiki';
@@ -32,6 +31,7 @@
 
   // Ids such as resource:unity stay readable; only characters that end a path segment are encoded.
   const segment = text => String(text).replace(/[%/?#\s]/g, encodeURIComponent);
+  /** @param {{kind?: string, id?: string, section?: string, params?: URLSearchParams|string|Record<string, string>}} [route] */
   function href({kind = '', id = '', section = '', params} = {}) {
     const path = [kind, id, id && section].filter(Boolean).map(part => `/${segment(part)}`).join('');
     const query = String(new URLSearchParams(params || ''));
@@ -172,6 +172,18 @@
   function mount(element, hooks) {
     root = element;
     api = hooks;
+    // Back, forward and a typed address. The planner handles the steps into and out of the view.
+    window.addEventListener('popstate', () => {
+      if (!visible || !parse(location.hash)) return;
+      if (history.state?.wiki) at = depth();
+      else {
+        // A typed address is a new step: it drops the entries ahead of the one it left.
+        write('replaceState', location.href, {depth: at + 1, scroll: 0});
+        try { sessionStorage.setItem(maxKey, String(at)); }
+        catch { /* Forward stays disabled. */ }
+      }
+      render();
+    });
     root.innerHTML = `<aside class="wiki-rail"><nav aria-label="Categories"></nav></aside>
       <div class="wiki-main">
         <div class="wiki-strip">
@@ -205,20 +217,7 @@
     }, {passive: true});
   }
 
-  // Back, forward and a typed address. The planner handles the steps into and out of the view.
-  window.addEventListener('popstate', () => {
-    if (!visible || !parse(location.hash)) return;
-    if (history.state?.wiki) at = depth();
-    else {
-      // A typed address is a new step: it drops the entries ahead of the one it left.
-      write('replaceState', location.href, {depth: at + 1, scroll: 0});
-      try { sessionStorage.setItem(maxKey, at); }
-      catch { /* Forward stays disabled. */ }
-    }
-    render();
-  });
-
-  globalThis.Wiki = {
+  export const Wiki = {
     mount, show, hide, navigate, replace, parse, href, categoryOf, category, categories,
     open: id => navigate({kind: categoryOf(id), id}),
     route: () => current,
@@ -226,4 +225,3 @@
     // 'entry:<kind>' take precedence for one kind; 'search' receives (input, {api}) once.
     register: (name, render) => views.set(name, render)
   };
-})();

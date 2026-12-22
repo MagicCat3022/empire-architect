@@ -1,8 +1,8 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-const { parseArgs, run } = require('./inspect_data.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseArgs, run } from './inspect_data.js';
 
 test('parseArgs takes flags before or after the command and its arguments', () => {
   const before = parseArgs(['find', '--kind', 'civic', 'technocracy', '--json']);

@@ -1,5 +1,5 @@
-const { test, expect } = require('@playwright/test');
-const { openPlanner, nextStep } = require('./helpers');
+import { test, expect } from '@playwright/test';
+import { openPlanner, nextStep } from './helpers.js';
 
 test('the User machine reference build reaches a clean Review', async ({ page }) => {
   const errors = await openPlanner(page);

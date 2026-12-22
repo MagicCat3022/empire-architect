@@ -1,7 +1,7 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
 const eq = (key, value) => [key, '=', value];
 const value = id => eq('value', id);
 const item = id => ['', '', id];
@@ -179,7 +179,8 @@ DATA.speciesClasses = [
       eq('authority', [eq('NOR', [value('auth_corporate'), value('auth_hive_mind')])])]),
   ] },
 ];
-require('./rules.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
 const texts = node => node.type === 'leaf' ? [node.text]
   : node.branches ? node.branches.flatMap(({ when, then }) => [...(when ? texts(when) : []), ...texts(then)])
   : node.items.flatMap(texts);

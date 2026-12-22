@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(__dirname, '..');
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLANNER_DIR = path.join(ROOT, 'planner');
 const DATA_FILE = path.join(PLANNER_DIR, 'data.js');
 const GLOSSARY_FILE = path.join(PLANNER_DIR, 'glossary.js');
@@ -160,9 +163,9 @@ function parseArgs(argv) {
 
 let loadedData = false;
 let loadedGlossary = false;
-let loadedRules = false;
-let loadedEconomy = false;
-let loadedConnections = false;
+let loadedRules = null;
+let loadedEconomy = null;
+let loadedConnections = null;
 let connectionsCache = null;
 
 function missingFile(relative, hint) {
@@ -183,32 +186,29 @@ function loadData() {
 }
 
 function loadRules() {
-  const data = loadData();
+  loadData();
   if (!loadedRules) {
-    require(path.join(PLANNER_DIR, 'rules.js'));
-    loadedRules = true;
+    loadedRules = require(path.join(PLANNER_DIR, 'rules.js')).Rules;
   }
-  return globalThis.Rules;
+  return loadedRules;
 }
 
 function loadEconomy() {
-  const data = loadData();
+  loadData();
   loadRules();
   if (!loadedEconomy) {
-    require(path.join(PLANNER_DIR, 'economy.js'));
-    loadedEconomy = true;
+    loadedEconomy = require(path.join(PLANNER_DIR, 'economy.js')).Economy;
   }
-  return globalThis.Economy;
+  return loadedEconomy;
 }
 
 function loadConnections(data) {
   loadEconomy();
   if (!loadedConnections) {
-    require(path.join(PLANNER_DIR, 'connections.js'));
-    loadedConnections = true;
+    loadedConnections = require(path.join(PLANNER_DIR, 'connections.js')).Connections;
   }
   if (!connectionsCache) {
-    connectionsCache = globalThis.Connections({
+    connectionsCache = loadedConnections({
       entries: data.entries,
       relations: data.relations,
       categories: data.categories,
@@ -962,11 +962,11 @@ function run(argv, options = {}) {
   }
 }
 
-if (require.main === module) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = run(process.argv.slice(2));
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   process.exitCode = result.code;
 }
 
-module.exports = { parseArgs, run };
+export { parseArgs, run };

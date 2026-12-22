@@ -1,0 +1,11 @@
+/* Species type picker */
+/* Species type picker */
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .4rem; padding: 0 var(--gutter); }
+.choice-title { padding: 1.1rem var(--gutter) .4rem; font-size: 1rem; color: var(--text-3); }
+.choice { display: grid; align-content: start; gap: .15rem; min-height: 3rem; padding: .7rem .8rem; text-align: left; color: var(--text-2); }
+.choice:hover { background: var(--row); color: var(--text); }
+.choice.current { background: var(--row-selected); box-shadow: inset 3px 0 var(--frame); }
+.choice.is-conflict:not(:hover, :focus-visible) { color: var(--text-3); }
+.choice-note { display: grid; gap: .25rem; margin: .1rem var(--gutter) .3rem; padding: .55rem .8rem; background: var(--row); border-left: 2px solid var(--text-3); font-size: .94rem; }
+.choice-note b { font-weight: 600; }
+.choice-note p { color: var(--text-2); max-width: none; }

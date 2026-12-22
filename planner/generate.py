@@ -4852,7 +4852,6 @@ def build_wiki(entries: Entries, glossary: dict, scripts: Scripts, groups: dict,
     species_trait_set = set(trait_terms)
     concept_terms = [term_id for term_id, term in terms.items()
                      if term.get("kind") == "concept" and term_id not in species_trait_set]
-    trait_term_set = species_trait_set
     term_ids = [*trait_terms, *resource_terms, *concept_terms]
     reference_ids = set(term_ids)
     visible_ids = set(visible)

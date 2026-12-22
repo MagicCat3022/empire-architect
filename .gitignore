@@ -1,4 +1,5 @@
 # Generated planner files
+planner/dist/
 planner/data.js
 planner/data.js.tmp
 planner/glossary.js

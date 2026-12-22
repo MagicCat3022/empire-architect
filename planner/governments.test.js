@@ -1,10 +1,12 @@
 'use strict';
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-require('./data.js');
-require('./rules.js');
-require('./governments.js');
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+await import('./data.js');
+const { Rules } = await import('./rules.js');
+globalThis.Rules = Rules;
+const { Governments } = await import('./governments.js');
+globalThis.Governments = Governments;
 
 const empty = {
   ethics: [], authority: '', origin: 'origin_default', civics: [],
