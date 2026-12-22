@@ -13,6 +13,29 @@ test('Next and Back move focus to the new step heading', async ({ page }) => {
   await expect(page.locator('.species-title')).toBeFocused();
 });
 
+test('the update banner of the desktop app covers no Next or Back button', async ({ page }) => {
+  // The desktop app injects this object; its update check reports a newer version.
+  await page.addInitScript(() => {
+    window.__TAURI__ = {core: {invoke: async command => command === 'check_update' ? {available: true, version: '9.9.9', notes: ''} : null}};
+  });
+  await openPlanner(page);
+  const banner = page.locator('.desktop-update');
+  await expect(banner).toBeVisible();
+  const covered = [];
+  for (const width of [1180, 1456, 1920]) {
+    await page.setViewportSize({width, height: 780});
+    for (const view of ['species', 'origin', 'ethics', 'civics', 'review']) {
+      await goTo(page, view);
+      const box = await banner.boundingBox();
+      for (const button of await page.locator('#stage-foot button:visible').all()) {
+        const at = await button.boundingBox();
+        if (at.x + at.width > box.x && at.y + at.height > box.y) covered.push(`${view} at ${width}: ${await button.innerText()}`);
+      }
+    }
+  }
+  expect(covered).toEqual([]);
+});
+
 test('summary disclosures hide the native marker and draw the app chevron', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'civics');

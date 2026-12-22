@@ -145,6 +145,8 @@
 html.has-update-banner .stage-foot {
   padding-right: calc(var(--gutter, 1rem) + max(0px, 23rem + 1.15rem - var(--right, 0px) + .8rem));
 }
+/* Without the right panel, the stage reaches the banner. */
+html.has-update-banner :is(#workspace.spans, [data-view="review"]) .stage-foot { --right: 0px; }
 @media (max-width: 960px) {
   html.has-update-banner .stage-foot { padding-right: calc(var(--gutter, 1rem) + 23rem + 1.15rem + .8rem); }
 }
