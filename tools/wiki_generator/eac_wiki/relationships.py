@@ -257,7 +257,7 @@ def collect_positive_civics(
 
     def visit(current: Block, negated: bool = False) -> None:
         for entry in current.entries:
-            child_negated = negated or entry.key in _NEGATIONS or entry.operator == "!="
+            child_negated = negated or (entry.key or "").upper() in _NEGATIONS or entry.operator == "!="
             if (
                 entry.key in _CIVIC_TESTS
                 and isinstance(entry.value, Scalar)
@@ -492,6 +492,7 @@ def _support_relations(
         # modifier that structure supplies.
         root_civics: set[str] = set()
         root_calls: set[str] = set()
+        required: list[set[str]] = []
         for entry in entity.block.entries:
             if entry.key in gating_keys and isinstance(entry.value, Block):
                 civics, calls = collect_positive_civics(
@@ -499,6 +500,12 @@ def _support_relations(
                 )
                 root_civics.update(civics)
                 root_calls.update(calls)
+                if entry.key == "potential" and civics:
+                    required.append(civics)
+        # Every `potential` block holds at once: a pirate building's job for non-hierarchical
+        # empires is no job of a civic that is only one of the two.
+        for civics in required:
+            root_civics &= civics
         if root_civics:
             candidates.append(
                 (

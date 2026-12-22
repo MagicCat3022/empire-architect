@@ -124,88 +124,90 @@ says their numbers leave traits out.
 
 ## Civics filter
 
+The screen follows Linear's filters (<https://linear.app/docs/filters>): a button per category opens
+a searchable menu, and each picked filter is a chip with a subject, a verb and ×. The mockups show an
+earlier layout with rows of icons.
+
 ### The player's questions
 
 1. What have I picked, and how many slots are left?
-2. Which civics give what I want (a resource, a job, a topic) and fit my ethics?
-3. What does each one do?
-4. Which can I take now?
+2. Which civics add, boost or lower a job, a resource or a topic?
+3. Which of them can I still get, and which can I take now?
+4. Why does each one match, and what does it cost me?
 5. Why can't I take the others, and what would I have to change?
 
-### One control
+"I play a Politician build. Which civics add Politicians, and which can I still get?" takes a typed
+word and two clicks: "Politician adds" under the field, then "Can be picked".
 
-One field holds the picked filters and the typed text. Under it are two rows of game icons with
-their names, "Raises" (resources) and "Needs ethic", and the "Can take now" switch. The buttons and
-the typed suggestions add the same filters. Filters combine: a civic matches when it meets all of them.
+### The head
 
-| Filter | Meaning |
-| --- | --- |
-| Raises Unity, Energy, … | The civic gives more of it itself or through a job it adds or changes. A penalty does not count |
-| Raises or adds a job | The same for a job |
-| Needs an ethic | The civic's requirements name the ethic |
-| A topic (Stability, Amenities, Slaves, …) | `Finder`'s topics |
-| Can take now | Adding it breaks no rule |
+One field holds the typed text. Beside it, one segmented control, **Show**. Under it, the three
+category buttons, the picked chips and, from two chips on, **Match: All · Any**. The head takes two
+lines at 1920 and three at 1280 with three chips.
 
-**Job tags mean what a player means.** Today the chip "Researcher Job" filters to
-`primitive_researcher_2`, a job of early-age primitives whose name is "Researcher". The filter
-offers only jobs an empire in the planner can have, and takes job groups from the game's file, so
-"Researchers" means Physicists, Biologists and Engineers.
-
-**Typing.** The list itself follows the text: it shows the civics that match, open ones first, then
-the reason groups, and the right panel shows the first open match. Matching words are marked.
-Filters that match the text sit above the list under "Add as a filter". `WikiSearch.matches`
-already forgives typos: `technocrasy` finds Technocracy, and `sprit` finds Crusader Spirit, Path of
-the Self and Spiritual Seekers. Filter names need the same scorer, which `wiki-search.js` does not
-export.
-
-### Regions
-
-- **Left, the list.** Picked civics, the civics open to you, then the rest under one heading per
-  reason ("Conflicts with Imperial Cult", "Needs Competitive or Fanatic Competitive"). A row has
-  the icon, name, effect text with game icons and the matching word marked, "+N more" and an add
-  button. A row holds two lines of effect text; a second effect that does not fit counts under
-  "+N more".
-- **Right, the civic.** Icon, name, lore, all effects, requirements and "Add civic". Effects and
-  requirements carry inline game icons and Encyclopedia links, as the Encyclopedia pages do.
-
-The reason is a heading, so the player sees it where they look and no row repeats it. "Can take
-now" hides these groups and ends the list with a link: "Show 14 more that need a change".
-
-### Glance, hover and click
-
-- **At a glance:** slots, picks, filters, what each civic does, and why the others are out.
-- **Hover:** the game's civic tooltip.
-- **Click on a row:** shows the civic on the right. **Add** or **×** changes the build.
-- **Click on a heading's ethic or civic name:** opens that step.
-
-### What goes
-
-"Available, Reachable, Everything, Overlap", the affected-job button strip, "Filter by effect",
-"Choose up to 4 civics" and the empty side panel. The panel shows the first open civic.
-
-### Empty and error states
-
-- **No match:** "No civic meets all of these. Remove a filter." The filters stay in the field.
-- **Matches, none open:** the reason groups show, under "None can be taken now".
-- **No civic picked:** the "Your civics" group is absent.
-
-### Data
-
-| Element | Exists today | Needs |
+| Show | Lists | Tooltip |
 | --- | --- | --- |
-| Name, icon, lore, effect text | `DATA.entries[id]` `name`, `icon`, `desc`, `effects`, `script` modifiers | |
-| Modifier lines | `DATA.modifierNames`, `percentStats` | A name for `job_*_per_pop` keys; the resource or job a modifier names, for its icon |
-| Raises, jobs, topics | `Finder(DATA, Connections(DATA)).facts` | |
-| Needs ethic | `Rules.requirements` | |
-| Reason | The new sentence in `Rules.check(build).errors` after adding the civic; civics the game withholds at creation are left out | |
-| Typo tolerance | `WikiSearch.matches` | Export the scorer for filter names |
+| All (default) | Every civic the game offers at creation | Including ones your picks rule out |
+| Can be picked | What the empire can still get by adding picks, without removing one | You can still get by adding picks, without removing any |
+| Right now | What the empire may add as it stands | Your picks allow as they are |
+
+Can be picked and Right now count the free civic slots and ethic points. With every slot used they
+list no civic, say "All 3 slots are used. Remove a civic to take another." and offer "Show all".
+
+The ethics are picked on their own screen, so no filter names one. Typed text such as "materialist"
+still finds the civics that need it.
+
+### Jobs, Resources and Topics
+
+Each button opens a menu with its own search, which forgives typos. An entry has the game's icon,
+its name and how many civics match under the other filters and Show. Values that match none are
+left out. Jobs holds every job an empire in the planner can have, once per name, under the game's
+job groups; a group entry ("All Researchers") stands for its jobs.
+
+The chip's verb is a menu that offers only the verbs that match something:
+
+| Category | Verb | Finder effect |
+| --- | --- | --- |
+| Jobs | affects (default) | any of the below |
+| Jobs | adds | `jobs`: the civic or a building it unlocks gives the job |
+| Jobs | boosts | `boost` |
+| Jobs | changes | `change`: the job is converted or re-weighted |
+| Jobs | lowers | `penalty` |
+| Resources | affects (default), raises, lowers | `boost` and `via`; `penalty` (upkeep and costs are not gains) |
+| Topics | affects (default), raises, lowers | the sign of the modifier the topic counts |
+
+A fact counts only if it can hold for the empire that takes the civic, so a job only a gestalt can
+employ never matches a civic an individual empire takes.
+
+### Typing
+
+The list follows the text: civics whose name or text matches, open ones first, then the reason
+groups. Matching words are marked. Under the field, up to three job, resource or topic values that
+match the text offer their verbs with counts ("Politician — affects 41, adds 19, boosts 30 …").
+Picking one replaces the text with a chip. Enter takes the first offer. A word only a filter knows
+lists what that filter affects and says so.
+
+### Results
+
+- **Why it matches** comes first in the row: the filter's name, marked, and what the civic does to it
+  ("Politician: adds Politician jobs through Noble Estates"). Then the civic's own effect lines and
+  its drawbacks.
+- **Order:** the civics that do the most for the picked filters first.
+- **Groups:** open civics, then one heading per reason ("Needs Libertarian"). Can be picked keeps
+  the headings; Right now lists none.
+- **No match** says why and offers the step that helps: "Show them" (matches that need another
+  pick), "Show all" (matches the picks rule out), "Remove the … filter", or "Clear search".
+
+### Keyboard
+
+"/" reaches the field. Arrows walk offers, rows and menu entries. Enter picks. Escape closes a menu
+and returns to its button, or clears the field. Backspace in an empty field drops the last chip.
 
 ### Origin
 
-Origin uses the same field, icon rows and "Can take now" switch. It keeps its picture grid and a
-detail panel, as the game does. The panel shows the effects of the hovered or chosen origin, so the
-closed "More details" goes. Origins that are out sit below the open ones, under the same reason
-headings. No reason is hover-only. There is no Origin mockup.
+Origin shares the head, its menus and its Show control. The why line stands under each tile's name.
+An origin replaces the picked one, so slots do not matter there. The picture grid and the detail
+panel stay.
 
 ## Import from game
 

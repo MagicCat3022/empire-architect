@@ -3463,6 +3463,20 @@ NAMED_OBJECTS = (("zones", "zone", "districts"), ("districts", "district", "dist
                  ("starbase_modules", "starbase_module", "modules"))
 
 
+# The game's picture for each topic the Civics filter offers.
+TOPIC_ICONS = {
+    "slaves": "text_icons/slavery", "robots": "text_icons/auth_machine_intelligence_text",
+    "stability": "text_icons/tooltip_stability", "amenities": "text_icons/tooltip_amenities",
+    "housing": "text_icons/tooltip_housing", "growth": "text_icons/icon_text_pop",
+    "crime": "text_icons/tooltip_crime", "naval": "fleet_capacity_icon",
+    "armies": "text_icons/text_icon_defense_army", "politics": "concepts/concept_factions",
+    "diplomacy": "resources/diplomatic_weight", "leaders": "icon_leader",
+    "ships": "text_icons/text_icon_military_ship", "espionage": "resources/intel_encryption",
+    "empire_size": "text_icons/text_icon_empire_sprawl", "traditions": "text_icons/icon_text_traditions",
+    "districts": "text_icons/tooltip_district",
+}
+
+
 def name_icons(entries: Entries, scripts: Scripts, catalog: LocalizationCatalog, icons: Icons) -> dict[str, str]:
     """The icon of each game object without a planner entry that a civic's or origin's effect text
     highlights by name, or names as a district specialization."""
@@ -5538,6 +5552,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
     for climate, planet in (("Wet", "pc_continental"), ("Dry", "pc_desert"), ("Cold", "pc_arctic")):
         if planet in homeworlds:
             name_art.setdefault(climate, f"icons/planets/{planet}.webp")
+    topic_icons = {topic: icons.convert(f"gfx/interface/icons/{art}.dds") for topic, art in TOPIC_ICONS.items()}
     icons.finish()
     warnings.extend(scripts.warnings)
     warnings.extend(catalog.warnings)
@@ -5584,7 +5599,7 @@ def generate(wiki: WikiGenerator) -> tuple[dict, dict]:
         **trait_rows,
         "categories": categories, "modifierGroups": modifiers, "modifierNames": modifier_names,
         "scaleLabels": scale_labels(entries.entries, catalog, scripts),
-        "names": planner_names, "labels": labels, "nameIcons": name_art,
+        "names": planner_names, "labels": labels, "nameIcons": name_art, "topicIcons": topic_icons,
         "percentStats": sorted(key for key in entries.stat_keys | render.percentage_flags.keys() if is_percentage(key)),
         "warnings": sorted(set(warnings)),
     }, glossary

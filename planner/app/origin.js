@@ -1,7 +1,7 @@
 import { $, iconButton } from './dom.js';
-import { build, effectText, entries, escape, filters, inspected, name, offTag, originSort, query, shows } from './state.js';
+import { build, effectText, entries, escape, inspected, name, offTag, originSort, query } from './state.js';
 import { RichText } from '../richtext.js';
-import { defaultPick, emptyNote, detail, head as pickerHead, mark, moreLink, openHeading, reasonHeading, sections, suggestions, tagNote } from './picker.js';
+import { defaultPick, emptyNote, detail, head as pickerHead, mark, moreLink, openHeading, reasonHeading, explain, sections, suggestions, tagNote, warm } from './picker.js';
 import { namesakes, rowObserver, selectField, setPageRows } from './list.js';
 
 export function head() {
@@ -24,11 +24,11 @@ export function render() {
         <img class="origin-picture" src="${escape(e.picture)}" alt="" width="220" height="115" loading="lazy">
         <span class="origin-name">${mark(name(e.id), words)}${note ? `<small>${effectText(note, e.id, escape)}</small>` : ''}${offTag(build, e.id)}</span>
       </button>
+      ${explain('origin', state, e.id).why}
       ${reason ? '' : iconButton('toggle', on ? '×' : '+', e.id, `pick ${on ? 'is-remove' : ''}`, `${on ? 'Remove' : 'Add'} ${entries[e.id].name}`)}
     </li>`;
   };
   const group = (title, list, reason = '') => list.length ? `${title}<ul class="origin-grid">${list.map(e => tile(e, reason)).join('')}</ul>` : '';
-  const takeable = shows.origin === 'fit';
   // As many columns as fit; each reason group takes the columns its tiles need, so short groups
   // share a row.
   const style = getComputedStyle($('stage-body'));
@@ -40,12 +40,13 @@ export function render() {
   const matches = tagNote(state)
     + openHeading(state)
     + group('<h3>Open to you</h3>', open)
-    + (takeable ? moreLink(state.hidden) : reasons ? `<div class="origin-reasons" style="--cols: ${columns}">${reasons}</div>` : '')
-    + (!open.length && !blocked.length && (state.filtered || filters.origin.length) ? emptyNote('origin') : '');
+    + (reasons ? `<div class="origin-reasons" style="--cols: ${columns}">${reasons}</div>` : '')
+    + (!open.length && !blocked.length && (state.filtered || state.hidden) ? emptyNote('origin') : moreLink(state.hidden));
   const yours = group('<h3>Your origin</h3>', chosen);
   $('stage-body').style.setProperty('--cols', String(columns));
   $('stage-body').innerHTML = query.trim() ? matches + yours : yours + matches;
   suggestions('origin');
+  warm('origin');
   setPageRows(null);
   rowObserver?.disconnect();
 }

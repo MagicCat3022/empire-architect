@@ -1,11 +1,12 @@
-// What the Civics and Origin screens share: the one field with its filters and typed search, the
-// "Can take now" switch, the reason groups and the detail panel.
+// What the Civics and Origin screens share: the typed search, the filter menus and chips, the
+// Show switch, the reason groups and the detail panel.
 import { $, button, stageTitle } from './dom.js';
-import { amount, artOf, limits, ref, targets, blank, build, candidate, candidateBuild, check, creationOptions, effectText, entries, everyName, escape, filters, finder, inspected, link, name, originSort, query, shows, socket, stepOf, stripBullet, tokenText, paragraphs, baseJob, valid, view } from './state.js';
+import { amount, artOf, limits, ref, targets, blank, build, candidate, candidateBuild, check, creationOptions, effectText, entries, everyName, escape, filters, finder, inspected, link, name, originSort, query, shows, socket, stepOf, stripBullet, tokenText, paragraphs, baseJob, valid, view, matchAny, creation, modifierLabel, modifierName, pretty } from './state.js';
 import { blockReason, conditionalEffects, councilorPositions, effects, jobChanges, jobImpact, startBuildings } from './effects.js';
 import { conditionRows } from './report.js';
 import { jobTags } from './list.js';
-import { Filters, positiveEthics } from '../filters.js';
+import { CATEGORIES, Filters, VERBS, positiveEthics } from '../filters.js';
+import { Possible } from '../possible.js';
 import { Economy } from '../economy.js';
 import { Rules } from '../rules.js';
 import { Views } from '../views.js';
@@ -20,7 +21,7 @@ export function filtersFor(screen) {
   if (!built.has(screen)) {
     const kind = KINDS[screen];
     built.set(screen, Filters({
-      kind, entries, finder, modifierGroups: DATA.modifierGroups, modifierNames: DATA.modifierNames || {}, canonical: baseJob,
+      kind, entries, finder, modifierGroups: DATA.modifierGroups, modifierNames: DATA.modifierNames || {}, topicIcons: DATA.topicIcons, canonical: baseJob,
       options: creationOptions.filter(e => e.kind === kind),
       excluded: id => jobTags(entries[id]).some(tag => NEVER.includes(tag)),
       needs: id => positiveEthics(Rules.requirements(id, blank())),
@@ -43,52 +44,122 @@ export function obstacle(e) {
 
 // Whether another civic goes over the slot limit.
 export const slotsBlock = e => e.kind === 'civic' && candidate(e.id).slotsFull;
+export const slotsUsedUp = () => check.civicPoints >= check.civicLimit;
 export const fullNotice = () => `All ${check.civicLimit} slots are used. Remove a civic to take another.`;
 export const canAdd = e => obstacle(e) === null && !slotsBlock(e);
 // What the build's own checks say against a picked entry.
 export const conflictsOf = e => check.errors.filter(text => text.startsWith(`${e.name} `));
 
-// Entries in the order the screen lists them: the picked ones, the open ones, then one group per
-// reason. Picked entries stay listed whatever the filters say.
-export function sections(screen) {
+// The empire that takes an entry by adding picks and removing none, or null. Origins replace
+// the picked one, as in the game.
+const reached = new Map(), blankReached = new Map();
+let reachedFor, ownErrors;
+export function reachBuild(id) {
+  if (reachedFor !== check) {
+    reached.clear();
+    reachedFor = check;
+    ownErrors = new Set(Rules.check(creation).errors);
+  }
+  if (!reached.has(id)) {
+    const origin = entries[id].kind === 'origin';
+    const choices = origin ? {...creation, origin: ''} : creation;
+    reached.set(id, Possible.complete(choices, id, origin ? new Set(Rules.check(choices).errors) : ownErrors));
+  }
+  return reached.get(id);
+}
+// A reason that names a pick in the way needs a removal; the others may only need an addition.
+const REMOVAL = /^(?:Conflicts|Remove|Swap|Not with)/;
+export function canBePicked(e) {
+  if (slotsBlock(e)) return false;
+  const reason = obstacle(e);
+  return reason === null || reason !== '' && !REMOVAL.test(reason) && !!reachBuild(e.id);
+}
+const passes = (e, show) => show === 'now' ? canAdd(e) : show === 'reach' ? canBePicked(e) : obstacle(e) !== '';
+
+// The empire that takes an entry: the current one after adding the picks it asks for, else any
+// empire that can.
+function takingBuild(id) {
+  const reason = obstacle(entries[id]);
+  const takes = reason !== '' && !REMOVAL.test(reason || '') && reachBuild(id);
+  if (takes) return takes;
+  if (!blankReached.has(id)) blankReached.set(id, Possible.complete(blank(), id, new Set(Rules.check(blank()).errors)));
+  return blankReached.get(id) || candidateBuild(id);
+}
+const applies = (id, fact) => finder.applies(fact, takingBuild(id));
+
+// Finding that empire takes a search per entry. It runs in short slices once a screen is drawn,
+// so the first keystroke or menu finds it done.
+let warming;
+export function warm(screen) {
+  clearTimeout(warming);
+  const ids = creationOptions.filter(e => e.kind === KINDS[screen]).map(e => e.id);
+  const slice = () => {
+    const until = performance.now() + 12;
+    while (ids.length && performance.now() < until) takingBuild(ids.pop());
+    if (ids.length) warming = setTimeout(slice);
+  };
+  warming = setTimeout(slice, 30);
+}
+
+// A typed verb works as one more filter, on top of the chips that are set.
+function meetingAsk(filter, {value, verb}, chips) {
+  const found = [...filter.meeting([{key: value.key, verb}], false, applies)].filter(([id]) => !chips || chips.has(id));
+  return new Map(found.map(([id, hit]) => {
+    const also = chips?.get(id);
+    return [id, {score: hit.score + (also?.score || 0), why: [...hit.why, ...(also?.why || []).filter(each => each.chip.key !== value.key)]}];
+  }));
+}
+// The entries of a screen that meet the typed text and the filters, picked ones left out, best first.
+function matching(screen, chips) {
   const filter = filtersFor(screen), kind = KINDS[screen];
-  const keys = filters[screen];
-  const met = filter.meeting(keys, (id, fact) => finder.applies(fact, candidateBuild(id)));
-  let typed = query.trim() ? filter.text(query) : null;
-  // A word only a tag knows lists the entries of that tag.
-  const tag = typed && !typed.ids.length ? filter.suggest(query, keys)[0] : undefined;
-  const tagged = tag && filter.meeting([tag.key], (id, fact) => finder.applies(fact, candidateBuild(id)));
-  if (tagged) typed = {ids: [...tagged].sort((a, b) => b[1] - a[1]).map(([id]) => id), words: typed.words};
+  const [ask] = filter.asked(query);
+  const met = ask ? meetingAsk(filter, ask, filter.meeting(chips, matchAny[screen], applies)) : filter.meeting(chips, matchAny[screen], applies);
+  let typed = query.trim() && !ask ? filter.text(query) : null;
+  // A word only a job, resource or topic knows lists what affects it.
+  const tag = typed && !typed.ids.length ? filter.named(query).find(v => !chips.some(c => c.key === v.key)) : undefined;
+  const tagged = tag && filter.meeting([{key: tag.key, verb: 'affects'}], false, applies);
+  if (tagged) typed = {ids: [...tagged].sort((a, b) => b[1].score - a[1].score).map(([id]) => id), words: typed.words};
   const chosen = new Set(screen === 'civics' ? build.civics : build.origin ? [build.origin] : []);
   const all = creationOptions.filter(e => e.kind === kind);
   const place = typed && new Map(typed.ids.map((id, i) => [id, i]));
   const rows = all.filter(e => !chosen.has(e.id) && (!typed || place.has(e.id)) && (!met || met.has(e.id)));
   if (typed) rows.sort((a, b) => place.get(a.id) - place.get(b.id));
-  else if (met) rows.sort((a, b) => met.get(b.id) - met.get(a.id));
+  else if (met) rows.sort((a, b) => met.get(b.id).score - met.get(a.id).score);
+  return {rows, met, typed, ask, tag: tagged ? tag : undefined, chosen: all.filter(e => chosen.has(e.id))};
+}
+
+// Entries in the order the screen lists them: the picked ones, the open ones, then one group per
+// reason. Picked entries stay listed whatever the filters say.
+export function sections(screen) {
+  const filter = filtersFor(screen), show = shows[screen], chips = filters[screen];
+  const {rows, met, typed, ask, tag, chosen} = matching(screen, chips);
   // The Origin grid keeps the game's order or goes by name, unless typed text ranks it.
   if (screen === 'origin' && !query.trim()) {
     rows.sort(originSort === 'game' ? (a, b) => a.order - b.order : (a, b) => a.name.localeCompare(b.name));
   }
   const open = [], groups = new Map();
+  let hidden = 0;
   for (const e of rows) {
     const reason = obstacle(e);
-    if (reason === null) open.push(e);
-    else if (reason) (groups.get(reason) || groups.set(reason, []).get(reason)).push(e);
+    if (reason === '') continue;
+    if (!passes(e, show)) hidden++;
+    else if (reason === null) open.push(e);
+    else (groups.get(reason) || groups.set(reason, []).get(reason)).push(e);
   }
-  const conflict = reason => /^(?:Conflicts|Remove|Swap|Not with)/.test(reason) ? 0 : 1;
+  const conflict = reason => REMOVAL.test(reason) ? 0 : 1;
   const blocked = [...groups].sort(([a, x], [b, y]) => conflict(a) - conflict(b) || y.length - x.length || a.localeCompare(b));
-  const words = [...typed?.words || [], ...keys.flatMap(key => filter.get(key)?.words || []).map(word => word.toLowerCase())];
+  const named = [...chips.map(c => filter.get(c.key)), ask?.value].flatMap(value => value?.words || []);
+  const words = [...typed?.words || [], ...named.map(word => word.toLowerCase())];
   return {
-    chosen: all.filter(e => chosen.has(e.id)), open, blocked, words,
-    hidden: blocked.reduce((sum, [, list]) => sum + list.length, 0),
+    chosen, open, blocked, words, hidden, met,
     filtered: !!(typed || met),
     // What to say when the entries listed are a tag's and not the typed word's.
-    tag: tagged && open.length + blocked.length ? tag : undefined,
+    tag: open.length + blocked.length ? tag : undefined,
   };
 }
 // The line above a tag's entries, shown when no name or text holds the typed word.
 export const tagNote = state => state.tag
-  ? `<p class="empty-state">Nothing is named “${escape(query.trim())}”. These match ${escape(state.tag.label)}.</p>` : '';
+  ? `<p class="empty-state">Nothing is named “${escape(query.trim())}”. These affect ${escape(state.tag.name)}.</p>` : '';
 
 const specials = /[.*+?^${}()|[\]\\]/g;
 // Marks the words that matched, leaving tags and entities alone.
@@ -143,38 +214,243 @@ function jumpLinks(box) {
   }
 }
 
-const filterButton = (f, on) => `<button class="pick-filter" data-action="filter" data-value="${escape(f.key)}" aria-pressed="${on}" title="${escape(f.label)}">${f.icon ? socket(f.icon, '', true) : ''}<span>${escape(f.short || f.label)}</span></button>`;
+const SHOW = [['all', 'All', 'including ones your picks rule out'],
+  ['reach', 'Can be picked', 'you can still get by adding picks, without removing any'],
+  ['now', 'Right now', 'your picks allow as they are']];
+const segments = (action, label, options, value) => `<div class="pick-segments"><span class="pick-label">${label}</span><div class="pills" role="group" aria-label="${label}">${options.map(([v, text, title]) =>
+  `<button class="${v === value ? 'active' : ''}" data-action="${action}" data-value="${v}" aria-pressed="${v === value}" title="${escape(title)}">${text}</button>`).join('')}</div></div>`;
+
+const valueIcon = v => v.icon ? socket(v.icon, '', true)
+  : v.art ? `<span class="icon-socket"><img class="game-icon" src="${escape(v.art)}" alt=""></span>` : '<span class="icon-socket"></span>';
 
 export function head(screen, title, aside = '', extra = '') {
-  const filter = filtersFor(screen), picked = filters[screen];
-  const chips = picked.map(key => filter.get(key)).filter(Boolean).map(f =>
-    `<button class="pick-chip" data-action="filter-remove" data-value="${escape(f.key)}" aria-label="Remove the filter ${escape(f.label)}">${f.icon ? socket(f.icon, '', true) : ''}${escape(f.label)} <span aria-hidden="true">×</span></button>`).join('');
-  const row = (label, group) => {
-    const list = filter.row(group);
-    return list.length ? `<div class="pick-row" role="group" aria-label="${label}"><span class="pick-label">${label}</span><div class="pick-options">${list.map(f => filterButton(f, picked.includes(f.key))).join('')}</div></div>` : '';
-  };
+  const filter = filtersFor(screen), chips = filters[screen], many = `${KINDS[screen]}s`;
+  // Origins add no jobs, so their screen has no Jobs menu.
+  const categories = CATEGORIES.filter(([id]) => filter.named('', id).length);
+  const listed = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names.join('');
+  const Many = many.replace(/^./, c => c.toUpperCase());
+  const show = SHOW.map(([v, text, which]) => [v, text, v === 'all' ? `Every ${KINDS[screen]}, ${which}.` : `${Many} ${which}.`]);
+  const chipRow = chips.map(({key, verb}) => {
+    const v = filter.get(key);
+    if (!v) return '';
+    return `<span class="pick-chip">${valueIcon(v)}<b>${escape(v.name)}</b>`
+      + `<button class="pick-verb" data-action="verb-menu" data-value="${escape(key)}" aria-haspopup="menu" title="Change what ${escape(v.name)} must do">${verb} ▾</button>`
+      + `<button class="pick-drop" data-action="filter-remove" data-value="${escape(key)}" aria-label="Remove the filter ${escape(v.name)} ${verb}">×</button></span>`;
+  }).join('');
   return `${stageTitle(title, '', aside)}
     <div class="pick-top">
     <div class="pick-query">
       <svg class="search-icon nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-      ${chips}
-      <input type="search" id="query" autocomplete="off" aria-label="Filter ${title.toLowerCase()} by name, job or effect" placeholder="Add a filter, or type a name, job or effect" value="${escape(query)}">
+      <input type="search" id="query" autocomplete="off" aria-label="Search ${many} by name, job or effect" placeholder="Search ${many}, ${listed(categories.map(([, label]) => label.toLowerCase()))}" value="${escape(query)}">
       <button id="clear-query" class="clear-btn" data-action="clear-query" aria-label="Clear search" ${query ? '' : 'hidden'}>×</button>
       <kbd>/</kbd>
     </div>
-      <label class="pick-now"><input type="checkbox" id="can-take" ${shows[screen] === 'fit' ? 'checked' : ''}> Can take now</label>${extra}
+      ${segments('show', 'Show', show, shows[screen])}${extra}
     </div>
-    ${row('Raises', 'raises')}
-    ${row('Needs ethic', 'ethic')}
-    <div id="suggest" class="pick-suggest"></div>`;
+    <div class="pick-filters">
+      ${categories.map(([id, label]) => `<button class="pick-category" data-action="filter-menu" data-value="${id}" aria-haspopup="menu" aria-expanded="false">${label} ▾</button>`).join('')}
+      ${chipRow}
+      ${chips.length > 1 ? segments('match', 'Match', [['all', 'All', 'Every filter holds.'], ['any', 'Any', 'At least one filter holds.']], matchAny[screen] ? 'any' : 'all') : ''}
+    </div>
+    <div id="suggest" class="pick-suggest"></div>
+    <div id="pick-menu" class="pick-menu" popover="manual"></div>`;
+}
+
+// How many of the entries listed under the current filters and Show setting each verb of a value
+// would keep.
+function counter(screen, chips) {
+  const {rows} = matching(screen, matchAny[screen] ? [] : chips);
+  const pool = new Set(rows.filter(e => passes(e, shows[screen])).map(e => e.id));
+  return (value, verb) => {
+    let n = 0;
+    for (const [id, facts] of value.verbs[verb] || []) if (pool.has(id) && facts.some(fact => applies(id, fact))) n++;
+    return n;
+  };
+}
+const option = (value, verb, n, label, attrs = '') => `<button role="menuitem" data-action="${attrs ? 'filter-verb' : 'filter-add'}" data-value="${escape(value.key)}" data-verb="${verb}" ${attrs}>${label}<span class="pick-count">${n}</span></button>`;
+
+// The list of a category menu, narrowed by what is typed in it.
+export function menuList(screen, category, typed) {
+  const filter = filtersFor(screen), picked = new Set(filters[screen].map(c => c.key));
+  const count = counter(screen, filters[screen]);
+  let heading = '', html = '';
+  for (const v of filter.named(typed, category)) {
+    const n = picked.has(v.key) ? 0 : count(v, 'affects');
+    if (!n) continue;
+    const group = v.group || '';
+    // A search lists its matches by how well they fit, so group names would break them up.
+    if (group !== heading && !v.heading && !typed) html += `<h4>${escape(group)}</h4>`;
+    heading = group;
+    html += option(v, 'affects', n, `${valueIcon(v)}<span>${v.heading ? 'All ' : ''}${escape(v.name)}</span>`)
+      .replace('role="menuitem"', `role="menuitem" class="${v.heading ? 'pick-group' : ''}"`);
+  }
+  return html || `<p class="empty-state">No ${category.replace(/s$/, '')} matches.</p>`;
+}
+
+function popup(anchor, key, html) {
+  const menu = $('pick-menu');
+  closeMenu();
+  menu.innerHTML = html;
+  menu.dataset.open = key;
+  anchor.setAttribute('aria-expanded', 'true');
+  menu.showPopover();
+  const at = anchor.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.top = `${at.bottom + 4}px`;
+  menu.style.maxHeight = `${innerHeight - at.bottom - 12}px`;
+  return menu;
+}
+export function closeMenu() {
+  const menu = $('pick-menu');
+  if (!menu?.matches(':popover-open')) return false;
+  menu.hidePopover();
+  delete menu.dataset.open;
+  for (const el of document.querySelectorAll('.pick-top ~ * [aria-expanded="true"]')) el.setAttribute('aria-expanded', 'false');
+  return true;
+}
+export function openCategory(screen, category, anchor) {
+  if ($('pick-menu').dataset.open === category) { closeMenu(); return; }
+  const label = CATEGORIES.find(([id]) => id === category)[1];
+  const menu = popup(anchor, category,
+    `<input type="search" id="menu-query" autocomplete="off" aria-label="Search ${label.toLowerCase()}" placeholder="Search ${label.toLowerCase()}"><div class="pick-options" role="menu" aria-label="${label}">${menuList(screen, category, '')}</div>`);
+  menu.dataset.category = category;
+  /** @type {HTMLInputElement} */ (menu.querySelector('input')).focus({preventScroll: true});
+}
+export function openVerbs(screen, key, anchor) {
+  if ($('pick-menu').dataset.open === key) { closeMenu(); return; }
+  const value = filtersFor(screen).get(key), chips = filters[screen];
+  const current = chips.find(c => c.key === key).verb;
+  const count = counter(screen, chips.filter(c => c.key !== key));
+  const list = VERBS[value.category].map(verb => [verb, count(value, verb)]).filter(([verb, n]) => n || verb === current);
+  const menu = popup(anchor, key, `<div class="pick-options" role="menu" aria-label="What ${escape(value.name)} must do">${
+    list.map(([verb, n]) => option(value, verb, n, `<span>${verb}</span>`, `aria-current="${verb === current}"`)).join('')}</div>`);
+  /** @type {HTMLElement} */ (menu.querySelector('[aria-current="true"]')).focus({preventScroll: true});
+}
+export function searchMenu(typed) {
+  const menu = $('pick-menu');
+  menu.querySelector('.pick-options').innerHTML = menuList(isPicker(view) ? view : 'civics', menu.dataset.category, typed);
 }
 
 export function suggestions(screen) {
-  const list = query.trim() ? filtersFor(screen).suggest(query, filters[screen]) : [];
   const box = $('suggest');
   if (!box) return;
-  box.innerHTML = list.length ? `<h3>Add as a filter</h3>${list.map(f =>
-    `<button class="pick-suggestion" data-action="filter-add" data-value="${escape(f.key)}">${f.icon ? socket(f.icon, '', true) : '<span class="icon-socket"></span>'}${escape(f.label)}</button>`).join('')}` : '';
+  const chips = filters[screen], picked = new Set(chips.map(c => c.key));
+  let html = '';
+  if (query.trim()) {
+    // A suggestion replaces the typed text, so its counts leave that text out.
+    const own = new Set(creationOptions.filter(e => e.kind === KINDS[screen] && passes(e, shows[screen])).map(e => e.id));
+    const size = (v, verb) => [...v.verbs[verb] || []].filter(([id, facts]) => own.has(id) && facts.some(fact => applies(id, fact))).length;
+    // A typed verb leads with that verb.
+    const asked = new Map(filtersFor(screen).asked(query).map(({value, verb}) => [value, verb]));
+    const values = asked.size ? [...asked.keys()] : filtersFor(screen).named(query);
+    const found = values.filter(v => !picked.has(v.key) && size(v, asked.get(v) || 'affects')).slice(0, 3);
+    const verbs = v => [...VERBS[v.category]].sort((a, b) => Number(b === asked.get(v)) - Number(a === asked.get(v)));
+    html = found.map(v => `<div class="pick-suggestion" role="group" aria-label="${escape(v.name)}">${valueIcon(v)}<b>${escape(v.name)}</b>${
+      verbs(v).map(verb => [verb, size(v, verb)]).filter(([, n]) => n).map(([verb, n]) =>
+        `<button data-action="filter-add" data-value="${escape(v.key)}" data-verb="${verb}" aria-label="${escape(v.name)} ${verb}">${verb} <span class="pick-count">${n}</span></button>`).join('')}</div>`).join('');
+  }
+  box.innerHTML = html;
+}
+
+const jobName = id => entries[id] ? name(id) : escape(pretty(id));
+// The name of a modifier, without the job it sits on.
+function statName(fact) {
+  const own = fact.job && `pop_${fact.job}_`;
+  const key = own && fact.stat.startsWith(own) ? fact.stat.slice(own.length) : fact.stat;
+  return escape(modifierName(key) || modifierLabel(key));
+}
+// The job as the empire that takes the entry knows it: the swap the game gives it, else itself.
+const takenJob = (id, job) => entries[job] && Economy.resolveVariant(entries[job], takingBuild(id)).active || job;
+// What a fact other than an added job does for the job, resource or topic of a filter.
+function deed(value, fact, job) {
+  if (fact.effect === 'change') return fact.variant ? `turns ${jobName(fact.job)} into ${name(fact.variant)}` : `changes the ${jobName(job)} job`;
+  if (value.category === 'resources' && fact.resource) {
+    if (fact.side === 'upkeep') return `${fact.effect === 'boost' ? 'less' : 'more'} upkeep for ${jobName(job)} jobs`;
+    return `${fact.effect === 'penalty' ? 'less' : 'more'} from ${jobName(job)} jobs`;
+  }
+  // The number says which way a modifier or an upkeep goes, whether that is good or bad.
+  const way = Number(fact.value) < 0 ? 'less' : 'more';
+  const what = fact.stat ? statName(fact) : `${name(`resource:${fact.resource}`)}${fact.side === 'upkeep' ? ' upkeep' : ''}`;
+  const who = job && value.category === 'topics' ? `${jobName(job)}: ` : '';
+  // Under a job filter, a swapped job is named, so the number is not read as the filter's job.
+  const from = value.category === 'jobs' && !value.heading && job !== fact.job ? ` from ${jobName(job)} jobs` : '';
+  return `${who}${way} ${what}${from}`;
+}
+
+const holds = (text, word) => new RegExp(`(?<!\\p{L})${word.replace(specials, '\\$&')}(?:s|es)?(?!\\p{L})`, 'iu').test(text);
+const LESS = /[-−]\s?\d|reduc|less|decreas|fewer|lower/i;
+// "Noble Jobs", "Trader and Entrepreneur Jobs", "Job: Labour Hero" or "+2 Enforcers".
+const gives = (text, job) => {
+  const word = job.replace(specials, '\\$&');
+  return new RegExp(`(?<!\\p{L})${word}s?(?:(?:,| and| or) [\\p{L} ]+?)? jobs?(?!\\p{L}| swap)|jobs?: ${word}|\\+\\s?\\d+ ${word}|(?:replac|transform).* (?:with|into) ${word}`, 'iu').test(text);
+};
+// The words by which a line of the game's text says what a fact does for a filter, or none.
+function said(value, fact, job, text) {
+  const jobs = [entries[job]?.name, entries[job]?.plural].filter(word => word && holds(text, word));
+  if (fact.effect === 'change') return !fact.variant || /replac|chang|turn|becom|instead/i.test(text) ? jobs : [];
+  // Under a job filter, a line that only names the swap does not say it is that job.
+  if (value.category === 'jobs' && job !== fact.job && !holds(text, entries[fact.job]?.name || '')) return [];
+  // A job from a building is said by a line that names both.
+  if (fact.effect === 'jobs') {
+    const through = !fact.via || holds(text, entries[fact.via]?.name || '');
+    return through ? jobs.filter(word => gives(text, word)) : [];
+  }
+  if (fact.removes) return /cannot|replac|instead|remov|lose/i.test(text) ? jobs : [];
+  if (value.category === 'jobs' && !jobs.length) return [];
+  const label = fact.stat ? plain(statName(fact)) : entries[`resource:${fact.resource}`]?.name;
+  if (!label || !holds(text, label) || Number(fact.value) < 0 && !LESS.test(text)) return [];
+  if (!fact.stat && !jobs.length && !/produc|generat|additional|\+\s?\d/i.test(text)) return [];
+  return [label, ...jobs];
+}
+// Why a filter lists an entry: nothing when the row's own lines say it, which go to `shown`
+// with the words to mark in them, else the words for what they leave out.
+function because(screen, {chip, facts}, id, lines, shown) {
+  const value = filtersFor(screen).get(chip.key);
+  let items = facts.map(fact => ({fact, job: fact.job && takenJob(id, fact.job)}));
+  // The empire gets one swap of a job: the entry's other swaps are for other empires.
+  const swapped = new Set(items.filter(({fact, job}) => fact.variant && fact.variant === job).map(({fact}) => fact.job));
+  items = items.filter(({fact, job}) => !fact.variant || fact.variant === job || !swapped.has(fact.job));
+  const unsaid = items.filter(({fact, job}) => {
+    let found = false;
+    for (const line of lines) {
+      const words = said(value, fact, fact.variant || job, plain(line));
+      if (!words.length) continue;
+      found = true;
+      shown.lines.add(line);
+      shown.words.push(...words);
+    }
+    return !found;
+  });
+  // For a resource or a topic one line that says it is enough; a job filter names each job.
+  if (!unsaid.length || value.category !== 'jobs' && unsaid.length < items.length) return '';
+  // Each added job name once, with the buildings that give it unless the entry adds it outright.
+  const added = new Map(), others = new Map();
+  for (const {fact, job} of unsaid) {
+    if (fact.effect === 'jobs') {
+      const vias = added.get(jobName(job)) || added.set(jobName(job), new Set()).get(jobName(job));
+      vias.add(fact.via && name(fact.via));
+      continue;
+    }
+    // A group filter names which of its jobs the deed is for.
+    const text = deed(value, fact, job);
+    const jobs = others.get(text) || others.set(text, new Set()).get(text);
+    if (value.heading && job && !fact.variant) jobs.add(jobName(job));
+  }
+  const deeds = [
+    ...[...added].map(([job, vias]) => {
+      const [first, second, ...more] = vias;
+      const through = more.length > 1 ? `${first}, ${second} and ${more.length} more buildings` : [...vias].join(', ');
+      return `adds ${job} jobs${vias.has('') ? '' : ` through ${through}`}`;
+    }),
+    ...[...others].map(([text, jobs]) => jobs.size ? `${[...jobs].join(', ')}: ${text}` : text),
+  ];
+  const rest = deeds.length > 2 ? ` <span class="pick-rest">+${deeds.length - 2} more</span>` : '';
+  return `<span class="fx-why">${valueIcon(value)}<span><mark>${escape(value.name)}</mark>: ${deeds.slice(0, 2).join('; ')}${rest}</span></span>`;
+}
+export function explain(screen, state, id, lines = []) {
+  const shown = {lines: new Set(), words: []};
+  const why = (state.met?.get(id)?.why || []).map(each => because(screen, each, id, lines, shown)).join('');
+  return {why, ...shown};
 }
 
 // The id the panel shows when nothing was clicked: the first open match.
@@ -307,8 +583,27 @@ export function effectRows(e) {
 }
 
 export const slotsUsed = () => `<span class="slot-counter ${check.slotsFull ? 'is-over' : ''}">Slots used <b>${check.civicPoints}</b> of ${check.civicLimit}</span>`;
-export const emptyNote = screen => `<p class="empty-state">No ${KINDS[screen]} meets all of these. ${filters[screen].length ? 'Remove a filter.' : 'Change the search.'}</p>`;
-export const moreLink = hidden => hidden ? button('show-more', `Show ${hidden} more that need a change`, '', 'link pick-more') : '';
+// What to say when nothing but the picks is left to list, with the step that helps.
+export function emptyNote(screen) {
+  const kind = KINDS[screen], chips = filters[screen], show = shows[screen];
+  const {rows} = matching(screen, chips);
+  const count = wanted => rows.filter(e => passes(e, wanted)).length;
+  const all = count('all');
+  const offer = (action, value, text) => `<p class="empty-state">${text}</p>`.replace('</p>', ` ${button(action, value[1], value[0], 'link')}</p>`);
+  if (show !== 'all' && screen === 'civics' && slotsUsedUp()) return offer('show', ['all', 'Show all'], fullNotice());
+  if (show === 'now' && count('reach')) return offer('show', ['reach', 'Show them'], `${count('reach')} match once you add picks.`);
+  if (show !== 'all' && all) return offer('show', ['all', 'Show all'], `${all} match, but your picks rule them out.`);
+  const left = chip => matching(screen, chips.filter(c => c !== chip)).rows.filter(e => passes(e, 'all')).length;
+  const [best] = [...chips].sort((a, b) => left(b) - left(a));
+  // Removing a filter helps only when the typed text finds something on its own.
+  const unknown = query.trim() && !matching(screen, []).rows.length;
+  if (best && !unknown) {
+    const value = filtersFor(screen).get(best.key);
+    return offer('filter-remove', [value.key, `Remove the ${escape(value.name)} filter`], `No ${kind} meets all of these.`);
+  }
+  return offer('clear-query', ['', 'Clear search'], `No ${kind} matches “${escape(query.trim())}”.`);
+}
+export const moreLink = hidden => hidden ? button('show', `Show ${hidden} more that need a change`, 'all', 'link pick-more') : '';
 export const openHeading = state => !state.open.length && state.blocked.length ? '<h3>None can be taken now</h3>' : '';
 
 // A list longer than its space ends on a whole row above its bottom edge.
@@ -339,6 +634,7 @@ export function pickerKeys(event) {
     event.preventDefault();
     return true;
   }
+  if ($('pick-menu')?.matches(':popover-open')) return menuKeys(event, target);
   const stops = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#suggest button, #stage-body .item, #stage-body .origin-face')]);
   const at = stops.indexOf(target);
   if (target === input) {
@@ -349,7 +645,7 @@ export function pickerKeys(event) {
       return true;
     }
     if (event.key === 'Backspace' && !input.value) {
-      /** @type {HTMLElement} */ ([...document.querySelectorAll('.pick-chip')].at(-1))?.click();
+      /** @type {HTMLElement} */ ([...document.querySelectorAll('.pick-drop')].at(-1))?.click();
       return true;
     }
     if (event.key === 'ArrowDown' && stops.length) { stops[0].focus(); event.preventDefault(); return true; }
@@ -361,5 +657,31 @@ export function pickerKeys(event) {
   next.focus();
   return true;
 }
+
+// In an open menu the arrows walk its entries, Enter takes the first from the search field and
+// Escape goes back to the button that opened it.
+function menuKeys(event, target) {
+  const menu = $('pick-menu');
+  if (event.key === 'Escape' || event.key === 'Tab') {
+    const anchor = /** @type {HTMLElement} */ (document.querySelector('[aria-expanded="true"]:is(.pick-category, .pick-verb)'));
+    closeMenu();
+    anchor?.focus({preventScroll: true});
+    if (event.key === 'Escape') event.preventDefault();
+    return true;
+  }
+  const items = /** @type {HTMLElement[]} */ ([...menu.querySelectorAll('[role="menuitem"]')]);
+  const input = /** @type {HTMLElement} */ (menu.querySelector('input'));
+  const at = items.indexOf(target);
+  if (event.key === 'Enter' && target === input) { items[0]?.click(); event.preventDefault(); return true; }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return target === input;
+  event.preventDefault();
+  const next = event.key === 'ArrowDown' ? items[Math.min(at + 1, items.length - 1)] : at > 0 ? items[at - 1] : input || items[0];
+  next?.focus();
+  return true;
+}
+document.addEventListener('pointerdown', event => {
+  const target = /** @type {HTMLElement} */ (event.target);
+  if (!target.closest('#pick-menu, .pick-category, .pick-verb')) closeMenu();
+});
 
 export const inspectedPick = () => entries[inspected]?.kind === KINDS[view] || !inspected;

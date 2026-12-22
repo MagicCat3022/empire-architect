@@ -1,6 +1,6 @@
 import { Traits } from '../traits.js';
 import { $, button, confirmSheet, copyText, dialog, goBack, notify, takeConfirmed, trail } from './dom.js';
-import { build, blank, entries, filters, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setInspected, setInspectTrail, setLimit, setOriginSort, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
+import { build, blank, entries, filters, matchAny, inspected, limit, openShared, persist, prepare, query, saved, setBaseOutput, setCompareIndex, setInspected, setInspectTrail, setLimit, setOriginSort, setQuery, setView, shows, speciesName, toggle, pickWheelEthic, escape, limits, pretty, view, wikiRoute, iconImg, loadBuild, STEPS, setPlannerView, setWikiRoute, pushInspectTrail, saveUi, baseJob, discardable, baseOutput, plannerView, inspectTrail } from './state.js';
 import { contexts } from './effects.js';
 import { closeMenu, openMenu, stepKey, tooltip, inspect, select, renderInspector, renderLayout, renderNav, renderSheet, closeInspector, inspectBack, openScript } from './ui.js';
 import { holdRow, picked, setPicked } from './list.js';
@@ -15,7 +15,7 @@ import * as review from './review.js';
 import * as planetScreen from './planet.js';
 import { Economy } from '../economy.js';
 import * as compare from './compare.js';
-import { isPicker, pickerKeys } from './picker.js';
+import { isPicker, openCategory, openVerbs, pickerKeys, searchMenu } from './picker.js';
 import { Wiki } from '../wiki.js';
 import '../wiki-catalog.js';
 import '../wiki-traditions.js';
@@ -216,17 +216,32 @@ function render() {
         if (isPicker(view)) renderInspector();
         $('query').focus({preventScroll: true});
         return;
-      case 'filter': case 'filter-add': case 'filter-remove': {
-        const picked = filters[view];
-        filters[view] = picked.includes(id) ? picked.filter(key => key !== id) : [...picked, id];
-        // A suggestion replaces the text that found it.
-        if (action === 'filter-add') setQuery('');
-        renderResultsFrom(action === 'filter' ? `[data-action="filter"][data-value="${CSS.escape(id)}"]` : '#query');
+      case 'filter-menu':
+        openCategory(view, id, /** @type {HTMLElement} */ (el));
+        return;
+      case 'verb-menu':
+        openVerbs(view, id, /** @type {HTMLElement} */ (el));
+        return;
+      case 'filter-add': {
+        // A suggestion replaces the text that found it; a menu keeps what was typed.
+        const fromField = !!el.closest('#suggest');
+        const category = $('pick-menu').dataset.category;
+        if (fromField) setQuery('');
+        filters[view] = [...filters[view].filter(c => c.key !== id), {key: id, verb: /** @type {HTMLElement} */ (el).dataset.verb}];
+        renderResultsFrom(fromField ? '#query' : `[data-action="filter-menu"][data-value="${category}"]`);
         return;
       }
-      case 'show-more':
-        shows[view] = 'all';
-        renderResultsFrom('#can-take');
+      case 'filter-verb':
+        filters[view] = filters[view].map(c => c.key === id ? {key: id, verb: /** @type {HTMLElement} */ (el).dataset.verb} : c);
+        renderResultsFrom(`[data-action="verb-menu"][data-value="${CSS.escape(id)}"]`);
+        return;
+      case 'filter-remove':
+        filters[view] = filters[view].filter(c => c.key !== id);
+        renderResultsFrom('#query');
+        return;
+      case 'match':
+        matchAny[view] = id === 'any';
+        renderResultsFrom(`[data-action="match"][data-value="${id}"]`);
         return;
       case 'show':
         shows[view] = id;
@@ -393,6 +408,7 @@ function render() {
     if (field.id === 'design-filter') return filterDesigns(field.value);
     const t = /** @type {HTMLInputElement} */ (event.target);
     if (t.id === 'name') { build.name = t.value; persist(); }
+    if (t.id === 'menu-query') return searchMenu(t.value);
     if (t.id === 'trait-query') { species.setTraitQuery(t.value); species.renderTraitList(); }
     if (t.id === 'planet-search') return planetScreen.searchList(t.value);
     if (t.id === 'query') {
@@ -408,11 +424,6 @@ function render() {
 
   document.addEventListener('change', event => {
     const t = /** @type {HTMLInputElement} */ (event.target);
-    if (t.id === 'can-take') {
-      shows[view] = t.checked ? 'fit' : 'all';
-      renderResultsFrom('#can-take');
-      return;
-    }
     if (t.id === 'build-file') {
       if (t.files.length) openBuildFile(t.files[0]);
       return;
@@ -446,7 +457,7 @@ function render() {
   // lives in sessionStorage, so it belongs to this tab and a new tab starts fresh.
   const sessionKey = 'eac.planner.session';
   window.addEventListener('pagehide', () => {
-    const record = {view, query, limit, inspected, inspectTrail, shows, filters,
+    const record = {view, query, limit, inspected, inspectTrail, shows, filters, matchAny,
       stage: $('stage-body').scrollTop, inspector: $('inspector').scrollTop, page: window.scrollY};
     try { sessionStorage.setItem(sessionKey, JSON.stringify(record)); }
     catch { /* Without storage a refresh starts at the top of the view. */ }
@@ -470,9 +481,10 @@ function render() {
       setInspectTrail((restored.inspectTrail || []).filter(id => typeof id === 'string' && known(id)));
       if (inspected) document.body.classList.add('show-inspector');
     }
-    for (const key of Object.keys(shows)) if (typeof restored.shows?.[key] === 'string') shows[key] = restored.shows[key];
+    for (const key of Object.keys(shows)) if (['all', 'reach', 'now'].includes(restored.shows?.[key])) shows[key] = restored.shows[key];
     for (const key of Object.keys(filters)) {
-      if (Array.isArray(restored.filters?.[key])) filters[key] = restored.filters[key].filter(k => typeof k === 'string');
+      if (Array.isArray(restored.filters?.[key])) filters[key] = restored.filters[key].filter(c => typeof c?.key === 'string' && typeof c.verb === 'string');
+      matchAny[key] = !!restored.matchAny?.[key];
     }
   }
   render();

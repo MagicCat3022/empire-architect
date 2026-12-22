@@ -10,6 +10,7 @@
 .origin-tile {
   position: relative;
   display: flex;
+  flex-direction: column;
   background: var(--row);
   border: 1px solid var(--hairline);
 }
@@ -48,6 +49,7 @@
 }
 .origin-tile > .pick:hover { background: var(--row-selected); }
 .origin-tile > .pick.is-remove { border-color: var(--amber); }
+.pick-top .field { display: flex; flex: none; align-items: center; gap: .4rem; font-size: .88rem; }
 #origin-sort { width: 8.6rem; }
 .origin-hero { display: block; width: 100%; height: auto; aspect-ratio: 220 / 115; object-fit: cover; border: 1px solid var(--frame); }
 .results-list > .wide { width: calc(100% - var(--gutter) * 2); margin: 1rem var(--gutter); }

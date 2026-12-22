@@ -1,18 +1,37 @@
-// The filters of the Civics and Origin screens: what each tag means, which entries meet it, and
-// which entries and tags the typed text finds.
+// The filters of the Civics and Origin screens: the jobs, resources and topics a player can ask
+// for, what each verb on them means, and which entries and values the typed text finds.
 import { WikiSearch } from './wiki-search.js';
 
-// The "Raises" row, in the order shown, with the short names that fit one line.
-const RAISES = [['unity', 'Unity'], ['physics_research', 'Physics'], ['society_research', 'Society'],
-  ['engineering_research', 'Engineering'], ['energy', 'Energy'], ['minerals', 'Minerals'], ['food', 'Food'],
-  ['alloys', 'Alloys'], ['consumer_goods', 'Goods'], ['trade', 'Trade']];
-// The "Needs ethic" row, in the order shown.
-const ETHICS = ['materialist', 'spiritualist', 'militarist', 'pacifist', 'xenophile', 'xenophobe', 'authoritarian',
-  'egalitarian', 'capitalism', 'socialism', 'industrial', 'green', 'gestalt_consciousness'].map(id => `ethic_${id}`);
-const WEIGHT = {jobs: 3, boost: 2, via: 2, change: 1};
-// A civic "raises" a resource or a job when it adds the job or boosts it. A penalty never counts.
-const RAISING = new Set(['jobs', 'boost', 'via']);
-const ALL_GOOD = new Set(['jobs', 'boost', 'via', 'change']);
+export const CATEGORIES = [['jobs', 'Jobs'], ['resources', 'Resources'], ['topics', 'Topics']];
+export const VERBS = {
+  jobs: ['affects', 'adds', 'boosts', 'changes', 'lowers'],
+  resources: ['affects', 'raises', 'lowers'],
+  topics: ['affects', 'raises', 'lowers'],
+};
+// The resources players ask for most lead their menu.
+const FIRST = ['unity', 'physics_research', 'society_research', 'engineering_research', 'energy', 'minerals',
+  'food', 'alloys', 'consumer_goods', 'trade'];
+// Cheaper upkeep or cost of a resource gives no more of it.
+const gives = f => f.side !== 'upkeep' && !/upkeep|cost|fee|trade_attractiveness/.test(f.stat || '');
+// The modifiers that move a topic's own number up or down. Other topics have no such number:
+// an upkeep, a usage or a cost says nothing about "more Slaves" or "more Districts".
+const NUMBER = {
+  stability: /stability_(?:add|mult)$/, amenities: /amenities(?:_no_happiness)?_(?:add|mult)$/,
+  housing: /housing_(?:add|mult)$/, growth: /pop_growth|pop_assembly_(?:add|mult)|growth_speed/,
+  crime: /planet_crime/, naval: /naval_cap(?:acity)?(?!_usage)/, empire_size: /^empire_size_/,
+};
+const WEIGHT = {jobs: 3, boost: 2, via: 2, change: 1, penalty: 1};
+const ALL = () => true;
+const RULES = {
+  jobs: {affects: ALL, adds: f => f.effect === 'jobs', boosts: f => f.effect === 'boost',
+    changes: f => f.effect === 'change', lowers: f => f.effect === 'penalty'},
+  resources: {affects: ALL, raises: f => (f.effect === 'boost' || f.effect === 'via') && gives(f),
+    lowers: f => f.effect === 'penalty' && gives(f)},
+};
+const topicRules = id => {
+  const moves = sign => f => !!f.stat && !!NUMBER[id]?.test(f.stat) && Math.sign(Number(f.value)) === sign;
+  return {affects: ALL, raises: moves(1), lowers: moves(-1)};
+};
 // Words that stay singular or take "jobs": "Livestock jobs", "Influential jobs".
 const COUNTABLE = /(?:er|or|ist|an)$/i;
 
@@ -53,85 +72,76 @@ function jobGroups(modifierGroups, modifierNames, canonical, jobNames) {
   return groups;
 }
 
-export const Filters = ({kind, options, entries, finder, modifierGroups, modifierNames, canonical, excluded, needs}) => {
+// A verb typed before a name, "lowers unity", with the menu verbs it stands for. The first one the
+// named job, resource or topic has is taken.
+const TYPED = {add: ['adds', 'raises'], boost: ['boosts', 'raises'], raise: ['raises', 'boosts'], change: ['changes'], lower: ['lowers']};
+
+export const Filters = ({kind, options, entries, finder, modifierGroups, modifierNames, topicIcons, canonical, excluded, needs}) => {
   const ids = new Set(options.map(e => e.id));
   const ethicsOf = new Map(options.map(e => [e.id, needs(e.id)]));
-  const filters = new Map();
+  const values = new Map();
 
-  // The entries with a fact of an allowed effect on one of the subjects, with those facts.
-  function met(keys, effects, counts = () => true) {
-    const has = new Map();
-    for (const key of keys) {
-      for (const [id, facts] of finder.search([key], effects)) {
-        const counted = facts.filter(counts);
-        if (!ids.has(id) || !counted.length) continue;
-        if (!has.has(id)) has.set(id, []);
-        has.get(id).push(...counted);
+  // Each verb with the entries it matches and their facts on these subjects. Verbs that match
+  // nothing are left out, and so is a value without any.
+  function add(value, subjects, rules) {
+    const verbs = {};
+    for (const key of subjects) {
+      for (const [id, facts] of finder.search([key], new Set(['jobs', 'boost', 'via', 'change', 'penalty']))) {
+        if (!ids.has(id)) continue;
+        for (const [verb, rule] of Object.entries(rules)) {
+          const held = facts.filter(rule);
+          if (!held.length) continue;
+          verbs[verb] ||= new Map();
+          const seen = verbs[verb].get(id) || [];
+          verbs[verb].set(id, [...new Set([...seen, ...held])]);
+        }
       }
     }
-    return has;
-  }
-  // Cheaper upkeep or cost of a resource gives no more of it.
-  const gives = f => f.side !== 'upkeep' && !/upkeep|cost|trade_attractiveness/.test(f.stat || '');
-  function add(filter) {
-    if (filter.has.size) filters.set(filter.key, filter);
+    if (verbs.affects) values.set(value.key, {...value, verbs});
   }
 
-  for (const [resource, short] of RAISES) {
-    const name = entries[`resource:${resource}`]?.name || short;
-    add({key: `resource:${resource}`, group: 'raises', short, label: `Raises ${name}`, words: [name],
-      icon: `resource:${resource}`, has: met([`resource:${resource}`], RAISING, gives)});
-  }
-  for (const id of ETHICS) {
-    const has = new Map([...ethicsOf].filter(([, needed]) => needed.has(id)).map(([option]) => [option, []]));
-    const name = entries[id]?.name;
-    const short = id === 'ethic_gestalt_consciousness' ? 'Gestalt' : name;
-    if (name) add({key: `ethic:${id}`, group: 'ethic', short, label: `Needs ${name}`, words: [name], icon: id, has});
-  }
-  // Resources without a button in the row are still reachable by typing.
-  for (const subject of finder.subjects.values()) {
-    if (subject.kind !== 'resource' || filters.has(subject.key)) continue;
-    const name = entries[`resource:${subject.id}`]?.name;
-    if (name) add({key: subject.key, label: `Raises ${name}`, words: [name], icon: `resource:${subject.id}`, has: met([subject.key], RAISING, gives)});
-  }
-
-  // Job tags: a group of the game's job file, then each job name outside the groups. Jobs that
-  // share a name share a tag, and jobs no empire in the planner can have get none.
-  const usable = [...finder.subjects.values()].filter(s => s.kind === 'job' && entries[s.id] && !excluded(s.id));
-  // A job gets a tag when some entry adds, changes or names it. A boost to its whole category
-  // counts for the tag but does not make one.
-  const targeted = new Set();
-  for (const [id, facts] of finder.facts) {
-    if (!ids.has(id)) continue;
-    for (const f of facts) {
-      if (f.effect === 'penalty') continue;
-      if (f.job) targeted.add(f.job);
-      for (const {id: job} of usable) if (f.stat?.includes(`_${job}_`)) targeted.add(job);
-    }
-  }
+  // Jobs: a group of the game's job file under its own heading, then each job name once. Jobs
+  // that share a name share a value, and jobs no empire in the planner can have get none.
   const names = new Map();
-  for (const {id} of usable) {
+  for (const {id} of [...finder.subjects.values()].filter(s => s.kind === 'job' && entries[s.id] && !excluded(s.id))) {
     const name = entries[id].name;
-    if (!names.has(name)) names.set(name, new Set());
-    names.get(name).add(id);
+    if (!names.has(name)) names.set(name, []);
+    names.get(name).push(id);
   }
-  for (const [singular, members] of jobGroups(modifierGroups, modifierNames, canonical, new Set(names.keys()))) {
-    const jobs = new Set([...members].filter(id => finder.subjects.has(`job:${id}`) && !excluded(id)));
-    for (const id of names.get(singular) || []) jobs.add(id);
-    names.delete(singular);
-    if (![...jobs].some(id => targeted.has(id))) continue;
+  const groups = [...jobGroups(modifierGroups, modifierNames, canonical, new Set(names.keys()))]
+    .map(([singular, members]) => ({
+      singular, members: new Set([...members].filter(id => names.get(entries[id]?.name)?.includes(id)).map(id => entries[id].name)),
+    }))
+    // A group inside another, such as Physicists inside Researchers, is listed there.
+    .filter((group, i, all) => group.members.size > 1 && !all.some((other, j) => j !== i
+      && [...group.members].every(name => other.members.has(name)) && (other.members.size > group.members.size || j < i)));
+  const iconOf = (jobs, name) => jobs.find(id => entries[id].name === name && entries[id].icon) || jobs.find(id => entries[id].icon);
+  const addJob = (key, label, jobs, extra, words) => add({key, category: 'jobs', name: label, icon: iconOf(jobs, label), words, ...extra},
+    jobs.map(id => `job:${id}`), RULES.jobs);
+  const listed = new Set();
+  const byName = (name, group) => {
+    if (listed.has(name)) return;
+    listed.add(name);
+    addJob(`job:${name}`, name, names.get(name), {group}, [name]);
+  };
+  for (const {singular, members} of groups) {
+    const jobs = [...members].flatMap(name => names.get(name));
     const label = COUNTABLE.test(singular) ? `${singular}s` : `${singular} jobs`;
-    const first = [...jobs].find(id => entries[id].name === singular && entries[id].icon) || [...jobs].find(id => entries[id].icon);
-    add({key: `jobs:${singular}`, label: `Raises ${label}`, icon: first, jobs: [...jobs],
-      words: [label, ...new Set([...jobs].map(id => entries[id].name))], has: met([...jobs].map(id => `job:${id}`), RAISING)});
+    addJob(`jobs:${singular}`, label, jobs, {group: label, heading: true}, [label, ...members]);
+    for (const name of members) byName(name, label);
   }
-  for (const [name, jobs] of names) {
-    if (![...jobs].some(id => targeted.has(id))) continue;
-    add({key: `job:${name}`, label: `Raises ${name} jobs`, icon: [...jobs].find(id => entries[id].icon), jobs: [...jobs],
-      words: [name], has: met([...jobs].map(id => `job:${id}`), RAISING)});
+  for (const name of [...names.keys()].sort((a, b) => a.localeCompare(b))) byName(name, groups.length ? 'Other jobs' : '');
+
+  const resources = [...finder.subjects.values()].filter(s => s.kind === 'resource' && entries[s.key]?.name);
+  const rank = id => FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.length;
+  resources.sort((a, b) => rank(a.id) - rank(b.id) || entries[a.key].name.localeCompare(entries[b.key].name));
+  for (const {key, id} of resources) {
+    const name = entries[key].name;
+    add({key, category: 'resources', name, icon: `resource:${id}`, words: [name]}, [key], RULES.resources);
   }
-  for (const subject of finder.subjects.values()) {
-    if (subject.kind === 'topic') add({key: subject.key, label: subject.label, words: [subject.label], has: met([subject.key], ALL_GOOD)});
+  const topics = [...finder.subjects.values()].filter(s => s.kind === 'topic').sort((a, b) => a.label.localeCompare(b.label));
+  for (const {key, id, label} of topics) {
+    add({key, category: 'topics', name: label, art: topicIcons?.[id] || '', words: [label]}, [key], topicRules(id));
   }
 
   const startsWord = (text, word) => ` ${text.toLowerCase()}`.includes(` ${word}`);
@@ -151,40 +161,63 @@ export const Filters = ({kind, options, entries, finder, modifierGroups, modifie
     return {ids: [...found], words: [...new Set(spellings.flat())].filter(word => word.length > 2)};
   }
 
-  // Filters whose names the typed text matches, without the ones already picked.
-  function suggest(query, picked = []) {
+  // Values whose names the typed text matches, forgiving typos: the name itself first, then names
+  // that start with it. Without typed text they keep the menus' order, by group.
+  function named(query, category) {
+    const list = [...values.values()].filter(v => !category || v.category === category);
     const spellings = wordsOf(query);
-    if (!spellings.length) return [];
-    const at = filter => spellings.some(words => startsWord(filter.label.replace(/^(?:Raises|Needs) /, ''), words.join(' '))) ? 0 : 1;
-    return [...filters.values()]
-      .filter(f => !picked.includes(f.key) && spellings.some(words => words.every(word => startsWord(f.label, word))))
-      .sort((a, b) => at(a) - at(b) || b.has.size - a.has.size || a.label.localeCompare(b.label))
-      .slice(0, 6);
+    if (!spellings.length) return list;
+    const rank = v => {
+      const name = v.name.toLowerCase(), typed = spellings.map(words => words.join(' '));
+      return typed.includes(name) ? 0 : typed.some(text => name.startsWith(text)) ? 1 : 2;
+    };
+    const found = list.filter(v => spellings.some(words => words.every(word => startsWord(v.name, word))));
+    return found.sort((a, b) => rank(a) - rank(b) || b.verbs.affects.size - a.verbs.affects.size);
   }
 
-  // The entries that meet every picked filter, scored by how much they do for them. `applies`
-  // says whether a fact holds for the empire that takes the entry.
-  /** @param {string[]} keys @param {(id: string, fact: any) => boolean} [applies] */
-  function meeting(keys, applies = () => true) {
-    const picked = keys.map(key => filters.get(key)).filter(Boolean);
+  // The values that typed text such as "add bureaucrat jobs" names, each with its verb, best first.
+  function asked(query) {
+    const [, word, rest] = query.trim().toLowerCase().match(/^(add|boost|raise|change|lower)s?\s+(.+)$/) || [];
+    if (!word) return [];
+    const list = named(rest).length ? named(rest) : named(rest.replace(/\s+jobs?$/, ''));
+    return list.flatMap(value => {
+      const verb = TYPED[word].find(each => value.verbs[each]);
+      return verb ? [{value, verb}] : [];
+    });
+  }
+
+  // The entries that meet the picked filters, all of them or any, each with its score and the
+  // facts that meet each filter. `applies` says whether a fact holds for the empire that takes
+  // the entry.
+  /**
+   * @param {{key: string, verb: string}[]} chips
+   * @param {boolean} [any]
+   * @param {(id: string, fact: any) => boolean} [applies]
+   */
+  function meeting(chips, any = false, applies = ALL) {
+    const picked = chips.flatMap(chip => {
+      const has = values.get(chip.key)?.verbs[chip.verb];
+      return has ? [{chip, has}] : [];
+    });
     if (!picked.length) return null;
     const found = new Map();
     for (const id of ids) {
-      if (!picked.every(f => f.has.has(id))) continue;
-      const scores = picked.map(f => {
-        const facts = f.has.get(id), held = facts.filter(fact => applies(id, fact));
-        // A filter without facts, such as a needed ethic, is met by the requirement itself.
-        if (!facts.length) return 1;
-        return held.reduce((sum, fact) => sum + WEIGHT[fact.effect], 0);
-      });
-      if (scores.every(Boolean)) found.set(id, scores.reduce((sum, score) => sum + score, 0));
+      if (!(any ? picked.some(f => f.has.has(id)) : picked.every(f => f.has.has(id)))) continue;
+      const why = [];
+      let score = 0;
+      for (const {chip, has} of picked) {
+        const facts = (has.get(id) || []).filter(fact => applies(id, fact));
+        if (!facts.length) continue;
+        why.push({chip, facts});
+        score += facts.reduce((sum, fact) => sum + WEIGHT[fact.effect], 0);
+      }
+      if (any ? why.length : why.length === picked.length) found.set(id, {score, why});
     }
     return found;
   }
 
   return {
-    get: key => filters.get(key),
-    row: group => [...filters.values()].filter(f => f.group === group),
-    text, suggest, meeting,
+    get: key => values.get(key),
+    text, named, asked, meeting,
   };
 };

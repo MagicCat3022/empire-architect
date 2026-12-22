@@ -4,9 +4,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from eac_wiki.clausewitz import parse_text
 from eac_wiki.extract import extract_definitions
 from eac_wiki.gamefiles import GameFiles
 from eac_wiki.localization import load_catalog
+from eac_wiki.model import Definition, SourceRef
 from eac_wiki.playset import Mod
 from eac_wiki.relationships import (
     infer_relationships,
@@ -147,6 +149,20 @@ class ModRelationshipTests(unittest.TestCase):
             and relation.relation == "mentions"
         ]
         self.assertEqual([], duplicate_mentions)
+
+    def test_building_job_goes_only_to_civics_every_potential_names(self) -> None:
+        # A building branch keeps the building's own `potential` beside the branch's.
+        block = parse_text("""
+            potential = { owner = { OR = { has_civic = civic_pirate has_civic = civic_anarchy } } }
+            potential = { owner = { OR = { has_civic = civic_anarchy has_civic = civic_lord } } }
+            potential = { owner = { not = { has_civic = civic_green } } }
+            job_politician_add = 100
+        """)
+        building = Definition("building_haven", "building", block, SourceRef("haven.txt", 1, 6, "mod"))
+        relations, _ = infer_relationships(self.extraction, self.catalog, [building], Path("missing.json"))
+        givers = {relation.civic_id for relation in relations if relation.target_id == "politician"
+                  and relation.relation == "provides-via"}
+        self.assertEqual(givers, {"civic_anarchy"})
 
     def test_relation_indexes_are_reciprocal(self) -> None:
         by_civic = relationships_by_civic(self.relations)

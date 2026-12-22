@@ -63,9 +63,122 @@ test('Origin opens on its first tile and returns to it after the pointer crosses
 test('a word that only a filter knows lists the civics of that filter', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'civics');
-  await page.fill('#query', 'clerk');
-  await expect(page.locator('#stage-body .empty-state')).toContainText('Raises Clerk jobs');
+  await page.fill('#query', 'physicist');
+  await expect(page.locator('#stage-body .empty-state')).toContainText('These affect Physicist');
   await expect(page.locator('#stage-body .entry.civic').first()).toBeVisible();
+});
+
+test('a filter offered while typing narrows the list and says why first', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await page.fill('#query', 'politician');
+  await page.getByRole('button', { name: 'Politician adds' }).click();
+  await expect(row(page, 'civic_evangelism').locator('.pick-effects > :first-child')).toContainText('Politician: adds Politician jobs through');
+  await expect(row(page, 'civic_bureaucracy')).toHaveCount(0);
+
+  await page.click('.pick-verb[data-value="job:Politician"]');
+  await page.getByRole('menuitem', { name: 'boosts' }).click();
+  // Enlightened Bureaucracy only improves them, and its own line says how.
+  await expect(row(page, 'civic_bureaucracy').locator('.fx').first()).toContainText('change Politicians into Thinkers');
+});
+
+test('a row names the job the empire gets and lets its own line answer the filter', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  // The civic's Capital Buildings give Nobles where other empires have Politicians.
+  await page.fill('#query', 'add politician');
+  await expect(row(page, 'civic_aristocratic_elite').locator('.fx-why')).toContainText('adds Noble jobs through Noble Estates');
+  await page.fill('#query', 'boost politician');
+  const trickery = row(page, 'civic_shadow_council');
+  await expect(trickery.locator('.fx').first()).toContainText('Stability per 100 Politicians +2');
+  await expect(trickery.locator('.fx').first().locator('mark').first()).toBeVisible();
+  await expect(trickery.locator('.fx-why')).toHaveCount(0);
+});
+
+test('a typed verb and name list what does that, and Enter keeps it as a filter', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await page.fill('#query', 'lowers unity');
+  await expect(page.locator('#suggest button').first()).toHaveAccessibleName('Unity lowers');
+  await expect(row(page, 'civic_merchant_guilds').locator('.fx-why')).toContainText('less from Mogul jobs');
+  await page.press('#query', 'Enter');
+  await expect(page.locator('#query')).toHaveValue('');
+  // Galactic Curators says it in a drawback line, which leads its row.
+  await expect(row(page, 'civic_galactic_curators').locator('.pick-effects > :first-child')).toContainText('Unity from Jobs -10%');
+});
+
+test('a category menu takes a misspelt name by keyboard and Escape leaves it', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  const jobs = page.locator('.pick-category[data-value="jobs"]');
+  await jobs.click();
+  await page.keyboard.type('politican');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remove the filter Politician affects' })).toBeVisible();
+
+  await jobs.click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pick-menu')).toBeHidden();
+  await expect(jobs).toBeFocused();
+});
+
+test('Can be picked keeps what more picks unlock and drops what two free points cannot reach', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'ethics');
+  for (const ethic of ['ethic_fanatic_materialist', 'ethic_militarist', 'ethic_xenophile']) {
+    await page.click(`.ethic-node[data-value="${ethic}"]`);
+  }
+  await goTo(page, 'civics');
+  await page.click('[data-action="show"][data-value="reach"]');
+  // Mining League needs Fanatic Industrialist, two points; Imperial Cult needs a Spiritualist.
+  await expect(row(page, 'civic_mining_guilds')).toHaveCount(0);
+  await expect(row(page, 'civic_imperial_cult')).toHaveCount(0);
+  await expect(row(page, 'civic_augmentation_bazaars')).toBeVisible();
+
+  await goTo(page, 'ethics');
+  await page.click('.ethic-node[data-value="ethic_xenophile"]');
+  await goTo(page, 'civics');
+  await expect(row(page, 'civic_mining_guilds')).toBeVisible();
+});
+
+test('with every slot used neither Can be picked nor Right now lists a civic', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  const add = page.locator('#stage-body .entry:not(.is-chosen) .pick');
+  while (await add.count()) await add.first().click();
+  const others = page.locator('#stage-body .entry.civic:not(.is-chosen)');
+  for (const show of ['reach', 'now']) {
+    await page.click(`[data-action="show"][data-value="${show}"]`);
+    await expect(others).toHaveCount(0);
+    await expect(page.locator('#stage-body')).toContainText('slots are used');
+    await page.click('.pick-category[data-value="jobs"]');
+    await expect(page.locator('#pick-menu [role="menuitem"]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  }
+  await page.locator('#stage-body .entry.is-chosen .pick').first().click();
+  await expect(others.first()).toBeVisible();
+});
+
+test('nothing open right now offers the civics that need another pick', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'civics');
+  await page.click('[data-action="show"][data-value="now"]');
+  await page.fill('#query', 'augmentation bazaars');
+  await expect(row(page, 'civic_augmentation_bazaars')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show them' }).click();
+  await expect(row(page, 'civic_augmentation_bazaars')).toBeVisible();
+});
+
+test('a filter on Origin says why on each tile', async ({ page }) => {
+  await openPlanner(page);
+  await goTo(page, 'origin');
+  // No origin has job data, so a Jobs menu would open empty.
+  await expect(page.locator('.pick-category[data-value="jobs"]')).toHaveCount(0);
+  await page.click('.pick-category[data-value="resources"]');
+  await page.keyboard.type('food');
+  await page.keyboard.press('Enter');
+  // Tree of Life adds 500 Food to the price of a Colony Ship.
+  await expect(page.locator('#stage-body .origin-tile:has([data-value="origin_tree_of_life"])')).toContainText('more Colony Ship Food Build Cost');
 });
 
 test('a name in effect text has one icon', async ({ page }) => {
@@ -77,10 +190,10 @@ test('a name in effect text has one icon', async ({ page }) => {
   await expect(page.locator(`#inspector ${wet} + ${wet}`)).toHaveCount(0);
 });
 
-test('Can take now lists a civic once the empire may take it', async ({ page }) => {
+test('Right now lists a civic once the empire may take it', async ({ page }) => {
   await openPlanner(page);
   await goTo(page, 'civics');
-  await page.check('#can-take');
+  await page.click('[data-action="show"][data-value="now"]');
   await expect(row(page, 'civic_technocracy')).toHaveCount(0);
 
   await goTo(page, 'ethics');
@@ -95,7 +208,7 @@ test('the keyboard turns typed text into a filter and adds the first civic', asy
   await page.locator('#stage-head h2').press('/');
   await page.keyboard.type('unity');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Remove the filter Raises Unity' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove the filter Unity affects' })).toBeVisible();
 
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Tab');

@@ -199,8 +199,10 @@ export function saveUi() {
   catch { /* The build's own save reports storage problems. */ }
 }
 export let query = '', limit = 50, compareIndex = 0;
-// The picked filters of the Civics and Origin screens.
+// The picked filters of the Civics and Origin screens, and whether any one of them is enough.
+/** @type {Record<string, {key: string, verb: string}[]>} */
 export const filters = {civics: [], origin: []};
+export const matchAny = {civics: false, origin: false};
 export let inspected = '', inspectTrail = [];
 export let baseOutput = false;
 export let check, planetCheck, shared, economy, valid, creation;
