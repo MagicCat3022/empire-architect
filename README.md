@@ -8,7 +8,7 @@ Empire Architect plans a Stellaris empire through species, origin, ethics and au
 
 ## Install on Windows
 
-1. Download `Empire-Architect_1.2.0_x64-setup.exe` from the [latest release](https://github.com/MagicCat3022/empire-architect/releases/latest) and run it.
+1. Download `Empire-Architect_1.3.0_x64-setup.exe` from the [latest release](https://github.com/MagicCat3022/empire-architect/releases/latest) and run it.
 2. If Windows shows **Windows protected your PC**, choose **More info**, then **Run anyway**. The builds are unsigned.
 
 The installer needs no administrator rights and installs the app for the current user in `%LOCALAPPDATA%\Empire Architect`. It adds Start Menu and desktop shortcuts and an **Apps & Features** entry. On a PC without WebView2, the installer downloads it from Microsoft.
