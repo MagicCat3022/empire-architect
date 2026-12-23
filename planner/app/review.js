@@ -1,5 +1,5 @@
-// The Review step's three views: the empire at a glance, what its picks change, and what it
-// starts with. The numbers come from views.js; this module lays them out.
+// The Review step: the picks on the left, and beside them four views of what they do: the jobs they
+// change, the empire-wide numbers, the start and the policies. The numbers come from views.js.
 import { build, check, effectLines, effectText, stripBullet, unmark, entries, escape, everyName, iconImg, modifierLabel, plainNumber, pretty, ref, resource, speciesName, stepOf, valid, view } from './state.js';
 import { button, plural, iconButton } from './dom.js';
 import { conditionalEffects, effectConditions, governmentTitles, loadScripts, modifierHTML, percentStat, scaleLabel } from './effects.js';
@@ -9,19 +9,20 @@ import { Economy } from '../economy.js';
 import { Governments } from '../governments.js';
 import { Traits } from '../traits.js';
 
-const TABS = [['empire', 'Empire'], ['effects', 'Effects'], ['start', 'Start and unlocks']];
-let tab = 'empire', filter = '', opened = '', allDraws = false, scripts, loading = false;
-let allGood = false;
+const TABS = [['jobs', 'Jobs'], ['effects', 'Empire effects'], ['start', 'Start and unlocks'], ['policies', 'Policies']];
+let tab = 'jobs', filter = '', opened = '', search = '', allDraws = false, scripts, loading = false;
+let allGains = false, scrolled = 0;
 let redraw = () => {};
 export function setRedraw(fn) { redraw = fn; }
 
 export function act(action, value) {
+  scrolled = document.querySelector('.rv-jobs')?.scrollTop || 0;
   if (action === 'review-tab') { tab = value; opened = ''; allDraws = false; }
   if (action === 'review-filter') { filter = value === filter ? '' : value; opened = ''; }
   if (action === 'review-open') opened = value === opened ? '' : value;
   if (action === 'review-close') opened = '';
-  if (action === 'review-more') allGood = !allGood;
-  if (action === 'review-effects') { tab = 'effects'; filter = value; opened = ''; }
+  if (action === 'review-more') allGains = !allGains;
+  if (action === 'review-show') { tab = 'effects'; filter = ''; opened = value; }
   if (action === 'review-draws') allDraws = !allDraws;
 }
 
@@ -58,61 +59,39 @@ const picture = id => DATA.traits?.[id]?.icon ? `<img src="${escape(DATA.traits[
 const perPop = stat => /^job_(\w+?)_per_pop$/.exec(stat)?.[1];
 const jobSlots = stat => /^job_(\w+?)_add$/.exec(stat)?.[1];
 const jobShown = id => Economy.activeVariant(entries[id], counted()) || id;
-const resourceName = key => entries[`resource:${key}`]?.name || pretty(key);
 
 // A change as the game words it: extra jobs per so many pops, a percentage, or a number.
 function change(stat, value) {
-  if (perPop(stat)) return `+1 per ${plainNumber(Math.round(DATA.limits.popUnit / value))} pops`;
+  if (perPop(stat)) return `+1 per ${plainNumber(Math.round(1 / value))} pops`;
   return percentStat(stat) ? `${signed(value * 100)}%` : signed(value);
 }
-// A value of a row: job amounts are levels, empire modifiers are changes.
-function level(row, value) {
-  if (row.type === 'stat') return change(row.stat, value);
-  if (row.side !== 'local') return rounded(Math.abs(value) < 1e-9 ? 0 : value);
-  return percentStat(row.stat) ? `${rounded(value * 100)}%` : rounded(value);
+// A job's amount: a rate for a percentage, a number otherwise.
+function amount(row, value) {
+  const shown = Math.abs(value) < 1e-9 ? 0 : value;
+  return row.side === 'local' && percentStat(row.stat) ? `${rounded(shown * 100)}%` : rounded(shown);
 }
 const coloured = (text, benefit) => `<b class="${tone(benefit)}">${text}</b>`;
 
-// The icon and name of the number a row is about.
+// Text whose first icon stands at the start of its row already.
+const withoutIcon = html => html.replace(/<img[^>]*>/, '');
+// The name of the number an empire-wide row is about.
 function subject(row) {
-  if (row.type === 'job') {
-    const what = row.side === 'local' ? modifierHTML(row.stat, row.job)
-      : `${resource(row.stat)}${row.side === 'upkeep' ? ' used' : ''}`;
-    return `${ref(row.job)}: ${what}`;
-  }
   const job = perPop(row.stat) || jobSlots(row.stat);
-  if (job && entries[job]?.kind === 'job') return `${ref(jobShown(job))} jobs`;
-  return modifierHTML(row.stat);
+  if (job && entries[job]?.kind === 'job') return `${withoutIcon(ref(jobShown(job)))} jobs`;
+  return withoutIcon(modifierHTML(row.stat));
 }
 // The icon of the number itself, or of the job or pick that gives it when the game has none.
 function subjectIcon(row) {
-  if (row.type === 'job' && row.side !== 'local') return picture(`resource:${row.stat}`);
   const job = perPop(row.stat) || jobSlots(row.stat);
-  if (row.type === 'stat' && job && entries[job]) return picture(jobShown(job));
+  if (job && entries[job]) return picture(jobShown(job));
   const own = /<img[^>]*src="([^"]+)"/.exec(modifierHTML(row.stat))?.[1];
-  return own ? `<img src="${own}" alt="">` : picture(row.type === 'job' ? row.job : row.picks[0]);
+  return own ? `<img src="${own}" alt="">` : picture(row.picks[0]);
 }
-const subjectText = row => row.type === 'job'
-  ? `${entryName(row.job)}: ${row.side === 'local' ? modifierLabel(row.stat) : resourceName(row.stat)}`
-  : perPop(row.stat) ? `${entryName(jobShown(perPop(row.stat)))} jobs` : modifierLabel(row.stat);
+const subjectText = row => perPop(row.stat) ? `${entryName(jobShown(perPop(row.stat)))} jobs` : modifierLabel(row.stat);
 
-// One pick's own part of a row: amounts add up and percentages add up.
-function share(row, pick) {
-  const mine = row.lines.filter(line => line.pick === pick);
-  const added = mine.filter(line => !['mult', 'bonus', 'workforce'].includes(line.kind));
-  const rates = mine.filter(line => !added.includes(line));
-  const sum = lines => lines.reduce((total, line) => total + line.value, 0);
-  const parts = [];
-  if (added.length) parts.push(row.type === 'stat' ? change(row.stat, sum(added))
-    : percentStat(row.stat) && row.side === 'local' ? `${signed(sum(added) * 100)}%` : signed(sum(added)));
-  if (rates.length) parts.push(`${signed(sum(rates) * 100)}%`);
-  return parts.join(', ');
-}
-function shareBenefit(row, pick) {
-  const total = row.lines.filter(line => line.pick === pick).reduce((sum, line) => sum + line.change, 0);
-  if (row.type === 'stat') return Views.goodness(row.stat, total);
-  return Math.sign(total) * (row.side === 'upkeep' ? -1 : row.side === 'produces' ? 1 : Views.goodness(row.stat, 1));
-}
+// One pick's own part of an empire-wide number.
+const shareOf = (row, pick) => row.lines.filter(line => line.pick === pick).reduce((total, line) => total + line.change, 0);
+const share = (row, pick) => coloured(change(row.stat, shareOf(row, pick)), Views.goodness(row.stat, shareOf(row, pick)));
 const cancelledText = row => {
   const good = row.lines.filter(line => Views.goodness(row.stat, line.value) > 0);
   const penalties = row.lines.length - good.length;
@@ -132,45 +111,21 @@ function liftedNote(row) {
 
 function breakdown(row) {
   if (!row) return '';
-  const job = row.type === 'job';
-  const rate = line => ['mult', 'bonus', 'workforce'].includes(line.kind);
-  const before = job ? row.lines.filter(line => !line.pick && !rate(line)) : [];
-  // Lines of one source and one kind read as one, in the order the game applies them.
-  const steps = new Map();
-  for (const line of row.lines) {
-    if (before.includes(line)) continue;
-    const key = `${line.pick || line.name}|${rate(line)}`;
-    const step = steps.get(key) || {pick: line.pick, name: line.name, rate: rate(line), value: 0, change: 0};
-    step.value += line.value;
-    step.change += line.change;
-    steps.set(key, step);
-  }
-  let running = before.reduce((sum, line) => sum + line.change, 0);
-  const start = job ? `${entries[row.base] ? ref(row.base) : escape(entryName(row.job))} without your picks` : 'Without your picks';
-  const lines = [...steps.values()].map(step => {
-    running += step.change;
-    const benefit = row.type === 'stat' ? Views.goodness(row.stat, step.change)
-      : Math.sign(step.change) * (row.side === 'upkeep' ? -1 : row.side === 'produces' ? 1 : Views.goodness(row.stat, 1));
-    const amount = step.rate ? `${signed(step.value * 100)}%`
-      : row.type === 'stat' ? change(row.stat, step.value)
-        : percentStat(row.stat) && row.side === 'local' ? `${signed(step.value * 100)}%` : signed(step.value);
-    return `<li><span class="rv-line-name">${step.pick ? ref(step.pick) : everyName(escape(step.name))}</span>${coloured(amount, benefit)}<span class="rv-running">${perPop(row.stat) ? '' : level(row, running)}</span></li>`;
+  let running = 0;
+  const lines = row.picks.map(pick => {
+    running += shareOf(row, pick);
+    return `<li><span class="rv-line-name">${ref(pick)}</span>${share(row, pick)}<span class="rv-running">${perPop(row.stat) ? '' : change(row.stat, running)}</span></li>`;
   }).join('');
-  const mixed = [...steps.values()].some(step => step.rate) && [...steps.values()].some(step => !step.rate);
-  const note = job && mixed ? 'Additions count first, then the percentages multiply the sum.'
-    : !job && percentStat(row.stat) && row.lines.length > 1 ? 'Percentages add up.' : '';
-  const replaces = job && row.job !== row.base && entries[row.base] ? ` · replaces ${ref(row.base)}` : '';
   return `<aside class="rv-breakdown" aria-label="Breakdown">
-    <header>${subjectIcon(row)}<div><h3>${subject(row)}</h3><small>${job ? `per 100 workforce, each month${replaces}` : 'for the whole empire'}</small></div>
+    <header>${subjectIcon(row)}<div><h3>${subject(row)}</h3><small>for the whole empire</small></div>
       ${button('review-close', 'Close', '', 'link')}</header>
-    <ol><li><span class="rv-line-name">${start}</span><span></span><span class="rv-running">${perPop(row.stat) ? 'none' : job ? level(row, before.reduce((sum, line) => sum + line.change, 0)) : level(row, 0)}</span></li>
-    ${lines}
-    <li class="rv-total"><span class="rv-line-name">You get</span><span></span><span class="rv-running">${coloured(perPop(row.stat) ? change(row.stat, row.value) : level(row, row.value), row.benefit)}</span></li></ol>
-    ${note ? `<p>${note}</p>` : ''}
+    <ol>${lines}
+    <li class="rv-total"><span class="rv-line-name">You get</span><span></span><span class="rv-running">${coloured(change(row.stat, row.value), row.benefit)}</span></li></ol>
+    ${percentStat(row.stat) && row.picks.length > 1 ? '<p>Percentages add up.</p>' : ''}
   </aside>`;
 }
 
-// ---------- Empire ----------
+// ---------- the picks ----------
 
 function governmentLine() {
   const result = Governments.current(valid);
@@ -186,14 +141,9 @@ function governmentLine() {
 const pickLine = id => `<li>${ref(id)}</li>`;
 
 function banner() {
-  const cls = DATA.speciesClasses?.find(c => c.id === valid.species);
-  // The world the empire starts on, which an origin may set apart from the species' own.
-  const {colony} = homeworld();
+  if (!DATA.speciesClasses?.some(c => c.id === valid.species)) return '';
   const design = build.design?.match(/^"(.*)"=/)?.[1];
-  return `<div class="rv-banner">
-    ${cls ? `<div class="rv-scene species-stage">${scene()}${design ? `<img class="rv-flag" data-portrait src="api/art/flag?design=${encodeURIComponent(design)}" alt="Empire flag">` : ''}</div>` : ''}
-    <div class="rv-world">${DATA.homeworlds?.[colony] ? `<img src="icons/planets/${escape(colony)}.webp" alt="">` : ''}<span>Homeworld<b>${escape(planetName(colony))}</b></span></div>
-  </div>`;
+  return `<div class="rv-scene species-stage">${scene()}${design ? `<img class="rv-flag" data-portrait src="api/art/flag?design=${encodeURIComponent(design)}" alt="Empire flag">` : ''}</div>`;
 }
 
 function speciesPicture() {
@@ -211,28 +161,22 @@ function originEffects(origin) {
   return `${effectLines(origin.effects, origin.id)}${timed.join('')}`;
 }
 
-function sheet(government) {
-  const origin = entries[valid.origin];
-  const traits = [...Traits.active(valid)];
-  const named = build.name && build.name !== 'New Empire' ? build.name : government.name || build.name;
-  return `<div class="rv-sheet">
-    <div class="rv-title"><h3>${escape(named)}</h3><p>${[government.title, valid.authority ? ref(valid.authority) : '', government.ruler ? escape(government.ruler) : ''].filter(Boolean).join('<span aria-hidden="true"> · </span>')}</p></div>
+function rail() {
+  const government = governmentLine();
+  // The world the empire starts on, which an origin may set apart from the species' own.
+  const {colony} = homeworld();
+  const list = (title, items, none) => `<h4>${title}</h4><ul>${items.join('') || `<li class="rv-none">${none}</li>`}</ul>`;
+  const species = valid.species ? `<li>${speciesPicture()}${escape(speciesName(valid))}</li>` : '<li class="rv-none">Automatic species</li>';
+  const world = `<li>${DATA.homeworlds?.[colony] ? `<img src="icons/planets/${escape(colony)}.webp" alt=""> ` : ''}${escape(planetName(colony))}</li>`;
+  return `<aside class="rv-rail" aria-label="Your picks">
     ${banner()}
-    <div class="rv-cols">
-      <div>
-        <h4>Ethics</h4><ul>${valid.ethics.map(pickLine).join('') || '<li class="rv-none">No ethics yet</li>'}</ul>
-        <h4>Species</h4><ul>${valid.species ? `<li>${speciesPicture()}${escape(speciesName(valid))}</li>` : '<li class="rv-none">Automatic</li>'}${traits.map(id => `<li>${ref(id)}</li>`).join('')}</ul>
-      </div>
-      <div>
-        <h4>Civics</h4><ul>${valid.civics.map(pickLine).join('') || '<li class="rv-none">No civics yet</li>'}</ul>
-      </div>
-      <div>
-        <h4>Origin</h4>${origin ? `<ul>${pickLine(origin.id)}</ul>
-          ${origin.picture ? `<img class="rv-origin" src="${escape(origin.picture)}" alt="">` : ''}
-          <div class="rv-effects">${originEffects(origin)}</div>` : '<ul><li class="rv-none">No origin yet</li></ul>'}
-      </div>
-    </div>
-  </div>`;
+    <h3>${escape(build.name && build.name !== 'New Empire' ? build.name : government.name || build.name)}</h3>
+    ${government.title ? `<p>${government.title}</p>` : ''}${government.ruler ? `<p class="rv-from">${escape(government.ruler)}</p>` : ''}
+    ${list('Authority and ethics', [valid.authority, ...valid.ethics].filter(Boolean).map(pickLine), 'None yet')}
+    ${list('Civics', valid.civics.map(pickLine), 'None yet')}
+    ${list('Origin and homeworld', [valid.origin ? pickLine(valid.origin) : '<li class="rv-none">No origin yet</li>', world], '')}
+    ${list('Species and traits', [species, ...[...Traits.active(valid)].map(pickLine)], '')}
+  </aside>`;
 }
 
 // The step that fixes a conflict: the one that holds what the text asks for.
@@ -263,6 +207,7 @@ function missingChoices(html) {
 }
 const statusRow = (tone, text, extra = '') => `<p class="rv-status is-${tone}">${tone === 'note' ? '' : `<img src="icons/text_icons/trigger_${tone === 'ok' ? 'yes' : 'no'}.png" alt="">`}<span>${text}</span>${extra}</p>`;
 
+// The checks: a line beside the views when all is well, else rows above them.
 function status() {
   const rows = [];
   const conflicts = check.errors.filter(text => text !== check.ethicsText);
@@ -270,48 +215,155 @@ function status() {
   const short = Math.max(0, (DATA.limits.minEthics ?? 0) - check.points);
   if (short) rows.push(statusRow('bad', `Spend ${plural(short, 'more ethic point')}.`, fix('ethics')));
   if (!valid.authority) rows.push(statusRow('bad', 'No authority picked.', button('go', 'Choose an authority', 'ethics', 'link')));
+  let fine = '';
   if (!rows.length) {
     const free = DATA.limits.ethics - check.points;
     const gestalt = valid.ethics.includes('ethic_gestalt_consciousness');
     const points = gestalt || !free ? '' : ` ${plural(free, 'ethic point')} ${free === 1 ? 'is' : 'are'} free: ${check.points} of ${DATA.limits.ethics} spent.`;
-    rows.push(statusRow('ok', `No conflicts.${points} ${check.civicPoints} of ${plural(check.civicLimit, 'civic')}.`,
-      !gestalt && free ? button('go', free === 1 ? 'Spend it' : 'Spend them', 'ethics', 'link') : ''));
+    fine = statusRow('ok', `No conflicts.${points} ${check.civicPoints} of ${plural(check.civicLimit, 'civic')}.`,
+      !gestalt && free ? button('go', free === 1 ? 'Spend it' : 'Spend them', 'ethics', 'link') : '');
   }
   for (const text of check.unknown) rows.push(statusRow('note', `Depends on what the planner cannot check: ${everyName(escape(text))}`));
   const off = [build.origin, ...build.civics].filter(id => build.disabled.includes(id));
   if (off.length) rows.push(statusRow('note', `Off on the planet, counted here: ${off.map(ref).join(', ')}.`,
     off.map(id => button('power', 'Turn on', id, 'link', `Turn ${entryName(id)} on for the planet`)).join(' ')));
-  return `<section class="rv-checks" aria-label="Checks">${rows.join('')}</section>`;
+  const section = html => html && `<section class="rv-checks" aria-label="Checks">${html}</section>`;
+  return {fine: section(fine), rows: section(rows.join(''))};
 }
 
-const listed = names => names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ');
+// ---------- Jobs ----------
 
-// One row of Good at or Held back.
-function verdictRow(item, held) {
-  if (item.stated) return statedRow(item);
-  if (item.closed) {
-    const names = item.closed.map(option => escape(`${entryName(option.policy)}: ${optionName(option)}`));
-    return `<li>${picture(item.closed[0].policy)}<div class="rv-what">${button('review-tab', 'Policy options', 'start', 'rv-open')}
-      <span>${listed(names)} ${names.length === 1 ? 'is' : 'are'} closed.</span></div>
-      <b class="bad">${names.length} closed</b>${pickIcons(item.picks)}<span aria-hidden="true">›</span></li>`;
+const list = ids => ids.length > 2 ? pickIcons(ids) : ids.map(id => `<span>${ref(id)}</span>`).join('');
+const what = (row, job) => row.side === 'local' ? modifierHTML(row.stat, job) : resource(row.stat);
+const EFFICIENCY = ['workforce', 'bonus'];
+const sum = (lines, field = 'value') => lines.reduce((total, line) => total + line[field], 0);
+
+const amountText = (row, job) => `<span class="rv-amount">${what(row, job)} <span class="rv-from">${amount(row, row.without)}</span> → ${coloured(amount(row, row.value), row.benefit)}</span>`;
+
+// How a number adds up: its amounts, times the percentages, times the efficiency. Nothing when the
+// game's limits or roundings make it come out another way.
+function formula(row) {
+  const flat = row.lines.filter(line => line.kind === 'base' || line.kind === 'flat');
+  const rate = kinds => 1 + sum(row.lines.filter(line => kinds.includes(line.kind)));
+  const factors = [rate(['mult']), rate(['workforce']) * rate(['bonus'])].filter(factor => Math.abs(factor - 1) > 1e-9);
+  const total = factors.reduce((product, factor) => product * factor, sum(flat));
+  if (Math.abs(total - row.value) > 1e-4) return '';
+  const percent = row.side === 'local' && percentStat(row.stat);
+  const say = value => percent ? `${plainNumber(value * 100)}%` : plainNumber(value);
+  const terms = flat.filter(line => Math.abs(line.value) > 1e-9);
+  const added = terms.map((line, i) => `${line.value < 0 ? '−' : i ? '+' : ''}${i ? ' ' : ''}${say(Math.abs(line.value))}`).join(' ') || '0';
+  const start = factors.length && terms.length > 1 ? `(${added})` : added;
+  return `${start}${factors.map(factor => ` × ${plainNumber(factor)}`).join('')} = `;
+}
+
+// What one pick does to the job: its efficiency once, then its part of each number.
+function pickParts(group, pick) {
+  const parts = [];
+  const efficiency = group.rows.map(row => row.lines.filter(line => line.pick === pick && EFFICIENCY.includes(line.kind))).find(lines => lines.length);
+  if (efficiency) parts.push(`${coloured(`${signed(sum(efficiency) * 100)}%`, Math.sign(sum(efficiency)))} efficiency`);
+  for (const row of group.rows) {
+    const mine = row.lines.filter(line => line.pick === pick && !EFFICIENCY.includes(line.kind) && line.kind !== 'limit');
+    const benefit = change => Math.sign(change) * (row.side === 'upkeep' ? -1 : row.side === 'produces' ? 1 : Views.goodness(row.stat, 1));
+    const flat = sum(mine.filter(line => line.kind !== 'mult')), rate = sum(mine.filter(line => line.kind === 'mult'));
+    const percent = row.side === 'local' && percentStat(row.stat);
+    const rates = mine.filter(line => line.kind === 'mult').map(line => coloured(`${signed(line.value * 100)}%`, benefit(line.value)));
+    if (!flat && !rate && !rates.length) continue;
+    parts.push(`${[flat ? coloured(percent ? `${signed(flat * 100)}%` : signed(flat), benefit(flat)) : '', ...rates].filter(Boolean).join(' ')} ${what(row, group.job)}${row.side === 'upkeep' ? ' used' : ''}`);
   }
-  const single = item.rows.length === 1 && item.rows[0];
-  const title = item.jobs ? `${item.area} from jobs` : item.area;
-  const parts = item.rows.map(row => {
-    if (row.cancelled) return `${subject(row)}: ${cancelledText(row)}`;
-    if (row.type === 'job') {
-      const was = row.without && (held || row.side !== 'produces') ? ` <span class="rv-was">(${level(row, row.without)} without)</span>` : '';
-      return `${subject(row)} ${coloured(level(row, row.value), row.benefit)}${was}`;
-    }
-    return `${subject(row)} ${coloured(change(row.stat, row.value), row.benefit)}`;
+  for (const row of group.slots) if (row.picks.includes(pick)) parts.push(`${share(row, pick)} extra jobs`);
+  return parts.map(part => `<span>${part}</span>`).join('');
+}
+
+// The lines of the picks' effect texts that name the job, such as a building that adds more of it.
+function namedLines(group) {
+  const ids = new Set([group.base, group.job, group.job.split('--').at(-1)]);
+  return [valid.authority, valid.origin, ...valid.ethics, ...valid.civics].filter(id => entries[id]).flatMap(id => {
+    const lines = conditionalEffects(entries[id], valid).stated.flatMap(text => String(text || '').split('\n'))
+      .filter(line => [...line.matchAll(/⟦([^|⟦⟧?]+)\|/g)].some(([, token]) => ids.has(token)));
+    return [...new Set(lines)].map(line => ({id, line}));
   });
-  // A condition that lifts several penalties is named once, after them.
-  const notes = [...new Set(item.rows.filter(row => row.type !== 'job' && !row.cancelled).map(liftedNote).filter(Boolean))];
-  const open = single ? ['review-open', single.key] : ['review-effects', item.picks.length === 1 ? item.picks[0] : ''];
-  const number = !single ? '' : single.cancelled ? '<b>0%</b>' : coloured(level(single, single.value), single.benefit);
-  return `<li>${subjectIcon(item.rows[0])}<div class="rv-what">${button(open[0], escape(title), open[1], 'rv-open')}
-    <span>${item.jobs ? 'Per 100 workforce: ' : ''}${parts.join('; ')}${notes.length ? `. ${notes.join(' ')}` : ''}</span></div>
-    <span class="rv-number">${number}</span>${pickIcons(item.picks)}<span aria-hidden="true">›</span></li>`;
+}
+
+function jobDetail(group, apart) {
+  const conditions = apart.filter(item => Views.touchesJob(item.stat, group.base));
+  const lines = namedLines(group);
+  const efficient = group.rows.some(row => row.lines.some(line => line.pick && EFFICIENCY.includes(line.kind)));
+  return `<div class="rv-job-detail">
+    <section><h4>From your picks</h4><ul class="rv-parts">${group.picks.map(pick => `<li><span>${ref(pick)}</span><span>${pickParts(group, pick)}</span></li>`).join('')}</ul>
+      ${efficient ? '<p class="rv-rule">Efficiency raises or lowers what the job makes and what it uses.</p>' : ''}</section>
+    ${group.rows.length ? `<section><h4>How it adds up</h4><ul class="rv-sums">${group.rows.map(row =>
+      `<li><span>${what(row, group.job)}${row.side === 'upkeep' ? ' used' : ''}</span><span>${formula(row)}${coloured(row.side === 'local' && percentStat(row.stat) ? `${plainNumber(row.value * 100)}%` : plainNumber(row.value), row.benefit)}</span></li>`).join('')}</ul></section>` : ''}
+    ${conditions.length ? `<section><h4>Only under a condition, not counted</h4><ul class="rv-parts">${conditions.map(conditionLine).join('')}</ul></section>` : ''}
+    ${lines.length ? `<section><h4>In the game’s words</h4><ul class="rv-parts">${lines.map(({id, line}) => `<li><span>${ref(id)}</span><span>${iconize(effectText(stripBullet(line).trim()))}</span></li>`).join('')}</ul></section>` : ''}
+  </div>`;
+}
+const conditionLine = item => `<li><span>${ref(item.id)}</span><span><span>${coloured(change(item.stat, item.value), Views.goodness(item.stat, item.value))} ${modifierHTML(item.stat, item.id)}</span>${conditionNote(item, valid)}</span></li>`;
+
+function jobRow(group, apart) {
+  const open = opened === group.base;
+  const gives = group.rows.filter(row => row.side !== 'upkeep'), uses = group.rows.filter(row => row.side === 'upkeep');
+  const slots = group.slots.map(row => `<small>${coloured(change(row.stat, row.value), row.benefit)} extra jobs</small>`).join('');
+  return `<li class="rv-job${open ? ' is-open' : ''}" data-job="${escape(entryName(group.job).toLowerCase())}">
+    <div class="rv-job-row">
+      <div class="rv-job-name"><b>${ref(group.job)}</b>${group.replaces ? `<small>Replaces ${ref(group.replaces)}</small>` : ''}${slots}</div>
+      <div class="rv-job-change">${gives.length ? `<div>${gives.map(row => amountText(row, group.job)).join('')}</div>` : ''}
+        ${uses.length ? `<div><span class="rv-from">Uses</span>${uses.map(row => amountText(row, group.job)).join('')}</div>` : ''}</div>
+      <div class="rv-by">${list(group.picks)}</div>
+      <button class="rv-open" data-action="review-open" data-value="${escape(group.base)}" aria-expanded="${open}" aria-label="${escape(`How ${entryName(group.job)} changes`)}">${open ? '−' : '+'}</button>
+    </div>
+    ${open ? jobDetail(group, apart) : ''}
+  </li>`;
+}
+
+function restrictions(b) {
+  const {closed} = Views.policies(b);
+  return closed.length ? `<section><h4>Policy options you cannot choose</h4><ul class="rv-lines">${closed.map(option =>
+    `<li><span>${ref(option.policy)}: ${escape(optionName(option))}</span>${pickIcons(option.from)}</li>`).join('')}</ul></section>` : '';
+}
+
+function jobsView(b, effects) {
+  const groups = Views.jobGroups(b, effects.rows);
+  const buildings = Views.startBuildings(b);
+  return `<div class="rv-glance">
+    <div class="rv-jobs">
+      <header><h3>Changed jobs</h3><input id="rv-find" type="search" placeholder="Find a job" aria-label="Find a job" value="${escape(search)}"></header>
+      <p class="rv-rule">Without your picks → with them. Each month per 100 workforce, before planet bonuses.</p>
+      ${groups.length ? `<ul class="rv-joblist">${groups.map(group => jobRow(group, effects.apart)).join('')}</ul>` : '<p class="rv-none">Your picks change no job.</p>'}
+      <p class="rv-none" id="rv-unfound" hidden></p>
+      <div class="rv-below">
+        <section><h4>Starting buildings</h4><ul class="rv-lines">${buildings.map(({id, from}) => `<li><span>${ref(id)}</span>${pickIcons(from)}</li>`).join('') || '<li class="rv-none">None</li>'}</ul></section>
+        ${restrictions(b)}
+      </div>
+    </div>
+    ${side(b, effects)}
+  </div>`;
+}
+
+// Shows the jobs that match the search, and says so when the picks leave the job alone.
+function find() {
+  const wanted = search.trim().toLowerCase();
+  const rows = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.rv-job')]);
+  for (const row of rows) row.hidden = !row.dataset.job.includes(wanted);
+  const none = document.getElementById('rv-unfound');
+  if (!none) return;
+  none.hidden = !wanted || !rows.length || rows.some(row => !row.hidden);
+  none.textContent = `Your picks do not change a job named “${search.trim()}”.`;
+}
+document.addEventListener('input', event => {
+  const field = /** @type {HTMLInputElement} */ (event.target);
+  if (field.id !== 'rv-find') return;
+  search = field.value;
+  find();
+});
+
+// ---------- the empire beside the jobs ----------
+
+// One empire-wide number. The whole row opens it among the empire effects.
+function sideRow(row) {
+  const note = row.cancelled ? cancelledText(row) : liftedNote(row);
+  return `<li>${subjectIcon(row)}<div class="rv-what"><span class="rv-subject">${subject(row)}</span>${note ? `<small>${note}</small>` : ''}</div>
+    <span class="rv-number">${row.cancelled ? '<b>0%</b>' : coloured(change(row.stat, row.value), row.benefit)}</span>${pickIcons(row.picks)}
+    ${iconButton('review-show', '›', row.key, 'rv-open', `Show how ${subjectText(row)} adds up`)}</li>`;
 }
 
 // What each pick takes in words, which no number above says.
@@ -334,91 +386,83 @@ function statedRow({stated: id, lines}) {
     `${html}${!i ? '' : /:\s*$/.test(unmark(list[i - 1].text ?? list[i - 1])) ? ' ' : mark}${say(line)}`, '');
   const text = run(lines, ' · ', ({text, detail}) =>
     `${words(text)}${detail.length ? ` <span class="rv-detail">(${run(detail, '; ', words)})</span>` : ''}`);
-  return `<li class="rv-stated">${picture(id)}<div class="rv-what"><b>${ref(id)}</b><p>${text}</p></div></li>`;
+  return `<li class="rv-stated">${picture(id)}<div class="rv-what"><b>${withoutIcon(ref(id))}</b><p>${text}</p></div></li>`;
 }
 
-// Strengths count only the picks no conflict names.
+// Gains count only the picks no conflict names.
 function strengths(b, effects) {
   const broken = new Set(check.errors.map(text => check.issues?.get(text)?.id).filter(Boolean));
-  const closed = Views.policies(b).closed;
-  if (!broken.size) return Views.summary(effects.rows, closed);
+  const wide = items => items.flatMap(item => item.rows).filter(row => row.type === 'stat' && !perPop(row.stat) && !jobSlots(row.stat));
+  const {good, held} = Views.summary(effects.rows);
+  if (!broken.size) return {gains: wide(good), losses: wide(held)};
   const sound = {...b, civics: b.civics.filter(id => !broken.has(id)), origin: broken.has(b.origin) ? '' : b.origin};
-  return {good: Views.summary(Views.effects(sound).rows).good, held: Views.summary(effects.rows, closed).held};
+  return {gains: wide(Views.summary(Views.effects(sound).rows).good), losses: wide(held)};
 }
 
 const optionName = option => DATA.names?.policyOptions?.[option.option] || pretty(option.option);
 
-function empireView(b, effects) {
-  const {good, held: numbers} = strengths(b, effects);
-  const held = [...statedPicks(), ...numbers];
-  const list = (title, items, isHeld) => `<section class="${isHeld ? 'rv-held' : 'rv-good'}"><h3>${title}</h3>
-    ${items.length ? `<ul class="rv-verdicts">${items.map(item => verdictRow(item, isHeld)).join('')}</ul>
-    ${isHeld ? '' : '<button class="rv-open rv-more" data-action="review-more" hidden></button>'}` : '<p class="rv-none">Nothing from your picks</p>'}</section>`;
-  const open = effects.rows.find(row => row.key === opened);
-  return `<div class="rv-glance">
-    ${sheet(governmentLine())}
-    <div class="rv-verdict">
-      ${status()}
-      ${open ? breakdown(open) : `${list('Good at', good, false)}
-      ${list('Held back', held, true)}`}
-    </div>
+function side(b, effects) {
+  const {gains, losses} = strengths(b, effects);
+  const stated = statedPicks();
+  const none = '<p class="rv-none">Nothing from your picks</p>';
+  return `<div class="rv-side">
+    <section class="rv-gains"><h3>Empire gains</h3>
+      ${gains.length ? `<ul class="rv-wide">${gains.map(sideRow).join('')}</ul><button class="link rv-more" data-action="review-more" hidden></button>` : none}</section>
+    <section class="rv-held"><h3>Held back</h3>
+      ${losses.length || stated.length ? `<ul class="rv-wide">${losses.map(sideRow).join('')}${stated.map(statedRow).join('')}</ul>` : none}</section>
+    ${effects.apart.length ? `<section><h3>Only under a condition, not counted</h3><ul class="rv-parts">${effects.apart.map(conditionLine).join('')}</ul></section>` : ''}
   </div>`;
 }
 
-// The right column scrolls as one. Good at folds its last rows away, down to four, when that keeps
-// Held back in sight, and the column ends above a row it would cut in half.
+// The right column scrolls as one. The gains fold their last rows away, down to six, when that
+// keeps what holds the empire back in sight.
 export function fit(root) {
-  const column = root.querySelector('.rv-verdict');
-  if (!column) return;
-  column.style.maxHeight = '';
-  const more = column.querySelector('.rv-good .rv-more');
-  if (more) {
-    const rows = [...column.querySelectorAll('.rv-good li')];
-    for (const row of rows) row.hidden = false;
-    more.hidden = !allGood;
-    more.textContent = 'Show fewer';
-    let kept = rows.length;
-    while (!allGood && kept > 4 && column.scrollHeight > column.clientHeight) {
-      rows[--kept].hidden = true;
-      more.hidden = false;
-      more.textContent = `Show ${rows.length - kept} more`;
-    }
+  find();
+  const jobs = root.querySelector('.rv-jobs');
+  if (jobs) {
+    jobs.scrollTop = scrolled;
+    jobs.querySelector('.is-open')?.scrollIntoView({block: 'nearest'});
   }
-  const {top, bottom} = column.getBoundingClientRect();
-  // The first row of a list stays, however tall, so that each heading keeps a row under it.
-  const cut = [...column.querySelectorAll('li + li:not([hidden])')].find(row => {
-    const box = row.getBoundingClientRect();
-    return box.top < bottom && box.bottom > bottom + 1;
-  });
-  if (cut) column.style.maxHeight = `${cut.getBoundingClientRect().top - top}px`;
+  const column = root.querySelector('.rv-side');
+  const more = column?.querySelector('.rv-more');
+  if (!more) return;
+  const rows = [...column.querySelectorAll('.rv-gains li')];
+  for (const row of rows) row.hidden = false;
+  more.hidden = !allGains;
+  more.textContent = 'Show fewer';
+  let kept = rows.length;
+  while (!allGains && kept > 6 && column.scrollHeight > column.clientHeight) {
+    rows[--kept].hidden = true;
+    more.hidden = false;
+    more.textContent = `Show ${rows.length - kept} more`;
+  }
 }
 addEventListener('resize', () => { if (view === 'review') fit(document); });
 
-// ---------- Effects ----------
+// ---------- Empire effects ----------
 
 function effectRow(row) {
-  const what = row.cancelled ? `<small>${cancelledText(row)}</small>` : liftedNote(row) ? `<small>${liftedNote(row)}</small>` : '';
-  const value = row.type === 'job' || row.cancelled
-    ? `<span class="rv-from">${level(row, row.without)}</span> → ${coloured(level(row, row.value), row.benefit)}`
-    : coloured(change(row.stat, row.value), row.benefit);
-  let by, number = value;
-  if (filter) {
-    by = `<span class="rv-by">${ref(filter)} gives ${coloured(share(row, filter), shareBenefit(row, filter))}</span>`;
-    number = row.picks.length > 1 ? `<span class="rv-from">total ${row.type === 'job' ? level(row, row.value) : change(row.stat, row.value)}</span>` : value;
-  } else {
-    by = `<span class="rv-by">${row.picks.map(pick => `<span>${ref(pick)}${row.picks.length > 1 ? ` ${coloured(share(row, pick), shareBenefit(row, pick))}` : ''}</span>`).join('')}</span>`;
-  }
-  return `<li class="${row.key === opened ? 'is-open' : ''}">${subjectIcon(row)}<div class="rv-what"><span class="rv-subject">${subject(row)}</span>${what}</div>${by}
-    <span class="rv-number">${number}</span>${iconButton('review-open', '›', row.key, 'rv-open', `Show how ${subjectText(row)} adds up`)}</li>`;
+  const note = row.cancelled ? cancelledText(row) : liftedNote(row);
+  const total = change(row.stat, row.value);
+  const by = filter ? `${ref(filter)} gives ${share(row, filter)}`
+    : row.picks.map(pick => `<span>${ref(pick)}${row.picks.length > 1 ? ` ${share(row, pick)}` : ''}</span>`).join('');
+  const number = filter && row.picks.length > 1 ? `<span class="rv-from">total ${total}</span>` : coloured(total, row.benefit);
+  return `<li class="${row.key === opened ? 'is-open' : ''}">${subjectIcon(row)}<div class="rv-what"><span class="rv-subject">${subject(row)}</span>${note ? `<small>${note}</small>` : ''}</div>
+    <span class="rv-by">${by}</span><span class="rv-number">${number}</span>${iconButton('review-open', '›', row.key, 'rv-open', `Show how ${subjectText(row)} adds up`)}</li>`;
 }
 
-// What a conditional modifier waits on: its conditions, or the count the game scales it with.
+// Conditions the planner has no name for, which only the full list can show.
+const UNNAMED = /special story event|special star system condition|a policy choice|fromfrom|^colony$/;
+// What a conditional modifier waits on: its condition when it fits a line, else the list of its
+// conditions, or the count the game scales it with.
 export function conditionNote({id, trigger, scale, applies}, b) {
   if (scale !== undefined) {
     const label = scaleLabel(scale);
-    return `<small>${label ? `Scaled by ${escape(label)} in game.` : 'Scaled in game.'} Not included above.</small>`;
+    return `<small>${label ? `Scaled by ${escape(label)} in game.` : 'Scaled in game.'}</small>`;
   }
-  return `${effectConditions(trigger, id, b)}${applies === false ? '<small>Condition not met.</small>' : ''}`;
+  const words = trigger ? Economy.describe(trigger, b).replace(/^\((.*)\)$/, '$1').replace(/^the empire: |^When /, '') : '';
+  const short = words && words.length <= 90 && !UNNAMED.test(words);
+  return `${short ? `<small>When: ${escape(words)}</small>` : effectConditions(trigger, id, b)}${applies === false ? '<small>Condition not met.</small>' : ''}`;
 }
 
 function conditionalRows(apart) {
@@ -433,17 +477,18 @@ function conditionalRows(apart) {
 }
 
 function effectsView(effects) {
-  const rows = filter ? effects.rows.filter(row => row.picks.includes(filter)) : effects.rows;
+  const wide = effects.rows.filter(row => row.type === 'stat');
+  const rows = filter ? wide.filter(row => row.picks.includes(filter)) : wide;
   const {shared, groups} = Views.effectGroups([...rows]);
   const chips = `<div class="rv-filter" role="group" aria-label="Show what one pick does"><span>Show what one pick does</span>
     <button data-action="review-filter" data-value="" aria-pressed="${!filter}">All picks</button>
-    ${effects.picks.filter(id => effects.rows.some(row => row.picks.includes(id)) || effects.apart.some(item => item.id === id)).map(id => `<button data-action="review-filter" data-value="${escape(id)}" aria-pressed="${filter === id}">${picture(id)}${escape(entryName(id))}</button>`).join('')}</div>`;
+    ${effects.picks.filter(id => wide.some(row => row.picks.includes(id)) || effects.apart.some(item => item.id === id)).map(id => `<button data-action="review-filter" data-value="${escape(id)}" aria-pressed="${filter === id}">${picture(id)}${escape(entryName(id))}</button>`).join('')}</div>`;
   const section = (title, list) => `<section><h3>${title}</h3><ul class="rv-rows">${list.map(effectRow).join('')}</ul></section>`;
   const body = [
     shared.length ? section('Picks working together', shared) : '',
     `<div class="rv-groups">${groups.map(group => section(group.title, group.rows)).join('')}${conditionalRows(effects.apart)}</div>`,
   ].join('');
-  const open = effects.rows.find(row => row.key === opened);
+  const open = wide.find(row => row.key === opened);
   return `${chips}<div class="rv-effects-view${open ? ' has-open' : ''}">
     <div class="rv-list">${rows.length || effects.apart.length ? body : '<p class="rv-none">These picks change no numbers the planner counts.</p>'}</div>
     ${breakdown(open)}
@@ -463,7 +508,7 @@ function startsWith(b) {
   return `<p class="rv-rule">On top of the standard technologies.</p>
     <h4>Buildings on the homeworld</h4>
     <ul>${buildings.map(({id, from}) => `<li>${ref(id)}${onlyWith(from, 'With')}</li>`).join('') || '<li class="rv-none">None</li>'}</ul>
-    ${origin ? `<h4>From ${ref(origin.id)}</h4><div class="rv-effects">${originEffects(origin)}</div>` : ''}`;
+    ${origin ? `<h4>From ${ref(origin.id)}</h4>${origin.picture ? `<img class="rv-origin" src="${escape(origin.picture)}" alt="">` : ''}<div class="rv-effects">${originEffects(origin)}</div>` : ''}`;
 }
 
 function unlocks(b) {
@@ -490,11 +535,19 @@ function research(odds) {
     ${more.length > 5 || less.length > 5 ? button('review-draws', allDraws ? 'Show the strongest' : `All ${total} technologies`, '', 'link') : ''}`;
 }
 
-function policyList(b) {
+// Each policy once, with its options and the picks behind them.
+function policiesView(b) {
   const {closed, opened: open} = Views.policies(b);
-  const line = (option, word) => `<li><span>${ref(option.policy)}: ${escape(optionName(option))}</span>${onlyWith(option.from, word)}</li>`;
-  return `${closed.length ? `<ul>${closed.map(option => line(option, 'closed by')).join('')}</ul>` : '<p class="rv-none">Your picks close none.</p>'}
-    ${open.length ? `<h4>Only your picks open</h4><ul>${open.map(option => line(option, 'Only with')).join('')}</ul>` : ''}`;
+  const byPolicy = (options, word) => {
+    const policies = new Map();
+    for (const option of options) policies.set(option.policy, [...policies.get(option.policy) || [], option]);
+    return `<ul class="rv-policies">${[...policies].map(([policy, own]) => `<li><b>${ref(policy)}</b><ul>${own.map(option =>
+      `<li><span>${escape(optionName(option))}</span>${onlyWith(option.from, word)}</li>`).join('')}</ul></li>`).join('')}</ul>`;
+  };
+  return `<div class="rv-start rv-policy">
+    ${column('Options you cannot choose', closed.length ? byPolicy(closed, 'Closed by') : '<p class="rv-none">Your picks close none.</p>')}
+    ${column('Options only your picks open', open.length ? byPolicy(open, 'Only with') : nothing)}
+  </div>`;
 }
 
 function startView(b) {
@@ -507,20 +560,12 @@ function startView(b) {
     ${column('You start with', startsWith(b))}
     ${column('Your picks unlock', unlocks(b))}
     ${column('Research', research(odds))}
-    ${column('Policy options you cannot choose', policyList(b))}
   </div>`;
 }
 
 // ---------- the step ----------
 
-export function head() {
-  const government = governmentLine();
-  const name = build.name && build.name !== 'New Empire' ? build.name : government.name || build.name;
-  return `<div class="rv-head"><h2 tabindex="-1">Review</h2>
-    <div class="rv-tabs" role="group" aria-label="Review views">${hasEmpire() ? TABS.map(([id, label]) =>
-      `<button data-action="review-tab" data-value="${id}" aria-pressed="${tab === id}">${label}</button>`).join('') : ''}</div>
-    ${hasEmpire() ? `<span class="rv-empire">${escape(name)}${government.name && government.name !== name ? ` · ${escape(government.name)}` : ''}</span>` : ''}</div>`;
-}
+export const head = () => '<h2 class="rv-heading" tabindex="-1">Review</h2>';
 
 function emptyView() {
   const next = !valid.origin ? ['origin', 'Choose an origin'] : !valid.ethics.length ? ['ethics', 'Choose ethics']
@@ -533,7 +578,15 @@ function emptyView() {
 export function body() {
   if (!hasEmpire()) return emptyView();
   const {b, effects} = model();
-  if (tab === 'effects') return effectsView(effects);
-  if (tab === 'start') return startView(b);
-  return empireView(b, effects);
+  const {fine, rows} = status();
+  const views = {jobs: () => jobsView(b, effects), effects: () => effectsView(effects), start: () => startView(b), policies: () => policiesView(b)};
+  return `<div class="rv-page">
+    ${rail()}
+    <div class="rv-main">
+      <div class="rv-bar"><div class="rv-tabs" role="group" aria-label="Review views">${TABS.map(([id, label]) =>
+        `<button data-action="review-tab" data-value="${id}" aria-pressed="${tab === id}">${label}</button>`).join('')}</div>${fine}</div>
+      ${rows}
+      ${views[tab]()}
+    </div>
+  </div>`;
 }
