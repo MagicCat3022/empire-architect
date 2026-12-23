@@ -7,7 +7,7 @@ Usage:
 Scenarios:
   main      installer pages, first run, About, window memory, second run, uninstall
   upgrade   installs the build passed as --previous, makes a build in it, installs the current one
-            over it and checks the copy of the builds before and after an edit
+            over it, checks the copy of the builds before and after an edit, and counts the data builds
   crash     replaces the planner core with a crashing program and checks the error screen
   missing   starts without a Stellaris user folder and checks the missing-folder screen
   readonly  makes the data folder read-only and checks the error screen
@@ -532,9 +532,7 @@ Log "after upgrade data: marker=$(Test-Path "$data\keep-me.txt") profile=$(Test-
 $postHash = (Get-Content "$data\current.json" -Raw | ConvertFrom-Json).hash
 Log "pre current json kept: $($preHash -eq $postHash)"
 Start-Process $exe
-WaitCount $appLog 'Built ' ($preBuilds + 1) 600
-Start-Sleep 3
-WaitCount $appLog 'Planner loaded' ($preLoads + 1) 120
+WaitCount $appLog 'Planner loaded' ($preLoads + 1) 600
 Start-Sleep 3
 Shot 'upgrade-rebuild.png'
 Copy-Item $copy "$out\builds-after-upgrade.json" -ErrorAction SilentlyContinue
@@ -543,7 +541,7 @@ Log "species click: $(UiaClick 'Avian' -Exact)"
 Start-Sleep 2
 Shot 'upgrade-edited.png'
 Copy-Item $copy "$out\builds-after-edit.json" -ErrorAction SilentlyContinue
-Log "upgrade builds=$((MatchCount $appLog 'Built ')) marker=$(Test-Path "$data\keep-me.txt")"
+Log "upgrade builds before=$preBuilds after=$((MatchCount $appLog 'Built ')) marker=$(Test-Path "$data\keep-me.txt")"
 CopyState
 CloseApp
 """

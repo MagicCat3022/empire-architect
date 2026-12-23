@@ -80,8 +80,8 @@ fn hash_folder(hash: &mut Sha256, folder: &Path) -> usize {
     files.len()
 }
 
-/// Fingerprints the planner inputs. `version` names the app build, so a new generator also
-/// changes the hash.
+/// Fingerprints the planner inputs. `version` identifies the generator, so a changed generator
+/// also changes the hash.
 pub fn fingerprint(version: &str, game_root: &Path, user_dir: &Path) -> Fingerprint {
     let mut hash = Sha256::new();
     let launcher = read_text(&game_root.join("launcher-settings.json"));

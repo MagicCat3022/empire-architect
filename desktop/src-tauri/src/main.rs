@@ -10,13 +10,12 @@ mod sidecar;
 mod window_state;
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use sidecar::Core;
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
@@ -56,9 +55,9 @@ pub struct Locations {
 #[serde(rename_all = "camelCase")]
 pub struct Current {
     pub build: String,
-    /// The app version that built the data. Empty in a file without this field.
+    /// The generator that built the data. Empty in a file without this field.
     #[serde(default)]
-    app_version: String,
+    generator_version: String,
     hash: String,
     seconds: f64,
     icons: usize,
@@ -115,8 +114,8 @@ pub struct Shared {
     app_version: String,
     /// The folder that holds the logs. It is the data folder unless that folder is read-only.
     log_dir: PathBuf,
-    /// Identifies the generator, so a new app build or core build makes the old data out of date.
-    generator_version: LazyLock<String, Box<dyn FnOnce() -> String + Send>>,
+    /// Identifies the generator's code, so a changed generator makes the old data out of date.
+    generator_version: String,
     started: Instant,
     window_state: Mutex<window_state::WindowState>,
     window_saved: Mutex<Instant>,
@@ -377,7 +376,7 @@ fn build(
     let launcher: Option<serde_json::Value> = read_json(&game_root.join("launcher-settings.json"));
     let current = Current {
         build: build.to_owned(),
-        app_version: shared.app_version.clone(),
+        generator_version: shared.generator_version.clone(),
         hash: print.hash,
         seconds: built.seconds,
         icons: built.icons,
@@ -896,7 +895,8 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
     };
     let _ = fs::create_dir_all(&log_dir);
     let fallback_profile = (!writable).then(|| log_dir.join("WebView2"));
-    let (planner, command, core_exe): (PathBuf, Vec<OsString>, Option<PathBuf>) = if tauri::is_dev()
+    let app_version = app.package_info().version.to_string();
+    let (planner, command, generator_version): (PathBuf, Vec<OsString>, String) = if tauri::is_dev()
     {
         // A development run uses the repo's planner folder and runs the core from source.
         let desktop = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -904,40 +904,32 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         (
             desktop.parent().unwrap().join("planner"),
             vec![python, desktop.join("core").join("planner_core.py").into()],
-            None,
+            format!("{app_version} dev"),
         )
     } else {
         let resources = app.path().resource_dir()?;
-        let exe = resources.join("core").join(if cfg!(windows) {
+        let core = resources.join("core");
+        let exe = core.join(if cfg!(windows) {
             "planner-core.exe"
         } else {
             "planner-core"
         });
         (
             resources.join("planner"),
-            vec![exe.clone().into()],
-            Some(exe),
+            vec![exe.into()],
+            fs::read_to_string(core.join("generator-version.txt"))?,
         )
     };
-    let app_version = app.package_info().version.to_string();
-    // A build without its data.js cannot be served. The planner reads only the data its own version
-    // builds, so after an update the progress page shows until the new data is ready.
+    // A build without its data.js cannot be served. The planner reads only the data its own generator
+    // makes, so after an update that changes the generator the progress page shows until the new
+    // data is ready.
     let current = read_json::<Current>(&data.join("current.json")).filter(|current| {
         writable
-            && current.app_version == app_version
+            && current.generator_version == generator_version
             && builds.join(&current.build).join("data.js").exists()
     });
     let saved_window = window_state::load(&data, app.handle());
     let locations = find_locations(app.handle(), &data);
-    let version = app_version.clone();
-    let generator_version = move || match core_exe {
-        // The packaged core executable holds the compiled generator modules.
-        Some(exe) => format!(
-            "{version} {:x}",
-            Sha256::digest(fs::read(exe).unwrap_or_default())
-        ),
-        None => format!("{version} dev"),
-    };
     let missing = locations.game_root.is_none() || locations.user_dir.is_none();
     let initial_status = match (&data_error, missing) {
         (Some(error), _) => Status {
@@ -958,7 +950,7 @@ fn start(app: &mut tauri::App, started: Instant) -> Result<(), Box<dyn std::erro
         core: Core::new(command),
         app_version,
         log_dir,
-        generator_version: LazyLock::new(Box::new(generator_version)),
+        generator_version,
         started,
         window_state: Mutex::new(saved_window.unwrap_or_default()),
         window_saved: Mutex::new(Instant::now()),

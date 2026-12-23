@@ -4,12 +4,15 @@ Usage: python desktop/core/build.py
 
 The script builds the planner's hashed scripts and styles with Node, freezes planner_core.py with
 PyInstaller into desktop/build/core/planner-core/, and stages the built page into
-desktop/build/planner/. It keeps its own virtual environment in desktop/build/venv with the
+desktop/build/planner/. generator-version.txt next to the frozen core identifies the code that makes
+the planner data. The script keeps its own virtual environment in desktop/build/venv with the
 pinned requirements, so the system Python needs no packages.
 """
 
 from __future__ import annotations
 
+from hashlib import sha256
+from modulefinder import ModuleFinder
 from pathlib import Path
 import shutil
 import subprocess
@@ -49,6 +52,19 @@ def stage_planner() -> None:
         shutil.copy2(REPO / "planner" / name, target / name)
 
 
+def generator_version() -> str:
+    """A hash of every repo file that decides what the planner data holds."""
+    finder = ModuleFinder(path=[str(REPO / "planner"), str(REPO / "tools" / "wiki_generator")])
+    finder.run_script(str(REPO / "planner" / "generate.py"))
+    sources = {Path(module.__file__).resolve() for module in finder.modules.values() if module.__file__}
+    sources |= {CORE / "planner_core.py", CORE / "requirements.txt"}
+    digest = sha256()
+    for name, source in sorted((source.relative_to(REPO).as_posix(), source) for source in sources):
+        digest.update(f"{name}\n".encode())
+        digest.update(source.read_bytes())
+    return digest.hexdigest()
+
+
 def main() -> None:
     build_assets()
     stage_planner()
@@ -66,6 +82,7 @@ def main() -> None:
         "--specpath", BUILD,
         CORE / "planner_core.py",
     )
+    (BUILD / "core" / "planner-core" / "generator-version.txt").write_text(generator_version(), encoding="ascii")
 
 
 if __name__ == "__main__":
