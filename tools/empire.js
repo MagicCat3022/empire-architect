@@ -43,6 +43,7 @@ Builds (each takes the build options, and prints a link that opens the build)
 Build options
   --build <build>             Start from a link, a file.json, or one of:
                                 current        the build open in the planner, from the last changed page
+                                app            the build open in the desktop app
                                 planner:NAME   a build of the planner
                                 saved:NAME     a saved empire of the game
   --species, --origin, --authority      Set one pick, by name or id
@@ -57,7 +58,8 @@ Other options
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const { DATA, GLOSSARY } = globalThis;
-const PLANNER = 'http://localhost:8765/';
+// The browser keeps the player's builds under this address. Under localhost it has a separate set.
+const PLANNER = 'http://127.0.0.1:8765/';
 const FIELDS = { civic: 'civics', ethic: 'ethics', trait: 'traits', origin: 'origin', authority: 'authority', species: 'species' };
 const GESTALT = { auth_hive_mind: true, auth_machine_intelligence: true, auth_ancient_machine_intelligence: true };
 
@@ -142,16 +144,22 @@ function openBuild(from) {
     if (!build) throw new UsageError('The link does not hold a build.');
     return build;
   }
-  if (from === 'current' || from.startsWith('planner:')) {
+  if (from === 'current' || from === 'app' || from.startsWith('planner:')) {
     const pages = python(['builds']);
     if (!pages.length) throw new UsageError(NO_BUILDS);
+    if (from === 'current') return { ...Saves.blank(), ...pages[0].build };
+    if (from === 'app') {
+      const app = pages.find(page => page.source === 'app');
+      if (!app) throw new UsageError('The desktop app has not shared a build yet. Run builds to list the others.');
+      return { ...Saves.blank(), ...app.build };
+    }
     const wanted = from.slice(8).toLowerCase();
-    const found = from === 'current' ? pages[0].build : [...pages.flatMap(page => page.saved), ...pages.map(page => page.build)].find(build => build.name.toLowerCase() === wanted);
+    const found = [...pages.flatMap(page => page.saved), ...pages.map(page => page.build)].find(build => build.name.toLowerCase() === wanted);
     if (!found) throw new UsageError(`The planner has no build named "${from.slice(8)}". Run builds to list them.`);
     return { ...Saves.blank(), ...found };
   }
   if (from.startsWith('saved:')) return { ...Saves.blank(), ...python(['read', from.slice(6)]) };
-  if (!fs.existsSync(from)) throw new UsageError(`No build file at ${from}. Use a link, a file, current, planner:NAME or saved:NAME.`);
+  if (!fs.existsSync(from)) throw new UsageError(`No build file at ${from}. Use a link, a file, current, app, planner:NAME or saved:NAME.`);
   const build = Saves.fromFile(fs.readFileSync(from, 'utf8'), Saves.blank());
   if (!build) throw new UsageError(`${from} does not hold a build.`);
   return build;

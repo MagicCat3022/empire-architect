@@ -16,7 +16,7 @@ Empire Architect is a build planner for Stellaris: a local web app (`planner/`) 
 ## Commands
 - **Generate the data** (30–110 s) from the active playset in the game's `dlc_load.json`:
   `flock C:/Users/Magic/AppData/Local/Temp/eac-planner-generate.lock python -X utf8 planner/generate.py --game-root "C:/Program Files (x86)/Steam/steamapps/common/Stellaris"`
-- **Serve:** `python -X utf8 planner/serve.py --port 8765`. The user's server runs on 8765; agents use `http://localhost:8765/` in their own headless browser, never the `127.0.0.1` origin, which holds the user's drafts.
+- **Serve:** `python -X utf8 planner/serve.py --port 8765`. The user's server runs on 8765; agents use `http://localhost:8765/` in their own headless browser, never the `127.0.0.1` origin, which holds the user's drafts. The links that `tools/empire.js` prints for the user go to `127.0.0.1`.
 - **Build assets:** `npm run build` bundles JS and CSS with esbuild into `planner/dist/` (hashed names, source maps). `serve.py` rebuilds when a planner JS/CSS source is newer than `dist/manifest.json`, so while developing, edit a source file and refresh the page. Check the Network panel or `planner/dist/manifest.json` for the hashed names; never edit `planner/dist/`.
 - **Checks:** `npm run check` runs all three: `npm run check:biome` (`biome check .`, linting JS and CSS), `npm run check:types` (`tsc -p tsconfig.json`, `checkJs` for the browser modules and `planner/globals.d.ts`) and `npm run check:python` (`ruff check .`; install Ruff with `python -m pip install ruff`). `npm run check:biome` uses `biome.json`, `npm run check:types` uses `tsconfig.json` and `npm run check:python` uses `pyproject.toml`. The Biome formatter is off so hand-formatted CSS stays as written.
 - **Tests:**
