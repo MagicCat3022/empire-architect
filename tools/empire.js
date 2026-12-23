@@ -2,7 +2,6 @@
 // Answers questions about the game and about empire builds from the command line, with the
 // planner's own rules, search and data.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +25,7 @@ import { WikiSearch } from '../planner/wiki-search.js';
 const USAGE = `Usage: node tools/empire.js <command> [args] [options]
 
 Game
-  status                      Game version, mods in the data, and whether they match the active playset
+  status                      Game version, mods in the data, and whether the data is up to date
   search <text>               Encyclopedia search over every kind of entry
   view <name or id>...        Full effects, modifiers, requirements and changed jobs
   filters [text]              Names that find accepts
@@ -93,7 +92,7 @@ const effectLines = id => plain(entries[id]?.effects || DATA.traits[id]?.tooltip
   .map(line => line.replace(/^[-•\s]+/, '').trim()).filter(Boolean);
 
 function python(args, input) {
-  const run = spawnSync('python', ['-X', 'utf8', path.join(TOOLS, 'empire_designs.py'), ...args], { input, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const run = spawnSync('python', ['-X', 'utf8', path.join(TOOLS, 'empire_game.py'), ...args], { input, encoding: 'utf8', maxBuffer: 1 << 26 });
   if (run.status !== 0) throw new UsageError(run.stderr?.trim() || String(run.error));
   return JSON.parse(run.stdout);
 }
@@ -305,15 +304,26 @@ function meeting(texts, kind, any, build) {
   return { missing, chips, found: filtersOf(kind).meeting(chips, any, applies) || new Map() };
 }
 
+// Why the generated data no longer describes the game: one line per difference. Load order counts,
+// because a later mod overrides an earlier one.
+export function differences(active, data, builtAt) {
+  const key = mod => `${mod.name} ${mod.id}`;
+  const before = new Set(data.playset.map(key)), after = new Set(active.mods.map(key));
+  const found = [
+    ...(active.version === data.version ? [] : [`The game is ${active.version}, and the data is from ${data.version}.`]),
+    ...active.mods.filter(mod => !before.has(key(mod))).map(mod => `${mod.name} is active and not in the data.`),
+    ...data.playset.filter(mod => !after.has(key(mod))).map(mod => `${mod.name} is in the data and not active.`),
+    ...active.mods.filter(mod => before.has(key(mod)) && mod.changed > builtAt).map(mod => `${mod.name} has files that changed after the data was generated.`),
+  ];
+  if (!found.length && active.mods.some((mod, at) => key(mod) !== key(data.playset[at]))) found.push('The load order of the mods changed.');
+  return found;
+}
+
 function commandStatus() {
-  const file = path.join(os.homedir(), 'Documents/Paradox Interactive/Stellaris/dlc_load.json');
-  const active = JSON.parse(fs.readFileSync(file, 'utf8')).enabled_mods;
-  const inData = DATA.playset.filter(mod => mod.id).map(mod => `mod/ugc_${mod.id}.mod`);
-  const activeWorkshop = active.filter(mod => mod.startsWith('mod/ugc_'));
-  const matching = active.length === DATA.playset.length && activeWorkshop.length === inData.length && inData.every(mod => activeWorkshop.includes(mod));
   const built = fs.statSync(path.join(TOOLS, '../planner/data.js')).mtime;
+  const found = differences(python(['playset']), DATA, built.getTime());
   return [`Stellaris ${DATA.version}`, `data generated: ${built.toLocaleString()}`, ...list('mods in the data', DATA.playset.map(mod => mod.name)),
-    matching ? 'The data has the mods of the active playset.' : `The active playset differs from the data. Generate the data again. Active: ${active.join(', ')}`];
+    ...(found.length ? list('The data is out of date. Generate it again', found) : ['The data matches the game version, the active mods and their files.'])];
 }
 
 function commandSearch(args, flags) {

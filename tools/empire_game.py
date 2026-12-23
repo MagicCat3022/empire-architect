@@ -1,16 +1,38 @@
-"""The game's saved empire designs, for tools/empire.js.
+"""The active playset and the saved empire designs of the game, for tools/empire.js.
 
-list prints every design, newest first. read NAME prints one design as a planner build. append
+playset prints the game version and each active mod in load order, with the time of its newest
+file. list prints every design, newest first. read NAME prints one design as a planner build. append
 reads {"build", "name", "government"} on stdin and adds the build to the designs file, after a
 backup of that file. The output is JSON."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "planner"))
 
 import designs  # noqa: E402
+from eac_wiki.generator import _default_game_root, _game_version  # noqa: E402
+from eac_wiki.playset import read_playset  # noqa: E402
+
+
+def newest(folder: Path) -> float:
+    """The latest change below a mod folder, in seconds since 1970.
+
+    A copied file keeps its modified time and gets a new creation time. A folder's own time
+    changes when a file in it is added or removed."""
+    times = [0.0]
+    for parent, _, files in os.walk(folder):
+        for path in (parent, *(os.path.join(parent, name) for name in files)):
+            info = os.stat(path)
+            times += (info.st_mtime, info.st_ctime)
+    return max(times)
+
+
+def playset() -> dict:
+    mods = [{"name": mod.name, "id": mod.remote_id, "changed": newest(mod.path) * 1000} for mod in read_playset()]
+    return {"version": _game_version(_default_game_root()), "mods": mods}
 
 
 def saved() -> list[designs.Design]:
@@ -19,7 +41,9 @@ def saved() -> list[designs.Design]:
 
 
 def main(command: str, *args: str) -> None:
-    if command == "list":
+    if command == "playset":
+        result = playset()
+    elif command == "list":
         result = [designs.summary(design) for design in reversed(saved())]
     elif command == "read":
         found = next((design for design in saved() if design.name.lower() == args[0].lower()), None)
