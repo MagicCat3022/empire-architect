@@ -44,7 +44,21 @@ READ_ONLY = [
     USER_DIR / "mod",
 ]
 
+WEBVIEW = Path(r"C:\Program Files (x86)\Microsoft\EdgeWebView\Application")
+
+
+def host_webview() -> Path:
+    """The newest WebView2 runtime of this PC. An Edge update can delete the version the sandbox image names."""
+    versions = [path for path in WEBVIEW.iterdir() if (path / "msedgewebview2.exe").is_file()]
+    if not versions:
+        raise SystemExit(f"No WebView2 runtime in {WEBVIEW}")
+    return max(versions, key=lambda path: [int(part) for part in path.name.split(".")])
+
+
 INTRO = r"""
+$env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = 'C:\webview2'
+# The installer restarts the app through the shell, which reads the user's variables.
+[Environment]::SetEnvironmentVariable('WEBVIEW2_BROWSER_EXECUTABLE_FOLDER', 'C:\webview2', 'User')
 $out = 'C:\lab\out'
 New-Item -ItemType Directory -Force $out | Out-Null
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
@@ -1042,6 +1056,7 @@ def write_lab(scenario: str, installer: Path | None = None, previous: Path | Non
         folders.append((REPO / "desktop" / "build" / "update-test", r"C:\update", True))
     else:
         folders = [(LAB, r"C:\lab", False)] + [(folder, folder, True) for folder in READ_ONLY]
+    folders.append((host_webview(), r"C:\webview2", True))
     mapped = "".join(
         f"<MappedFolder><HostFolder>{host}</HostFolder><SandboxFolder>{inside}</SandboxFolder>"
         f"<ReadOnly>{str(read_only).lower()}</ReadOnly></MappedFolder>"
