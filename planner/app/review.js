@@ -7,6 +7,7 @@ import { homeworld, iconize, planetName, scene } from './species.js';
 import { Views } from '../views.js';
 import { Economy } from '../economy.js';
 import { Governments } from '../governments.js';
+import { Rules } from '../rules.js';
 import { Traits } from '../traits.js';
 
 const TABS = [['jobs', 'Jobs'], ['effects', 'Empire effects'], ['start', 'Start and unlocks'], ['policies', 'Policies']];
@@ -451,17 +452,16 @@ function effectRow(row) {
     <span class="rv-by">${by}</span><span class="rv-number">${number}</span>${iconButton('review-open', '›', row.key, 'rv-open', `Show how ${subjectText(row)} adds up`)}</li>`;
 }
 
-// Conditions the planner has no name for, which only the full list can show.
-const UNNAMED = /special story event|special star system condition|a policy choice|fromfrom|^colony$/;
-// What a conditional modifier waits on: its condition when it fits a line, else the list of its
-// conditions, or the count the game scales it with.
+// What a conditional modifier waits on: its condition when it fits a line and names only what the
+// game names, else the list of its conditions, or the count the game scales it with.
 export function conditionNote({id, trigger, scale, applies}, b) {
   if (scale !== undefined) {
     const label = scaleLabel(scale);
     return `<small>${label ? `Scaled by ${escape(label)} in game.` : 'Scaled in game.'}</small>`;
   }
+  const guesses = Rules.guesses();
   const words = trigger ? Economy.describe(trigger, b).replace(/^\((.*)\)$/, '$1').replace(/^the empire: |^When /, '') : '';
-  const short = words && words.length <= 90 && !UNNAMED.test(words);
+  const short = words && words !== 'colony' && words.length <= 90 && Rules.guesses() === guesses;
   return `${short ? `<small>When: ${escape(words)}</small>` : effectConditions(trigger, id, b)}${applies === false ? '<small>Condition not met.</small>' : ''}`;
 }
 

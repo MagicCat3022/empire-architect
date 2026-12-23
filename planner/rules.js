@@ -19,9 +19,13 @@ import { Traits } from './traits.js';
     'archaeological_site', 'astral_rift', 'starbase', 'mining_station', 'research_station', 'ship',
     'founder_species', 'owner_species']);
   const smallWords = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
-  const titleWords = text => text.replaceAll('_', ' ').split(/\s+/).filter(Boolean)
+  // Counts the texts that stand in for a name the game's texts do not give, such as a title-cased
+  // id. A caller that reads the count before and after knows whether a text holds one.
+  let guesses = 0;
+  const guess = text => { guesses++; return text; };
+  const titleWords = text => guess(text.replaceAll('_', ' ').split(/\s+/).filter(Boolean)
     .map((word, i) => i && smallWords.has(word.toLowerCase()) ? word.toLowerCase() : word[0].toUpperCase() + word.slice(1).toLowerCase())
-    .join(' ');
+    .join(' '));
   const conceptName = id => typeof GLOSSARY === 'undefined' ? undefined : GLOSSARY.terms?.[`concept:${id}`]?.name;
   const unscope = id => {
     const parts = id.split('.');
@@ -67,7 +71,7 @@ import { Traits } from './traits.js';
       if (kind === 'value') return valueName(target);
       if (kind === 'event_target') return titleWords(target);
     }
-    return stripped.replaceAll('_', ' ').replaceAll('.', ' ');
+    return guess(stripped.replaceAll('_', ' ').replaceAll('.', ' '));
   };
   const mapName = (kind, id) => DATA.names?.[kind]?.[id];
   const named = id => DATA.names ? (
@@ -99,8 +103,8 @@ import { Traits } from './traits.js';
     if (id.startsWith('menp_')) return titleWords(id.slice(5));
     if (id.startsWith('r_')) return titleWords(id.slice(2));
     if (id.includes(':')) return displayIdentifier(id);
-    if (id.includes('.')) return unscope(id).replaceAll('_', ' ').replaceAll('.', ' ');
-    return id.replaceAll('_', ' ');
+    if (id.includes('.')) return guess(unscope(id).replaceAll('_', ' ').replaceAll('.', ' '));
+    return guess(id.replaceAll('_', ' '));
   };
   const countryTypes = {
     default: 'a regular empire',
@@ -853,7 +857,7 @@ import { Traits } from './traits.js';
       ascensionFlags ??= new Map(Object.values(DATA.entries).filter(e => e.ascension).map(e => [e.ascension.flag, e.ascension]));
       const choice = ascensionFlags.get(value);
       if (choice) return `${invert ? 'did not choose' : 'chose'} ${choice.choice} on the ${choice.path} path`;
-      return hasText('a special story event');
+      return hasText(guess('a special story event'));
     }
     if (Object.hasOwn(valueHeads, key)) {
       const shown = phraseValue(key, value, issue);
@@ -1017,11 +1021,11 @@ import { Traits } from './traits.js';
         if (!invert && row[1] === '=') return `${tenetName} tier ${row[2]}`;
         return `${tenetName} tier ${compareSuffix(row, invert)}`;
       }
-      case 'has_carrier_flag': case 'has_planet_flag': return hasText('a special planet condition');
-      case 'has_star_flag': return hasText('a special star system condition');
-      case 'has_global_flag': case 'is_variable_set': return hasText('a special story event');
-      case 'has_pop_group_flag': return hasText('a special pop condition');
-      case 'has_leader_flag': return hasText('a special leader condition');
+      case 'has_carrier_flag': case 'has_planet_flag': return hasText(guess('a special planet condition'));
+      case 'has_star_flag': return hasText(guess('a special star system condition'));
+      case 'has_global_flag': case 'is_variable_set': return hasText(guess('a special story event'));
+      case 'has_pop_group_flag': return hasText(guess('a special pop condition'));
+      case 'has_leader_flag': return hasText(guess('a special leader condition'));
       default: return fallback();
     }
   }
@@ -1116,7 +1120,7 @@ import { Traits } from './traits.js';
     if (!id) return 'any';
     switch (key) {
       case 'has_modifier': return staticModifierName(id);
-      case 'has_policy_flag': return mapName('policyFlags', id) || 'a policy choice';
+      case 'has_policy_flag': return mapName('policyFlags', id) || guess('a policy choice');
       case 'uses_district_set': return conceptName(id) || titleWords(name(id));
       case 'uses_ship_category': return shipCategoryName(id);
       case 'has_climate': return name(id.replace(/^pc_/, '')).replace(/^\((.*)\)$/, '$1').replace(/ Climate$/, '');
@@ -2282,7 +2286,7 @@ import { Traits } from './traits.js';
   // The pick that makes the empire nomadic, or undefined.
   const nomadic = build => profile({build}).nomadic?.id;
 
-  export const Rules = {nomadic,
+  export const Rules = {nomadic, guesses: () => guesses,
     get speciesTypes() {
       if (typesOf !== DATA.speciesClasses) types = (DATA.speciesClasses || []).map(({ id, name }) => ({ id, name }));
       typesOf = DATA.speciesClasses;

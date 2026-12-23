@@ -338,3 +338,10 @@ test('disapproval, conversion time, rift failure and a selling price are read th
     'country_astral_rift_fail_mult', 'country_specimen_selling_cost_mult'].map(stat => Views.goodness(stat, 1)),
   [-1, -1, -1, 1]);
 });
+
+// Orbital Habitat is the game's name for pc_habitat. No game text names a country flag.
+test('a condition the game has no name for is told apart from a named one', () => {
+  const guessed = trigger => { const before = Rules.guesses(); Economy.describe(trigger, organic); return Rules.guesses() > before; };
+  assert.equal(guessed([['is_planet_class', '=', 'pc_habitat']]), false);
+  assert.equal(guessed([['has_country_flag', '=', 'mutation_evo_pred']]), true);
+});
