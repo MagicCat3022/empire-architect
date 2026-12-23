@@ -1,4 +1,5 @@
   const prefix = '#build=';
+  const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], traits:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', planet:'', resort:false, disabled:[], design:''});
   const climates = ['wet', 'dry', 'cold'];
   const makeId = used => {
     let id;
@@ -167,4 +168,4 @@
     return lines.join('\n');
   }
 
-  export const Saves = {ensureIds, save, duplicate, keepDraft, savedAt, shape, isLink, encode, decode, toFile, fromFile, fileName, prune, summary};
+  export const Saves = {blank, ensureIds, save, duplicate, keepDraft, savedAt, shape, isLink, encode, decode, toFile, fromFile, fileName, prune, summary};

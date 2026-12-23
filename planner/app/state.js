@@ -67,7 +67,7 @@ export const ethicCost = id => {
 };
 export const ethicArt = id => entries[id]?.icon ? iconImg(id, true)
   : `<span class="ethic-node-fallback" aria-hidden="true">${escape(String(entries[id]?.name || pretty(id)).split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase())}</span>`;
-export const blank = () => ({name:'New Empire', species:'', ethics:[], authority:'', origin:'', civics:[], traits:[], jobs:{}, buildings:{}, technologies:[], traditions:[], months:12, climate:'wet', planet:'', resort:false, disabled:[], design:''});
+export const blank = Saves.blank;
 export const speciesName = b => Rules.speciesTypes.find(s=>s.id===b.species)?.name || 'Automatic';
 export const pretty = key => key.replaceAll('_',' ').replace(/^./, c => c.toUpperCase());
 export const name = id => escape(entries[id]?.name || pretty(id));
