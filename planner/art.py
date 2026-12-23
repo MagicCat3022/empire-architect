@@ -201,19 +201,27 @@ class Art:
         return [(file.display, file.path.read_text(encoding="utf-8-sig", errors="replace")) for file in found]
 
     @cache
+    def _named_blocks(self, at: int) -> dict[tuple[str, str], Block]:
+        """The blocks of asset file `at` by kind and name. The first block of a name counts."""
+        source, text = self._asset_texts[at]
+        try:
+            root = parse_text(text, source)
+        except ClausewitzSyntaxError:
+            return {}
+        found: dict[tuple[str, str], Block] = {}
+        for _, entry in root.walk():
+            if isinstance(entry.value, Block) and (name := entry.value.first_scalar("name")) is not None:
+                found.setdefault((entry.key, name), entry.value)
+        return found
+
+    @cache
     def _declaration(self, kind: str, name: str) -> Block | None:
         """The `entity` or `pdxmesh` block of a name; a later file replaces an earlier one."""
         quoted = re.compile(rf'\bname\s*=\s*"?{re.escape(name)}"?(?![\w.-])')
-        for source, text in reversed(self._asset_texts):
-            if not quoted.search(text):
-                continue
-            try:
-                root = parse_text(text, source)
-            except ClausewitzSyntaxError:
-                continue
-            for _, entry in root.walk():
-                if entry.key == kind and isinstance(entry.value, Block) and entry.value.first_scalar("name") == name:
-                    return entry.value
+        for at, (_, text) in reversed(list(enumerate(self._asset_texts))):
+            # The substring test spares most files the slow pattern search.
+            if name in text and quoted.search(text) and (block := self._named_blocks(at).get((kind, name))):
+                return block
         return None
 
     def _portrait_definition(self, key: str, gender: str) -> Block | None:

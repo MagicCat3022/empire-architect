@@ -3522,7 +3522,8 @@ def name_icons(entries: Entries, scripts: Scripts, catalog: LocalizationCatalog,
             if not name or name in found or name in taken:
                 continue
             # A name of several words is safe to find in plain text too; one word needs a highlight.
-            if not (highlighted & {name, f"{name}s"} or " " in name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
+            # The substring test spares most names the slow pattern search.
+            if not (highlighted & {name, f"{name}s"} or " " in name and name in text and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
                     or kind == "zone" and f"{name} Specialization" in text):
                 continue
             explicit = definition.block.first_scalar("icon", "").replace("\\", "/")
