@@ -145,5 +145,5 @@ export const Connections = ({entries, relations, categories, modifierGroups}) =>
     }
     return found;
   }
-  return {links, targets, sources, modifiers, conditional, matches, reach, resourceKeys, GENERIC_REACH};
+  return {links, targets, sources, modifiers, conditional, workforce, scopeJobs, matches, reach, resourceKeys, GENERIC_REACH};
 };

@@ -23,8 +23,8 @@ import { Traits } from './traits.js';
     }
     const jobAliases = Economy.aliases(entries);
     const baseJob = id => jobAliases.get(id)?.job || (entries[id]?.kind === 'variant' ? entries[id].base : id);
-    const {modifiers, conditional} = connections;
-    cache = {entries, modifiers, conditional, civicRelations, baseJob};
+    const {modifiers, conditional, workforce, scopeJobs} = connections;
+    cache = {entries, modifiers, conditional, workforce, scopeJobs, civicRelations, baseJob};
     return cache;
   }
 
@@ -314,12 +314,31 @@ import { Traits } from './traits.js';
       const local = new Map();
       for (const {key, value, id, trigger} of job.local) {
         if (!local.has(key)) local.set(key, []);
-        local.get(key).push({kind: 'flat', pick: credit(id, trigger), value, change: value});
+        const lines = local.get(key);
+        // The amount holds the job's efficiency, whose sources get their own lines.
+        let running = value / (job.workforce?.scale || 1);
+        lines.push({kind: 'flat', pick: credit(id, trigger), value: running, change: running});
+        for (const kind of ['regular', 'bonus']) {
+          const before = running;
+          for (const term of job.workforce?.[kind] || []) {
+            const change = before * term.value;
+            running += change;
+            const found = lines.find(line => line.kind === 'bonus' && line.source === term.id);
+            if (found) found.change += change;
+            else lines.push({kind: 'bonus', source: term.id, pick: credit(term.id, term.trigger), name: term.name, value: term.value, change});
+          }
+        }
       }
       for (const [stat, lines] of local) results.push({stat, side: 'local', lines});
       return results;
     };
     const total = lines => lines.reduce((sum, line) => sum + line.change, 0);
+    // What the job gives by itself: its own amounts and its own percentages.
+    const ownOutput = lines => {
+      const own = lines.filter(line => !line.pick);
+      const rate = kinds => 1 + own.filter(line => kinds.includes(line.kind)).reduce((sum, line) => sum + line.value, 0);
+      return total(own.filter(line => line.kind === 'base' || line.kind === 'flat')) * rate(['mult']) * rate(['workforce']) * rate(['bonus']);
+    };
     const chosen = new Set(picks), rows = [];
     // What every hive or machine empire's jobs do is the job itself, not a change a pick makes.
     const credit = (id, trigger) => GESTALT.has(id) ? '' : chosen.has(id) ? id : neededFor(trigger, build, picks)[0] || '';
@@ -349,17 +368,51 @@ import { Traits } from './traits.js';
       }
       for (const {stat, side, lines, replaced} of results) {
         if (replaced === undefined && !lines.some(line => line.pick && line.kind !== 'mult')) continue;
-        const before = round(replaced ?? total(lines.filter(line => !line.pick && !line.kind.includes('mult'))));
+        const before = round(replaced ?? ownOutput(lines));
         const value = round(total(lines));
         if (replaced !== undefined && value === before) continue;
         rows.push({
           key: `job:${job.id}:${side}:${stat}`, type: 'job', job: shown, base: baseJob(job.id), stat, side,
-          without: before, value, lines,
+          without: before, value, lines, replaces: swapper ? old.variant || job.id : '',
           benefit: side === 'upkeep' ? -Math.sign(value - before) : side === 'produces' ? Math.sign(value - before) : goodness(stat, value - before),
         });
       }
     }
     return rows;
+  }
+
+  const SLOTS = /^job_(\w+?)_(?:add|per_pop)$/;
+  // The changed jobs, the ones most picks change first. Each holds its changed numbers, the extra
+  // jobs the picks give, and the picks behind both.
+  function jobGroups(build, rows) {
+    const {entries, baseJob} = index();
+    const groups = new Map();
+    const group = (base, job) => {
+      if (!groups.has(base)) groups.set(base, {base, job, replaces: '', rows: [], slots: []});
+      return groups.get(base);
+    };
+    for (const row of rows) {
+      if (row.type === 'job') {
+        const found = group(row.base, row.job);
+        found.rows.push(row);
+        found.replaces ||= row.replaces;
+      } else {
+        const base = baseJob(SLOTS.exec(row.stat)?.[1] || '');
+        if (entries[base]?.kind === 'job') group(base, Economy.activeVariant(entries[base], build) || base).slots.push(row);
+      }
+    }
+    return [...groups.values()]
+      .map(item => ({...item, picks: [...new Set([...item.rows, ...item.slots].flatMap(row => row.picks))]}))
+      .sort((a, b) => b.picks.length - a.picks.length || b.rows.length - a.rows.length);
+  }
+
+  // Whether a modifier changes what a job makes or uses, how well it works, or how many there are.
+  function touchesJob(stat, job) {
+    const {workforce, scopeJobs, baseJob} = index();
+    if (/^pop_(?:bonus_)?workforce_mult$/.test(stat) || workforce.get(stat)?.has(job)) return true;
+    if (SLOTS.test(stat)) return baseJob(SLOTS.exec(stat)[1]) === job;
+    if (!/_(?:produces|upkeep)_(?:add|mult)$/.test(stat)) return false;
+    return [...scopeJobs].some(([scope, jobs]) => jobs.has(job) && stat.startsWith(`${scope}_`));
   }
 
   // The groups of the Effects view, in its order. A stat takes the first that matches it.
@@ -525,4 +578,4 @@ import { Traits } from './traits.js';
       .filter(([build]) => !(build.savedId === current.savedId && JSON.stringify(build) === JSON.stringify(current)));
   }
 
-  export const Views = {unlocks, effects, effectGroups, summary, LOSS, drawbackLines, policies, startBuildings, researchOdds, goodness, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};
+  export const Views = {unlocks, effects, jobGroups, touchesJob, effectGroups, summary, LOSS, drawbackLines, policies, startBuildings, researchOdds, goodness, tally, ethicsSeen, speciesConflicts, deferEthics, ethicsTone, compareRows};

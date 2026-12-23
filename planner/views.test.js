@@ -199,6 +199,30 @@ test('a job effect runs from the value without the picks to the value with them'
     ['civic_byzantine_bureaucracy', 'civic_divine_council', 'ethic_fanatic_spiritualist']);
 });
 
+// common/traits: Very Strong gives +15% Soldier efficiency and +5% to Clerks. A Soldier holds 4 naval
+// capacity and a Clerk makes 3.0315 trade.
+test('the efficiency a trait gives a job scales every amount of that job', () => {
+  const {rows} = Views.effects({...organic, species: 'HUM', civics: [], traits: ['trait_very_strong']});
+  const amounts = (job, stat) => { const row = rows.find(item => item.base === job && item.stat === stat); return [row.without, row.value]; };
+  assert.deepEqual(amounts('soldier', 'country_naval_cap_add'), [4, 4.6]);
+  assert.deepEqual(amounts('clerk', 'trade').map(value => Number(value.toFixed(2))), [3.03, 3.18]);
+});
+
+test('jobs a pick adds per pop belong to the job they add', () => {
+  const build = {...organic, ethics: ['ethic_materialist', 'ethic_egalitarian'], civics: ['civic_research_cooperatives']};
+  const engineer = Views.jobGroups(build, Views.effects(build).rows).find(group => group.base === 'engineer');
+  assert.deepEqual(engineer.slots.map(row => [row.stat, row.value]), [['job_engineer_per_pop', 0.05]]);
+  assert.deepEqual(engineer.picks, ['civic_research_cooperatives']);
+});
+
+// common/traits: Psychological Infertility lowers growth by 30% while the empire is at war.
+test('a growth penalty that only war brings is conditional', () => {
+  const trait = 'trait_humanoid_psychological_infertility';
+  const {rows, apart} = Views.effects({...organic, species: 'HUM', traits: [trait]});
+  assert.equal(rows.some(row => row.picks.includes(trait)), false);
+  assert.deepEqual(apart.filter(item => item.id === trait).map(item => [item.stat, item.value]), [['logistic_growth_mult', -0.3]]);
+});
+
 test('percentages that add up to nothing keep the number, marked as cancelled', () => {
   const row = rowOf(Views.effects(vaskari), item => item.stat === 'all_technology_research_speed'
     || item.stat === 'physics_technology_research_speed' || /physics.*speed|speed.*physics/.test(item.stat));
