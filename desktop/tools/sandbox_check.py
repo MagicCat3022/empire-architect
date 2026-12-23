@@ -539,7 +539,7 @@ Start-Sleep 3
 Shot 'upgrade-rebuild.png'
 Copy-Item $copy "$out\builds-after-upgrade.json" -ErrorAction SilentlyContinue
 Log "builds copy after upgrade: $(Test-Path $copy)"
-Log "species click: $(UiaClick 'Machine' -Exact)"
+Log "species click: $(UiaClick 'Avian' -Exact)"
 Start-Sleep 2
 Shot 'upgrade-edited.png'
 Copy-Item $copy "$out\builds-after-edit.json" -ErrorAction SilentlyContinue
