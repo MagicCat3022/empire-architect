@@ -36,6 +36,9 @@ from eac_wiki.playset import DEFAULT_USER_DIR, PlaysetError, read_playset
 
 
 DESIGNS_FILE = DEFAULT_USER_DIR / "user_empire_designs_v3.4.txt"
+# The builds of each planner page, as {"saved", "build"}: app.json from the desktop app, and one
+# file for each address of the browser version.
+PLANNER_BUILDS = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local/share") / "local.empire-architect/planner-builds"
 CLIMATES = ("wet", "dry", "cold")
 
 # Keys in the order the game writes them. A key a design lacks goes after the last key that

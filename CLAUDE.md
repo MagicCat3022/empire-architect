@@ -34,7 +34,7 @@ Empire Architect is a build planner for Stellaris: a local web app (`planner/`) 
   - `check --build <machine|organic|hive|megacorp|file.json>`: `Rules.check` conflicts, shortfalls and unknowns.
   - `script <id>`: the entry's raw game script from `SCRIPTS`.
   - `game <glob> <regex>`: grep the game and active playset folders in load order, printing `mod:path:line: text`.
-- **Player questions and builds:** `node tools/empire.js` searches, checks, compares and completes empire builds with the planner's own modules, by name or id. `tools/empire_game.py` reads the active playset, and reads and adds the game's saved empires for it. The hidden skill `empire-architect` describes its use. Its tests: `node --test tools/empire.test.js`.
+- **Player questions and builds:** `node tools/empire.js` searches, checks, compares and completes empire builds with the planner's own modules, by name or id. `tools/empire_game.py` reads the active playset, and reads and adds the game's saved empires for it, and reads the builds that the planner copies to `%LOCALAPPDATA%/local.empire-architect/planner-builds` through `POST /api/builds`. The hidden skill `empire-architect` describes its use. Its tests: `node --test tools/empire.test.js`.
 
 ## Rules
 - **The reference is the game.** Compare UI with the game's screens and tooltips, and data with the game and mod scripts (quote file:line). Look at every screenshot you take before you call UI work done.

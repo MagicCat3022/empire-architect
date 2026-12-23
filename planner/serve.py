@@ -5,7 +5,8 @@ Usage: python planner/serve.py [--port 8765] [--bind 127.0.0.1] [--designs FILE]
 
 GET /api/designs lists the designs in the designs file. GET /api/design?name=NAME reads one design
 as a planner build. POST /api/designs with {"build", "name", "government"} appends the build as a
-new design. The API answers only requests to localhost from localhost.
+new design. POST /api/builds with {"saved", "build"} keeps a copy of the page's builds for
+tools/empire.js. The API answers only requests to localhost from localhost.
 """
 
 import argparse
@@ -16,6 +17,7 @@ import io
 import ipaddress
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -117,7 +119,8 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/api/designs":
+        handle = {"/api/designs": self.append_design, "/api/builds": self.keep_builds}.get(urlsplit(self.path).path)
+        if not handle:
             return self.send_error(404)
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
@@ -125,7 +128,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.close_connection = True
             return self.api(lambda: (413, {"error": "The build is too large."}))
         body = self.rfile.read(length)
-        self.api(lambda: self.append_design(body))
+        self.api(lambda: handle(body))
 
     def local(self):
         """True for a request from this machine to a localhost address.
@@ -203,6 +206,25 @@ class Handler(SimpleHTTPRequestHandler):
         result = designs.append(self.server.designs_file, data.get("build"), data["name"], self.server.playset(), data.get("government", ""))
         return 200, result
 
+    def keep_builds(self, body):
+        if self.headers.get_content_type() != "application/json":
+            return 415, {"error": "Send the builds as application/json."}
+        try:
+            data = json.loads(body)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return 400, {"error": "The request is not JSON."}
+        if not isinstance(data, dict) or not isinstance(data.get("build"), dict) or not isinstance(data.get("saved"), list):
+            return 400, {"error": "Send an object with a build and a list of saved builds."}
+        # A browser stores builds apart for each address.
+        file = self.server.builds_dir / f"{re.sub(r'[^0-9a-z.]+', '-', self.headers['Host'].lower())}.json"
+        # The file time tells when the builds changed, so opening the page leaves it alone.
+        if not file.exists() or file.read_bytes() != body:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            temp = file.with_suffix(f".{threading.get_ident()}.tmp")
+            temp.write_bytes(body)
+            temp.replace(file)
+        return 200, {}
+
     def send_head(self):
         try:
             ensure_assets()
@@ -257,9 +279,10 @@ class Server(ThreadingHTTPServer):
     # Funnel opens many backend connections at once; the socketserver default backlog is 5.
     request_queue_size = 256
 
-    def __init__(self, address, handler, designs_file: Path, playset=designs.Playset.active):
+    def __init__(self, address, handler, designs_file: Path, playset=designs.Playset.active, builds_dir: Path = designs.PLANNER_BUILDS):
         super().__init__(address, handler)
         self.designs_file = designs_file
+        self.builds_dir = builds_dir
         self._read_playset = playset
         self._playset = None
         self._playset_lock = threading.Lock()

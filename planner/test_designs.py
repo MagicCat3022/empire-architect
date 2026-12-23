@@ -3,6 +3,7 @@ from __future__ import annotations
 import http.client
 import io
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -576,7 +577,7 @@ class ApiTests(FixturePlayset):
         self.path = Path(self.folder.name) / "user_empire_designs_v3.4.txt"
         self.path.write_bytes((DESIGN + "\n").replace("\n", "\r\n").encode("utf-8"))
         handler = partial(QuietHandler, directory=serve.ROOT)
-        self.server = serve.Server(("127.0.0.1", 0), handler, self.path, playset=lambda: self.playset)
+        self.server = serve.Server(("127.0.0.1", 0), handler, self.path, playset=lambda: self.playset, builds_dir=Path(self.folder.name) / "builds")
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def tearDown(self) -> None:
@@ -637,6 +638,20 @@ class ApiTests(FixturePlayset):
         body = response.read()
         connection.close()
         return response.status, response.getheader("Content-Type"), body
+
+    def test_the_api_keeps_the_builds_of_each_address(self) -> None:
+        def send(host, name):
+            body = json.dumps({"saved": [], "build": {"name": name}})
+            return self.request("POST", "/api/builds", body, {"Host": host, "Content-Type": "application/json"})[0]
+
+        folder = self.server.builds_dir
+        self.assertEqual([send("127.0.0.1:8765", "Mine"), send("localhost:8765", "Other"), send("planner.example.ts.net", "Stranger")], [200, 200, 403])
+        kept = {file.name: json.loads(file.read_bytes())["build"]["name"] for file in folder.iterdir()}
+        self.assertEqual(kept, {"127.0.0.1-8765.json": "Mine", "localhost-8765.json": "Other"})
+
+        os.utime(folder / "127.0.0.1-8765.json", (1000, 1000))
+        send("127.0.0.1:8765", "Mine")
+        self.assertEqual((folder / "127.0.0.1-8765.json").stat().st_mtime, 1000, "the same builds keep their time")
 
     def test_the_api_refuses_requests_through_a_tunnel_or_from_another_site(self) -> None:
         body = json.dumps({"build": self.build, "name": "Copy"})

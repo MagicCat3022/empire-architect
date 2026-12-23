@@ -1,4 +1,5 @@
-"""The active playset and the saved empire designs of the game, for tools/empire.js.
+"""The active playset, the saved empire designs of the game and the builds of the planner, for
+tools/empire.js.
 
 playset prints the game version and each active mod in load order, with the time of its newest
 file. list prints every design, newest first. read NAME prints one design as a planner build. append
@@ -30,6 +31,12 @@ def newest(folder: Path) -> float:
     return max(times)
 
 
+def planner_builds() -> list[dict]:
+    """The builds of each planner page, the last changed page first."""
+    files = sorted(designs.PLANNER_BUILDS.glob("*.json"), key=lambda file: file.stat().st_mtime, reverse=True)
+    return [{"source": file.stem, "changed": file.stat().st_mtime * 1000, **json.loads(file.read_bytes())} for file in files]
+
+
 def playset() -> dict:
     mods = [{"name": mod.name, "id": mod.remote_id, "changed": newest(mod.path) * 1000} for mod in read_playset()]
     return {"version": _game_version(_default_game_root()), "mods": mods}
@@ -43,6 +50,8 @@ def saved() -> list[designs.Design]:
 def main(command: str, *args: str) -> None:
     if command == "playset":
         result = playset()
+    elif command == "builds":
+        result = planner_builds()
     elif command == "list":
         result = [designs.summary(design) for design in reversed(saved())]
     elif command == "read":

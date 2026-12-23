@@ -38,9 +38,13 @@ Builds (each takes the build options, and prints a link that opens the build)
   compare <build> <build>     Picks and effects that differ
   save                        Adds the build to the game's saved empires, after a backup
   saves                       The game's saved empires
+  builds                      The builds in the planner: the open one and the saved ones
 
 Build options
-  --build <link|file.json|saved:NAME>   Start from this build
+  --build <build>             Start from a link, a file.json, or one of:
+                                current        the build open in the planner, from the last changed page
+                                planner:NAME   a build of the planner
+                                saved:NAME     a saved empire of the game
   --species, --origin, --authority      Set one pick, by name or id
   --ethics, --civics, --traits          Add picks, separated by commas
   --drop <names>                        Remove picks, separated by commas
@@ -129,6 +133,8 @@ function resolve(text, kind, authority = '') {
   throw new UsageError(`No ${kind || 'entry'} is named "${text}".${lines.length ? ` Did you mean:\n${lines.join('\n')}` : ''}`);
 }
 
+const NO_BUILDS = 'The planner has not shared a build yet. Open it once, in a version that shares its builds, or use a link.';
+
 function openBuild(from) {
   const at = from.indexOf('#build=');
   if (at >= 0) {
@@ -136,8 +142,16 @@ function openBuild(from) {
     if (!build) throw new UsageError('The link does not hold a build.');
     return build;
   }
+  if (from === 'current' || from.startsWith('planner:')) {
+    const pages = python(['builds']);
+    if (!pages.length) throw new UsageError(NO_BUILDS);
+    const wanted = from.slice(8).toLowerCase();
+    const found = from === 'current' ? pages[0].build : [...pages.flatMap(page => page.saved), ...pages.map(page => page.build)].find(build => build.name.toLowerCase() === wanted);
+    if (!found) throw new UsageError(`The planner has no build named "${from.slice(8)}". Run builds to list them.`);
+    return { ...Saves.blank(), ...found };
+  }
   if (from.startsWith('saved:')) return { ...Saves.blank(), ...python(['read', from.slice(6)]) };
-  if (!fs.existsSync(from)) throw new UsageError(`No build file at ${from}. Use a link, a file, or saved:NAME.`);
+  if (!fs.existsSync(from)) throw new UsageError(`No build file at ${from}. Use a link, a file, current, planner:NAME or saved:NAME.`);
   const build = Saves.fromFile(fs.readFileSync(from, 'utf8'), Saves.blank());
   if (!build) throw new UsageError(`${from} does not hold a build.`);
   return build;
@@ -544,6 +558,17 @@ function commandCompare(args) {
   });
 }
 
+const pickNames = build => picksOf(build).map(nameOf).join(', ') || 'no picks';
+
+function commandBuilds() {
+  const pages = python(['builds']);
+  if (!pages.length) return [NO_BUILDS];
+  return pages.flatMap(({ source, changed, build, saved }, at) => [
+    `${source === 'app' ? 'Desktop app' : `Browser, ${source}`}, changed ${new Date(changed).toLocaleString()}`,
+    `  ${at ? 'open' : 'open (current)'}: ${build.name}: ${pickNames(build)}`,
+    ...saved.map(each => `  saved: ${each.name}: ${pickNames(each)}`)]);
+}
+
 function commandSaves() {
   return python(['list']).map(({ name, origin, authority, ethics, civics }) =>
     `${name}: ${[origin, authority, ...ethics, ...civics].filter(Boolean).map(nameOf).join(', ')}`);
@@ -562,7 +587,7 @@ function commandSave(_args, flags) {
 }
 
 const COMMANDS = { status: commandStatus, search: commandSearch, view: commandView, filters: commandFilters, find: commandFind, check: commandCheck,
-  options: commandOptions, synergies: commandSynergies, compare: commandCompare, saves: commandSaves, save: commandSave };
+  options: commandOptions, synergies: commandSynergies, compare: commandCompare, saves: commandSaves, builds: commandBuilds, save: commandSave };
 
 export function run(argv) {
   const text = { type: 'string' }, flag = { type: 'boolean' };

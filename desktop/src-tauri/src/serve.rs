@@ -1,6 +1,6 @@
 //! Serves the planner on the `planner` URI scheme. Code and styles come from the app's planner
 //! folder, the generated data from the build folder the page reads, and `api/…` requests go to the
-//! planner core's server.
+//! planner core's server. The app itself answers `api/builds`.
 
 use crate::Shared;
 use std::fs;
@@ -121,6 +121,19 @@ fn forward(port: u16, request: &Request<Vec<u8>>) -> io::Result<Response<Vec<u8>
     ))
 }
 
+/// Keeps a copy of the page's builds for tools/empire.js. The file time tells when they changed,
+/// so the same builds leave the file alone.
+fn keep_builds(folder: &Path, body: &[u8]) -> io::Result<()> {
+    let file = folder.join("app.json");
+    if fs::read(&file).is_ok_and(|kept| kept == body) {
+        return Ok(());
+    }
+    fs::create_dir_all(folder)?;
+    let temp = folder.join("app.json.tmp");
+    fs::write(&temp, body)?;
+    fs::rename(temp, file)
+}
+
 fn api(shared: &Shared, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let locations = shared.lock().locations.clone();
     let (Some(game_root), Some(user_dir)) = (&locations.game_root, &locations.user_dir) else {
@@ -144,6 +157,15 @@ fn api(shared: &Shared, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
 
 pub fn handle(shared: &Shared, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
     let path = request.uri().path();
+    if path == "/api/builds" {
+        return match keep_builds(&shared.data.join("planner-builds"), request.body()) {
+            Ok(()) => answer(StatusCode::OK, "application/json", b"{}".to_vec()),
+            Err(failure) => {
+                shared.log(&format!("Cannot copy the builds: {failure}"));
+                error(StatusCode::INTERNAL_SERVER_ERROR, &failure.to_string())
+            }
+        };
+    }
     if path.starts_with("/api/") {
         return api(shared, &request);
     }
@@ -182,4 +204,19 @@ pub fn handle(shared: &Shared, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
         inner.served = inner.current.as_ref().map(|current| current.build.clone());
     }
     file(&shared.planner, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keep_builds;
+    use std::fs;
+
+    #[test]
+    fn the_copy_holds_the_last_builds_of_the_page() {
+        let data = tempfile::tempdir().unwrap();
+        let folder = data.path().join("planner-builds");
+        keep_builds(&folder, b"first").unwrap();
+        keep_builds(&folder, b"second").unwrap();
+        assert_eq!(fs::read(folder.join("app.json")).unwrap(), b"second");
+    }
 }

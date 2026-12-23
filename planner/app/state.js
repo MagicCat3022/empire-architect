@@ -93,11 +93,13 @@ export function resource(key) {
 }
 export const storageKey = 'eac.planner.1';
 export let saved = [], build = blank();
+let copyTimer;
 try {
   const data = JSON.parse(localStorage.getItem(storageKey));
   if (data) ({saved, build} = data);
   for (const b of [build,...saved]) normalize(b);
   Saves.ensureIds(saved);
+  if (data) copyBuilds();
 } catch { notify('Browser storage is unavailable. Changes stay in this tab.'); }
 export function normalize(b) {
   b.species ??= '';
@@ -140,6 +142,17 @@ export function discardable(run) {
 export function persist() {
   try { localStorage.setItem(storageKey, JSON.stringify({saved, build})); }
   catch { notify('Could not save. Check browser storage permissions.'); }
+  copyBuilds();
+}
+// Gives the local server a copy of the builds, which tools/empire.js reads. The builds of an
+// automated browser are not the player's.
+function copyBuilds() {
+  if (navigator.webdriver || !/^(127\.0\.0\.1|(.+\.)?localhost)$/.test(location.hostname)) return;
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => {
+    // The planner works without the copy, so a failure needs no message.
+    fetch('api/builds', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({saved, build})}).catch(() => {});
+  }, 400);
 }
 export function unavailable(b) {
   return Object.keys(fields).flatMap(k => selected(b, k)).filter(id => !Object.hasOwn(entries, id));
