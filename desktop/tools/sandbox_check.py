@@ -6,7 +6,8 @@ Usage:
 
 Scenarios:
   main      installer pages, first run, About, window memory, second run, uninstall
-  upgrade   installs the build passed as --previous, seeds user data, installs the current one over it
+  upgrade   installs the build passed as --previous, makes a build in it, installs the current one
+            over it and checks the copy of the builds before and after an edit
   crash     replaces the planner core with a crashing program and checks the error screen
   missing   starts without a Stellaris user folder and checks the missing-folder screen
   readonly  makes the data folder read-only and checks the error screen
@@ -508,7 +509,13 @@ CopyState
 Start-Process $exe
 WaitLog $appLog 'Planner loaded' 600
 Start-Sleep 3
+Log "pre species click: $(UiaClick 'Humanoid' -Exact)"
+Start-Sleep 2
+Shot 'pre-build.png'
 CloseApp
+$copy = "$data\planner-builds\app.json"
+Log "pre builds copy: $(Test-Path $copy)"
+$preLoads = MatchCount $appLog 'Planner loaded'
 Copy-Item "$data\current.json" "$out\pre-current.json" -ErrorAction SilentlyContinue
 Set-Content "$data\keep-me.txt" 'user data kept across upgrade'
 Log "pre user data: marker=$(Test-Path "$data\keep-me.txt") profile=$(Test-Path "$data\EBWebView") current=$(Test-Path "$data\current.json")"
@@ -527,7 +534,15 @@ Log "pre current json kept: $($preHash -eq $postHash)"
 Start-Process $exe
 WaitCount $appLog 'Built ' ($preBuilds + 1) 600
 Start-Sleep 3
+WaitCount $appLog 'Planner loaded' ($preLoads + 1) 120
+Start-Sleep 3
 Shot 'upgrade-rebuild.png'
+Copy-Item $copy "$out\builds-after-upgrade.json" -ErrorAction SilentlyContinue
+Log "builds copy after upgrade: $(Test-Path $copy)"
+Log "species click: $(UiaClick 'Machine' -Exact)"
+Start-Sleep 2
+Shot 'upgrade-edited.png'
+Copy-Item $copy "$out\builds-after-edit.json" -ErrorAction SilentlyContinue
 Log "upgrade builds=$((MatchCount $appLog 'Built ')) marker=$(Test-Path "$data\keep-me.txt")"
 CopyState
 CloseApp
