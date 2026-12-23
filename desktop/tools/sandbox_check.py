@@ -190,7 +190,8 @@ function UiaButton($label, [switch]$Exact) {
   $root = [System.Windows.Automation.AutomationElement]::RootElement
   $buttonCondition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
   $menuItemCondition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem)
-  $condition = New-Object System.Windows.Automation.OrCondition($buttonCondition, $menuItemCondition)
+  $linkCondition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Hyperlink)
+  $condition = New-Object System.Windows.Automation.OrCondition($buttonCondition, $menuItemCondition, $linkCondition)
   $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
   foreach ($button in $buttons) {
     if ($Exact) {
@@ -541,6 +542,15 @@ Log "species click: $(UiaClick 'Avian' -Exact)"
 Start-Sleep 2
 Shot 'upgrade-edited.png'
 Copy-Item $copy "$out\builds-after-edit.json" -ErrorAction SilentlyContinue
+Log "encyclopedia click: $(UiaClick 'Encyclopedia' -Exact)"
+Start-Sleep 3
+Shot 'encyclopedia-open.png'
+Log "origins click: $(UiaClick 'Origins')"
+Start-Sleep 2
+Shot 'encyclopedia-origins.png'
+Log "review click: $(UiaClick 'Review')"
+Start-Sleep 2
+Shot 'review.png'
 Log "upgrade builds before=$preBuilds after=$((MatchCount $appLog 'Built ')) marker=$(Test-Path "$data\keep-me.txt")"
 CopyState
 CloseApp
