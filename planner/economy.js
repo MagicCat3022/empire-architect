@@ -960,6 +960,8 @@ import { Traits } from './traits.js';
   // Sums the empire modifiers of the picked entries. `modifiers` and `conditional` map a pick id
   // to its flat and triggered stats (see Connections). A triggered stat counts once its trigger
   // holds and it has no scale; otherwise it is listed apart with the reason it is not summed.
+  // Trait blocks of numbers. The game evaluates the growth block for the planet.
+  const TRAIT_NUMBERS = new Set(['modifier', 'triggered_modifier', 'triggered_planet_growth_habitability_modifier']);
   function summarize(picks, { modifiers, conditional }, build) {
     const rows = new Map(), apart = [];
     const add = (id, stat, value) => append(rows, stat, { id, value });
@@ -984,7 +986,7 @@ import { Traits } from './traits.js';
     // Every pop is of the founder species, so its traits are empire modifiers too.
     for (const id of Traits.active(build)) {
       for (const [name, , block] of traitEntry(id)?.script || []) {
-        if (name !== 'modifier' && name !== 'triggered_modifier') continue;
+        if (!TRAIT_NUMBERS.has(name)) continue;
         const trigger = field(block, 'potential'), scale = field(block, 'mult');
         for (const [stat, , raw] of block) {
           if (stat === 'mult' || Array.isArray(raw) || !Number.isFinite(number(raw))) continue;
